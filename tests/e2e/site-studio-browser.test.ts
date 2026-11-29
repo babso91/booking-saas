@@ -825,6 +825,12 @@ describe("Studio: her informative sections (point 16)", () => {
       "Déroulé d’une séance",
       "Questions fréquentes",
       "Mes engagements",
+      "Mon parcours",
+      "Formations et certifications",
+      "Assurances et garanties",
+      "À domicile",
+      "À distance",
+      "Matériel et préparation",
       "Autre titre",
     ])
       await group.getByRole("button", { name: idea }).waitFor();
