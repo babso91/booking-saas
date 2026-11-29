@@ -896,6 +896,55 @@ describe("Studio: her informative sections (point 16)", () => {
     expect(consoleErrors).toEqual([]);
   });
 
+  it("phone 320: her questions, written, shown and published (point 11)", async () => {
+    const pro = await professionalWithVisit("Opale", "Eva");
+    const { page, errors, consoleErrors } = await studioPage(
+      pro,
+      320,
+      true,
+      false,
+    );
+    const studio = page.getByRole("dialog", { name: "Studio de création" });
+    await page.goto(`${APP}/app/site`);
+    await saved(page);
+    await studio.getByRole("button", { name: "Sections", exact: true }).click();
+    await studio
+      .getByRole("group", { name: "Ajouter une section d’information" })
+      .getByRole("button", { name: "Questions fréquentes" })
+      .click();
+    const question = studio.getByLabel("Question 1", { exact: true });
+    await question.waitFor();
+    await expect
+      .poll(() => question.evaluate((node) => node === document.activeElement))
+      .toBe(true);
+    await page.keyboard.type("Puis-je venir accompagnée ?");
+    await studio.getByLabel("Réponse 1", { exact: true }).fill("Oui, à deux.");
+    await studio.getByRole("button", { name: "Ajouter une question" }).click();
+    await studio.getByLabel("Question 2", { exact: true }).fill("Et sinon ?");
+    await saved(page);
+    expect(await noSideScroll(page)).toBe(true);
+    await expectAccessible(page, "studio, her questions");
+    await capture(page, "p11-studio-320");
+    await page.getByRole("button", { name: "Publier", exact: true }).click();
+    await page.getByText("En ligne · version 1").waitFor();
+
+    await page.goto(`${APP}/b/${await slugOf(pro.businessId)}`);
+    const faq = page.locator('[data-site-section="info"]');
+    await faq.scrollIntoViewIfNeeded();
+    const asked = faq.getByRole("heading", { name: /accompagnée/ });
+    await asked.waitFor();
+    const answer = faq.getByText("Oui, à deux.");
+    expect(await answer.isVisible()).toBe(false);
+    await asked.click();
+    await answer.waitFor();
+    expect(await faq.getByText("Et sinon ?").count()).toBe(0);
+    expect(await noSideScroll(page)).toBe(true);
+    await expectAccessible(page, "her page, her questions");
+    await capture(page, "p11-page-320");
+    expect(errors).toEqual([]);
+    expect(consoleErrors).toEqual([]);
+  });
+
   // WCAG 2.5.3 (label in name), as axe checks it on the open card.
   it("desktop 1280: her section's card is accessible, its Retirer button included", async () => {
     const pro = await professionalWithVisit("Opale", "Eva");

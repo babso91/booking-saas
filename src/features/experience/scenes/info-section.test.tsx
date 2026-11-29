@@ -76,12 +76,37 @@ describe("InfoSection", () => {
     ).toBe("false");
   });
 
+  it("her answered questions unfold one by one, the others stay hers (point 11)", () => {
+    const { container } = renderInfo({
+      id: "faq",
+      title: "Questions fréquentes",
+      text: "",
+      questions: [
+        { id: "a", question: "Puis-je venir accompagnée ?", answer: "Oui." },
+        { id: "b", question: "Et les enfants ?", answer: " " },
+      ],
+    });
+    const details = container.querySelectorAll("details");
+    expect(details).toHaveLength(1);
+    expect(details[0]!.open).toBe(false);
+    expect(
+      screen.getByRole("heading", {
+        level: 3,
+        name: "Puis-je venir accompagnée ?",
+      }),
+    ).toBeTruthy();
+    expect(details[0]!.textContent).toContain("Oui.");
+    expect(container.textContent).not.toContain("Et les enfants");
+  });
+
   it("in her studio, an untitled, empty section says what it lacks", () => {
     renderInfo({ id: "a", title: " ", text: "" }, true);
     expect(
       screen.getByRole("heading", { level: 2, name: "Section sans titre" }),
     ).toBeTruthy();
-    expect(screen.getByText(/Écris son texte dans Sections/)).toBeTruthy();
+    expect(
+      screen.getByText(/Écris son texte ou ses questions dans Sections/),
+    ).toBeTruthy();
   });
 
   it("on her public site, nothing is invented for an empty one", () => {

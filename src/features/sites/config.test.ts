@@ -163,6 +163,34 @@ describe("siteConfigSchema", () => {
     ).toBe(true);
   });
 
+  it("her questions (point 11): bounded, unique, plain; an unfinished one never blocks her draft", () => {
+    const parse = (questions: unknown) =>
+      siteConfigSchema.safeParse({
+        ...sampleSiteConfig(),
+        infoSections: [{ id: "faq", title: "Questions", text: "", questions }],
+      }).success;
+    const one = {
+      id: "a",
+      question: "Puis-je venir accompagnée ?",
+      answer: "Oui.",
+    };
+    expect(parse([one])).toBe(true);
+    expect(parse([{ id: "a", question: "", answer: "" }])).toBe(true);
+    expect(parse(undefined)).toBe(true);
+    const many = (count: number) =>
+      Array.from({ length: count }, (_, at) => ({ ...one, id: `q${at}` }));
+    expect(parse(many(12))).toBe(true);
+    for (const bad of [
+      many(13),
+      [one, one],
+      [{ ...one, question: "x".repeat(121) }],
+      [{ ...one, answer: "x".repeat(601) }],
+      [{ ...one, answer: "<b>Oui</b>" }],
+      [{ ...one, extra: true }],
+    ])
+      expect(parse(bad)).toBe(false);
+  });
+
   it("her page's order accepts « info:<id> » next to the section kinds", () => {
     const base = sampleSiteConfig();
     const order = (value: unknown) =>
