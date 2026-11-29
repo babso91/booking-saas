@@ -4,7 +4,11 @@ import { useAgendaPosition } from "../room-navigation";
 
 /** The connected demo keeps the same calendar bookmark as the real shell.
  * Standalone fixture URLs start from the date and view in their query. */
-export function useSamplePosition(date: string, initialView: StudioView) {
+export function useSamplePosition(
+  date: string,
+  initialView: StudioView,
+  rememberPosition = true,
+) {
   const session = useAgendaPosition();
   const previous = session?.position;
   const [view, setView] = useState<StudioView>(
@@ -16,7 +20,7 @@ export function useSamplePosition(date: string, initialView: StudioView) {
   const [includeCancelled, setIncludeCancelled] = useState(
     previous?.cancelled ?? false,
   );
-  const remember = session?.remember;
+  const remember = rememberPosition ? session?.remember : undefined;
   useEffect(() => {
     remember?.({ anchor, view, cancelled: includeCancelled });
   }, [remember, anchor, view, includeCancelled]);

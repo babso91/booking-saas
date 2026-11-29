@@ -20,10 +20,8 @@ import {
   formatDuration,
   formatFullDate,
   formatWeekdayLong,
-  formatWeekdayShort,
-  startOfWeek,
-  visibleRange,
 } from "@/features/agenda/client/dates";
+import { AgendaDayStrip } from "@/features/agenda/components/agenda-day-strip";
 import { cn } from "@/lib/cn";
 
 import { dayFlow, distinctBookings } from "../agenda/day-flow";
@@ -259,7 +257,8 @@ export function EcrinAgenda(props: StudioAgendaProps) {
                     </EcrinDial>
                   ) : null}
                   <div className="flex justify-center">
-                    <DayStrip
+                    <AgendaDayStrip
+                      style="ecrin"
                       anchor={anchor}
                       today={today}
                       onSelect={props.onSelectDay}
@@ -300,7 +299,8 @@ export function EcrinAgenda(props: StudioAgendaProps) {
             >
               <ChevronLeftIcon size={16} />
             </button>
-            <DayStrip
+            <AgendaDayStrip
+              style="ecrin"
               anchor={anchor}
               today={today}
               onSelect={props.onSelectDay}
@@ -458,67 +458,6 @@ function Options({
           </label>
         </div>
       ) : null}
-    </div>
-  );
-}
-
-/** The days of the week shown, as pearls. */
-function DayStrip({
-  anchor,
-  today,
-  onSelect,
-}: {
-  anchor: string;
-  today: string | null;
-  onSelect: (date: string) => void;
-}) {
-  const { days } = visibleRange("week", startOfWeek(anchor));
-  return (
-    <div
-      role="group"
-      aria-label="Jours de la semaine"
-      className="relative isolate grid min-w-0 flex-1 grid-cols-7"
-    >
-      <span
-        aria-hidden="true"
-        className="ecrin-day-cursor pointer-events-none absolute inset-y-0 left-0 grid w-[calc(100%/7)] place-items-center"
-        style={{ transform: `translateX(${days.indexOf(anchor) * 100}%)` }}
-      >
-        <span className="size-9 rounded-full bg-signature" />
-      </span>
-      {days.map((date) => {
-        const selected = date === anchor;
-        return (
-          <button
-            key={date}
-            type="button"
-            onClick={() => onSelect(date)}
-            aria-pressed={selected}
-            className="group relative flex h-11 min-w-0 cursor-pointer flex-col items-center justify-center focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-accent"
-          >
-            <span
-              className={cn(
-                "grid size-9 place-items-center rounded-full leading-none transition-colors",
-                selected
-                  ? "text-on-signature"
-                  : date === today
-                    ? "text-accent"
-                    : "text-ink-soft group-hover:text-ink",
-              )}
-            >
-              <span className="flex flex-col items-center">
-                <span className="text-[14.5px] tabular-nums">
-                  {dayNumber(date)}
-                </span>
-                <span className="text-[8.5px] tracking-[0.06em] uppercase">
-                  {formatWeekdayShort(date).slice(0, 2)}
-                </span>
-              </span>
-            </span>
-            <span className="sr-only">, {formatFullDate(date)}</span>
-          </button>
-        );
-      })}
     </div>
   );
 }

@@ -1,6 +1,67 @@
+"use client";
+
+import { useLayoutEffect, useRef } from "react";
+
+export type SelectionPositions = Map<string, { rect: DOMRect; at: number }>;
+
+/** Restart from the visible shape when a second choice interrupts a move. */
+export function useSelectionIndicator(
+  marks: SelectionPositions | undefined,
+  lane: string,
+  axis: Axis,
+  id: string,
+) {
+  const marker = useRef<HTMLSpanElement>(null);
+
+  useLayoutEffect(() => {
+    const element = marker.current;
+    if (!element || !marks) return;
+    const box = element.getBoundingClientRect();
+    const visible = box.width > 0 && box.height > 0;
+    const previous = visible ? marks.get(lane) : undefined;
+    if (visible) marks.delete(lane);
+    const motion =
+      element.closest<HTMLElement>("[data-motion]")?.dataset.motion;
+    const preference = window.matchMedia?.("(prefers-reduced-motion: reduce)");
+    const mayAnimate =
+      motion === "standard" &&
+      typeof element.animate === "function" &&
+      !preference?.matches;
+    let animation: Animation | undefined;
+    if (
+      previous &&
+      performance.now() - previous.at < 200 &&
+      mayAnimate &&
+      (Math.abs(box.x - previous.rect.x) > 1 ||
+        Math.abs(box.y - previous.rect.y) > 1)
+    ) {
+      animation = element.animate(stretchBetween(previous.rect, box, axis), {
+        id,
+        duration: 340,
+        easing: "cubic-bezier(.32, .02, .14, 1)",
+      });
+    }
+    const respectMotion = (event: MediaQueryListEvent) => {
+      if (event.matches) animation?.cancel();
+    };
+    if (animation) preference?.addEventListener("change", respectMotion);
+
+    return () => {
+      preference?.removeEventListener("change", respectMotion);
+      const live = element.getBoundingClientRect();
+      const rect = live.width && live.height ? live : box;
+      if (rect.width && rect.height)
+        marks.set(lane, { rect, at: performance.now() });
+      animation?.cancel();
+    };
+  }, [axis, id, lane, marks]);
+
+  return marker;
+}
+
 type Axis = "x" | "y";
 
-export function stretchBetween(from: DOMRect, to: DOMRect, axis: Axis) {
+function stretchBetween(from: DOMRect, to: DOMRect, axis: Axis) {
   const x = from.left + (from.width - to.width) / 2 - to.left;
   const y = from.top + (from.height - to.height) / 2 - to.top;
   const scaleX = from.width / to.width;

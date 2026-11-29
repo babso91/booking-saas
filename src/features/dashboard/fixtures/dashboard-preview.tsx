@@ -3,6 +3,8 @@
 import { startTransition, useEffect, useState, type MouseEvent } from "react";
 import { useSearchParams } from "next/navigation";
 import { Sheet } from "@/components/ui/sheet";
+import { AgendaDayStrip } from "@/features/agenda/components/agenda-day-strip";
+import { formatFullDate } from "@/features/agenda/client/dates";
 import { AppShell } from "@/features/agenda/components/app-shell";
 import { TimeGrid } from "@/features/agenda/components/time-grid";
 import { serializeAppearance } from "@/features/appearance/appearance";
@@ -20,6 +22,7 @@ import { EcrinToday } from "../ecrin/ecrin-today";
 import { DashboardPreviewActions } from "../preview-context";
 import { NavigationSession } from "../room-navigation";
 import { areaIdentityKey } from "../area-identity";
+import { useSamplePosition } from "./use-sample-position";
 import { SAMPLE_IDENTITY } from "./sample-identity";
 import { SAMPLE_TODAY, sampleWeek, sampleInstant } from "./sample-week";
 import { sectionHref, type DashboardSection } from "../sections";
@@ -183,34 +186,12 @@ export function DashboardPreview() {
                 ))}
               </section>
             ) : style === "classique" ? (
-              <>
-                {current === "today" ? (
-                  <DayBrief
-                    firstName="Maëlys"
-                    model={todayModel(sampleWeek, SAMPLE_TODAY, now)}
-                    showNext
-                    className="glass-surface m-4 rounded-2xl p-4"
-                  />
-                ) : (
-                  <h1 className="m-4 font-display text-4xl">Agenda</h1>
-                )}
-                <TimeGrid
-                  days={
-                    current === "today"
-                      ? [SAMPLE_TODAY]
-                      : sampleWeek.workingHours.days.map((day) => day.date)
-                  }
-                  data={sampleWeek}
-                  today={SAMPLE_TODAY}
-                  nowMs={now}
-                  hourHeight={62}
-                  onOpenAppointment={(v) =>
-                    setDetail(v.client.displayName + " · " + v.service.name)
-                  }
-                  onOpenBlock={(b) => setDetail(b.reason ?? "Créneau bloqué")}
-                  onCreateAt={(_, time) => setDetail("Créneau à " + time)}
-                />
-              </>
+              <ClassiquePreview
+                key={current + date}
+                todayRoom={current === "today"}
+                date={date}
+                onDetail={setDetail}
+              />
             ) : current === "today" ? (
               <Today {...sampleToday} />
             ) : (
@@ -231,5 +212,54 @@ export function DashboardPreview() {
         </Sheet>
       </div>
     </DashboardPreviewActions>
+  );
+}
+
+function ClassiquePreview({
+  todayRoom,
+  date,
+  onDetail,
+}: {
+  todayRoom: boolean;
+  date: string;
+  onDetail: (message: string) => void;
+}) {
+  const { anchor, setAnchor } = useSamplePosition(date, "day", !todayRoom);
+  const day = todayRoom ? SAMPLE_TODAY : anchor;
+  return (
+    <>
+      {todayRoom ? (
+        <DayBrief
+          firstName="Maëlys"
+          model={todayModel(sampleWeek, SAMPLE_TODAY, now)}
+          showNext
+          className="glass-surface m-4 rounded-2xl p-4"
+        />
+      ) : (
+        <header className="flex flex-col gap-3 border-b border-line px-4 py-3 sm:px-6">
+          <h1 className="font-display text-3xl" aria-live="polite">
+            {formatFullDate(day)}
+          </h1>
+          <AgendaDayStrip
+            style="classique"
+            anchor={day}
+            today={SAMPLE_TODAY}
+            onSelect={setAnchor}
+          />
+        </header>
+      )}
+      <TimeGrid
+        days={[day]}
+        data={sampleWeek}
+        today={SAMPLE_TODAY}
+        nowMs={now}
+        hourHeight={62}
+        onOpenAppointment={(v) =>
+          onDetail(v.client.displayName + " · " + v.service.name)
+        }
+        onOpenBlock={(b) => onDetail(b.reason ?? "Créneau bloqué")}
+        onCreateAt={(_, time) => onDetail("Créneau à " + time)}
+      />
+    </>
   );
 }

@@ -9,13 +9,7 @@ import {
   type TouchEvent,
 } from "react";
 
-import {
-  dayNumber,
-  formatFullDate,
-  formatWeekdayShort,
-  startOfWeek,
-  visibleRange,
-} from "@/features/agenda/client/dates";
+import { AgendaDayStrip } from "@/features/agenda/components/agenda-day-strip";
 import { cn } from "@/lib/cn";
 
 import { dayFlow, distinctBookings } from "../agenda/day-flow";
@@ -199,7 +193,7 @@ export function CarnetAgenda(props: StudioAgendaProps) {
         )}
       </header>
 
-      {wide ? null : (
+      {view === "day" && (
         <DayStrip
           anchor={anchor}
           today={today}
@@ -346,7 +340,6 @@ function DayStrip({
   onSelect: (date: string) => void;
   onShift: StudioAgendaProps["onShift"];
 }) {
-  const { days } = visibleRange("week", startOfWeek(anchor));
   return (
     <div className={styles.dayStrip}>
       <button
@@ -357,27 +350,12 @@ function DayStrip({
       >
         ←
       </button>
-      <div
-        role="group"
-        aria-label="Jours de la semaine"
-        className={styles.stripDays}
-      >
-        {days.map((date) => (
-          <button
-            key={date}
-            type="button"
-            aria-pressed={date === anchor}
-            data-today={date === today ? "" : undefined}
-            onClick={() => onSelect(date)}
-          >
-            <span aria-hidden="true">
-              {formatWeekdayShort(date).slice(0, 2)}
-            </span>
-            <b>{dayNumber(date)}</b>
-            <span className="sr-only">, {formatFullDate(date)}</span>
-          </button>
-        ))}
-      </div>
+      <AgendaDayStrip
+        style="carnet"
+        anchor={anchor}
+        today={today}
+        onSelect={onSelect}
+      />
       <button
         type="button"
         aria-label="Semaine suivante"

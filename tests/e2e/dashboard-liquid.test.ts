@@ -205,3 +205,65 @@ it.skipIf(process.env.DASHBOARD_PREVIEW !== "1")(
     }
   },
 );
+
+it.skipIf(process.env.DASHBOARD_PREVIEW !== "1")(
+  "carries the selected date across the agenda strip in every universe",
+  async () => {
+    for (const style of ["studio", "classique", "ecrin", "carnet"]) {
+      for (const width of [390, 1280]) {
+        const page = await browser.newPage({
+          viewport: { width, height: 844 },
+        });
+        try {
+          await page.goto(
+            APP +
+              "/apercu/dashboard?vue=agenda&jour=2026-10-28&apparence=atelier.glass.standard.-." +
+              style,
+          );
+          const strip = page.getByRole("group", {
+            name: "Jours de la semaine",
+          });
+          const wednesday = strip.getByRole("button", {
+            name: "mercredi 28 octobre 2026",
+          });
+          const saturday = strip.getByRole("button", {
+            name: "samedi 31 octobre 2026",
+          });
+          const from = () =>
+            strip.locator(".agenda-day-indicator").evaluate((indicator) => {
+              const effect = indicator
+                .getAnimations()
+                .find((a) => a.id === "agenda-day-indicator")?.effect;
+              const frame = (
+                effect as KeyframeEffect | undefined
+              )?.getKeyframes()[0];
+              return frame ? new DOMMatrix(String(frame.transform)).e : null;
+            });
+          await wednesday.waitFor();
+          await saturday.press("Enter");
+          expect(await saturday.getAttribute("aria-pressed")).toBe("true");
+          expect(await from()).toBeLessThan(-50);
+          await page.waitForFunction(
+            () =>
+              !document
+                .getAnimations()
+                .some((a) => a.id === "agenda-day-indicator"),
+          );
+          await wednesday.click();
+          expect(await wednesday.getAttribute("aria-pressed")).toBe("true");
+          expect(await from()).toBeGreaterThan(50);
+          await page.emulateMedia({ reducedMotion: "reduce" });
+          await page.waitForFunction(
+            () => matchMedia("(prefers-reduced-motion: reduce)").matches,
+          );
+          await saturday.click();
+          expect(await saturday.getAttribute("aria-pressed")).toBe("true");
+          expect(await from()).toBeNull();
+        } finally {
+          await page.close();
+        }
+      }
+    }
+  },
+  60000,
+);

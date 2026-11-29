@@ -44,12 +44,8 @@ import { useMediaQuery } from "@/lib/hooks/use-media-query";
 import { addDaysToLocalDate } from "@/lib/time/local-date";
 
 import {
-  dayNumber,
-  formatFullDate,
-  formatWeekdayShort,
   periodLabel,
   shiftAnchor,
-  startOfWeek,
   visibleRange,
   type AgendaView as View,
 } from "../client/dates";
@@ -60,6 +56,7 @@ import {
 } from "../client/layout";
 import { useCanonicalToday } from "../client/use-canonical-today";
 import { zoneOf } from "../client/zone";
+import { AgendaDayStrip } from "./agenda-day-strip";
 import { AgendaError, TextAction } from "./agenda-error";
 import { saveAgendaFormatAction } from "../actions/format";
 import {
@@ -844,7 +841,12 @@ export function AgendaView({
         </div>
 
         {!todayRoom && view === "day" ? (
-          <DayStrip anchor={anchor} today={today} onSelect={navigate} />
+          <AgendaDayStrip
+            style="classique"
+            anchor={anchor}
+            today={today}
+            onSelect={navigate}
+          />
         ) : null}
 
         <label className="flex w-fit cursor-pointer items-center gap-2 text-[13.5px] text-ink-soft">
@@ -955,54 +957,6 @@ function IconButton({
 }
 
 /** Week of the selected day on phones: one tap to any day. */
-function DayStrip({
-  anchor,
-  today,
-  onSelect,
-}: {
-  anchor: string;
-  today: string | null;
-  onSelect: (date: string) => void;
-}) {
-  const { days } = visibleRange("week", startOfWeek(anchor));
-  return (
-    <div
-      className="grid grid-cols-7 gap-1"
-      role="group"
-      aria-label="Jours de la semaine"
-    >
-      {days.map((date) => {
-        const selected = date === anchor;
-        return (
-          <button
-            key={date}
-            type="button"
-            onClick={() => onSelect(date)}
-            aria-pressed={selected}
-            aria-label={formatFullDate(date)}
-            className={cn(
-              "flex h-14 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-2xl text-[12px] transition-colors",
-              selected
-                ? "bg-ink text-paper-raised"
-                : "text-ink-soft hover:bg-sand",
-            )}
-          >
-            <span className="uppercase">{formatWeekdayShort(date)}</span>
-            <span
-              className={cn(
-                "text-[16px] font-semibold tabular-nums",
-                !selected && date === today && "text-accent",
-              )}
-            >
-              {dayNumber(date)}
-            </span>
-          </button>
-        );
-      })}
-    </div>
-  );
-}
-
 function AgendaSkeleton() {
   return (
     <div className="flex flex-1 flex-col gap-4 p-4 sm:p-8" aria-busy="true">

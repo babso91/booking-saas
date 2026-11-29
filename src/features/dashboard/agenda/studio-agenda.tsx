@@ -18,15 +18,13 @@ import {
   formatDayMonth,
   formatFullDate,
   formatWeekdayLong,
-  formatWeekdayShort,
-  startOfWeek,
-  visibleRange,
 } from "@/features/agenda/client/dates";
 import type {
   AgendaAppointmentDto,
   AgendaBlockDto,
   AgendaDto,
 } from "@/features/agenda/data/agenda";
+import { AgendaDayStrip } from "@/features/agenda/components/agenda-day-strip";
 import { cn } from "@/lib/cn";
 
 import { distinctBookings } from "./day-flow";
@@ -236,7 +234,8 @@ export function StudioAgenda(props: StudioAgendaProps) {
                 <ChevronLeftIcon size={18} />
               </RoundButton>
             )}
-            <DayStrip
+            <AgendaDayStrip
+              style="studio"
               anchor={anchor}
               today={today}
               onSelect={props.onSelectDay}
@@ -523,60 +522,6 @@ function RoundButton({
     >
       {children}
     </button>
-  );
-}
-
-/** The week of the day shown: one tap to any of its days. */
-function DayStrip({
-  anchor,
-  today,
-  onSelect,
-}: {
-  anchor: string;
-  today: string | null;
-  onSelect: (date: string) => void;
-}) {
-  const { days } = visibleRange("week", startOfWeek(anchor));
-  return (
-    <div
-      className="grid min-w-0 flex-1 grid-cols-7 gap-0.5 min-[360px]:gap-1"
-      role="group"
-      aria-label="Jours de la semaine"
-    >
-      {days.map((date) => {
-        const selected = date === anchor;
-        return (
-          <button
-            key={date}
-            type="button"
-            onClick={() => onSelect(date)}
-            aria-pressed={selected}
-            className={cn(
-              "flex h-[60px] min-w-0 cursor-pointer flex-col items-center justify-center gap-1 rounded-[14px] transition-colors focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-accent",
-              selected ? "bg-ink text-paper" : "text-ink-soft hover:bg-sand",
-            )}
-          >
-            <span className="font-expanded text-[10.5px] font-bold tracking-[0.04em] uppercase">
-              <span className="min-[400px]:hidden">
-                {formatWeekdayShort(date).slice(0, 2)}
-              </span>
-              <span className="hidden min-[400px]:inline">
-                {formatWeekdayShort(date).slice(0, 3)}
-              </span>
-            </span>
-            <span
-              className={cn(
-                "font-condensed text-[24px] leading-none font-black tabular-nums",
-                !selected && date === today && "text-accent",
-              )}
-            >
-              {dayNumber(date)}
-            </span>
-            <span className="sr-only">, {formatFullDate(date)}</span>
-          </button>
-        );
-      })}
-    </div>
   );
 }
 

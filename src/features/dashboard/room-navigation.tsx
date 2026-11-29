@@ -5,23 +5,23 @@ import type { Route } from "next";
 import {
   createContext,
   useContext,
-  useLayoutEffect,
-  useRef,
   useMemo,
   useState,
   ViewTransition,
   type ReactNode,
 } from "react";
 import type { AgendaView } from "@/features/agenda/client/dates";
-import { stretchBetween } from "./room-indicator-motion";
+import {
+  useSelectionIndicator,
+  type SelectionPositions,
+} from "./room-indicator-motion";
 import type { DashboardSection } from "./sections";
 
 type Position = { anchor: string; view: AgendaView | null; cancelled: boolean };
-type Mark = { rect: DOMRect; at: number };
 const Positions = createContext<{
   owner: string;
   position: Position | null;
-  marks: Map<string, Mark>;
+  marks: SelectionPositions;
   remember: (position: Position) => void;
 } | null>(null);
 const Owner = createContext("");
@@ -36,7 +36,7 @@ export function NavigationSession({
   children: ReactNode;
 }) {
   const [position, remember] = useState<Position | null>(null);
-  const [marks] = useState(() => new Map<string, Mark>());
+  const [marks] = useState<SelectionPositions>(() => new Map());
   const session = useMemo(
     () => ({ owner, position, remember, marks }),
     [owner, position, marks],
@@ -54,54 +54,8 @@ export function useAgendaPosition() {
  * route change so a new selection can start at the departing tab's position. */
 export function RoomIndicator({ lane }: { lane: string }) {
   const marks = useAgendaPosition()?.marks;
-  const marker = useRef<HTMLSpanElement>(null);
-
-  useLayoutEffect(() => {
-    const element = marker.current;
-    if (!element || !marks) return;
-    const box = element.getBoundingClientRect();
-    const visible = box.width > 0 && box.height > 0;
-    const previous = visible ? marks.get(lane) : undefined;
-    if (visible) marks.delete(lane);
-    const motion =
-      element.closest<HTMLElement>("[data-motion]")?.dataset.motion;
-    const preference = window.matchMedia?.("(prefers-reduced-motion: reduce)");
-    const mayAnimate =
-      motion === "standard" &&
-      typeof element.animate === "function" &&
-      !preference?.matches;
-    let animation: Animation | undefined;
-    if (
-      previous &&
-      performance.now() - previous.at < 200 &&
-      mayAnimate &&
-      (Math.abs(box.x - previous.rect.x) > 1 ||
-        Math.abs(box.y - previous.rect.y) > 1)
-    ) {
-      const vertical = lane === "classique-rail" || lane === "carnet-tabs";
-      animation = element.animate(
-        stretchBetween(previous.rect, box, vertical ? "y" : "x"),
-        {
-          id: "pro-room-indicator",
-          duration: 340,
-          easing: "cubic-bezier(.32, .02, .14, 1)",
-        },
-      );
-    }
-    const respectMotion = (event: MediaQueryListEvent) => {
-      if (event.matches) animation?.cancel();
-    };
-    if (animation) preference?.addEventListener("change", respectMotion);
-
-    return () => {
-      preference?.removeEventListener("change", respectMotion);
-      const live = element.getBoundingClientRect();
-      const rect = live.width && live.height ? live : box;
-      if (rect.width && rect.height)
-        marks.set(lane, { rect, at: performance.now() });
-      animation?.cancel();
-    };
-  }, [lane, marks]);
+  const axis = lane === "classique-rail" || lane === "carnet-tabs" ? "y" : "x";
+  const marker = useSelectionIndicator(marks, lane, axis, "pro-room-indicator");
 
   return (
     <span
