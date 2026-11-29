@@ -754,7 +754,7 @@ describe("Studio: find, keep, check (points 120 to 124)", () => {
     // Her real slots: today may be over (past 20:00), then her next one
     // is offered, which leads to that day's slots.
     const slots = sheet.getByRole("list", { name: /^Créneaux du / });
-    const next = sheet.getByRole("button", { name: /^Prochain créneau/ });
+    const next = sheet.getByRole("button", { name: /^Prochain créneau :/ });
     await slots.or(next).first().waitFor();
     if (await next.isVisible()) await next.click();
     await slots.waitFor();

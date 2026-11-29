@@ -18,6 +18,7 @@ import {
 import { cn } from "@/lib/cn";
 
 import { dayLabel, dayParts, wallTime } from "../client/business-time";
+import { isFiltered, suits, type SlotFilter } from "../client/slot-filter";
 import type { BookingFlow } from "../client/use-booking-flow";
 import type { BookingFormat } from "../formats";
 import {
@@ -34,6 +35,7 @@ import {
 } from "./booking-parts";
 import { AvailabilityCalendar } from "./availability-calendar";
 import { NextOpeningNote } from "./next-opening";
+import { SlotFilters } from "./slot-filters";
 
 const WEEK = 7;
 export type CalendarPosition = {
@@ -54,7 +56,12 @@ export function SlotStep({
   onPosition,
   format,
   place,
+  filter,
+  onFilter,
 }: {
+  /** The times that suit her (point 61), kept from step to step. */
+  filter: SlotFilter;
+  onFilter: (next: SlotFilter) => void;
   /** Her published place and conditions, when booking from her site. */
   place?: BookingPlace;
   flow: BookingFlow;
@@ -66,6 +73,10 @@ export function SlotStep({
   const { service, days, date, slots, slot, notice, business } = flow;
   const lieu = placeLine(place, business.location);
   const conditions = conditionRows(business.cancellationPolicy, place);
+  const shownSlots =
+    slots.status === "ready"
+      ? slots.slots.filter((item) => suits(filter, item.localStartsAt))
+      : [];
   const index = Math.max(0, days.indexOf(date));
   const { view, anchor } = position;
   const daySlots = useRef<HTMLDivElement>(null);
@@ -106,6 +117,10 @@ export function SlotStep({
       return;
     }
     chooseDate(day);
+    showDaySlots();
+  }
+
+  function showDaySlots() {
     requestAnimationFrame(() => {
       daySlots.current?.scrollIntoView?.({ block: "start" });
     });
@@ -198,6 +213,16 @@ export function SlotStep({
         </Notice>
       ) : null}
 
+      <SlotFilters
+        flow={flow}
+        filter={filter}
+        onFilter={onFilter}
+        onGo={(day) => {
+          goToView("day", day);
+          showDaySlots();
+        }}
+      />
+
       <nav
         ref={viewBoxRef}
         aria-label="Vue des disponibilités"
@@ -250,6 +275,7 @@ export function SlotStep({
             anchor={anchor}
             onAnchor={(next) => goToView(view, next)}
             flow={flow}
+            filter={filter}
             chronological={format === "chronological"}
             onSelectDate={selectMonthDay}
             // Her month above the day's slots: the day says what is next.
@@ -398,11 +424,16 @@ export function SlotStep({
                   ? "La connexion a été interrompue."
                   : "Les créneaux n’ont pas pu être chargés."}
               </Notice>
-            ) : slots.status === "ready" && slots.slots.length === 0 ? (
+            ) : slots.status === "ready" && shownSlots.length === 0 ? (
               <NextOpeningNote
                 flow={flow}
                 after={date}
-                lead="Aucun créneau disponible ce jour-là."
+                filter={filter}
+                lead={
+                  isFiltered(filter) && slots.slots.length > 0
+                    ? "Aucun créneau pour ces choix ce jour-là."
+                    : "Aucun créneau disponible ce jour-là."
+                }
                 onGo={chooseDate}
                 fallbackDay={nextDay}
               />
@@ -411,7 +442,7 @@ export function SlotStep({
                 className="grid grid-cols-3 gap-2 sm:grid-cols-4"
                 aria-label={`Créneaux du ${dayLabel(date)}`}
               >
-                {slots.slots.map((item, position) => {
+                {shownSlots.map((item, position) => {
                   const selected = item.startsAt === slot?.startsAt;
                   return (
                     <li
