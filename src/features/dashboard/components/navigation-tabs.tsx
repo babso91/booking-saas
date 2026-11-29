@@ -66,17 +66,39 @@ export function TabShape({ kind }: { kind: Finish["tabs"] }) {
       )}
       {kind === "wave" && (
         <>
-          <path
-            d="M0 51 C20 51 23 34 40 34 S60 51 80 51"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2.7"
-          />
-          <path
-            d="M0 51 C20 51 23 34 40 34 S60 51 80 51 L80 60 H0Z"
-            fill="currentColor"
-            opacity=".2"
-          />
+          <g className="tab-wave-standard">
+            <path
+              d="M0 51 C20 51 23 34 40 34 S60 51 80 51"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.7"
+            />
+            <path
+              d="M0 51 C20 51 23 34 40 34 S60 51 80 51 L80 60 H0Z"
+              fill="currentColor"
+              opacity=".2"
+            />
+          </g>
+          <g className="tab-wave-glass">
+            <defs>
+              <linearGradient id={id} x2="0" y2="1">
+                <stop stopColor="currentColor" stopOpacity=".36" />
+                <stop offset="1" stopColor="currentColor" stopOpacity=".04" />
+              </linearGradient>
+            </defs>
+            <path
+              d="M0 56 C17 56 15 10 29 6 C34 3 46 3 51 6 C65 10 63 56 80 56 Z"
+              fill={`url(#${id})`}
+            />
+            <path
+              className="tab-wave-edge"
+              d="M-400 56 H0 C17 56 15 10 29 6 C34 3 46 3 51 6 C65 10 63 56 80 56 H480"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.65"
+              vectorEffect="non-scaling-stroke"
+            />
+          </g>
         </>
       )}
       {kind === "beam" && (
@@ -105,6 +127,12 @@ export function TabShape({ kind }: { kind: Finish["tabs"] }) {
       )}
       {kind === "orbit" && (
         <>
+          <defs>
+            <linearGradient id={id} x2="0.75" y2="1">
+              <stop stopColor="var(--nav-orbit-light, var(--signature))" />
+              <stop offset="1" stopColor="var(--signature)" />
+            </linearGradient>
+          </defs>
           <path
             d="M7 7 Q15 7 19 18 C25 34 55 34 61 18 Q65 7 73 7"
             fill="none"
@@ -116,7 +144,7 @@ export function TabShape({ kind }: { kind: Finish["tabs"] }) {
             cx="40"
             cy="9"
             r="17"
-            fill="var(--signature)"
+            fill={`url(#${id})`}
             stroke="currentColor"
             strokeWidth="1.5"
           />
@@ -168,11 +196,7 @@ export function NavigationTabs({
   const position = main.findIndex((item) => item.section === current);
   const slot = position === -1 || open ? main.length : position;
   const marker = (
-    <span
-      aria-hidden="true"
-      className="tab-marker"
-      style={{ left: slot * 20 + "%" }}
-    >
+    <span aria-hidden="true" className="tab-marker">
       <TabShape kind={finish.tabs} />
     </span>
   );

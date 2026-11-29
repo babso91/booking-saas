@@ -107,6 +107,13 @@ it.skipIf(process.env.DASHBOARD_PREVIEW !== "1")(
         expect(
           await page.locator(".format-tabs").getAttribute("data-format"),
         ).toBe(variant);
+        const rail = page.locator(".format-tabs .tab-base");
+        expect(
+          await rail.evaluate((el) => getComputedStyle(el).backdropFilter),
+        ).toContain("#hg-liquid-control");
+        expect(
+          await rail.evaluate((el) => getComputedStyle(el, "::before").filter),
+        ).toContain("#hg-liquid-control");
       }
       for (const style of ["classique", "carnet", "ecrin", "studio"]) {
         await select(page, "style", style);
@@ -140,6 +147,11 @@ it.skipIf(process.env.DASHBOARD_PREVIEW !== "1")(
         ).toBe(true);
       }
       await select(page, "navigation", "original");
+      expect(
+        await page
+          .locator(".glass-studio-dock")
+          .evaluate((el) => getComputedStyle(el).backdropFilter),
+      ).toContain("#hg-liquid-control");
       await page
         .getByRole("navigation", { name: "Navigation principale" })
         .getByRole("link", { name: "Agenda", exact: true })
@@ -332,6 +344,64 @@ it.skipIf(process.env.DASHBOARD_PREVIEW !== "1")(
       await visit.waitFor();
       expect(await page.getByRole("dialog").count()).toBe(0);
       expect(writes).toEqual([]);
+    } finally {
+      await page.close();
+    }
+  },
+);
+
+it.skipIf(process.env.DASHBOARD_PREVIEW !== "1")(
+  "applies the same optics to service cards, client cards and dialog surfaces",
+  async () => {
+    const page = await browser.newPage({
+      viewport: { width: 390, height: 844 },
+    });
+    const surface = (element: Element) => ({
+      lens: getComputedStyle(element, "::before").filter,
+      rim: getComputedStyle(element, "::after").maskImage,
+    });
+    const preview = APP + "/apercu/dashboard?fond=plain&vue=";
+    try {
+      await page.goto(preview + "prestations");
+      const service = page.getByRole("button", {
+        name: "Pose volume",
+        exact: true,
+      });
+      const lens = page.locator("#hg-liquid-panel");
+      await lens.locator("feImage[href]").waitFor({ state: "attached" });
+      expect(await lens.getAttribute("primitiveUnits")).toBe(
+        "objectBoundingBox",
+      );
+      const glass = await service.evaluate(surface);
+      expect(glass.lens).toContain("#hg-liquid-");
+      expect(glass.rim).toContain("linear-gradient");
+      expect(
+        await page
+          .locator(".glass-ground")
+          .evaluate((el) => getComputedStyle(el).backgroundImage),
+      ).toBe("none");
+
+      await service.click();
+      const dialog = page.getByRole("dialog");
+      await dialog.waitFor();
+      expect(await dialog.evaluate(surface)).toMatchObject({
+        lens: expect.stringContaining("#hg-liquid-"),
+        rim: expect.stringContaining("linear-gradient"),
+      });
+
+      await page.goto(preview + "clientes");
+      const client = page.getByRole("link", {
+        name: "Sarah Benali",
+        exact: true,
+      });
+      expect(await client.evaluate(surface)).toMatchObject({
+        lens: expect.stringContaining("#hg-liquid-"),
+        rim: expect.stringContaining("linear-gradient"),
+      });
+      await page.emulateMedia({ forcedColors: "active" });
+      expect(
+        await client.evaluate((el) => getComputedStyle(el, "::before").display),
+      ).toBe("none");
     } finally {
       await page.close();
     }

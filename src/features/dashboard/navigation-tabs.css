@@ -1,3 +1,9 @@
+@property --tab-center {
+  syntax: "<percentage>";
+  inherits: true;
+  initial-value: 10%;
+}
+
 [data-tabs]:not([data-tabs="original"]) [data-native-navigation] {
   display: none;
 }
@@ -20,6 +26,7 @@
   color: var(--nav-glow);
 }
 .format-tabs {
+  --tab-icon-size: 19px;
   position: fixed;
   bottom: calc(11px + env(safe-area-inset-bottom));
   left: 50%;
@@ -30,6 +37,7 @@
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
   isolation: isolate;
+  transition: --tab-center 250ms cubic-bezier(0.2, 0.8, 0.2, 1);
   filter: drop-shadow(0 7px 10px rgb(var(--shadow-rgb) / 0.28));
 }
 .format-tabs .tab-base {
@@ -42,7 +50,8 @@
 }
 .format-tabs[data-format="orbit"] .tab-base {
   mask-image: radial-gradient(
-    ellipse 25px 27px at var(--tab-center) -4px,
+    ellipse calc(var(--tab-icon-size) + 6px) calc(var(--tab-icon-size) + 8px) at
+      var(--tab-center) -4px,
     transparent 93%,
     black 100%
   );
@@ -51,9 +60,9 @@
   width: 20%;
   position: absolute;
   inset-block: 0;
+  left: calc(var(--tab-center) - 10%);
   pointer-events: none;
   z-index: -1;
-  transition: left 250ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 .tab-shape {
   width: 100%;
@@ -78,6 +87,9 @@
   line-height: 1.15;
 }
 .format-tabs :is(a, button) > svg {
+  width: var(--tab-icon-size);
+  height: var(--tab-icon-size);
+  flex: none;
   transition: transform 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 .format-tabs :is(a, button):focus-visible {
@@ -103,6 +115,69 @@
   height: 64%;
   top: 0;
 }
+/* Keep the light pattern inside the track as its crest moves across. */
+.tab-wave-glass {
+  display: none;
+}
+
+[data-glass] .format-tabs {
+  --nav-body: light-dark(var(--ink), var(--paper-raised));
+  --nav-base: color-mix(in srgb, var(--nav-body) 72%, transparent);
+  --nav-label: light-dark(var(--paper), var(--ink));
+  --nav-glow: color-mix(in oklab, var(--signature) 58%, white);
+  --nav-orbit-light: var(--glass-field-light);
+  /* A filter on the wrapper would isolate the rail from the scrolling page. */
+  filter: none;
+}
+[data-glass] .format-tabs .tab-base {
+  background-color: var(--nav-base);
+  background-image: linear-gradient(174deg, #fff2, transparent 49%, #fff2);
+  box-shadow:
+    inset 0 1px 1px #ffffffe0,
+    inset 1px 1px 7px #ffffff33,
+    inset 0 -2px 7px #ffffff2c,
+    0 0 0 1px #ffffff38,
+    0 10px 22px -7px rgb(var(--shadow-rgb) / 0.58);
+}
+[data-glass] .format-tabs[data-format="wave"] {
+  overflow: clip;
+  border-radius: 23px;
+}
+[data-glass] .format-tabs[data-format="wave"] .tab-marker {
+  height: 100%;
+}
+[data-glass] .format-tabs[data-format="wave"] .tab-wave-standard {
+  display: none;
+}
+[data-glass] .format-tabs[data-format="wave"] .tab-wave-glass {
+  display: inline;
+}
+[data-glass] .format-tabs .tab-wave-edge {
+  filter: drop-shadow(0 0 2px currentColor) drop-shadow(0 0 4px currentColor);
+}
+[data-glass] .format-tabs[data-format="beam"] .tab-shape {
+  filter: drop-shadow(0 -1px 4px currentColor);
+}
+[data-glass] .format-tabs[data-format="orbit"] .tab-shape circle {
+  filter: drop-shadow(0 2px 3px #0007);
+}
+[data-glass] .format-tabs[data-format="rise"] .tab-shape {
+  filter: drop-shadow(0 -2px 3px #ffffff49);
+}
+
+@media (prefers-reduced-transparency: reduce), (forced-colors: active) {
+  [data-glass] .format-tabs {
+    --nav-base: var(--nav-body);
+  }
+  [data-glass] .format-tabs .tab-base {
+    background-image: none;
+    box-shadow: none;
+  }
+  [data-glass] .format-tabs :is(.tab-wave-edge, .tab-shape, .tab-shape circle) {
+    filter: none;
+  }
+}
+
 .tab-sample {
   display: block;
   position: relative;
@@ -118,12 +193,12 @@
   margin: auto;
 }
 @media (prefers-reduced-motion: reduce) {
-  .format-tabs * {
+  :is(.format-tabs, .format-tabs *) {
     transition: none !important;
   }
 }
-[data-motion="discrete"] .format-tabs *,
-[data-motion="none"] .format-tabs * {
+[data-motion="discrete"] :is(.format-tabs, .format-tabs *),
+[data-motion="none"] :is(.format-tabs, .format-tabs *) {
   transition: none;
 }
 @media (forced-colors: active) {

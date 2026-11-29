@@ -346,6 +346,7 @@ export function TimeGrid({
                           onClick={() => onOpenAppointment(appointment)}
                           className={cn(
                             "absolute z-20 cursor-pointer rounded-b-lg border border-t-0 border-l-[3px] border-line/80",
+                            "glass-tinted",
                             statusMeta[appointment.status].card,
                           )}
                           style={style}
@@ -404,6 +405,7 @@ function AppointmentCard({
       onClick={onOpen}
       className={cn(
         "@container absolute z-20 flex cursor-pointer flex-col gap-0.5 overflow-hidden rounded-lg border border-l-[3px] border-line/80 px-2 py-1 text-left shadow-[0_6px_16px_-12px_rgb(var(--shadow-rgb)/0.5)] transition-[box-shadow,transform] duration-150 hover:shadow-[0_10px_24px_-12px_rgb(var(--shadow-rgb)/0.55)] active:scale-[0.99]",
+        "glass-tinted",
         meta.card,
       )}
       style={style}

@@ -390,6 +390,7 @@ export function StudioWeekWall({
                           onClick={() => onOpenAppointment(appointment)}
                           className={cn(
                             "@container absolute z-20 flex cursor-pointer flex-col justify-center overflow-hidden rounded-[11px] px-2 text-left transition-[transform,box-shadow] duration-150 hover:z-30 hover:-translate-y-px hover:shadow-[0_10px_22px_-12px_rgb(var(--shadow-rgb)/0.6)] focus-visible:z-30 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-accent active:translate-y-0 motion-reduce:transition-none",
+                            "glass-tinted",
                             look.className,
                             (continuesBefore || part > 0) && "rounded-l-[3px]",
                             (continuesAfter || part < pieces.length - 1) &&

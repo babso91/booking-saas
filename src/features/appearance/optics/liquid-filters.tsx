@@ -1,19 +1,41 @@
 "use client";
 
 const lenses = {
-  panel: { width: 192, height: 132, radius: 19, displacement: 0.085 },
-  control: { width: 144, height: 48, radius: 24, displacement: 0.16 },
-  dial: { width: 144, height: 144, radius: 72, displacement: 0.23 },
+  panel: {
+    width: 192,
+    height: 132,
+    radius: 19,
+    bevel: 17,
+    horizontal: 0.55,
+    displacement: 0.13,
+  },
+  control: {
+    width: 144,
+    height: 48,
+    radius: 24,
+    bevel: 13,
+    horizontal: 0.44,
+    displacement: 0.17,
+  },
+  dial: {
+    width: 144,
+    height: 144,
+    radius: 72,
+    bevel: 28,
+    horizontal: 1,
+    displacement: 0.19,
+  },
 } as const;
 type Shape = keyof typeof lenses;
 const maps = new Map<Shape, string>();
 
 // Red and green encode the inward-facing normal of a rounded bevel. Colour
 // and text are never inputs to this map. All three shapes share the same optics.
+// On a wide panel the same normal moves farther horizontally. Limit that axis.
 function normalMap(shape: Shape) {
   const cached = maps.get(shape);
   if (cached) return cached;
-  const { width: w, height: h, radius: r } = lenses[shape];
+  const { width: w, height: h, radius: r, bevel, horizontal } = lenses[shape];
   const canvas = document.createElement("canvas");
   canvas.width = w;
   canvas.height = h;
@@ -28,10 +50,11 @@ function normalMap(shape: Shape) {
       const dx = px - Math.max(r, Math.min(w - r, px)),
         dy = py - Math.max(r, Math.min(h - r, py));
       const distance = Math.hypot(dx, dy);
-      const slope = Math.max(0, 1 - Math.max(0, r - distance) / (r * 0.85));
-      const bend = (126 * slope * slope) / Math.max(1, distance);
+      const depth = Math.max(0, r - distance);
+      const slope = Math.max(0, 1 - depth / bevel);
+      const bend = (124 * slope * (2 - slope)) / Math.max(1, distance);
       const i = (y * w + x) * 4;
-      image.data[i] = 128 - dx * bend;
+      image.data[i] = 128 - dx * bend * horizontal;
       image.data[i + 1] = 128 - dy * bend;
       image.data[i + 3] = 255;
     }
