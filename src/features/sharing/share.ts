@@ -1,7 +1,6 @@
-// Sharing her site (Higani point 179). Every share of her site (copy,
-// channels, and her QR code later: point 30) takes its address from
-// siteAddress, and from nowhere else: the day each business has a permanent
-// public address, it changes here only.
+// Sharing her site (Higani point 179): the address that is read, sent and
+// typed. Printed codes will not carry it (point 30): they need an address
+// that never changes, given by the permanent public code.
 
 export function siteAddress(slug: string, origin: string) {
   return `${origin}/b/${encodeURIComponent(slug)}`;
