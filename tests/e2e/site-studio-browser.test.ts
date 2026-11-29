@@ -139,6 +139,26 @@ describe.each(VARIANTS)(
       await page.getByRole("button", { name: "Publier" }).click();
       await page.getByText("En ligne · version 1").waitFor();
       await page.getByRole("button", { name: "Publié ✓" }).waitFor();
+
+      // « Partager » (point 179), from the Studio and by its own address.
+      await page.getByRole("button", { name: "Partager", exact: true }).click();
+      const sharing = page.getByRole("dialog", { name: "Partager mon site" });
+      await sharing.getByText("réservent sans compte").waitFor();
+      expect(await noSideScroll(page)).toBe(true);
+      await expectAccessible(page, "share");
+      await capture(page, `share ${name}`);
+      await page.keyboard.press("Escape");
+      await sharing.waitFor({ state: "detached" });
+      await page.goto(`${APP}/app/site?ouvrir=partager`);
+      await sharing.waitFor();
+      expect(
+        await sharing
+          .getByRole("link", { name: /WhatsApp/ })
+          .getAttribute("href"),
+      ).toContain(encodeURIComponent(`/b/${await slugOf(pro.businessId)}`));
+      await sharing.getByRole("button", { name: "Fermer" }).click();
+      await sharing.waitFor({ state: "detached" });
+      expect(new URL(page.url()).search).toBe("");
       const { rows: versions } = await db.query<{ number: number }>(
         "select number from public.site_versions where business_id = $1",
         [pro.businessId],
