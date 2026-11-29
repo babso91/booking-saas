@@ -95,6 +95,15 @@
     ),
     var(--liquid-wallpaper, linear-gradient(transparent, transparent));
   --liquid-scene-size: cover;
+  /* The stationary shell paints the photo once. Scrolling panes refract
+     their own light while the photo shows through their translucent fill. */
+  --liquid-surface-scene: linear-gradient(
+    132deg,
+    var(--liquid-halo),
+    transparent 44% 77%,
+    var(--liquid-reflection)
+  );
+  --liquid-fill: 79%;
 }
 [data-glass][data-scenery="photo"] .glass-paper {
   background-color: color-mix(in srgb, var(--paper) 29%, transparent);
@@ -111,7 +120,6 @@
   background-image: var(--liquid-scene);
   background-size: var(--liquid-scene-size, 100vw 100dvh);
   background-position: center;
-  background-attachment: fixed;
 }
 
 /* Sample the ambient light on a separate layer so the ink stays sharp. */
@@ -147,8 +155,9 @@
   &:not(:where(.glass-tinted)) {
     background-color: color-mix(
       in srgb,
-      var(--liquid-pigment) 76%,
-      var(--paper)
+      color-mix(in srgb, var(--liquid-pigment) 76%, var(--paper))
+        var(--liquid-fill, 100%),
+      transparent
     );
   }
 
@@ -165,10 +174,9 @@
     border-radius: inherit;
     clip-path: border-box;
     pointer-events: none;
-    background-image: var(--liquid-scene);
-    background-size: var(--liquid-scene-size, 100vw 100dvh);
+    background-image: var(--liquid-surface-scene, var(--liquid-scene));
+    background-size: cover;
     background-position: center;
-    background-attachment: fixed;
     filter: var(--liquid-filter);
     opacity: var(--liquid-opacity);
   }
@@ -340,6 +348,8 @@
 @media (prefers-reduced-transparency: reduce), (forced-colors: active) {
   [data-glass][data-scenery] {
     --liquid-scene: none;
+    --liquid-surface-scene: none;
+    --liquid-fill: 100%;
     --liquid-filter: none;
     --liquid-edge: none;
     --liquid-control-sheen: none;
@@ -377,7 +387,7 @@
 [data-glass] .ecrin-instrument::before {
   background:
     radial-gradient(ellipse at 29% 18%, #ffffff33 0%, transparent 42%),
-    var(--liquid-scene) center / 100vw 100dvh fixed;
+    var(--liquid-surface-scene, var(--liquid-scene)) center / cover;
   filter: url("#hg-liquid-dial");
   clip-path: circle();
 }

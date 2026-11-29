@@ -11,6 +11,7 @@ import {
   type ReactNode,
 } from "react";
 import { sectionHref, type DashboardSection } from "./sections";
+import { useScrollBoundary } from "./scroll-boundary";
 
 type Room = { key: string; section: DashboardSection; detail: boolean };
 type ClientTrail = { id: string; from: DOMRect; returning?: DOMRect };
@@ -32,6 +33,8 @@ function canMove(element: HTMLElement) {
 }
 
 export function DashboardContinuity({ children }: { children: ReactNode }) {
+  const dashboard = useRef<HTMLDivElement>(null);
+  useScrollBoundary(dashboard);
   const roomRef = useRef<Room>(undefined);
   const clientTrailRef = useRef<ClientTrail>(undefined);
   const continuity = useMemo<Continuity>(
@@ -75,7 +78,7 @@ export function DashboardContinuity({ children }: { children: ReactNode }) {
 
   return (
     <Context.Provider value={continuity}>
-      <div className="contents" onClickCapture={remember}>
+      <div ref={dashboard} className="contents" onClickCapture={remember}>
         {children}
       </div>
     </Context.Provider>

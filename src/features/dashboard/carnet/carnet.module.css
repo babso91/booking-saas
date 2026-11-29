@@ -306,7 +306,7 @@
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  overscroll-behavior: contain;
+  overscroll-behavior-y: none;
 }
 .scroll:focus-visible,
 .plannerScroll:focus-visible {
@@ -995,7 +995,7 @@ button.pause {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  overscroll-behavior: contain;
+  overscroll-behavior-y: none;
   padding: 0 var(--gutter) 28px;
 }
 .planner {

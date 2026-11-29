@@ -4,6 +4,7 @@
 @import "../components/ui/sheet.css";
 @import "../features/agenda/components/agenda-day-strip.css";
 @import "../features/dashboard/navigation-tabs.css";
+@import "../features/dashboard/scroll-boundary.css";
 
 /*
  * Visual identity — "atelier" palette.
