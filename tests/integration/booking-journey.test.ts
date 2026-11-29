@@ -490,7 +490,7 @@ describe("the journey: book, confirm, manage, cancel", () => {
     expect(confirmation!.text).toContain("80,00");
     expect(confirmation!.text).toMatch(/Prix : 80,00\s€/u);
     expect(confirmation!.text).toContain("Durée : 1 h 30");
-    expect(confirmation!.text).toMatch(/Date : \w+ \d+ \w+ \d{4} à 10 h/);
+    expect(confirmation!.text).toMatch(/Date : \S+ \d+ \S+ \d{4} à 10 h/);
     expect(confirmation!.text).toContain("(Europe/Paris)");
     const manage = `${BASE}/espace/connexion?next=${encodeURIComponent(
       `/espace/${A.id}/rendez-vous/${appointmentId}`,
@@ -538,7 +538,7 @@ describe("the journey: book, confirm, manage, cancel", () => {
       `insert into public.appointments (business_id, client_id, service_id, starts_at, ends_at,
          status, service_name_snapshot, duration_minutes_snapshot, price_cents_snapshot,
          client_email_snapshot)
-       values ($1, $2, $3, now() + interval '4 days', now() + interval '4 days 1 hour',
+       values ($1, $2, $3, now() + interval '10 days', now() + interval '10 days 1 hour',
          'confirmed', 'Pose', 60, 6000, 'autre@client.test') returning id`,
       [A.id, stranger, serviceA],
     );
