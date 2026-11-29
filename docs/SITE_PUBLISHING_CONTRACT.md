@@ -83,9 +83,9 @@ C'est la `SiteConfig` du laboratoire (`engine/config.ts`), avec ces règles serv
   - rendu en liens texte, dans la typographie de l'univers (pas de logos de marque), ouverts dans un nouvel onglet (`noopener noreferrer`), en bas du site et dans le menu ;
   - **anciennes publications** (sans `links` ni `whatsapp`) : rien de nouveau.
 - **Sections d'information (`infoSections`, facultatif, Higani point 16) :**
-  - jusqu'à 4 sections `{ id, title, text }` : `id` en `[a-z0-9-]{1,40}`, unique ; `title` 48 caractères, `text` 1 500, en texte brut (ses retours à la ligne sont gardés). Elles complètent ses scènes sans les remplacer : « Avant votre rendez-vous », « Déroulé d'une séance », « Questions fréquentes », « Mes engagements », ou le titre qu'elle veut ;
-  - publiée **seulement avec un titre et un texte**. Le brouillon garde une section inachevée, et l'aperçu du Studio la montre avec ce qui lui manque ;
-  - place : après ses scènes, avant « Infos pratiques ». En Signature, elle la déplace avec les flèches comme les autres sections (`presentation.order` accepte `info:<id>` à côté des noms de section, 11 entrées au plus). En Core, l'ordre reste celui de l'univers et ses sections suivent ses scènes ;
+  - jusqu'à 8 sections `{ id, title, text, questions? }` (`questions` : au plus 12 `{ id, question, answer }`, 120 et 600 caractères) : `id` en `[a-z0-9-]{1,40}`, unique ; `title` 48 caractères, `text` 1 500, en texte brut (ses retours à la ligne sont gardés). Elles complètent ses scènes sans les remplacer : « Avant votre rendez-vous », « Déroulé d'une séance », « Questions fréquentes », « Mes engagements », ou le titre qu'elle veut ;
+  - publiée **seulement avec un titre, et un texte ou une question avec sa réponse**. Le brouillon garde une section inachevée, et l'aperçu du Studio la montre avec ce qui lui manque ;
+  - place : après ses scènes, avant « Infos pratiques ». En Signature, elle la déplace avec les flèches comme les autres sections (`presentation.order` accepte `info:<id>` à côté des noms de section, 15 entrées au plus). En Core, l'ordre reste celui de l'univers et ses sections suivent ses scènes ;
   - chacune a son ancre (`#section-<id>`, stable si elle change de titre) et une entrée dans le sommaire, à son titre ;
   - classée « à elle » au changement d'univers (`studio/universe-switch.ts`) ;
   - **anciennes publications** (sans `infoSections`) : rien de nouveau.

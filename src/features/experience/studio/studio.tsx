@@ -145,12 +145,27 @@ const universeMoods: Record<UniverseId, string> = {
  */
 /** Starts on a question instead of a text (point 11). */
 const FAQ_IDEA = "Questions fréquentes";
-const INFO_IDEAS = [
-  "Avant votre rendez-vous",
-  "Déroulé d’une séance",
-  FAQ_IDEA,
-  "Mes engagements",
-];
+const INFO_HINT =
+  "Ce que tes clientes doivent savoir, avec tes mots. Tes retours à la ligne sont gardés.";
+/** The titles she is offered, each with what to write there (points 7, 12, 13). */
+const INFO_IDEAS: Record<string, string> = {
+  "Avant votre rendez-vous": INFO_HINT,
+  "Déroulé d’une séance": INFO_HINT,
+  [FAQ_IDEA]: INFO_HINT,
+  "Mes engagements": INFO_HINT,
+  "Mon parcours":
+    "Ton approche, ton expérience, tes spécialités : ce qui te distingue.",
+  "Formations et certifications":
+    "Intitulé, organisme, année. Seulement ce que tu peux justifier.",
+  "Assurances et garanties":
+    "Ton assurance professionnelle, tes garanties. Seulement ce que tu peux justifier.",
+  "À domicile":
+    "Zone, frais de déplacement, ce que tu apportes, la place qu’il te faut.",
+  "À distance":
+    "Outil utilisé, connexion nécessaire, comment la cliente te rejoint.",
+  "Matériel et préparation":
+    "Ce que tu fournis, ce qu’elle apporte, le temps à prévoir.",
+};
 
 /** Where each section of her page is edited (Higani point 120). */
 export const sectionTabs = {
@@ -1006,7 +1021,9 @@ export function Studio({
                                           !info.questions?.length
                                         }
                                         value={info.text}
-                                        placeholder="Ce que tes clientes doivent savoir, avec tes mots. Tes retours à la ligne sont gardés."
+                                        placeholder={
+                                          INFO_IDEAS[info.title] ?? INFO_HINT
+                                        }
                                         maxLength={siteLimits.infoSectionText}
                                         onChange={(text) =>
                                           setInfoSection(
@@ -1172,7 +1189,7 @@ export function Studio({
                               Choisis un titre ou écris le tien.
                             </p>
                             <div className="flex flex-wrap gap-2">
-                              {INFO_IDEAS.map((idea) => (
+                              {Object.keys(INFO_IDEAS).map((idea) => (
                                 <button
                                   key={idea}
                                   type="button"
