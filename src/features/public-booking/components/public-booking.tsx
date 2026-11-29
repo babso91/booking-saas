@@ -37,6 +37,7 @@ const STEPS: readonly BookingStep[] = [
   "review",
   "done",
 ];
+import { NO_FILTER, type SlotFilter } from "../client/slot-filter";
 import { SlotStep, type CalendarPosition } from "./slot-step";
 
 /**
@@ -107,6 +108,7 @@ export function PublicBooking({
       : { view: initialView, anchor: flow.date, fromMonth: false };
   const setPosition = (next: CalendarPosition) =>
     remember({ ...next, serviceId: flow.service?.id });
+  const [filter, setFilter] = useState<SlotFilter>(NO_FILTER);
   const heading = useRef<HTMLHeadingElement>(null);
   const opened = useRef(false);
   const onlyService =
@@ -261,6 +263,8 @@ export function PublicBooking({
                   position={position}
                   onPosition={setPosition}
                   format={format}
+                  filter={filter}
+                  onFilter={setFilter}
                   place={place}
                 />
               ) : flow.step === "contact" ? (

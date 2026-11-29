@@ -4,6 +4,7 @@ import { dayLabel, wallTime } from "../client/business-time";
 import { useLate } from "@/components/ui/motion";
 
 import { useNextOpening } from "../client/next-opening";
+import { isFiltered, NO_FILTER, type SlotFilter } from "../client/slot-filter";
 import type { BookingFlow } from "../client/use-booking-flow";
 import { linkAction } from "./booking-parts";
 
@@ -18,6 +19,7 @@ export function NextOpeningNote({
   lead,
   onGo,
   fallbackDay,
+  filter = NO_FILTER,
 }: {
   flow: BookingFlow;
   /** The last day shown: the search starts the day after. */
@@ -27,8 +29,10 @@ export function NextOpeningNote({
   /** Show that day (the step decides how). */
   onGo: (day: string) => void;
   fallbackDay?: string;
+  /** The times that suit her (point 61): only those are offered. */
+  filter?: SlotFilter;
 }) {
-  const opening = useNextOpening(flow, after);
+  const opening = useNextOpening(flow, after, filter);
   // A quick search would only flash its hint: its place is kept instead.
   const slow = useLate(opening?.status === "searching");
   return (
@@ -55,9 +59,11 @@ export function NextOpeningNote({
         ) : opening?.status === "none" ? (
           <>
             <p className="text-[14px] text-ink-soft">
-              {opening.horizon
-                ? `Les réservations en ligne sont ouvertes jusqu’au ${dayLabel(opening.until)} : aucun créneau d’ici là.`
-                : `Aucun créneau en ligne d’ici le ${dayLabel(opening.until)}.`}
+              {isFiltered(filter)
+                ? `Aucun créneau pour ces choix d’ici le ${dayLabel(opening.until)}.`
+                : opening.horizon
+                  ? `Les réservations en ligne sont ouvertes jusqu’au ${dayLabel(opening.until)} : aucun créneau d’ici là.`
+                  : `Aucun créneau en ligne d’ici le ${dayLabel(opening.until)}.`}
             </p>
             {flow.services.length > 1 ? (
               <button

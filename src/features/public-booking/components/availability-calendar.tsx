@@ -23,6 +23,12 @@ import {
   type CalendarAvailabilityDay,
 } from "../client/api";
 import { dayLabel, wallTime } from "../client/business-time";
+import {
+  isFiltered,
+  NO_FILTER,
+  suits,
+  type SlotFilter,
+} from "../client/slot-filter";
 import { choiceIdsOf, type BookingFlow } from "../client/use-booking-flow";
 import { NextOpeningNote } from "./next-opening";
 
@@ -34,6 +40,7 @@ export function AvailabilityCalendar({
   chronological = false,
   onSelectDate,
   nextOpening = true,
+  filter = NO_FILTER,
 }: {
   view: "week" | "month";
   anchor: string;
@@ -43,6 +50,8 @@ export function AvailabilityCalendar({
   onSelectDate: (date: string) => void;
   /** An empty period offers her next slot (Higani point 60). */
   nextOpening?: boolean;
+  /** The times that suit her (point 61): the others are not shown. */
+  filter?: SlotFilter;
 }) {
   // Chronological: the next seven bookable days from the one shown, not
   // the calendar week (on a Saturday evening, a calendar week would leave
@@ -93,7 +102,14 @@ export function AvailabilityCalendar({
     });
     return () => controller.abort();
   }, [key, slug, serviceId, from, through, choices]);
-  const result = loaded?.key === key ? loaded : null;
+  const read = loaded?.key === key ? loaded : null;
+  const result = read && {
+    days:
+      read.days?.map((day) => ({
+        ...day,
+        slots: day.slots.filter((slot) => suits(filter, slot.localStartsAt)),
+      })) ?? null,
+  };
   const slow = useLate(!result);
   const byDate = new Map(result?.days?.map((day) => [day.date, day.slots]));
   const empty =
@@ -181,10 +197,13 @@ export function AvailabilityCalendar({
         <NextOpeningNote
           flow={flow}
           after={through}
+          filter={filter}
           lead={
-            view === "month"
-              ? "Aucun créneau disponible ce mois-ci."
-              : "Aucun créneau disponible sur cette période."
+            isFiltered(filter)
+              ? "Aucun créneau pour ces choix sur cette période."
+              : view === "month"
+                ? "Aucun créneau disponible ce mois-ci."
+                : "Aucun créneau disponible sur cette période."
           }
           onGo={onAnchor}
         />
