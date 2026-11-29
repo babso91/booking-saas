@@ -680,3 +680,102 @@ input[type="search"]::-webkit-search-cancel-button {
   font-weight: 300;
   letter-spacing: -0.02em;
 }
+
+/* Only the two neighbouring rooms share these moving surfaces. */
+[data-room-link] {
+  position: relative;
+  isolation: isolate;
+}
+[data-room-link]:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+.pro-room-indicator {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  border-radius: inherit;
+  background: var(--accent-soft);
+}
+.pro-room-indicator[data-lane="studio"] {
+  background: var(--paper);
+}
+.pro-room-indicator[data-lane="classique-rail"] {
+  background: var(--ink);
+}
+.pro-room-indicator[data-lane="carnet-tabs"] {
+  background: var(--paper);
+}
+.pro-room-indicator:is(
+  [data-lane="classique-dock"],
+  [data-lane="carnet-ribbon"]
+) {
+  inset: auto 12% 6px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--accent);
+}
+::view-transition-group(.pro-room-glide) {
+  animation-duration: 230ms;
+  animation-timing-function: cubic-bezier(0.2, 0.75, 0.22, 1);
+  pointer-events: none;
+}
+::view-transition-group(.pro-room-today),
+::view-transition-group(.pro-room-agenda) {
+  animation-duration: 190ms;
+  pointer-events: none;
+}
+::view-transition-new(.pro-room-agenda),
+::view-transition-new(.pro-room-today) {
+  animation: pro-room-arrive 190ms cubic-bezier(0.2, 0.75, 0.22, 1) both;
+}
+::view-transition-old(.pro-room-agenda),
+::view-transition-old(.pro-room-today) {
+  animation: pro-room-leave 115ms ease-out both;
+}
+::view-transition-new(.pro-room-agenda),
+::view-transition-old(.pro-room-today) {
+  --room-shift: 16px;
+}
+::view-transition-new(.pro-room-today),
+::view-transition-old(.pro-room-agenda) {
+  --room-shift: -16px;
+}
+@keyframes pro-room-arrive {
+  from {
+    opacity: 0;
+    transform: translateX(var(--room-shift));
+  }
+}
+@keyframes pro-room-leave {
+  to {
+    opacity: 0;
+    transform: translateX(var(--room-shift));
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(.pro-room-glide),
+  ::view-transition-group(.pro-room-today),
+  ::view-transition-group(.pro-room-agenda),
+  ::view-transition-old(.pro-room-glide),
+  ::view-transition-new(.pro-room-glide),
+  ::view-transition-old(.pro-room-today),
+  ::view-transition-new(.pro-room-today),
+  ::view-transition-old(.pro-room-agenda),
+  ::view-transition-new(.pro-room-agenda) {
+    animation-duration: 0s;
+  }
+}
+
+:root[data-motion="none"]::view-transition-group(.pro-room-glide),
+:root[data-motion="none"]::view-transition-group(.pro-room-today),
+:root[data-motion="none"]::view-transition-group(.pro-room-agenda),
+:root[data-motion="none"]::view-transition-old(.pro-room-glide),
+:root[data-motion="none"]::view-transition-new(.pro-room-glide),
+:root[data-motion="none"]::view-transition-old(.pro-room-today),
+:root[data-motion="none"]::view-transition-new(.pro-room-today),
+:root[data-motion="none"]::view-transition-old(.pro-room-agenda),
+:root[data-motion="none"]::view-transition-new(.pro-room-agenda) {
+  animation-duration: 0s;
+}

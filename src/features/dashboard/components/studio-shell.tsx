@@ -1,5 +1,6 @@
 "use client";
 
+import { RoomLink } from "../room-navigation";
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
 
@@ -99,20 +100,24 @@ export function StudioShell({
         className="glass-studio-dock fixed bottom-[calc(env(safe-area-inset-bottom)+12px)] left-1/2 z-30 flex max-w-[calc(100vw-20px)] -translate-x-1/2 items-center gap-0.5 rounded-full bg-ink p-1.5 shadow-[0_18px_40px_-12px_rgb(var(--shadow-rgb)/0.55)]"
       >
         {dock.map((item) => (
-          <Link
+          <RoomLink
             key={item.section}
+            lane="studio"
+            section={item.section}
+            current={current}
             href={sectionHref[item.section]}
-            aria-current={current === item.section ? "page" : undefined}
             className={cn(
               "h-11 items-center rounded-full px-2.5 text-[14px] font-bold whitespace-nowrap transition-colors min-[360px]:px-3.5 min-[360px]:text-[14.5px] focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-paper sm:px-4",
               item.wide ? "hidden md:flex" : "flex",
               current === item.section
-                ? "bg-paper text-ink"
+                ? item.section === "today" || item.section === "agenda"
+                  ? "text-ink"
+                  : "bg-paper text-ink"
                 : "text-paper/75 hover:text-paper",
             )}
           >
             {item.label}
-          </Link>
+          </RoomLink>
         ))}
         <button
           type="button"

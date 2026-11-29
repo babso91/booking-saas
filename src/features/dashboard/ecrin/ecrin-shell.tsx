@@ -1,5 +1,6 @@
 "use client";
 
+import { RoomLink } from "../room-navigation";
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
 
@@ -120,22 +121,26 @@ export function EcrinShell({
           className="glass-dock ecrin-object fixed bottom-[calc(env(safe-area-inset-bottom)+10px)] left-1/2 z-30 flex w-[calc(100vw-20px)] max-w-[420px] -translate-x-1/2 items-stretch gap-0.5 rounded-[26px] p-1.5 md:static md:w-auto md:max-w-none md:translate-x-0 md:rounded-full"
         >
           {rooms.map((room) => (
-            <Link
+            <RoomLink
               key={room.section}
+              lane="ecrin"
+              section={room.section}
+              current={current}
               href={sectionHref[room.section]}
-              aria-current={current === room.section ? "page" : undefined}
               className={cn(
                 "min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-[20px] py-1.5 text-[11.5px] text-ink-soft transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent md:flex-row md:gap-2 md:rounded-full md:px-4 md:py-2 md:text-[14px]",
                 room.wide ? "hidden md:flex" : "flex",
                 current === room.section &&
-                  "bg-accent-soft font-medium text-accent-strong hover:text-accent-strong",
+                  (room.section === "today" || room.section === "agenda"
+                    ? "font-medium text-accent-strong hover:text-accent-strong"
+                    : "bg-accent-soft font-medium text-accent-strong hover:text-accent-strong"),
               )}
             >
               <span className="md:hidden">
                 <room.icon size={21} />
               </span>
               {room.label}
-            </Link>
+            </RoomLink>
           ))}
           <button
             type="button"

@@ -1,5 +1,10 @@
 "use client";
 
+import {
+  NavigationOwner,
+  RoomContent,
+  RoomLink,
+} from "@/features/dashboard/room-navigation";
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
 
@@ -67,7 +72,19 @@ export function AppShell({
   /** From the page's guard (requireReadyBusiness), never from the client. */
   identity: AreaIdentity;
 }) {
-  return <AreaFrame key={areaIdentityKey(identity)} {...props} />;
+  const owner = areaIdentityKey(identity);
+  return (
+    <NavigationOwner key={owner} value={owner}>
+      <AreaFrame {...props}>
+        <RoomContent
+          key={props.current ?? "agenda"}
+          section={props.current ?? "agenda"}
+        >
+          {props.children}
+        </RoomContent>
+      </AreaFrame>
+    </NavigationOwner>
+  );
 }
 
 /**
@@ -80,7 +97,9 @@ function AreaFrame({ business, current = "agenda", children }: ShellProps) {
     cn(
       "flex h-11 items-center gap-3 rounded-xl px-3 text-[15px] font-medium transition-colors",
       current === section
-        ? "bg-ink text-paper-raised"
+        ? section === "today" || section === "agenda"
+          ? "text-paper-raised"
+          : "bg-ink text-paper-raised"
         : "text-ink-soft hover:bg-sand hover:text-ink",
     );
 
@@ -116,13 +135,24 @@ function AreaFrame({ business, current = "agenda", children }: ShellProps) {
       >
         <BrandMark className="px-2" />
         <nav className="flex flex-col gap-1">
-          <Link
+          <RoomLink
+            lane="classique-rail"
+            section="today"
+            current={current}
+            href="/app?focus=jour"
+            className={item("today")}
+          >
+            <ClockIcon size={18} /> Aujourd’hui
+          </RoomLink>
+          <RoomLink
+            lane="classique-rail"
+            section="agenda"
+            current={current}
             href="/app"
-            aria-current={current === "agenda" ? "page" : undefined}
             className={item("agenda")}
           >
             <CalendarIcon size={18} /> Agenda
-          </Link>
+          </RoomLink>
           <Link
             href={CLIENTS}
             aria-current={current === "clients" ? "page" : undefined}
@@ -193,18 +223,32 @@ function AreaFrame({ business, current = "agenda", children }: ShellProps) {
 
       <nav
         aria-label="Navigation principale"
-        className="glass-dock grid shrink-0 grid-cols-4 border-t border-line bg-paper-raised pb-[env(safe-area-inset-bottom)] lg:hidden"
+        className="glass-dock grid shrink-0 grid-cols-5 border-t border-line bg-paper-raised pb-[env(safe-area-inset-bottom)] lg:hidden"
       >
-        <Link
+        <RoomLink
+          lane="classique-dock"
+          section="today"
+          current={current}
+          href="/app?focus=jour"
+          className={cn(
+            "flex h-16 flex-col items-center justify-center gap-1 text-[11.5px]",
+            current === "today" ? "font-semibold text-ink" : "text-ink-soft",
+          )}
+        >
+          <ClockIcon size={21} /> Aujourd’hui
+        </RoomLink>
+        <RoomLink
+          lane="classique-dock"
+          section="agenda"
+          current={current}
           href="/app"
-          aria-current={current === "agenda" ? "page" : undefined}
           className={cn(
             "flex h-16 flex-col items-center justify-center gap-1 text-[11.5px]",
             current === "agenda" ? "font-semibold text-ink" : "text-ink-soft",
           )}
         >
           <CalendarIcon size={21} /> Agenda
-        </Link>
+        </RoomLink>
         <Link
           href={CLIENTS}
           aria-current={current === "clients" ? "page" : undefined}

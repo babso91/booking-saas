@@ -8,6 +8,7 @@ import {
   useSyncExternalStore,
 } from "react";
 
+import { useAgendaPosition } from "@/features/dashboard/room-navigation";
 import { Button } from "@/components/ui/button";
 import {
   BanIcon,
@@ -115,12 +116,14 @@ const IDENTITY_LOST = new Set<UiError["code"]>([
  */
 export function AgendaView({
   today: initialToday,
+  todayRoom = false,
   initialDate,
   initialAppointmentId,
   initialCreate,
   formatSettings,
   shareSlug,
 }: {
+  todayRoom?: boolean;
   shareSlug?: string;
   formatSettings?: {
     membershipId: string;
@@ -140,6 +143,13 @@ export function AgendaView({
   /** The business's date today, from PostgreSQL. */
   today: string;
 }) {
+  const navigation = useAgendaPosition();
+  const remember = navigation?.remember;
+  const [restored] = useState(() =>
+    !todayRoom && !initialDate && !initialAppointmentId && !initialCreate
+      ? navigation?.position
+      : null,
+  );
   const wide = useMediaQuery("(min-width: 768px)");
   const style = useDashboardStyle();
   // Studio, Écrin and Carnet: other presentations of this same controller, where a
@@ -175,26 +185,38 @@ export function AgendaView({
     } else setFormatError(true);
   }
 
-  const [overrideView, setOverrideView] = useState<View | null>(null);
-  const view: View =
-    overrideView ??
-    (format === "visual"
-      ? "month"
-      : format === "availability"
-        ? "week"
-        : format === "salon"
-          ? "day"
-          : wide
-            ? designed
-              ? studioView
-              : "week"
-            : "day");
+  const [overrideView, setOverrideView] = useState<View | null>(
+    restored?.view ?? null,
+  );
+  const view: View = todayRoom
+    ? "day"
+    : (overrideView ??
+      (format === "visual"
+        ? "month"
+        : format === "availability"
+          ? "week"
+          : format === "salon"
+            ? "day"
+            : wide
+              ? designed
+                ? studioView
+                : "week"
+              : "day"));
   const clock = useSyncExternalStore(subscribeClock, clockBucket, () => 0);
 
   const canonical = useCanonicalToday(initialToday, clock);
 
-  const [anchor, setAnchor] = useState(initialDate ?? initialToday);
-  const [includeCancelled, setIncludeCancelled] = useState(false);
+  const [selectedDate, setAnchor] = useState(
+    initialDate ?? restored?.anchor ?? initialToday,
+  );
+  const anchor = todayRoom ? (canonical.date ?? initialToday) : selectedDate;
+  const [includeCancelled, setIncludeCancelled] = useState(
+    restored?.cancelled ?? false,
+  );
+  useEffect(() => {
+    if (!todayRoom)
+      remember?.({ anchor, view: overrideView, cancelled: includeCancelled });
+  }, [remember, todayRoom, anchor, overrideView, includeCancelled]);
   const [reloadToken, setReloadToken] = useState(0);
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [failed, setFailed] = useState<Failed | null>(null);
@@ -648,7 +670,11 @@ export function AgendaView({
     </nav>
   );
 
-  if (format !== "classic" || view === "month" || (view === "week" && !wide)) {
+  if (
+    (!todayRoom && format !== "classic") ||
+    view === "month" ||
+    (view === "week" && !wide)
+  ) {
     return (
       <div className="flex min-h-0 flex-1 flex-col">
         {viewPicker}
@@ -741,7 +767,7 @@ export function AgendaView({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      {viewPicker}
+      {!todayRoom && viewPicker}
       <header className="flex flex-col gap-3 border-b border-line bg-paper glass-surface px-4 pt-3 pb-3 sm:px-6 lg:px-8 lg:pt-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-2">
@@ -749,39 +775,44 @@ export function AgendaView({
               className="truncate font-display text-[28px] leading-none text-ink sm:text-[34px]"
               aria-live="polite"
             >
+              {todayRoom ? "Aujourd’hui · " : ""}
               {periodLabel(view, range)}
             </h1>
           </div>
-          <div className="flex items-center gap-1.5">
-            <IconButton
-              label={view === "week" ? "Semaine précédente" : "Jour précédent"}
-              onClick={() => navigate(shiftAnchor(view, anchor, -1))}
-            >
-              <ChevronLeftIcon size={19} />
-            </IconButton>
-            <Button
-              variant="secondary"
-              size="md"
-              onClick={() => withToday(navigate)}
-              // Never disabled: whether today is on screen is PostgreSQL's
-              // to say, at the click. The hint below is display only.
-              data-on-today={today !== null && range.days.includes(today)}
-              className={cn(
-                "h-10 px-3.5",
-                today !== null &&
-                  range.days.includes(today) &&
-                  "text-ink-muted",
-              )}
-            >
-              Aujourd’hui
-            </Button>
-            <IconButton
-              label={view === "week" ? "Semaine suivante" : "Jour suivant"}
-              onClick={() => navigate(shiftAnchor(view, anchor, 1))}
-            >
-              <ChevronRightIcon size={19} />
-            </IconButton>
-          </div>
+          {!todayRoom && (
+            <div className="flex items-center gap-1.5">
+              <IconButton
+                label={
+                  view === "week" ? "Semaine précédente" : "Jour précédent"
+                }
+                onClick={() => navigate(shiftAnchor(view, anchor, -1))}
+              >
+                <ChevronLeftIcon size={19} />
+              </IconButton>
+              <Button
+                variant="secondary"
+                size="md"
+                onClick={() => withToday(navigate)}
+                // Never disabled: whether today is on screen is PostgreSQL's
+                // to say, at the click. The hint below is display only.
+                data-on-today={today !== null && range.days.includes(today)}
+                className={cn(
+                  "h-10 px-3.5",
+                  today !== null &&
+                    range.days.includes(today) &&
+                    "text-ink-muted",
+                )}
+              >
+                Aujourd’hui
+              </Button>
+              <IconButton
+                label={view === "week" ? "Semaine suivante" : "Jour suivant"}
+                onClick={() => navigate(shiftAnchor(view, anchor, 1))}
+              >
+                <ChevronRightIcon size={19} />
+              </IconButton>
+            </div>
+          )}
           <div className="hidden items-center gap-2 md:flex">
             <Button
               variant="secondary"
@@ -801,7 +832,7 @@ export function AgendaView({
           </div>
         </div>
 
-        {view === "day" ? (
+        {!todayRoom && view === "day" ? (
           <DayStrip anchor={anchor} today={today} onSelect={navigate} />
         ) : null}
 

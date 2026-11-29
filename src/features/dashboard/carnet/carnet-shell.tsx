@@ -1,5 +1,6 @@
 "use client";
 
+import { RoomLink } from "../room-navigation";
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
 
@@ -73,14 +74,16 @@ export function CarnetShell({
 
         <nav aria-label="Navigation principale" className={styles.tabs}>
           {tabs.map((tab) => (
-            <Link
+            <RoomLink
               key={tab.section}
+              lane="carnet-tabs"
+              section={tab.section}
+              current={current}
               href={sectionHref[tab.section]}
               className={styles.tab}
-              aria-current={current === tab.section ? "page" : undefined}
             >
               {tab.label}
-            </Link>
+            </RoomLink>
           ))}
           <button
             type="button"
@@ -98,13 +101,15 @@ export function CarnetShell({
         className={`glass-dock ${styles.ribbon}`}
       >
         {ribbon.map((tab) => (
-          <Link
+          <RoomLink
             key={tab.section}
+            lane="carnet-ribbon"
+            section={tab.section}
+            current={current}
             href={sectionHref[tab.section]}
-            aria-current={current === tab.section ? "page" : undefined}
           >
             {tab.label}
-          </Link>
+          </RoomLink>
         ))}
         <button
           type="button"

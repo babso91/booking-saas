@@ -1,3 +1,8 @@
+import { NavigationSession } from "@/features/dashboard/room-navigation";
+import {
+  areaIdentityKey,
+  areaIdentityOf,
+} from "@/features/dashboard/area-identity";
 import { requireReadyBusiness } from "@/features/auth/data/guards";
 import { AccountAppearanceProvider } from "@/features/appearance/components/appearance-provider";
 import { loadArea } from "@/features/appearance/server/area-appearance";
@@ -11,12 +16,15 @@ import { loadArea } from "@/features/appearance/server/area-appearance";
 export default async function PrivateAppLayout({
   children,
 }: LayoutProps<"/app">) {
-  await requireReadyBusiness();
+  const session = await requireReadyBusiness();
+  const owner = areaIdentityKey(areaIdentityOf(session));
   const area = await loadArea();
 
   return (
     <AccountAppearanceProvider area={area}>
-      {children}
+      <NavigationSession key={owner} owner={owner}>
+        {children}
+      </NavigationSession>
     </AccountAppearanceProvider>
   );
 }

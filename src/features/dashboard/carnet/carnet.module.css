@@ -1414,3 +1414,10 @@ button.pause {
   color: var(--paper);
   transform: translateY(-50%);
 }
+
+.tabs [data-room-link][aria-current="page"] {
+  background: transparent;
+}
+.ribbon [data-room-link][aria-current="page"] {
+  text-decoration: none;
+}
