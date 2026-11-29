@@ -123,8 +123,7 @@
 [data-glass] .liquid-rail {
   background-color: color-mix(in srgb, var(--ink) 88%, transparent);
 }
-[data-glass]
-  :where(.glass-dock, .glass-studio-dock, [data-sheet], .liquid-rail) {
+[data-glass] :where(.glass-dock, .glass-studio-dock, .liquid-rail) {
   /* Supporting engines can also refract the live page beneath floating UI. */
   -webkit-backdrop-filter: var(--liquid-filter);
   backdrop-filter: var(--liquid-filter);
@@ -171,7 +170,7 @@
   opacity: 0.16;
 }
 [data-glass] [data-sheet] {
-  background-color: color-mix(in srgb, var(--paper-raised) 95%, transparent);
+  background-color: var(--paper-raised);
 }
 [data-glass] [data-sheet] footer {
   background-color: transparent;
@@ -238,8 +237,7 @@
     )::before {
     display: none;
   }
-  [data-glass]
-    :where(.glass-dock, .glass-studio-dock, [data-sheet], .liquid-rail) {
+  [data-glass] :where(.glass-dock, .glass-studio-dock, .liquid-rail) {
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
   }

@@ -1,7 +1,5 @@
 "use client";
 
-import { useDashboardPreviewAction } from "@/features/dashboard/preview-context";
-
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
 
@@ -69,8 +67,10 @@ export function AppointmentDetails({
   onEdit,
   onUpdated,
   onRefresh,
+  preview = false,
 }: {
   appointment: AgendaAppointmentDto;
+  preview?: boolean;
   /** The business zone sent by the server, or null (labels without offsets). */
   zone: Zone | null;
   onEdit: () => void;
@@ -95,17 +95,8 @@ export function AppointmentDetails({
   const started = openedAt >= Date.parse(appointment.startsAt);
   const status = appointment.status;
 
-  const preview = useDashboardPreviewAction();
-
   async function apply(transition: Transition) {
-    if (preview) {
-      setConfirming(null);
-      preview(
-        "Les changements de statut sont désactivés dans cet aperçu fictif.",
-      );
-      return;
-    }
-    if (pending) return;
+    if (preview || pending) return;
     setPending(transition);
     setError(null);
     const result = await callAction(() =>
@@ -147,13 +138,15 @@ export function AppointmentDetails({
         <p className="font-display text-[30px] leading-tight text-ink">
           {appointment.client.displayName}
         </p>
-        <Link
-          href={`/app/clients/${appointment.client.id}`}
-          className="w-fit text-[14px] font-medium text-ink-soft underline decoration-line-strong underline-offset-4 hover:text-ink"
-        >
-          Voir sa fiche cliente
-          <span className="sr-only"> ({appointment.client.displayName})</span>
-        </Link>
+        {!preview && (
+          <Link
+            href={`/app/clients/${appointment.client.id}`}
+            className="w-fit text-[14px] font-medium text-ink-soft underline decoration-line-strong underline-offset-4 hover:text-ink"
+          >
+            Voir sa fiche cliente
+            <span className="sr-only"> ({appointment.client.displayName})</span>
+          </Link>
+        )}
         <p className="text-[16px] text-ink-soft">{appointment.service.name}</p>
       </div>
 
@@ -214,53 +207,57 @@ export function AppointmentDetails({
         <Button variant="secondary" size="md" fullWidth onClick={onEdit}>
           {status === "confirmed" ? "Modifier" : "Modifier la note"}
         </Button>
-        {status === "confirmed" || status === "no_show" ? (
-          <Button
-            size="md"
-            fullWidth
-            disabled={!started}
-            onClick={() => setConfirming("completed")}
-          >
-            Marquer terminé
-          </Button>
-        ) : null}
-        {status === "confirmed" ? (
-          <Button
-            variant="secondary"
-            size="md"
-            fullWidth
-            disabled={!started}
-            onClick={() => setConfirming("no_show")}
-          >
-            Marquer absente
-          </Button>
-        ) : null}
-        {!started && status === "confirmed" ? (
-          <p className="text-[13px] text-ink-muted">
-            Terminé et absente sont disponibles une fois le rendez-vous
-            commencé.
-          </p>
-        ) : null}
-        {status === "completed" || status === "no_show" ? (
-          <Button
-            variant="ghost"
-            size="md"
-            fullWidth
-            onClick={() => setConfirming("confirmed")}
-          >
-            Remettre en confirmé
-          </Button>
-        ) : null}
-        {status === "confirmed" ? (
-          <Button
-            variant="ghost"
-            size="md"
-            fullWidth
-            onClick={() => setConfirming("cancelled")}
-          >
-            <span className="text-danger">Annuler le rendez-vous</span>
-          </Button>
-        ) : null}
+        {!preview && (
+          <>
+            {status === "confirmed" || status === "no_show" ? (
+              <Button
+                size="md"
+                fullWidth
+                disabled={!started}
+                onClick={() => setConfirming("completed")}
+              >
+                Marquer terminé
+              </Button>
+            ) : null}
+            {status === "confirmed" ? (
+              <Button
+                variant="secondary"
+                size="md"
+                fullWidth
+                disabled={!started}
+                onClick={() => setConfirming("no_show")}
+              >
+                Marquer absente
+              </Button>
+            ) : null}
+            {!started && status === "confirmed" ? (
+              <p className="text-[13px] text-ink-muted">
+                Terminé et absente sont disponibles une fois le rendez-vous
+                commencé.
+              </p>
+            ) : null}
+            {status === "completed" || status === "no_show" ? (
+              <Button
+                variant="ghost"
+                size="md"
+                fullWidth
+                onClick={() => setConfirming("confirmed")}
+              >
+                Remettre en confirmé
+              </Button>
+            ) : null}
+            {status === "confirmed" ? (
+              <Button
+                variant="ghost"
+                size="md"
+                fullWidth
+                onClick={() => setConfirming("cancelled")}
+              >
+                <span className="text-danger">Annuler le rendez-vous</span>
+              </Button>
+            ) : null}
+          </>
+        )}
       </div>
 
       <ConfirmDialog

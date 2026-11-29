@@ -153,10 +153,12 @@ export function NavigationTabs({
   current,
   business,
   owner,
+  instant,
 }: {
   current: DashboardSection;
   business: { name: string; slug: string };
   owner: string;
+  instant?: boolean;
 }) {
   const { finish } = useFinish();
   const style = useDashboardStyle();
@@ -183,7 +185,7 @@ export function NavigationTabs({
         style={{ "--tab-center": slot * 20 + 10 + "%" } as CSSProperties}
       >
         <span className="tab-base liquid-rail" aria-hidden="true" />
-        {ViewTransition ? (
+        {!instant && typeof ViewTransition !== "undefined" ? (
           <ViewTransition
             name={"pro-tabs-" + owner.replace(/[^a-z0-9-]/gi, "-")}
             share="pro-room-glide"

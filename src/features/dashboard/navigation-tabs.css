@@ -137,8 +137,3 @@
     border-radius: 12px;
   }
 }
-
-[data-sheet][data-from-control] {
-  animation: none;
-  transform-origin: center;
-}

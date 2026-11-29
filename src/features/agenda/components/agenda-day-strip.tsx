@@ -33,22 +33,24 @@ export function AgendaDayStrip({
       className="agenda-days"
       data-agenda-days={style}
     >
-      {days.map((date) => (
-        <button
-          type="button"
-          key={date}
-          aria-label={formatFullDate(date)}
-          aria-pressed={date === anchor}
-          data-today={date === today ? "" : undefined}
-          onClick={() => onSelect(date)}
-        >
-          {date === anchor && <DayIndicator positions={positions} />}
-          <span className="agenda-day-name">
-            {formatWeekdayShort(date).slice(0, 3)}
-          </span>
-          <span className="agenda-day-number">{dayNumber(date)}</span>
-        </button>
-      ))}
+      {days.map((date) => {
+        const weekday = formatWeekdayShort(date).slice(0, 3);
+        const number = dayNumber(date);
+        return (
+          <button
+            type="button"
+            key={date}
+            aria-label={`${weekday} ${number}, ${formatFullDate(date)}`}
+            aria-pressed={date === anchor}
+            data-today={date === today ? "" : undefined}
+            onClick={() => onSelect(date)}
+          >
+            {date === anchor && <DayIndicator positions={positions} />}
+            <span className="agenda-day-name">{weekday}</span>{" "}
+            <span className="agenda-day-number">{number}</span>
+          </button>
+        );
+      })}
     </div>
   );
 }

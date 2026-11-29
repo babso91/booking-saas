@@ -52,6 +52,7 @@ type ShellProps = {
   business: Business;
   /** The section on screen (aria-current and highlight). */
   current?: Section;
+  instantRoom?: boolean;
   children: ReactNode;
 };
 
@@ -81,6 +82,7 @@ export function AppShell({
         <RoomContent
           key={props.current ?? "agenda"}
           section={props.current ?? "agenda"}
+          instant={props.instantRoom}
         >
           {props.children}
         </RoomContent>
@@ -89,6 +91,7 @@ export function AppShell({
         current={props.current ?? "agenda"}
         business={props.business}
         owner={owner}
+        instant={props.instantRoom}
       />
     </NavigationOwner>
   );

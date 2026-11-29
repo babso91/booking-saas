@@ -27,6 +27,7 @@ export default async function AgendaPage({ searchParams }: PageProps<"/app">) {
   // rendered into the payload of its redirect response.
   const { user, business } = await requireReadyBusiness();
   const { date, rdv, noter, focus } = await searchParams;
+  const appointmentId = requestedAppointment(rdv);
   const todayRoom =
     focus === "jour" && (await loadRenderedAppearance()).style === "classique";
   // The business's date today, from the calendar authority (PostgreSQL).
@@ -41,6 +42,7 @@ export default async function AgendaPage({ searchParams }: PageProps<"/app">) {
   return (
     <AppShell
       current={todayRoom ? "today" : "agenda"}
+      instantRoom={appointmentId !== undefined || noter === "1"}
       identity={areaIdentityOf({ user, business })}
       business={{ name: business.name, slug: business.slug }}
     >
@@ -65,7 +67,7 @@ export default async function AgendaPage({ searchParams }: PageProps<"/app">) {
         }
         today={today}
         initialDate={requestedDay(date)}
-        initialAppointmentId={requestedAppointment(rdv)}
+        initialAppointmentId={appointmentId}
         initialCreate={noter === "1"}
       />
     </AppShell>

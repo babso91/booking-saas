@@ -65,8 +65,8 @@ export function Sheet({
   initialFocus,
   closeLabel = "Fermer",
   returnFocus,
+  origin,
   panelClassName,
-  panelRef: providedPanelRef,
 }: {
   open: boolean;
   onClose: () => void;
@@ -79,13 +79,12 @@ export function Sheet({
   closeLabel?: string;
   /** Where focus goes back when the element that opened it is gone. */
   returnFocus?: RefObject<HTMLElement | null>;
+  origin?: RefObject<HTMLElement | null>;
   panelClassName?: string;
-  panelRef?: RefObject<HTMLDivElement | null>;
 }) {
   const titleId = useId();
   const descriptionId = useId();
-  const ownPanelRef = useRef<HTMLDivElement>(null);
-  const panelRef = providedPanelRef ?? ownPanelRef;
+  const panelRef = useRef<HTMLDivElement>(null);
   const rootRef = useRef<HTMLDivElement>(null);
   const onCloseRef = useRef(onClose);
 
@@ -99,13 +98,13 @@ export function Sheet({
     if (
       !open ||
       !panelRef.current ||
-      providedPanelRef ||
       !document.documentElement.hasAttribute("data-appearance")
     )
       return;
     const panel = panelRef.current;
-    source.current = sheetTrigger() ?? returnFocus?.current ?? null;
-    const animation = motionFromControl(panel, source.current);
+    const trigger = sheetTrigger(origin?.current);
+    source.current = trigger?.element ?? null;
+    const animation = motionFromControl(panel, trigger?.bounds);
     movement.current = animation;
     return () => {
       if (animation) {
@@ -115,21 +114,24 @@ export function Sheet({
       movement.current = null;
       panel.removeAttribute("data-from-control");
     };
-  }, [open, panelRef, providedPanelRef, returnFocus]);
+  }, [open, origin]);
 
   const dismiss = useCallback(() => {
     const animation = movement.current;
     if (
       !animation ||
       !source.current?.isConnected ||
+      document.documentElement.dataset.motion !== "standard" ||
       window.matchMedia("(prefers-reduced-motion: reduce)").matches
     ) {
       onCloseRef.current();
       return;
     }
     if (animation.playbackRate < 0) return;
+    panelRef.current?.setAttribute("data-from-control", "closing");
     animation.onfinish = () => onCloseRef.current();
-    animation.reverse();
+    animation.updatePlaybackRate(-1.6);
+    animation.play();
   }, []);
 
   useEffect(() => {

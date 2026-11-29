@@ -108,7 +108,7 @@ function AppearanceFrame({
       <style>{css}</style>
       <div
         data-appearance=""
-        onPointerDownCapture={(event) => recordSheetTrigger(event.target)}
+        onClickCapture={(event) => recordSheetTrigger(event.target)}
         onKeyDownCapture={() => recordSheetTrigger(null)}
         data-tabs={finish.tabs}
         data-scenery={finish.backdrop}

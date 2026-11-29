@@ -157,6 +157,7 @@ export function DashboardPreview() {
             identity={SAMPLE_IDENTITY}
             business={{ name: "Atelier Maëlys", slug: "atelier-maelys" }}
             current={current}
+            instantRoom={current === "agenda" && !!rdv}
           >
             {current === "appearance" ? (
               <AppearanceSettings linkedPreview />

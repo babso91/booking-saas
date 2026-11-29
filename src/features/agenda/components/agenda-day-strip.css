@@ -124,11 +124,6 @@
   .agenda-days {
     gap: 2px;
   }
-  .agenda-day-name {
-    max-width: 2.45ch;
-    overflow: hidden;
-    white-space: nowrap;
-  }
 }
 @media (forced-colors: active) {
   .agenda-days > button[aria-pressed="true"] {

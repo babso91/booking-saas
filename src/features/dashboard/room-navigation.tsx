@@ -106,13 +106,20 @@ function transitionName(owner: string, part: string) {
 
 export function RoomContent({
   section,
+  instant,
   children,
 }: {
   section: DashboardSection;
+  instant?: boolean;
   children: ReactNode;
 }) {
   const owner = useContext(Owner);
-  if (!ViewTransition || (section !== "agenda" && section !== "today"))
+  // A deep-linked sheet animates separately. Page snapshots paint above its portal.
+  if (
+    !ViewTransition ||
+    instant ||
+    (section !== "agenda" && section !== "today")
+  )
     return children;
   return (
     <ViewTransition

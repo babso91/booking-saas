@@ -1049,7 +1049,7 @@ describe("phone (one day on screen)", () => {
     const strip = screen.getByRole("group", { name: "Jours de la semaine" });
     expect(
       within(strip)
-        .getByRole("button", { name: "lundi 5 octobre 2026" })
+        .getByRole("button", { name: /lundi 5 octobre 2026/ })
         .getAttribute("aria-pressed"),
     ).toBe("true");
 

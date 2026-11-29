@@ -29,11 +29,13 @@ export function ClientPicker({
   onSelect,
   error,
   disabled,
+  sampleClients,
 }: {
   selected: PickedClient | null;
   onSelect: (client: PickedClient | null) => void;
   error?: string;
   disabled?: boolean;
+  sampleClients?: AgendaClientDto[];
 }) {
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<Record<string, AgendaClientDto[]>>({});
@@ -41,11 +43,19 @@ export function ClientPicker({
   const listId = useId();
   const term = query.trim();
   const searchable = term.length >= MIN_QUERY;
-  const found = searchable ? results[term] : undefined;
+  const found = !searchable
+    ? undefined
+    : sampleClients
+      ? sampleClients.filter((client) =>
+          client.displayName
+            .toLocaleLowerCase("fr")
+            .includes(term.toLocaleLowerCase("fr")),
+        )
+      : results[term];
   const failed = searchable && failure?.term === term ? failure.error : null;
 
   useEffect(() => {
-    if (!searchable || term in results || failed) return;
+    if (sampleClients || !searchable || term in results || failed) return;
     let active = true;
     const timer = window.setTimeout(async () => {
       const result = await callAction(() =>
@@ -60,7 +70,7 @@ export function ClientPicker({
       active = false;
       window.clearTimeout(timer);
     };
-  }, [term, searchable, results, failed]);
+  }, [term, searchable, results, failed, sampleClients]);
 
   if (selected) {
     return (

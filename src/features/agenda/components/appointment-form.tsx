@@ -10,7 +10,10 @@ import {
   updateAppointmentAction,
 } from "@/features/agenda/actions/agenda";
 import type { AgendaAppointmentDto } from "@/features/agenda/data/agenda";
-import type { AgendaServicesDto } from "@/features/agenda/data/lookups";
+import type {
+  AgendaClientDto,
+  AgendaServicesDto,
+} from "@/features/agenda/data/lookups";
 import { callAction, type UiError } from "@/features/auth/client/call-action";
 import { cn } from "@/lib/cn";
 
@@ -67,9 +70,11 @@ export function AppointmentForm({
   onSaved,
   onCancel,
   onRefresh,
+  sampleClients,
 }: {
   mode: AppointmentFormMode;
   services: ServicesState;
+  sampleClients?: AgendaClientDto[];
   /** The business zone sent by the server, or null (labels without offsets). */
   zone: Zone | null;
   onSaved: (appointment: AgendaAppointmentDto) => void;
@@ -148,7 +153,7 @@ export function AppointmentForm({
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (submitState !== "idle") return;
+    if (sampleClients || submitState !== "idle") return;
 
     const errors = validateLocally();
     setFieldErrors(errors);
@@ -417,6 +422,7 @@ export function AppointmentForm({
 
         {clientMode === "existing" || original ? (
           <ClientPicker
+            sampleClients={sampleClients}
             selected={picked}
             disabled={locked}
             error={fieldErrors.clientId ?? fieldErrors["client.clientId"]}
@@ -527,7 +533,7 @@ export function AppointmentForm({
           fullWidth
           size="md"
           state={submitState}
-          disabled={services.status === "loading"}
+          disabled={!!sampleClients || services.status === "loading"}
           loadingLabel={original ? "Enregistrement…" : "Création…"}
           successLabel={original ? "Enregistré" : "Créé"}
         >

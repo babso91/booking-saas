@@ -224,10 +224,10 @@ it.skipIf(process.env.DASHBOARD_PREVIEW !== "1")(
             name: "Jours de la semaine",
           });
           const wednesday = strip.getByRole("button", {
-            name: "mercredi 28 octobre 2026",
+            name: /mercredi 28 octobre 2026/,
           });
           const saturday = strip.getByRole("button", {
-            name: "samedi 31 octobre 2026",
+            name: /samedi 31 octobre 2026/,
           });
           const from = () =>
             strip.locator(".agenda-day-indicator").evaluate((indicator) => {
@@ -266,4 +266,74 @@ it.skipIf(process.env.DASHBOARD_PREVIEW !== "1")(
     }
   },
   60000,
+);
+
+it.skipIf(process.env.DASHBOARD_PREVIEW !== "1")(
+  "opens the appointment on an opaque surface and exposes the preview edit form",
+  async () => {
+    const page = await browser.newPage({
+      viewport: { width: 960, height: 850 },
+    });
+    const writes: string[] = [];
+    page.on("request", (request) => {
+      if (request.headers()["next-action"]) writes.push(request.url());
+    });
+    try {
+      await page.goto(APP + "/apercu/dashboard?onglets=original");
+      await page.locator("html[data-glass]").waitFor({ state: "attached" });
+      const visit = page.getByRole("link", {
+        name: "Voir le rendez-vous",
+        exact: true,
+      });
+      await visit.click();
+      const dialog = page.getByRole("dialog", {
+        name: "Rendez-vous",
+        exact: true,
+      });
+      await dialog.getByText("Sarah Benali", { exact: true }).waitFor();
+
+      const drawing = await dialog.evaluate((panel) => ({
+        opacity: getComputedStyle(panel).opacity,
+        background: getComputedStyle(panel).backgroundColor,
+        oldRoom: document
+          .getAnimations()
+          .some(
+            (a) =>
+              a instanceof CSSAnimation &&
+              a.animationName.startsWith("pro-room-"),
+          ),
+        morph: panel.getAnimations().some((a) => a.id === "pro-sheet-morph"),
+      }));
+      expect(drawing).toMatchObject({
+        opacity: "1",
+        oldRoom: false,
+        morph: true,
+      });
+      expect(drawing.background).toMatch(/^rgb\(/);
+
+      await dialog
+        .getByRole("button", { name: "Modifier", exact: true })
+        .click();
+      const edit = page.getByRole("dialog", {
+        name: "Modifier le rendez-vous",
+      });
+      await edit.waitFor();
+      expect(
+        await edit.getByRole("button", { name: "Enregistrer" }).isDisabled(),
+      ).toBe(true);
+      await edit.getByRole("button", { name: "Changer", exact: true }).click();
+      await edit
+        .getByRole("searchbox", { name: "Rechercher une cliente" })
+        .fill("Léa");
+      await edit.getByRole("button", { name: "Léa Fontaine" }).click();
+      await edit.getByRole("button", { name: "Retour", exact: true }).click();
+      await dialog.getByText("Sarah Benali", { exact: true }).waitFor();
+      await page.goBack();
+      await visit.waitFor();
+      expect(await page.getByRole("dialog").count()).toBe(0);
+      expect(writes).toEqual([]);
+    } finally {
+      await page.close();
+    }
+  },
 );
