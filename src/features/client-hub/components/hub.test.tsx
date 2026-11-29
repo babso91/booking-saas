@@ -456,6 +456,25 @@ describe("customer cancellation", () => {
     ).toBeNull();
   });
 
+  it("past: her review in one tap, no calendar (Higani 23)", async () => {
+    const past = {
+      startsAt: "2020-01-01T09:00:00Z",
+      endsAt: "2020-01-01T10:00:00Z",
+    };
+    api.on("GET", new RegExp(`${B1}/appointments/a1$`), () =>
+      ok({ ...detail(), ...past }),
+    );
+    inHub(<HubAppointmentDetail businessId={B1} appointmentId="a1" />);
+    const leave = await screen.findByRole("link", { name: "Laisser un avis" });
+    expect(leave.getAttribute("href")).toBe("/b/studio-mila#avis");
+    expect(
+      screen.getByRole("link", { name: /Reprendre cette prestation/ }),
+    ).toBeTruthy();
+    expect(
+      screen.queryByRole("group", { name: "Ajouter à votre agenda" }),
+    ).toBeNull();
+  });
+
   it.each(["policy_cutoff_passed", "policy_unavailable"] as const)(
     "keeps a refused policy closed: %s",
     async (reason) => {
