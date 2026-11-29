@@ -31,7 +31,7 @@ Le code ne dépend que de l'existence de l'établissement : ni de la publication
 
 - Une ancienne adresse retrouve l'établissement (`private.business_id_by_slug`) : la page redirige vers l'actuelle en gardant la requête (`?prestation=…`), les API répondent.
 - `slug` et `id` ne sont plus modifiables directement. Une future colonne de `businesses` que la pro modifie doit recevoir son `grant update`.
-- `rename_business_slug(business_id, expected_slug, slug)`, propriétaire seule : `slug_taken`, `slug_reserved`, `invalid_input`, `context_changed` (autre onglet), `rate_limited` (10 adresses au plus par établissement, car chacune est réservée pour toujours). Aucun écran.
+- `rename_business_slug(business_id, expected_slug, slug)`, propriétaire seule : `slug_taken`, `slug_reserved`, `invalid_input`, `context_changed` (autre onglet), `rate_limited` (10 adresses distinctes au plus par établissement, l'actuelle comprise, car chacune est réservée pour toujours ; reprendre une des siennes ou garder l'actuelle ne consomme rien). Aucun écran.
 - Après un changement, un domaine personnalisé peut servir l'ancien slug une minute (cache d'hôte) et répondre 404.
 - La demande de liste d'attente lit encore le slug actuel seulement : un onglet ouvert avant le changement doit être rechargé.
 
@@ -41,6 +41,11 @@ Le code ne dépend que de l'existence de l'établissement : ni de la publication
 
 Un domaine passé en `error` n'est pas recontrôlé seul : la pro relance la vérification (comportement antérieur).
 
+## Plus tard (décidé, pas développé)
+
+- Rétablir seul un domaine après une panne temporaire, une fois sa propriété, son DNS et son HTTPS revérifiés, sans intervention de la pro.
+- Une exception administrative sécurisée à la limite de 10 adresses.
+
 ## Avant d'ouvrir le téléchargement aux vraies pros
 
-`higani.com/Q/*` doit mener à l'application, `higani.com` doit être dans `SITE_PLATFORM_HOSTS`, et `/api/cron/domains` doit être programmé. Rien de tout cela n'est fait.
+`higani.com/Q/*` doit mener à l'application, `higani.com` doit être dans `SITE_PLATFORM_HOSTS`, et `/api/cron/domains` doit être programmé et vérifié (aussi avant d'activer de vrais domaines personnalisés). Rien de tout cela n'est fait.

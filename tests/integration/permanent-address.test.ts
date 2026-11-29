@@ -271,11 +271,58 @@ describe("her address", () => {
   it("a business holds 10 addresses at most, and can still go back to them", async () => {
     const business = await createBusiness(owner.userId);
     let current = business.slug;
-    for (let n = 2; n <= 10; n += 1) {
+    const held = async () =>
+      (
+        await db.query(
+          "select count(*)::int as n from private.business_slugs where business_id = $1",
+          [business.id],
+        )
+      ).rows[0].n as number;
+    for (let n = 2; n <= 9; n += 1) {
       const next = uniqueSlug(`n${n}`);
       expect(await rename(owner, business.id, current, next)).toBe(next);
       current = next;
     }
+    // Unchanged, or back to one of hers: nothing is used up.
+    expect(await rename(owner, business.id, current, current)).toBe(current);
+    expect(await rename(owner, business.id, current, business.slug)).toBe(
+      business.slug,
+    );
+    expect(await rename(owner, business.id, business.slug, current)).toBe(
+      current,
+    );
+    expect(await held()).toBe(9);
+
+    // One place left, two requests that both started before either ended.
+    const lock = await db.connect();
+    const wanted = [uniqueSlug("p"), uniqueSlug("q")];
+    let both: Promise<(string | null)[]>;
+    try {
+      await lock.query("begin");
+      await lock.query(
+        "select 1 from public.businesses where id = $1 for update",
+        [business.id],
+      );
+      both = Promise.all(
+        wanted.map((slug) => rename(owner, business.id, current, slug)),
+      );
+      await expect
+        .poll(async () => {
+          const { rows } = await db.query(
+            `select count(*)::int as n from pg_stat_activity
+             where wait_event_type = 'Lock' and query like '%rename_business_slug%'`,
+          );
+          return rows[0].n;
+        })
+        .toBe(2);
+      await lock.query("commit");
+    } finally {
+      lock.release();
+    }
+    expect((await both).filter((r) => r === "context_changed")).toHaveLength(1);
+    expect(await held()).toBe(10);
+    current = await slugOf(business.id);
+
     expect(await rename(owner, business.id, current, uniqueSlug("n11"))).toBe(
       "rate_limited",
     );
