@@ -159,3 +159,49 @@ it.skipIf(process.env.DASHBOARD_PREVIEW !== "1")(
   },
   60000,
 );
+
+it.skipIf(process.env.DASHBOARD_PREVIEW !== "1")(
+  "moves the original Studio pill from the last selected tab when the preview goes back",
+  async () => {
+    const page = await browser.newPage({
+      viewport: { width: 390, height: 844 },
+    });
+    try {
+      await page.goto(APP + "/apercu/dashboard?onglets=original");
+      const nav = page.getByRole("navigation", {
+        name: "Navigation principale",
+      });
+      const today = nav.getByRole("link", { name: "Aujourd’hui", exact: true });
+      const clients = nav.getByRole("link", { name: "Clientes", exact: true });
+      const current = page.locator("[aria-current=page]");
+
+      await today.and(current).waitFor();
+      await clients.click();
+      await clients.and(current).waitFor();
+      await page.waitForFunction(
+        () =>
+          !document.getAnimations().some((a) => a.id === "pro-room-indicator"),
+      );
+
+      await page.goBack();
+      await today.and(current).waitFor();
+      const motion = await today.evaluate((link) => {
+        const pill = link.querySelector<HTMLElement>(".pro-room-indicator");
+        const animation = pill
+          ?.getAnimations()
+          .find((a) => a.id === "pro-room-indicator");
+        const frames = (
+          animation?.effect as KeyframeEffect | undefined
+        )?.getKeyframes();
+        if (!frames || !pill) return null;
+        const from = new DOMMatrix(String(frames[0]?.transform));
+        const stretch = new DOMMatrix(String(frames[1]?.transform));
+        return { from: from.e, scale: from.a, stretch: stretch.a };
+      });
+      expect(motion?.from).toBeGreaterThan(100);
+      expect(motion?.stretch).toBeGreaterThan(motion?.scale ?? 1);
+    } finally {
+      await page.close();
+    }
+  },
+);

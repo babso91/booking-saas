@@ -143,7 +143,7 @@
     white-space: nowrap;
     padding: 14px 8px 14px 10px;
     border-radius: 0 6px 6px 0;
-    background: var(--sand);
+    background: transparent;
     color: var(--ink-soft);
     font-size: 15px;
     font-style: italic;
@@ -152,6 +152,15 @@
     transition:
       padding 160ms ease,
       color 160ms ease;
+  }
+  .tab::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -2;
+    border-radius: inherit;
+    background: var(--sand);
+    box-shadow: inset 6px 0 6px -6px rgb(var(--shadow-rgb) / 0.25);
   }
   .tab:hover {
     color: var(--ink);
@@ -190,7 +199,7 @@
   display: flex;
   align-items: center;
   min-height: 48px;
-  padding: 0 6px;
+  padding: 0 10px;
   font-size: 16px;
   font-style: italic;
   color: var(--ink-soft);

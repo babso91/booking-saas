@@ -1,6 +1,6 @@
 "use client";
 
-import { RoomLink } from "../room-navigation";
+import { RoomLink, RoomIndicator } from "../room-navigation";
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
 
@@ -70,6 +70,8 @@ export function StudioShell({
     (item) => item.section === current && !item.phoneOnly,
   );
 
+  const inMobileMore = more.some((item) => item.section === current);
+
   return (
     <div className="glass-ground flex h-dvh flex-col overflow-clip bg-paper">
       <header className="flex shrink-0 items-center justify-between gap-4 px-4 pt-[calc(env(safe-area-inset-top)+12px)] pb-3 lg:px-10 lg:pt-5">
@@ -97,6 +99,7 @@ export function StudioShell({
 
       <nav
         data-native-navigation=""
+        data-room-track=""
         aria-label="Navigation principale"
         className="glass-studio-dock fixed bottom-[calc(env(safe-area-inset-bottom)+12px)] left-1/2 z-30 flex max-w-[calc(100vw-20px)] -translate-x-1/2 items-center gap-0.5 rounded-full bg-ink p-1.5 shadow-[0_18px_40px_-12px_rgb(var(--shadow-rgb)/0.55)]"
       >
@@ -111,9 +114,7 @@ export function StudioShell({
               "h-11 items-center rounded-full px-2.5 text-[14px] font-bold whitespace-nowrap transition-colors min-[360px]:px-3.5 min-[360px]:text-[14.5px] focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-paper sm:px-4",
               item.wide ? "hidden md:flex" : "flex",
               current === item.section
-                ? item.section === "today" || item.section === "agenda"
-                  ? "text-ink"
-                  : "bg-paper text-ink"
+                ? "text-ink"
                 : "text-paper/75 hover:text-paper",
             )}
           >
@@ -122,10 +123,13 @@ export function StudioShell({
         ))}
         <button
           type="button"
+          data-room-link=""
+          aria-current={inMobileMore ? "page" : undefined}
           onClick={() => setOpen(true)}
           className="flex h-11 cursor-pointer items-center rounded-full px-2.5 text-[14px] font-bold min-[360px]:px-3.5 min-[360px]:text-[14.5px] whitespace-nowrap text-paper/75 hover:text-paper focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-paper md:hidden"
         >
-          Plus
+          {inMobileMore && <RoomIndicator lane="studio" />}
+          <span className="pro-room-label">Plus</span>
         </button>
       </nav>
 

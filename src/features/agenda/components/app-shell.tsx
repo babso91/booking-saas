@@ -3,6 +3,7 @@
 import {
   NavigationOwner,
   RoomContent,
+  RoomIndicator,
   RoomLink,
 } from "@/features/dashboard/room-navigation";
 import Link from "next/link";
@@ -103,12 +104,16 @@ function AreaFrame({ business, current = "agenda", children }: ShellProps) {
     cn(
       "flex h-11 items-center gap-3 rounded-xl px-3 text-[15px] font-medium transition-colors",
       current === section
-        ? section === "today" || section === "agenda"
-          ? "text-paper-raised"
-          : "bg-ink text-paper-raised"
-        : "text-ink-soft hover:bg-sand hover:text-ink",
+        ? "text-paper-raised"
+        : "text-ink-soft hover:text-ink",
     );
 
+  const inAccount =
+    current === "calendar" ||
+    current === "hours" ||
+    current === "loyalty" ||
+    current === "site" ||
+    current === "appearance";
   const [accountOpen, setAccountOpen] = useState(false);
   const style = useDashboardStyle();
 
@@ -137,6 +142,7 @@ function AreaFrame({ business, current = "agenda", children }: ShellProps) {
     <div className="glass-ground flex h-dvh flex-col overflow-hidden bg-paper lg:flex-row">
       <aside
         className="glass-dock hidden w-60 shrink-0 flex-col gap-8 border-r border-line bg-paper-raised px-4 py-6 lg:flex"
+        data-room-track=""
         data-native-navigation=""
         aria-label="Navigation principale"
       >
@@ -160,55 +166,69 @@ function AreaFrame({ business, current = "agenda", children }: ShellProps) {
           >
             <CalendarIcon size={18} /> Agenda
           </RoomLink>
-          <Link
+          <RoomLink
+            section="clients"
+            current={current}
+            lane="classique-rail"
             href={CLIENTS}
-            aria-current={current === "clients" ? "page" : undefined}
             className={item("clients")}
           >
             <UsersIcon size={18} /> Clientes
-          </Link>
-          <Link
+          </RoomLink>
+          <RoomLink
+            section="services"
+            current={current}
+            lane="classique-rail"
             href={SERVICES}
-            aria-current={current === "services" ? "page" : undefined}
             className={item("services")}
           >
             <SparkIcon size={18} /> Prestations
-          </Link>
-          <Link
+          </RoomLink>
+          <RoomLink
+            section="loyalty"
+            current={current}
+            lane="classique-rail"
             href={LOYALTY}
-            aria-current={current === "loyalty" ? "page" : undefined}
             className={item("loyalty")}
           >
             <GiftIcon size={18} /> Fidélité
-          </Link>
-          <Link
+          </RoomLink>
+          <RoomLink
+            section="hours"
+            current={current}
+            lane="classique-rail"
             href={HOURS}
-            aria-current={current === "hours" ? "page" : undefined}
             className={item("hours")}
           >
             <ClockIcon size={18} /> Horaires
-          </Link>
-          <Link
+          </RoomLink>
+          <RoomLink
+            section="calendar"
+            current={current}
+            lane="classique-rail"
             href={CALENDAR_SETTINGS}
-            aria-current={current === "calendar" ? "page" : undefined}
             className={item("calendar")}
           >
             <CalendarSyncIcon size={18} /> Google Calendar
-          </Link>
-          <Link
+          </RoomLink>
+          <RoomLink
+            section="site"
+            current={current}
+            lane="classique-rail"
             href={SITE}
-            aria-current={current === "site" ? "page" : undefined}
             className={item("site")}
           >
             <GlobeIcon size={18} /> Mon site
-          </Link>
-          <Link
+          </RoomLink>
+          <RoomLink
+            section="appearance"
+            current={current}
+            lane="classique-rail"
             href={APPEARANCE}
-            aria-current={current === "appearance" ? "page" : undefined}
             className={item("appearance")}
           >
             <PaletteIcon size={18} /> Apparence
-          </Link>
+          </RoomLink>
         </nav>
         <div className="mt-auto flex flex-col gap-3 rounded-2xl border border-line bg-paper p-4">
           <p className="truncate font-display text-[20px] leading-tight text-ink">
@@ -229,6 +249,7 @@ function AreaFrame({ business, current = "agenda", children }: ShellProps) {
       <main className="flex min-h-0 min-w-0 flex-1 flex-col">{children}</main>
 
       <nav
+        data-room-track=""
         data-native-navigation=""
         aria-label="Navigation principale"
         className="glass-dock grid shrink-0 grid-cols-5 border-t border-line bg-paper-raised pb-[env(safe-area-inset-bottom)] lg:hidden"
@@ -257,40 +278,41 @@ function AreaFrame({ business, current = "agenda", children }: ShellProps) {
         >
           <CalendarIcon size={21} /> Agenda
         </RoomLink>
-        <Link
+        <RoomLink
+          section="clients"
+          current={current}
+          lane="classique-dock"
           href={CLIENTS}
-          aria-current={current === "clients" ? "page" : undefined}
           className={cn(
             "flex h-16 flex-col items-center justify-center gap-1 text-[11.5px]",
             current === "clients" ? "font-semibold text-ink" : "text-ink-soft",
           )}
         >
           <UsersIcon size={21} /> Clientes
-        </Link>
-        <Link
+        </RoomLink>
+        <RoomLink
+          section="services"
+          current={current}
+          lane="classique-dock"
           href={SERVICES}
-          aria-current={current === "services" ? "page" : undefined}
           className={cn(
             "flex h-16 flex-col items-center justify-center gap-1 text-[11.5px]",
             current === "services" ? "font-semibold text-ink" : "text-ink-soft",
           )}
         >
           <SparkIcon size={21} /> Prestations
-        </Link>
+        </RoomLink>
         <button
           type="button"
+          data-room-link=""
+          aria-current={inAccount ? "page" : undefined}
           onClick={() => setAccountOpen(true)}
           className={cn(
             "flex h-16 cursor-pointer flex-col items-center justify-center gap-1 text-[11.5px]",
-            current === "calendar" ||
-              current === "hours" ||
-              current === "loyalty" ||
-              current === "site" ||
-              current === "appearance"
-              ? "font-semibold text-ink"
-              : "text-ink-soft",
+            inAccount ? "font-semibold text-ink" : "text-ink-soft",
           )}
         >
+          {inAccount && <RoomIndicator lane="classique-dock" />}
           <UserIcon size={21} /> Compte
         </button>
       </nav>

@@ -1,6 +1,6 @@
 "use client";
 
-import { RoomLink } from "../room-navigation";
+import { RoomLink, RoomIndicator } from "../room-navigation";
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
 
@@ -74,6 +74,7 @@ export function CarnetShell({
 
         <nav
           data-native-navigation=""
+          data-room-track=""
           aria-label="Navigation principale"
           className={styles.tabs}
         >
@@ -92,9 +93,11 @@ export function CarnetShell({
           <button
             type="button"
             className={styles.tab}
+            data-room-link=""
             aria-current={inSettings ? "page" : undefined}
             onClick={() => setOpen(true)}
           >
+            {inSettings && <RoomIndicator lane="carnet-tabs" />}
             Réglages
           </button>
         </nav>
@@ -102,6 +105,7 @@ export function CarnetShell({
 
       <nav
         data-native-navigation=""
+        data-room-track=""
         aria-label="Navigation principale"
         className={`glass-dock ${styles.ribbon}`}
       >
@@ -118,9 +122,11 @@ export function CarnetShell({
         ))}
         <button
           type="button"
+          data-room-link=""
           aria-current={inMore ? "page" : undefined}
           onClick={() => setOpen(true)}
         >
+          {inMore && <RoomIndicator lane="carnet-ribbon" />}
           Plus
         </button>
       </nav>

@@ -42,7 +42,16 @@ const rooms = {
 type Room = keyof typeof rooms;
 
 export function DashboardPreview() {
-  const query = useSearchParams();
+  const initialQuery = useSearchParams();
+  const [query, setQuery] = useState(() => new URLSearchParams(initialQuery));
+  useEffect(() => {
+    const restore = () => {
+      const restored = new URLSearchParams(window.location.search);
+      startTransition(() => setQuery(restored));
+    };
+    window.addEventListener("popstate", restore);
+    return () => window.removeEventListener("popstate", restore);
+  }, []);
   const { appearance } = useAppearance();
   const { finish } = useFinish();
   const [detail, setDetail] = useState<string | null>(null);
@@ -104,8 +113,10 @@ export function DashboardPreview() {
       if (value) url.searchParams.set(to, value);
     }
     if (!address.searchParams.has("rdv")) url.searchParams.delete("rdv");
-    if (url.href !== window.location.href)
-      startTransition(() => window.history.pushState(null, "", url));
+    if (url.href !== window.location.href) {
+      window.history.pushState(null, "", url);
+      startTransition(() => setQuery(url.searchParams));
+    }
   }
 
   const previewAgenda = {

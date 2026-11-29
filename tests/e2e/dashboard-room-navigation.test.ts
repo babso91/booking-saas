@@ -25,7 +25,9 @@ async function sampleRoomMotion(page: Page) {
     const end = performance.now() + 3500;
     function sample() {
       for (const animation of document.getAnimations()) {
-        if (
+        if (animation.id === "pro-room-indicator") {
+          samples.add(animation.id);
+        } else if (
           animation instanceof CSSAnimation &&
           Number(animation.effect?.getTiming().duration) > 0 &&
           animation.animationName.includes("pro-room")
@@ -90,11 +92,7 @@ for (const style of ["studio", "classique", "carnet", "ecrin"]) {
             .waitForFunction(
               () =>
                 window.roomMotion?.has("pro-room-arrive") &&
-                [...window.roomMotion].some(
-                  (name) =>
-                    name.includes("group-anim-pro-room-") &&
-                    !name.endsWith("-body"),
-                ),
+                window.roomMotion?.has("pro-room-indicator"),
               undefined,
               { timeout: 2500 },
             )
@@ -121,8 +119,9 @@ for (const style of ["studio", "classique", "carnet", "ecrin"]) {
                 .getAnimations({ subtree: true })
                 .some(
                   (a) =>
-                    a instanceof CSSAnimation &&
-                    a.animationName.includes("pro-room"),
+                    a.id === "pro-room-indicator" ||
+                    (a instanceof CSSAnimation &&
+                      a.animationName.includes("pro-room")),
                 ),
           );
           await sampleRoomMotion(page);
