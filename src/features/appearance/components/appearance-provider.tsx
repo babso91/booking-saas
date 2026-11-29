@@ -10,6 +10,7 @@ import {
   useState,
   useSyncExternalStore,
   type ReactNode,
+  type CSSProperties,
 } from "react";
 import { usePathname, useRouter } from "next/navigation";
 
@@ -37,6 +38,7 @@ import type { Finish } from "../finish";
 import { recordSheetTrigger } from "@/components/ui/sheet-motion";
 import { LiquidFilters } from "../optics/liquid-filters";
 import { AccountNotice } from "./account-notice";
+import { useDashboardMedia } from "./dashboard-media-provider";
 
 // Her appearance, applied to the professional area. The server renders it
 // from her account (the layout reads it), so the first paint is hers on every
@@ -74,6 +76,13 @@ function AppearanceFrame({
 }) {
   const { appearance } = value;
   const { finish } = useFinish();
+  const wallpaper = useDashboardMedia()?.images.wallpaper;
+  const scenery =
+    finish.backdrop === "photo" && !wallpaper ? "plain" : finish.backdrop;
+  const image =
+    appearance.mode === "glass" && scenery === "photo" && wallpaper
+      ? `url("${wallpaper}")`
+      : undefined;
   const css = useMemo(
     () => appearanceCss(appearance, finish.lighting),
     [appearance, finish.lighting],
@@ -84,7 +93,8 @@ function AppearanceFrame({
     root.setAttribute("data-appearance", "");
     root.toggleAttribute("data-glass", appearance.mode === "glass");
     root.setAttribute("data-tabs", finish.tabs);
-    root.setAttribute("data-scenery", finish.backdrop);
+    root.setAttribute("data-scenery", scenery);
+    if (image) root.style.setProperty("--liquid-wallpaper", image);
     root.setAttribute("data-motion", appearance.motion);
     root.setAttribute("data-style", appearance.style);
     return () => {
@@ -92,6 +102,7 @@ function AppearanceFrame({
       root.removeAttribute("data-glass");
       root.removeAttribute("data-tabs");
       root.removeAttribute("data-scenery");
+      root.style.removeProperty("--liquid-wallpaper");
       root.removeAttribute("data-motion");
       root.removeAttribute("data-style");
     };
@@ -100,7 +111,8 @@ function AppearanceFrame({
     appearance.motion,
     appearance.style,
     finish.tabs,
-    finish.backdrop,
+    scenery,
+    image,
   ]);
 
   return (
@@ -111,7 +123,10 @@ function AppearanceFrame({
         onClickCapture={(event) => recordSheetTrigger(event.target)}
         onKeyDownCapture={() => recordSheetTrigger(null)}
         data-tabs={finish.tabs}
-        data-scenery={finish.backdrop}
+        data-scenery={scenery}
+        style={
+          image ? ({ "--liquid-wallpaper": image } as CSSProperties) : undefined
+        }
         data-glass={appearance.mode === "glass" ? "" : undefined}
         data-motion={appearance.motion}
         data-style={appearance.style}

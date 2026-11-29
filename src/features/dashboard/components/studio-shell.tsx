@@ -1,5 +1,7 @@
 "use client";
 
+import { DashboardLogo } from "@/features/appearance/components/dashboard-media-provider";
+
 import { RoomLink, RoomIndicator } from "../room-navigation";
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
@@ -77,10 +79,13 @@ export function StudioShell({
       <header className="flex shrink-0 items-center justify-between gap-4 px-4 pt-[calc(env(safe-area-inset-top)+12px)] pb-3 lg:px-10 lg:pt-5">
         <Link
           href={sectionHref.today}
-          className="font-expanded min-w-0 truncate text-[17px] font-black tracking-tight text-ink uppercase lg:text-[19px]"
+          className="font-expanded flex min-w-0 items-center gap-2.5 text-[17px] font-black tracking-tight text-ink uppercase lg:text-[19px]"
         >
-          {business.name}
-          <span className="text-accent">.</span>
+          <DashboardLogo />
+          <span className="truncate">
+            {business.name}
+            <span className="text-accent">.</span>
+          </span>
         </Link>
         <button
           type="button"

@@ -1,5 +1,7 @@
 "use client";
 
+import { DashboardLogo } from "@/features/appearance/components/dashboard-media-provider";
+
 import {
   NavigationOwner,
   RoomContent,
@@ -151,7 +153,10 @@ function AreaFrame({ business, current = "agenda", children }: ShellProps) {
         data-native-navigation=""
         aria-label="Navigation principale"
       >
-        <BrandMark className="px-2" />
+        <DashboardLogo
+          className="h-10 w-auto max-w-[10rem] self-start object-contain"
+          fallback={<BrandMark className="px-2" />}
+        />
         <nav className="flex flex-col gap-1">
           <RoomLink
             lane="classique-rail"
@@ -245,7 +250,7 @@ function AreaFrame({ business, current = "agenda", children }: ShellProps) {
       </aside>
 
       <header className="glass-surface flex h-14 shrink-0 items-center justify-between border-b border-line bg-paper-raised px-4 pt-[env(safe-area-inset-top)] lg:hidden">
-        <BrandMark />
+        <DashboardLogo fallback={<BrandMark />} />
         <span className="max-w-[45%] truncate text-[14px] text-ink-soft">
           {business.name}
         </span>

@@ -85,15 +85,33 @@
     ),
     linear-gradient(35deg, var(--sand), var(--paper));
 }
+[data-glass][data-scenery="photo"] {
+  --liquid-scene:
+    linear-gradient(
+      158deg,
+      color-mix(in srgb, var(--paper) 77%, transparent),
+      color-mix(in srgb, var(--paper) 63%, transparent) 57%,
+      color-mix(in srgb, var(--paper) 70%, transparent)
+    ),
+    var(--liquid-wallpaper, linear-gradient(transparent, transparent));
+  --liquid-scene-size: cover;
+}
+[data-glass][data-scenery="photo"] .glass-paper {
+  background-color: color-mix(in srgb, var(--paper) 29%, transparent);
+  --liquid-opacity: 0.12;
+}
+
 [data-glass] .glass-ground {
   isolation: isolate;
   color: var(--ink);
   background: var(--paper);
 }
-[data-glass][data-scenery="universe"] .glass-ground {
-  background:
-    var(--liquid-scene) center / 100vw 100dvh fixed,
-    var(--paper);
+[data-glass]:is([data-scenery="universe"], [data-scenery="photo"])
+  .glass-ground {
+  background-image: var(--liquid-scene);
+  background-size: var(--liquid-scene-size, 100vw 100dvh);
+  background-position: center;
+  background-attachment: fixed;
 }
 
 /* Sample the ambient light on a separate layer so the ink stays sharp. */
@@ -147,7 +165,10 @@
     border-radius: inherit;
     clip-path: border-box;
     pointer-events: none;
-    background: var(--liquid-scene) center / 100vw 100dvh fixed;
+    background-image: var(--liquid-scene);
+    background-size: var(--liquid-scene-size, 100vw 100dvh);
+    background-position: center;
+    background-attachment: fixed;
     filter: var(--liquid-filter);
     opacity: var(--liquid-opacity);
   }

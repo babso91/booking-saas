@@ -1,5 +1,7 @@
 "use client";
 
+import { DashboardLogo } from "@/features/appearance/components/dashboard-media-provider";
+
 import { RoomLink, RoomIndicator } from "../room-navigation";
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
@@ -56,7 +58,10 @@ export function CarnetShell({
       <div className={`glass-paper ${styles.sheet}`}>
         <header className={styles.head}>
           <Link href={sectionHref.today} className={styles.studio}>
-            {business.name}
+            <span className="flex items-center gap-2">
+              <DashboardLogo />
+              <span className="truncate">{business.name}</span>
+            </span>
           </Link>
           {/* The agenda has its own, where the day or week is known. */}
           {current === "agenda" ? null : (

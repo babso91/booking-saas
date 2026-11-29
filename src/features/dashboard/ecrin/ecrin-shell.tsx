@@ -1,5 +1,7 @@
 "use client";
 
+import { DashboardLogo } from "@/features/appearance/components/dashboard-media-provider";
+
 import { RoomLink, RoomIndicator } from "../room-navigation";
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
@@ -108,7 +110,10 @@ export function EcrinShell({
             aria-current={inMore ? "page" : undefined}
             className="ecrin-object ecrin-press font-engraved grid size-11 shrink-0 cursor-pointer place-items-center rounded-full pl-[0.1em] text-[15px] tracking-[0.1em] text-ink focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-accent"
           >
-            {initialsOf(business.name)}
+            <DashboardLogo
+              className="size-8 rounded-full object-contain"
+              fallback={initialsOf(business.name)}
+            />
           </button>
           <Link
             href={sectionHref.today}

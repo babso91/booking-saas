@@ -1,3 +1,4 @@
+import { DashboardMediaProvider } from "@/features/appearance/components/dashboard-media-provider";
 import {
   defaultAppearance,
   parseAppearance,
@@ -21,18 +22,21 @@ export default async function Preview({
           mode: "glass" as const,
         };
   return (
-    <AppearanceProvider
-      initial={initial}
-      initialFinish={{
-        tabs: finishOptions.shape.tabs.safeParse(query.onglets).data ?? "orbit",
-        lighting:
-          finishOptions.shape.lighting.safeParse(query.lumiere).data ??
-          defaultFinish.lighting,
-        backdrop:
-          finishOptions.shape.backdrop.safeParse(query.fond).data ?? "plain",
-      }}
-    >
-      <DashboardPreview />
-    </AppearanceProvider>
+    <DashboardMediaProvider>
+      <AppearanceProvider
+        initial={initial}
+        initialFinish={{
+          tabs:
+            finishOptions.shape.tabs.safeParse(query.onglets).data ?? "orbit",
+          lighting:
+            finishOptions.shape.lighting.safeParse(query.lumiere).data ??
+            defaultFinish.lighting,
+          backdrop:
+            finishOptions.shape.backdrop.safeParse(query.fond).data ?? "plain",
+        }}
+      >
+        <DashboardPreview />
+      </AppearanceProvider>
+    </DashboardMediaProvider>
   );
 }

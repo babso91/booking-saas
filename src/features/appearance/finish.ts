@@ -11,7 +11,7 @@ export const tabNames = {
 export const finishOptions = z.object({
   tabs: z.enum(["original", "wave", "beam", "orbit", "rise"]),
   lighting: z.enum(["light", "dark", "system"]),
-  backdrop: z.enum(["plain", "universe"]),
+  backdrop: z.enum(["plain", "universe", "photo"]),
 });
 export type Finish = z.infer<typeof finishOptions>;
 export const defaultFinish: Finish = {

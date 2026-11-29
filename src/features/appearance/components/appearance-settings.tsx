@@ -34,6 +34,8 @@ import { TabShape } from "@/features/dashboard/components/navigation-tabs";
 import { defaultFinish, tabNames, type Finish } from "../finish";
 import { useFinish } from "./finish-provider";
 import { useAppearance } from "./appearance-provider";
+import { DashboardImageControl } from "./dashboard-image-control";
+import { useDashboardMedia } from "./dashboard-media-provider";
 
 // "Apparence": her area, her way. Every choice applies at once to the whole
 // area (the preview below is made of the real components), and is kept on her
@@ -57,6 +59,7 @@ export function AppearanceSettings({
 }: { linkedPreview?: boolean } = {}) {
   const { appearance, change: set, sync, savedHere, retry } = useAppearance();
   const { finish, change: changeFinish, status: finishStatus } = useFinish();
+  const media = useDashboardMedia();
   const root = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     if (styleToFocus === null) return;
@@ -149,6 +152,14 @@ export function AppearanceSettings({
           disabled={sync === "unavailable"}
           className="contents min-w-0"
         >
+          {media?.canEditLogo && (
+            <Group
+              legend="Logo de l’établissement"
+              description="Visible par ton équipe dans tous les univers de l’espace pro."
+            >
+              <DashboardImageControl kind="logo" />
+            </Group>
+          )}
           <Group
             legend="Style"
             description="La mise en scène de tout ton espace. Les rubriques et les mots restent les mêmes."
@@ -271,20 +282,36 @@ export function AppearanceSettings({
                     [
                       ["plain", "Uni"],
                       ["universe", "Décor de l’univers"],
+                      ["photo", "Ma photo"],
                     ] as const
-                  ).map(([id, label]) => (
-                    <Choice
-                      key={id}
-                      name="backdrop"
-                      value={id}
-                      compact
-                      checked={finish.backdrop === id}
-                      onSelect={() => changeFinish({ backdrop: id })}
-                    >
-                      {label}
-                    </Choice>
-                  ))}
+                  )
+                    .filter(([id]) => id !== "photo" || media?.images.wallpaper)
+                    .map(([id, label]) => (
+                      <Choice
+                        key={id}
+                        name="backdrop"
+                        value={id}
+                        compact
+                        checked={
+                          finish.backdrop === id ||
+                          (id === "plain" &&
+                            finish.backdrop === "photo" &&
+                            !media?.images.wallpaper)
+                        }
+                        onSelect={() => changeFinish({ backdrop: id })}
+                      >
+                        {label}
+                      </Choice>
+                    ))}
                 </div>
+                <DashboardImageControl
+                  kind="wallpaper"
+                  onChange={(hasImage) => {
+                    if (hasImage) changeFinish({ backdrop: "photo" });
+                    else if (finish.backdrop === "photo")
+                      changeFinish({ backdrop: "plain" });
+                  }}
+                />
               </Group>
             </>
           )}

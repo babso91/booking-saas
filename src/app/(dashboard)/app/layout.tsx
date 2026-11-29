@@ -1,3 +1,6 @@
+import { DashboardMediaProvider } from "@/features/appearance/components/dashboard-media-provider";
+import { emptyDashboardMedia } from "@/features/appearance/dashboard-media";
+import { readDashboardMedia } from "@/features/appearance/server/dashboard-media";
 import { FinishProvider } from "@/features/appearance/components/finish-provider";
 import { NavigationSession } from "@/features/dashboard/room-navigation";
 import {
@@ -19,19 +22,29 @@ export default async function PrivateAppLayout({
 }: LayoutProps<"/app">) {
   const session = await requireReadyBusiness();
   const owner = areaIdentityKey(areaIdentityOf(session));
-  const area = await loadArea();
+  const [area, images] = await Promise.all([
+    loadArea(),
+    readDashboardMedia(session.business).catch(() => emptyDashboardMedia),
+  ]);
 
   return (
-    <FinishProvider
+    <DashboardMediaProvider
       key={owner}
       membershipId={session.business.membershipId}
-      initial={session.business.finish}
+      canEditLogo={session.business.role !== "practitioner"}
+      initial={images}
     >
-      <AccountAppearanceProvider area={area}>
-        <NavigationSession key={owner} owner={owner}>
-          {children}
-        </NavigationSession>
-      </AccountAppearanceProvider>
-    </FinishProvider>
+      <FinishProvider
+        key={owner}
+        membershipId={session.business.membershipId}
+        initial={session.business.finish}
+      >
+        <AccountAppearanceProvider area={area}>
+          <NavigationSession key={owner} owner={owner}>
+            {children}
+          </NavigationSession>
+        </AccountAppearanceProvider>
+      </FinishProvider>
+    </DashboardMediaProvider>
   );
 }
