@@ -22,7 +22,9 @@ export const metadata: Metadata = {
 // Her studio (docs/SITE_PUBLISHING_CONTRACT.md): her draft, her version
 // online, her photos, read as a member (RLS); her catalogue as her clients
 // see it. Full screen: the preview is her site.
-export default async function SiteStudioPage() {
+export default async function SiteStudioPage({
+  searchParams,
+}: PageProps<"/app/site">) {
   // Also checked here: the layout guard does not stop the page from being
   // rendered into the payload of its redirect response.
   const { user, business } = await requireReadyBusiness();
@@ -74,6 +76,8 @@ export default async function SiteStudioPage() {
       fontClasses={siteFontClasses}
       hours={hours}
       reviews={reviews}
+      // Her space links straight to « Partager » here.
+      openShare={(await searchParams).ouvrir === "partager"}
       bookingRules={
         settings?.data
           ? {
