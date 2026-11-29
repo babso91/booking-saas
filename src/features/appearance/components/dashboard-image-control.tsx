@@ -79,7 +79,9 @@ export function DashboardImageControl({
           }
         />
       )}
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="relative flex flex-wrap items-center gap-2">
+        {/* Anchor the hidden input in this pane so opening the picker can't
+            scroll the viewport to a focus target outside the pane. */}
         <input
           id={id}
           type="file"

@@ -3,6 +3,77 @@ import { expect, it } from "vitest";
 import { launchBrowser } from "./support/browser";
 import { APP, professionalWithVisit, wear } from "./support/studio";
 
+it.skipIf(process.env.DASHBOARD_PREVIEW !== "1")(
+  "opens the file picker and replaces a Glass wallpaper without moving the dashboard viewport",
+  async () => {
+    const browser = await launchBrowser();
+    try {
+      const page = await browser.newPage({
+        viewport: { width: 732, height: 854 },
+      });
+      await page.goto(
+        APP +
+          "/apercu/dashboard?vue=apparence&onglets=wave&apparence=atelier.glass.standard.-.studio&lumiere=dark",
+      );
+      const shell = page.locator(".glass-ground");
+      const pane = page.locator('[data-room="appearance"] .overflow-y-auto');
+      const thumbnail = page.getByAltText("Aperçu de ta photo de fond");
+      const files = await Promise.all(
+        ["#bb2580", "#129ac0"].map(async (background, index) => ({
+          name: `fond-${index}.png`,
+          mimeType: "image/png",
+          buffer: await sharp({
+            create: { width: 480, height: 640, channels: 3, background },
+          })
+            .png()
+            .toBuffer(),
+        })),
+      );
+      const viewport = () =>
+        shell.evaluate((el) => ({
+          top: el.getBoundingClientRect().top,
+          rootScroll: window.scrollY,
+          bottom: el.getBoundingClientRect().bottom,
+          height: window.innerHeight,
+        }));
+
+      let previousImage: string | null = null;
+      for (const [index, file] of files.entries()) {
+        const label = index ? "Remplacer la photo" : "Choisir une photo";
+        const control = page.locator("label").filter({ hasText: label });
+        await control.scrollIntoViewIfNeeded();
+        const scroll = await pane.evaluate((el) => el.scrollTop);
+        expect(scroll).toBeGreaterThan(0);
+
+        const opening = page.waitForEvent("filechooser");
+        await control.click();
+        const picker = await opening;
+        const opened = await viewport();
+        expect(opened).toMatchObject({ top: 0, rootScroll: 0 });
+        expect(opened.bottom).toBe(opened.height);
+        await picker.setFiles(file);
+
+        await expect
+          .poll(() => thumbnail.getAttribute("src"))
+          .not.toBe(previousImage);
+        await page.locator("html[data-theme-reveal]").waitFor({
+          state: "detached",
+        });
+        const currentImage = await thumbnail.getAttribute("src");
+        expect(currentImage).toMatch(/^blob:/);
+        expect(
+          await shell.evaluate((el) => getComputedStyle(el).backgroundImage),
+        ).toContain(currentImage);
+        expect(await viewport()).toEqual(opened);
+        expect(await pane.evaluate((el) => el.scrollTop)).toBe(scroll);
+        previousImage = currentImage;
+      }
+    } finally {
+      await browser.close();
+    }
+  },
+);
+
 it("saves a private Glass wallpaper and a dashboard logo, then removes them", async () => {
   const professional = await professionalWithVisit("Soline", "Lina");
   await wear(professional.browser, "atelier.glass.standard.-.studio");
