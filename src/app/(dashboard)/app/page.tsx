@@ -52,6 +52,7 @@ export default async function AgendaPage({ searchParams }: PageProps<"/app">) {
       <AgendaView
         key={business.membershipId + (todayRoom ? "/today" : "/agenda")}
         todayRoom={todayRoom}
+        firstName={user.firstName}
         shareSlug={business.slug}
         formatSettings={
           signature

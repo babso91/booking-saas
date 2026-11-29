@@ -11,6 +11,7 @@ import { databaseException } from "@/lib/supabase/errors";
 import type { AppSupabaseClient } from "@/lib/supabase/types";
 
 export type SessionUser = {
+  firstName?: string;
   id: string;
   email: string | null;
   emailConfirmed: boolean;
@@ -72,7 +73,11 @@ export async function getSessionState(
     return { status: "unauthenticated" };
   }
 
+  const givenName = data.user.user_metadata?.first_name;
   const user: SessionUser = {
+    ...(typeof givenName === "string" && givenName.trim()
+      ? { firstName: givenName.trim() }
+      : {}),
     id: data.user.id,
     email: data.user.email ?? null,
     emailConfirmed: Boolean(data.user.email_confirmed_at),

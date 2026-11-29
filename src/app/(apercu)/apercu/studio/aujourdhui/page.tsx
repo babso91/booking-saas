@@ -1,3 +1,4 @@
+import { OpticalDockPreview } from "@/features/dashboard/fixtures/optical-dock/preview";
 import { AppShell } from "@/features/agenda/components/app-shell";
 import { SAMPLE_IDENTITY } from "@/features/dashboard/fixtures/sample-identity";
 import {
@@ -25,7 +26,7 @@ export const metadata = { title: "Studio · Aujourd’hui" };
 export default async function StudioTodayPreview({
   searchParams,
 }: PageProps<"/apercu/studio/aujourdhui">) {
-  const { heure, apparence, jour, jeu } = await searchParams;
+  const { heure, apparence, jour, jeu, verre } = await searchParams;
   const agenda =
     jeu === "charge"
       ? sampleBusyWeek
@@ -47,20 +48,28 @@ export default async function StudioTodayPreview({
       : { ...defaultAppearance, style: "studio" as const };
   const now = Date.parse(sampleInstant(date, time));
 
+  const dashboard = (
+    <AppShell
+      identity={SAMPLE_IDENTITY}
+      business={{ name: "Atelier Maëlys", slug: "atelier-maelys" }}
+      current="today"
+    >
+      <StudioToday
+        firstName="Maëlys"
+        agenda={agenda}
+        date={date}
+        serverNow={now}
+        frozenNow={now}
+      />
+    </AppShell>
+  );
   return (
     <AppearanceProvider initial={appearance}>
-      <AppShell
-        identity={SAMPLE_IDENTITY}
-        business={{ name: "Atelier Maëlys", slug: "atelier-maelys" }}
-        current="today"
-      >
-        <StudioToday
-          agenda={agenda}
-          date={date}
-          serverNow={now}
-          frozenNow={now}
-        />
-      </AppShell>
+      {verre === "1" ? (
+        <OpticalDockPreview>{dashboard}</OpticalDockPreview>
+      ) : (
+        dashboard
+      )}
     </AppearanceProvider>
   );
 }

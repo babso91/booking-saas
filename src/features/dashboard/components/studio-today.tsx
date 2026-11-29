@@ -1,5 +1,7 @@
 "use client";
 
+import { DayBrief } from "@/features/dashboard/components/day-brief";
+
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
@@ -63,12 +65,14 @@ const hasNote = (visit: TodayVisit) =>
   Boolean(visit.appointment.internalNotes?.trim());
 
 export function StudioToday({
+  firstName,
   agenda,
   date,
   serverNow,
   frozenNow,
 }: {
   /** The agenda around today (its week), as the agenda reads it. */
+  firstName?: string;
   agenda: AgendaDto;
   /** Today: the business's civil date, from PostgreSQL. */
   date: string;
@@ -111,7 +115,14 @@ export function StudioToday({
   return (
     <div className="min-h-0 flex-1 overflow-y-auto">
       <div className="mx-auto flex w-full max-w-[1400px] flex-col gap-10 pb-10 lg:gap-12">
-        <Hero model={model} now={now} />
+        <div>
+          <DayBrief
+            model={model}
+            firstName={firstName}
+            className="px-4 pb-4 lg:px-10"
+          />
+          <Hero model={model} now={now} />
+        </div>
         <Day model={model} now={now} />
         <Figures model={model} />
         <Notes model={model} />

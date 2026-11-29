@@ -84,6 +84,9 @@ for (const style of ["studio", "classique", "carnet", "ecrin"]) {
           );
           expect(await today.getAttribute("aria-current")).toBe("page");
           await page
+            .getByRole("region", { name: "Ta journée en bref" })
+            .waitFor();
+          await page
             .waitForFunction(
               () =>
                 window.roomMotion?.has("pro-room-arrive") &&

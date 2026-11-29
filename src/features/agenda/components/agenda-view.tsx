@@ -8,6 +8,8 @@ import {
   useSyncExternalStore,
 } from "react";
 
+import { DayBrief } from "@/features/dashboard/components/day-brief";
+import { todayModel } from "@/features/dashboard/client/today-model";
 import { useAgendaPosition } from "@/features/dashboard/room-navigation";
 import { Button } from "@/components/ui/button";
 import {
@@ -117,6 +119,7 @@ const IDENTITY_LOST = new Set<UiError["code"]>([
 export function AgendaView({
   today: initialToday,
   todayRoom = false,
+  firstName,
   initialDate,
   initialAppointmentId,
   initialCreate,
@@ -124,6 +127,7 @@ export function AgendaView({
   shareSlug,
 }: {
   todayRoom?: boolean;
+  firstName?: string;
   shareSlug?: string;
   formatSettings?: {
     membershipId: string;
@@ -769,6 +773,13 @@ export function AgendaView({
     <div className="flex min-h-0 flex-1 flex-col">
       {!todayRoom && viewPicker}
       <header className="flex flex-col gap-3 border-b border-line bg-paper glass-surface px-4 pt-3 pb-3 sm:px-6 lg:px-8 lg:pt-6">
+        {todayRoom && data && clock && today === anchor ? (
+          <DayBrief
+            model={todayModel(data, anchor, clock * 30_000)}
+            firstName={firstName}
+            showNext
+          />
+        ) : null}
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-2">
             <h1

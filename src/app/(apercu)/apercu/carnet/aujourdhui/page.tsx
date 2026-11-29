@@ -56,6 +56,7 @@ export default async function CarnetTodayPreview({
         current="today"
       >
         <CarnetToday
+          firstName="Maëlys"
           agenda={week}
           date={date}
           serverNow={now}
