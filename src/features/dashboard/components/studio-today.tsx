@@ -371,7 +371,7 @@ function Day({ model, now }: { model: TodayModel; now: number }) {
   const narrow = (visit: TodayVisit) => left(visit.end) - left(visit.start) < 7;
 
   return (
-    <section aria-labelledby="journee" className="mx-4 lg:mx-10">
+    <section aria-labelledby="journee" className="liquid-card mx-4 lg:mx-10">
       <div className="flex items-baseline justify-between gap-3 border-b-2 border-ink pb-2.5">
         <h1
           id="journee"
@@ -600,7 +600,7 @@ function Figures({ model }: { model: TodayModel }) {
   return (
     <section
       aria-label="Chiffres"
-      className="mx-4 grid grid-cols-2 border-t-2 border-ink lg:mx-10 lg:grid-cols-[1fr_1fr_1fr_1.4fr]"
+      className="liquid-card mx-4 grid grid-cols-2 border-t-2 border-ink lg:mx-10 lg:grid-cols-[1fr_1fr_1fr_1.4fr]"
     >
       <Figure label="Aujourd’hui" value={String(model.counts.total)}>
         {model.counts.total === 0
@@ -717,7 +717,7 @@ function Notes({ model }: { model: TodayModel }) {
   if (model.notes.length === 0) return null;
   const count = model.notes.length;
   return (
-    <section aria-labelledby="notes" className="mx-4 lg:mx-10">
+    <section aria-labelledby="notes" className="liquid-card mx-4 lg:mx-10">
       <div className="flex items-center justify-between gap-3 border-t border-line pt-3.5">
         <h2 id="notes" className={cn(eyebrow, "text-ink")}>
           À ne pas oublier · {count} note{count > 1 ? "s" : ""}

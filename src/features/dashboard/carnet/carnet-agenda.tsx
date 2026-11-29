@@ -241,7 +241,7 @@ export function CarnetAgenda(props: StudioAgendaProps) {
             className={styles.scroll}
           >
             <div className={cn(styles.spread, styles.daySpread)}>
-              <div className={styles.page}>
+              <div className={`liquid-card ${styles.page}`}>
                 {flow && data ? (
                   <CarnetEntries
                     flow={flow}
@@ -255,7 +255,10 @@ export function CarnetAgenda(props: StudioAgendaProps) {
                 ) : null}
               </div>
               {flow && model ? (
-                <aside className={styles.margin} aria-label="En marge">
+                <aside
+                  className={`liquid-card ${styles.margin}`}
+                  aria-label="En marge"
+                >
                   <Register
                     model={model}
                     flow={flow}

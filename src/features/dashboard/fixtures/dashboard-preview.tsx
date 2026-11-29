@@ -1,0 +1,224 @@
+"use client";
+
+import { startTransition, useEffect, useState, type MouseEvent } from "react";
+import { useSearchParams } from "next/navigation";
+import { Sheet } from "@/components/ui/sheet";
+import { AppShell } from "@/features/agenda/components/app-shell";
+import { TimeGrid } from "@/features/agenda/components/time-grid";
+import { serializeAppearance } from "@/features/appearance/appearance";
+import { useAppearance } from "@/features/appearance/components/appearance-provider";
+import { AppearanceSettings } from "@/features/appearance/components/appearance-settings";
+import { useFinish } from "@/features/appearance/components/finish-provider";
+import { StudioAgendaPreview } from "../agenda/studio-agenda-preview";
+import { CarnetAgendaPreview } from "../carnet/carnet-agenda-preview";
+import { CarnetToday } from "../carnet/carnet-today";
+import { todayModel } from "../client/today-model";
+import { DayBrief } from "../components/day-brief";
+import { StudioToday } from "../components/studio-today";
+import { EcrinAgendaPreview } from "../ecrin/ecrin-agenda-preview";
+import { EcrinToday } from "../ecrin/ecrin-today";
+import { DashboardPreviewActions } from "../preview-context";
+import { NavigationSession } from "../room-navigation";
+import { areaIdentityKey } from "../area-identity";
+import { SAMPLE_IDENTITY } from "./sample-identity";
+import { SAMPLE_TODAY, sampleWeek, sampleInstant } from "./sample-week";
+import { sectionHref, type DashboardSection } from "../sections";
+
+const now = Date.parse(sampleInstant(SAMPLE_TODAY, "14:05"));
+const sampleToday = {
+  firstName: "Maëlys",
+  agenda: sampleWeek,
+  date: SAMPLE_TODAY,
+  serverNow: now,
+  frozenNow: now,
+};
+const rooms = {
+  today: "aujourdhui",
+  agenda: "agenda",
+  appearance: "apparence",
+  clients: "clientes",
+  services: "prestations",
+} as const;
+type Room = keyof typeof rooms;
+
+export function DashboardPreview() {
+  const query = useSearchParams();
+  const { appearance } = useAppearance();
+  const { finish } = useFinish();
+  const [detail, setDetail] = useState<string | null>(null);
+  const current =
+    (Object.keys(rooms) as Room[]).find(
+      (key) => rooms[key] === query.get("vue"),
+    ) ?? "today";
+  const date =
+    sampleWeek.workingHours.days.find((day) => day.date === query.get("jour"))
+      ?.date ?? SAMPLE_TODAY;
+  const rdv = query.get("rdv");
+  const names = Object.entries(sectionHref);
+  // The URL captures the chosen material, colour and shape: it can be
+  // bookmarked, refreshed, or copied without an account on the local instance.
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    const before = url.href;
+    url.searchParams.set("apparence", serializeAppearance(appearance));
+    url.searchParams.set("onglets", finish.tabs);
+    url.searchParams.set("lumiere", finish.lighting);
+    url.searchParams.set("fond", finish.backdrop);
+    if (url.href !== before) window.history.replaceState(null, "", url);
+  }, [appearance, finish]);
+
+  function navigate(event: MouseEvent) {
+    const target = event.target instanceof Element ? event.target : null;
+    const link = target?.closest("a[href]");
+    if (!link) return;
+    const address = new URL(link.getAttribute("href")!, window.location.href);
+    if (
+      address.origin !== window.location.origin ||
+      (!address.pathname.startsWith("/app") &&
+        !address.pathname.startsWith("/apercu/") &&
+        !address.pathname.startsWith("/s/"))
+    )
+      return;
+    event.preventDefault();
+    const section =
+      address.pathname === "/app" &&
+      address.searchParams.get("focus") === "jour"
+        ? "today"
+        : ((names.find(([, path]) => path === address.pathname)?.[0] ??
+            (address.pathname.endsWith("/agenda") ? "agenda" : undefined)) as
+            DashboardSection | undefined);
+    if (!section || !(section in rooms)) {
+      setDetail(
+        "Cette rubrique se consulte dans ton espace professionnel. Ici, tu peux essayer l’agenda, l’accueil et les réglages d’apparence.",
+      );
+      return;
+    }
+    const url = new URL(window.location.href);
+    url.searchParams.set("vue", rooms[section as Room]);
+    for (const [from, to] of [
+      ["date", "jour"],
+      ["jour", "jour"],
+      ["rdv", "rdv"],
+    ] as const) {
+      const value = address.searchParams.get(from);
+      if (value) url.searchParams.set(to, value);
+    }
+    if (!address.searchParams.has("rdv")) url.searchParams.delete("rdv");
+    if (url.href !== window.location.href)
+      startTransition(() => window.history.pushState(null, "", url));
+  }
+
+  const previewAgenda = {
+    week: sampleWeek,
+    date,
+    now,
+    initialView: "day" as const,
+  };
+  const style = appearance.style;
+  const Today =
+    style === "studio"
+      ? StudioToday
+      : style === "ecrin"
+        ? EcrinToday
+        : CarnetToday;
+  const Agenda =
+    style === "studio"
+      ? StudioAgendaPreview
+      : style === "ecrin"
+        ? EcrinAgendaPreview
+        : CarnetAgendaPreview;
+  const unique = Array.from(
+    new Map(
+      sampleWeek.appointments.map((visit) => [
+        current === "clients" ? visit.client.displayName : visit.service.name,
+        visit,
+      ]),
+    ).entries(),
+  );
+  return (
+    <DashboardPreviewActions value={setDetail}>
+      <div className="contents" onClickCapture={navigate}>
+        <NavigationSession owner={areaIdentityKey(SAMPLE_IDENTITY)}>
+          <AppShell
+            identity={SAMPLE_IDENTITY}
+            business={{ name: "Atelier Maëlys", slug: "atelier-maelys" }}
+            current={current}
+          >
+            {current === "appearance" ? (
+              <AppearanceSettings linkedPreview />
+            ) : current === "clients" || current === "services" ? (
+              <section className="mx-auto flex w-full max-w-3xl flex-col gap-3 overflow-y-auto p-5">
+                <h1 className="font-display text-4xl">
+                  {current === "clients" ? "Clientes" : "Prestations"}
+                </h1>
+                {unique.map(([name, visit]) => (
+                  <button
+                    key={name}
+                    type="button"
+                    className="glass-surface rounded-2xl border border-line bg-paper-raised p-4 text-left"
+                    onClick={() =>
+                      setDetail(
+                        visit.client.displayName +
+                          " · " +
+                          visit.service.name +
+                          " · " +
+                          visit.durationMinutes +
+                          " min",
+                      )
+                    }
+                  >
+                    {name}
+                  </button>
+                ))}
+              </section>
+            ) : style === "classique" ? (
+              <>
+                {current === "today" ? (
+                  <DayBrief
+                    firstName="Maëlys"
+                    model={todayModel(sampleWeek, SAMPLE_TODAY, now)}
+                    showNext
+                    className="glass-surface m-4 rounded-2xl p-4"
+                  />
+                ) : (
+                  <h1 className="m-4 font-display text-4xl">Agenda</h1>
+                )}
+                <TimeGrid
+                  days={
+                    current === "today"
+                      ? [SAMPLE_TODAY]
+                      : sampleWeek.workingHours.days.map((day) => day.date)
+                  }
+                  data={sampleWeek}
+                  today={SAMPLE_TODAY}
+                  nowMs={now}
+                  hourHeight={62}
+                  onOpenAppointment={(v) =>
+                    setDetail(v.client.displayName + " · " + v.service.name)
+                  }
+                  onOpenBlock={(b) => setDetail(b.reason ?? "Créneau bloqué")}
+                  onCreateAt={(_, time) => setDetail("Créneau à " + time)}
+                />
+              </>
+            ) : current === "today" ? (
+              <Today {...sampleToday} />
+            ) : (
+              <Agenda
+                key={date + (rdv ?? "")}
+                {...previewAgenda}
+                initialVisitId={rdv ?? undefined}
+              />
+            )}
+          </AppShell>
+        </NavigationSession>
+        <Sheet
+          open={detail !== null}
+          onClose={() => setDetail(null)}
+          title="Aperçu"
+        >
+          <p>{detail}</p>
+        </Sheet>
+      </div>
+    </DashboardPreviewActions>
+  );
+}

@@ -32,6 +32,10 @@ import {
   type Appearance,
 } from "../appearance";
 import type { StyleId } from "../palettes";
+import { FinishProvider, useFinish } from "./finish-provider";
+import type { Finish } from "../finish";
+import { recordSheetTrigger } from "@/components/ui/sheet-motion";
+import { LiquidFilters } from "../optics/liquid-filters";
 import { AccountNotice } from "./account-notice";
 
 // Her appearance, applied to the professional area. The server renders it
@@ -69,32 +73,51 @@ function AppearanceFrame({
   children: ReactNode;
 }) {
   const { appearance } = value;
-  const css = useMemo(() => appearanceCss(appearance), [appearance]);
+  const { finish } = useFinish();
+  const css = useMemo(
+    () => appearanceCss(appearance, finish.lighting),
+    [appearance, finish.lighting],
+  );
 
   useEffect(() => {
     const root = document.documentElement;
     root.setAttribute("data-appearance", "");
     root.toggleAttribute("data-glass", appearance.mode === "glass");
+    root.setAttribute("data-tabs", finish.tabs);
+    root.setAttribute("data-scenery", finish.backdrop);
     root.setAttribute("data-motion", appearance.motion);
     root.setAttribute("data-style", appearance.style);
     return () => {
       root.removeAttribute("data-appearance");
       root.removeAttribute("data-glass");
+      root.removeAttribute("data-tabs");
+      root.removeAttribute("data-scenery");
       root.removeAttribute("data-motion");
       root.removeAttribute("data-style");
     };
-  }, [appearance.mode, appearance.motion, appearance.style]);
+  }, [
+    appearance.mode,
+    appearance.motion,
+    appearance.style,
+    finish.tabs,
+    finish.backdrop,
+  ]);
 
   return (
     <Context.Provider value={value}>
       <style>{css}</style>
       <div
         data-appearance=""
+        onPointerDownCapture={(event) => recordSheetTrigger(event.target)}
+        onKeyDownCapture={() => recordSheetTrigger(null)}
+        data-tabs={finish.tabs}
+        data-scenery={finish.backdrop}
         data-glass={appearance.mode === "glass" ? "" : undefined}
         data-motion={appearance.motion}
         data-style={appearance.style}
         className="contents"
       >
+        {appearance.mode === "glass" && <LiquidFilters />}
         {children}
       </div>
     </Context.Provider>
@@ -104,9 +127,11 @@ function AppearanceFrame({
 /** The previews: a fictional business, nothing kept. */
 export function AppearanceProvider({
   initial,
+  initialFinish,
   children,
 }: {
   initial: Appearance;
+  initialFinish?: Finish;
   children: ReactNode;
 }) {
   const [appearance, setAppearance] = useState(initial);
@@ -125,7 +150,11 @@ export function AppearanceProvider({
     }),
     [appearance, change],
   );
-  return <AppearanceFrame value={value}>{children}</AppearanceFrame>;
+  return (
+    <FinishProvider initial={initialFinish}>
+      <AppearanceFrame value={value}>{children}</AppearanceFrame>
+    </FinishProvider>
+  );
 }
 
 /** Forgets the old device's look: asked once, the answer is hers. */

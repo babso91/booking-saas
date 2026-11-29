@@ -1,5 +1,6 @@
 "use client";
 
+import { useSamplePosition } from "../fixtures/use-sample-position";
 import { useMemo, useState } from "react";
 
 import { Sheet } from "@/components/ui/sheet";
@@ -35,9 +36,14 @@ export function EcrinAgendaPreview({
   initialVisitId?: string;
 }) {
   const wide = useMediaQuery("(min-width: 768px)") ?? true;
-  const [view, setView] = useState<StudioView>(initialView);
-  const [anchor, setAnchor] = useState(date);
-  const [includeCancelled, setIncludeCancelled] = useState(false);
+  const {
+    view,
+    setView,
+    anchor,
+    setAnchor,
+    includeCancelled,
+    setIncludeCancelled,
+  } = useSamplePosition(date, initialView);
   const [open, setOpen] = useState<AgendaAppointmentDto | null>(
     () =>
       week.appointments.find((visit) => visit.id === initialVisitId) ?? null,

@@ -117,6 +117,7 @@ export function EcrinShell({
         </div>
 
         <nav
+          data-native-navigation=""
           aria-label="Navigation principale"
           className="glass-dock ecrin-object fixed bottom-[calc(env(safe-area-inset-bottom)+10px)] left-1/2 z-30 flex w-[calc(100vw-20px)] max-w-[420px] -translate-x-1/2 items-stretch gap-0.5 rounded-[26px] p-1.5 md:static md:w-auto md:max-w-none md:translate-x-0 md:rounded-full"
         >

@@ -95,7 +95,7 @@ export function CarnetToday({
   return (
     <div tabIndex={0} className={styles.scroll}>
       <div className={styles.spread}>
-        <div className={styles.page}>
+        <div className={`liquid-card ${styles.page}`}>
           <p className={styles.folio}>{folioOf(date)}</p>
           <Dateline date={date} />
           <DayBrief model={model} firstName={firstName} className="mt-3">
@@ -137,7 +137,7 @@ export function CarnetToday({
           </section>
         </div>
 
-        <aside className={styles.margin} aria-label="En marge">
+        <aside className={`liquid-card ${styles.margin}`} aria-label="En marge">
           <Register model={model} flow={flow} />
           <MarginNotes flow={flow} />
           <WeekVials model={model} />

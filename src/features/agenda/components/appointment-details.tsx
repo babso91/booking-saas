@@ -1,5 +1,7 @@
 "use client";
 
+import { useDashboardPreviewAction } from "@/features/dashboard/preview-context";
+
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
 
@@ -93,7 +95,16 @@ export function AppointmentDetails({
   const started = openedAt >= Date.parse(appointment.startsAt);
   const status = appointment.status;
 
+  const preview = useDashboardPreviewAction();
+
   async function apply(transition: Transition) {
+    if (preview) {
+      setConfirming(null);
+      preview(
+        "Les changements de statut sont désactivés dans cet aperçu fictif.",
+      );
+      return;
+    }
     if (pending) return;
     setPending(transition);
     setError(null);

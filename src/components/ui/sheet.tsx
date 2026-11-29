@@ -2,6 +2,8 @@
 
 import {
   useEffect,
+  useLayoutEffect,
+  useCallback,
   useId,
   useRef,
   type ReactNode,
@@ -11,6 +13,7 @@ import { createPortal } from "react-dom";
 
 import { cn } from "@/lib/cn";
 
+import { sheetTrigger, motionFromControl } from "./sheet-motion";
 import { CloseIcon } from "./icons";
 
 const FOCUSABLE =
@@ -90,9 +93,49 @@ export function Sheet({
     onCloseRef.current = onClose;
   });
 
+  const movement = useRef<Animation | null>(null);
+  const source = useRef<HTMLElement | null>(null);
+  useLayoutEffect(() => {
+    if (
+      !open ||
+      !panelRef.current ||
+      providedPanelRef ||
+      !document.documentElement.hasAttribute("data-appearance")
+    )
+      return;
+    const panel = panelRef.current;
+    source.current = sheetTrigger() ?? returnFocus?.current ?? null;
+    const animation = motionFromControl(panel, source.current);
+    movement.current = animation;
+    return () => {
+      if (animation) {
+        animation.onfinish = null;
+        animation.cancel();
+      }
+      movement.current = null;
+      panel.removeAttribute("data-from-control");
+    };
+  }, [open, panelRef, providedPanelRef, returnFocus]);
+
+  const dismiss = useCallback(() => {
+    const animation = movement.current;
+    if (
+      !animation ||
+      !source.current?.isConnected ||
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    ) {
+      onCloseRef.current();
+      return;
+    }
+    if (animation.playbackRate < 0) return;
+    animation.onfinish = () => onCloseRef.current();
+    animation.reverse();
+  }, []);
+
   useEffect(() => {
     if (!open) return;
-    const opener = document.activeElement as HTMLElement | null;
+    const opener =
+      source.current ?? (document.activeElement as HTMLElement | null);
     // Read when closing on purpose: the node it points to then (the opener
     // may have been replaced since opening).
     const fallback = returnFocus;
@@ -122,7 +165,7 @@ export function Sheet({
 
       if (event.key === "Escape") {
         event.stopPropagation();
-        onCloseRef.current();
+        dismiss();
         return;
       }
       if (event.key !== "Tab" || !panel) return;
@@ -183,7 +226,7 @@ export function Sheet({
           : fallback?.current;
       back?.focus?.({ preventScroll: true });
     };
-  }, [open, initialFocus, returnFocus, panelRef]);
+  }, [open, initialFocus, returnFocus, panelRef, dismiss]);
 
   if (!open || typeof document === "undefined") return null;
 
@@ -191,7 +234,7 @@ export function Sheet({
     <div ref={rootRef} className="fixed inset-0 z-50">
       <div
         aria-hidden="true"
-        onClick={() => onCloseRef.current()}
+        onClick={dismiss}
         className="absolute inset-0 animate-fade bg-ink/30 backdrop-blur-[2px]"
       />
       <div
@@ -230,7 +273,7 @@ export function Sheet({
           </div>
           <button
             type="button"
-            onClick={() => onCloseRef.current()}
+            onClick={dismiss}
             aria-label={closeLabel}
             className="-mr-2 flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-xl text-ink-muted transition-colors hover:bg-sand hover:text-ink"
           >

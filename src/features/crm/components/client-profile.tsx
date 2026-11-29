@@ -1,5 +1,7 @@
 "use client";
 
+import { ClientNameTransition } from "@/features/dashboard/room-navigation";
+
 import Link from "next/link";
 import {
   useEffect,
@@ -603,9 +605,11 @@ function RelationshipHeader({ profile }: { profile: ClientProfileDto }) {
           size="lg"
         />
         <div className="min-w-0">
-          <h1 className="font-display text-[34px] leading-none wrap-anywhere text-ink sm:text-[42px]">
-            {client.displayName}
-          </h1>
+          <ClientNameTransition id={client.id}>
+            <h1 className="font-display text-[34px] leading-none wrap-anywhere text-ink sm:text-[42px]">
+              {client.displayName}
+            </h1>
+          </ClientNameTransition>
           <p className="mt-1.5 text-[14.5px] text-ink-muted">{since}</p>
         </div>
       </div>

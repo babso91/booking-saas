@@ -72,7 +72,11 @@ export function CarnetShell({
 
         <main className={styles.main}>{children}</main>
 
-        <nav aria-label="Navigation principale" className={styles.tabs}>
+        <nav
+          data-native-navigation=""
+          aria-label="Navigation principale"
+          className={styles.tabs}
+        >
           {tabs.map((tab) => (
             <RoomLink
               key={tab.section}
@@ -97,6 +101,7 @@ export function CarnetShell({
       </div>
 
       <nav
+        data-native-navigation=""
         aria-label="Navigation principale"
         className={`glass-dock ${styles.ribbon}`}
       >

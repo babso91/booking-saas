@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
+import { useDashboardPreviewAction } from "@/features/dashboard/preview-context";
 import { Button, type ButtonState } from "@/components/ui/button";
 import { signOutAction } from "@/features/auth/actions/auth";
 import { callAction } from "@/features/auth/client/call-action";
@@ -14,6 +15,9 @@ export function SignOutButton() {
   const router = useRouter();
   const [state, setState] = useState<ButtonState>("idle");
   const [failed, setFailed] = useState(false);
+
+  const preview = useDashboardPreviewAction();
+  if (preview) return null;
 
   async function signOut() {
     if (state !== "idle") return;

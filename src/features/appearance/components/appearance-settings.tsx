@@ -30,6 +30,9 @@ import {
   type AmbianceId,
   type StyleId,
 } from "../palettes";
+import { TabShape } from "@/features/dashboard/components/navigation-tabs";
+import { defaultFinish, tabNames, type Finish } from "../finish";
+import { useFinish } from "./finish-provider";
 import { useAppearance } from "./appearance-provider";
 
 // "Apparence": her area, her way. Every choice applies at once to the whole
@@ -49,8 +52,11 @@ const syncWords = {
   paused: "Enregistrement en pause. Ton choix reste appliqué ici.",
 };
 
-export function AppearanceSettings() {
+export function AppearanceSettings({
+  linkedPreview = false,
+}: { linkedPreview?: boolean } = {}) {
   const { appearance, change: set, sync, savedHere, retry } = useAppearance();
+  const { finish, change: changeFinish, status: finishStatus } = useFinish();
   const root = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     if (styleToFocus === null) return;
@@ -63,21 +69,30 @@ export function AppearanceSettings() {
   }, []);
   const adjusted =
     appearance.accent !== null &&
-    (["light", "dark", "glass"] as const)
-      .filter(
-        (mode) =>
-          (appearance.mode === "system" && mode !== "glass") ||
-          appearance.mode === mode,
-      )
-      .some(
-        (mode) =>
-          !accentKeptAsIs(
-            appearance.style,
-            appearance.ambiance,
-            mode,
-            appearance.accent!,
-          ),
-      );
+    (appearance.mode === "glass"
+      ? (finish.lighting === "system"
+          ? (["light", "dark"] as const)
+          : [finish.lighting]
+        ).some(
+          (light) =>
+            !accentKeptAsIs(
+              appearance.style,
+              appearance.ambiance,
+              "glass",
+              appearance.accent!,
+              light as "light" | "dark",
+            ),
+        )
+      : (["light", "dark"] as const).some(
+          (mode) =>
+            (appearance.mode === "system" || appearance.mode === mode) &&
+            !accentKeptAsIs(
+              appearance.style,
+              appearance.ambiance,
+              mode,
+              appearance.accent!,
+            ),
+        ));
   const studio = appearance.style === "studio";
   const ecrin = appearance.style === "ecrin";
   const carnet = appearance.style === "carnet";
@@ -98,9 +113,11 @@ export function AppearanceSettings() {
             Apparence
           </h1>
           <p className="max-w-2xl text-[14.5px] leading-relaxed text-ink-soft">
-            Rends cet espace le tien. Tes choix s’appliquent tout de suite et te
-            suivent sur tous tes appareils, pour cet établissement. Ils ne
-            changent rien pour tes clientes ni pour ton équipe.
+            {sync === null
+              ? linkedPreview
+                ? "Essaie les réglages sur l’atelier Maëlys. L’adresse de cet aperçu conserve tes choix."
+                : "Essaie les réglages sur cet établissement fictif."
+              : "Tes choix s’appliquent dès maintenant à ton espace professionnel et te suivent sur tes appareils."}
           </p>
         </header>
 
@@ -145,9 +162,12 @@ export function AppearanceSettings() {
                   checked={appearance.style === id}
                   onSelect={() => {
                     styleToFocus = id;
-                    // Her accent was picked for a style; the new one starts
-                    // from its own colour.
-                    set({ style: id, accent: null });
+                    // A glass tint follows her across the four universes.
+                    set(
+                      appearance.mode === "glass"
+                        ? { style: id }
+                        : { style: id, accent: null },
+                    );
                   }}
                 >
                   <StyleSwatch id={id} />
@@ -219,12 +239,82 @@ export function AppearanceSettings() {
                 </Choice>
               ))}
             </div>
-            {appearance.mode === "glass" && (
-              <p className="text-[13.5px] text-ink-soft">
-                La lumière de l’atelier traverse le verre dépoli. Choisis sa
-                teinte ci-dessous.
-              </p>
-            )}
+          </Group>
+
+          {appearance.mode === "glass" && (
+            <>
+              <Group legend="Lumière du verre">
+                <div className="flex flex-wrap gap-2">
+                  {(
+                    [
+                      ["light", "Claire"],
+                      ["dark", "Sombre"],
+                      ["system", "Comme l’appareil"],
+                    ] as const
+                  ).map(([id, label]) => (
+                    <Choice
+                      key={id}
+                      name="lighting"
+                      value={id}
+                      compact
+                      checked={finish.lighting === id}
+                      onSelect={() => changeFinish({ lighting: id })}
+                    >
+                      {label}
+                    </Choice>
+                  ))}
+                </div>
+              </Group>
+              <Group legend="Fond du verre">
+                <div className="flex flex-wrap gap-2">
+                  {(
+                    [
+                      ["plain", "Uni"],
+                      ["universe", "Décor de l’univers"],
+                    ] as const
+                  ).map(([id, label]) => (
+                    <Choice
+                      key={id}
+                      name="backdrop"
+                      value={id}
+                      compact
+                      checked={finish.backdrop === id}
+                      onSelect={() => changeFinish({ backdrop: id })}
+                    >
+                      {label}
+                    </Choice>
+                  ))}
+                </div>
+              </Group>
+            </>
+          )}
+          <Group legend="Barre de navigation">
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+              {(Object.keys(tabNames) as Finish["tabs"][]).map((id) => (
+                <Choice
+                  key={id}
+                  name="navigation"
+                  value={id}
+                  compact
+                  checked={finish.tabs === id}
+                  onSelect={() => changeFinish({ tabs: id })}
+                >
+                  <span aria-hidden="true" className="tab-sample">
+                    <TabShape kind={id} />
+                  </span>
+                  <span className="block text-center text-sm font-medium">
+                    {tabNames[id]}
+                  </span>
+                </Choice>
+              ))}
+            </div>
+            <p role="status" className="text-sm text-ink-soft empty:hidden">
+              {finishStatus === "saving"
+                ? "Enregistrement…"
+                : finishStatus === "error"
+                  ? "Impossible d’enregistrer ce réglage. Sélectionne-le pour réessayer."
+                  : ""}
+            </p>
           </Group>
 
           <Group
@@ -365,7 +455,10 @@ export function AppearanceSettings() {
             <Button
               variant="ghost"
               size="md"
-              onClick={() => set(defaultAppearance)}
+              onClick={() => {
+                set(defaultAppearance);
+                changeFinish(defaultFinish);
+              }}
             >
               Revenir à l’apparence d’origine
             </Button>

@@ -120,3 +120,24 @@ export function RoomContent({
     </ViewTransition>
   );
 }
+
+/** The same person's name travels from her directory row to the heading and back. */
+export function ClientNameTransition({
+  id,
+  children,
+}: {
+  id: string;
+  children: ReactNode;
+}) {
+  const owner = useContext(Owner);
+  if (!ViewTransition || !owner) return children;
+  return (
+    <ViewTransition
+      name={transitionName(owner, "client-" + id)}
+      default="none"
+      share="pro-room-glide"
+    >
+      {children}
+    </ViewTransition>
+  );
+}

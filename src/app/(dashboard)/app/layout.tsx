@@ -1,3 +1,4 @@
+import { FinishProvider } from "@/features/appearance/components/finish-provider";
 import { NavigationSession } from "@/features/dashboard/room-navigation";
 import {
   areaIdentityKey,
@@ -21,10 +22,16 @@ export default async function PrivateAppLayout({
   const area = await loadArea();
 
   return (
-    <AccountAppearanceProvider area={area}>
-      <NavigationSession key={owner} owner={owner}>
-        {children}
-      </NavigationSession>
-    </AccountAppearanceProvider>
+    <FinishProvider
+      key={owner}
+      membershipId={session.business.membershipId}
+      initial={session.business.finish}
+    >
+      <AccountAppearanceProvider area={area}>
+        <NavigationSession key={owner} owner={owner}>
+          {children}
+        </NavigationSession>
+      </AccountAppearanceProvider>
+    </FinishProvider>
   );
 }

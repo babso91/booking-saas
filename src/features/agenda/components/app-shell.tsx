@@ -8,6 +8,7 @@ import {
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
 
+import { NavigationTabs } from "@/features/dashboard/components/navigation-tabs";
 import { PublicLink } from "@/components/shared/public-link";
 import { BrandMark } from "@/components/shared/brand-mark";
 import {
@@ -83,6 +84,11 @@ export function AppShell({
           {props.children}
         </RoomContent>
       </AreaFrame>
+      <NavigationTabs
+        current={props.current ?? "agenda"}
+        business={props.business}
+        owner={owner}
+      />
     </NavigationOwner>
   );
 }
@@ -131,6 +137,7 @@ function AreaFrame({ business, current = "agenda", children }: ShellProps) {
     <div className="glass-ground flex h-dvh flex-col overflow-hidden bg-paper lg:flex-row">
       <aside
         className="glass-dock hidden w-60 shrink-0 flex-col gap-8 border-r border-line bg-paper-raised px-4 py-6 lg:flex"
+        data-native-navigation=""
         aria-label="Navigation principale"
       >
         <BrandMark className="px-2" />
@@ -222,6 +229,7 @@ function AreaFrame({ business, current = "agenda", children }: ShellProps) {
       <main className="flex min-h-0 min-w-0 flex-1 flex-col">{children}</main>
 
       <nav
+        data-native-navigation=""
         aria-label="Navigation principale"
         className="glass-dock grid shrink-0 grid-cols-5 border-t border-line bg-paper-raised pb-[env(safe-area-inset-bottom)] lg:hidden"
       >
