@@ -30,16 +30,21 @@ Le code ne dépend que de l'existence de l'établissement : ni de la publication
 ## Adresses `/b/<slug>`
 
 - Une ancienne adresse retrouve l'établissement (`private.business_id_by_slug`) : la page redirige vers l'actuelle en gardant la requête (`?prestation=…`), les API répondent.
-- `slug` et `id` ne sont plus modifiables directement. Une future colonne de `businesses` que la pro modifie doit recevoir son `grant update`.
+- `slug` et `id` ne sont plus modifiables directement par les comptes ; le service peut encore écrire un slug (sans la limite de 10), jamais celui d'un autre. Une future colonne de `businesses` que la pro modifie doit recevoir son `grant update`.
 - `rename_business_slug(business_id, expected_slug, slug)`, propriétaire seule : `slug_taken`, `slug_reserved`, `invalid_input`, `context_changed` (autre onglet), `rate_limited` (10 adresses distinctes au plus par établissement, l'actuelle comprise, car chacune est réservée pour toujours ; reprendre une des siennes ou garder l'actuelle ne consomme rien). Aucun écran.
 - Après un changement, un domaine personnalisé peut servir l'ancien slug une minute (cache d'hôte) et répondre 404.
 - La demande de liste d'attente lit encore le slug actuel seulement : un onglet ouvert avant le changement doit être rechargé.
+- Une réservation dont la réponse s'est perdue n'est pas reproposée après un changement d'adresse.
+- Sur un domaine personnalisé, `/b/<ancienne adresse>` répond 404 (le code et l'adresse Higani, eux, fonctionnent).
+- `rate_limited` affiche aujourd'hui « réessayer dans quelques minutes » : texte à prévoir avec l'écran.
 
 ## Contrôle des domaines
 
 `site_domains_claim` attribue les domaines à tour de rôle, sans partage entre passages simultanés et au plus une fois par 50 min. Un contrôle raté attend son tour. Un passage traite des lots de 25 pendant 30 s. Pour aller plus vite : appeler `/api/cron/domains` plus souvent ou en parallèle (et baisser `EVERY_SECONDS` pour recontrôler plus souvent).
 
 Un domaine passé en `error` n'est pas recontrôlé seul : la pro relance la vérification (comportement antérieur).
+
+Programmer le passage toutes les 15 à 30 min : à une fois par heure, un seul passage manqué peut dépasser les 2 h.
 
 ## Plus tard (décidé, pas développé)
 

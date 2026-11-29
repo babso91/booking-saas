@@ -415,6 +415,29 @@ describe("where the code leads with her own domain", () => {
     },
   );
 
+  it("a check she started that fails stops it too", async () => {
+    process.env.SITE_DOMAINS_ENABLED = "true";
+    const { business, hostname, code } = await withDomain();
+    const { rows } = await db.query(
+      "select id, generation from private.site_domains where hostname = $1",
+      [hostname],
+    );
+    const { error } = await owner.client.rpc("site_domain_begin_check", {
+      p_business_id: business.id,
+      p_domain_id: rows[0].id,
+      p_expected_generation: rows[0].generation,
+      p_target: "target.example.test",
+      p_fallback: "fallback.example.test",
+    });
+    expect(error).toBeNull();
+    expect(await resolve(code)).toBe(`https://${hostname}/`);
+    await db.query(
+      "update private.site_domains set attempted_at = attempted_at - interval '3 minutes' where hostname = $1",
+      [hostname],
+    );
+    expect(await resolve(code)).toBe(`${APP}/b/${business.slug}`);
+  });
+
   it("never when routing by name is off, nor to one of our own names", async () => {
     const { business, hostname, code } = await withDomain();
     expect(await resolve(code)).toBe(`${APP}/b/${business.slug}`);

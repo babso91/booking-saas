@@ -101,12 +101,22 @@ begin
 end;
 $$;
 
+-- ---------------------------------------------------------------------------
+-- Direct writes: every column but the identity (a later column needs its grant)
+-- ---------------------------------------------------------------------------
+
+revoke update on table public.businesses from anon, authenticated;
+grant update (
+  name, description, contact_email, phone, location, logo_path, timezone,
+  cancellation_policy, created_by, created_at, updated_at
+) on table public.businesses to authenticated;
+
 create trigger businesses_reserve_identity
   after insert or update of slug on public.businesses
   for each row execute function private.reserve_business_identity();
 
 -- The businesses already there; one created meanwhile went through the
--- trigger (the migration is not one transaction).
+-- trigger (nothing here relies on the file being one transaction).
 insert into private.business_slugs (slug, business_id)
 select b.slug::text, b.id from public.businesses b
 on conflict (slug) do nothing;
@@ -127,16 +137,6 @@ begin
   end loop;
 end;
 $$;
-
--- ---------------------------------------------------------------------------
--- Direct writes: every column but the identity (a later column needs its grant)
--- ---------------------------------------------------------------------------
-
-revoke update on table public.businesses from anon, authenticated;
-grant update (
-  name, description, contact_email, phone, location, logo_path, timezone,
-  cancellation_policy, created_by, created_at, updated_at
-) on table public.businesses to authenticated;
 
 -- ---------------------------------------------------------------------------
 -- Addresses
@@ -270,6 +270,55 @@ as $$
   ) due
   where u.id = due.id
   returning u.id, u.hostname, u.generation, u.state, u.challenge;
+$$;
+
+-- Unchanged but for attempted_at: a check she starts and that fails also stops
+-- the redirection to her domain.
+create or replace function public.site_domain_begin_check(
+  p_business_id uuid,
+  p_domain_id uuid,
+  p_expected_generation integer,
+  p_target text,
+  p_fallback text
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_domain private.site_domains;
+begin
+  perform private.site_domain_owner(p_business_id);
+  select * into v_domain from private.site_domains d
+  where d.id = p_domain_id and d.business_id = p_business_id and d.state <> 'detached'
+  for update;
+  if v_domain.id is null then
+    raise exception using errcode = 'P0002', message = 'domain_unavailable';
+  end if;
+  if v_domain.generation is distinct from p_expected_generation then
+    raise exception using errcode = 'P0001', message = 'domain_generation_changed';
+  end if;
+  -- A check every 30 seconds at most (the server reads DNS and probes).
+  if v_domain.checked_at > pg_catalog.now() - interval '30 seconds' then
+    raise exception using errcode = 'P0001', message = 'rate_limited';
+  end if;
+  if v_domain.state in ('awaiting_dns', 'error') and v_domain.proof_expires_at <= pg_catalog.now() then
+    update private.site_domains d
+    set generation = d.generation + 1, challenge = private.site_domain_new_challenge(),
+        proof_expires_at = pg_catalog.now() + interval '7 days', state = 'awaiting_dns',
+        reason = null, updated_at = pg_catalog.now()
+    where d.id = v_domain.id;
+    -- Answered, not raised: the new challenge must stay.
+    return pg_catalog.jsonb_build_object('proofExpired', true);
+  end if;
+  update private.site_domains d
+  set attempted_at = pg_catalog.clock_timestamp() where d.id = v_domain.id;
+  return pg_catalog.jsonb_build_object(
+    'id', v_domain.id, 'hostname', v_domain.hostname, 'generation', v_domain.generation,
+    'state', v_domain.state, 'challenge', v_domain.challenge
+  );
+end;
 $$;
 
 -- ---------------------------------------------------------------------------
