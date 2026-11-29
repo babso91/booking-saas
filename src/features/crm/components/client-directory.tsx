@@ -1,6 +1,6 @@
 "use client";
 
-import { ClientNameTransition } from "@/features/dashboard/room-navigation";
+import { ClientNameTransition } from "@/features/dashboard/route-continuity";
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
@@ -477,13 +477,14 @@ function ClientRow({
     <Link
       href={`/app/clients/${client.id}`}
       data-client={client.id}
+      data-client-origin={client.id}
       className="group flex items-center gap-3 px-4 py-3.5 transition-colors hover:bg-paper focus-visible:bg-paper focus-visible:outline-none md:grid md:grid-cols-[minmax(0,2.4fr)_0.9fr_1.1fr_1.5fr_1.25rem] md:gap-4 md:px-5"
     >
       <span className="flex min-w-0 flex-1 items-center gap-3">
         <Monogram firstName={client.firstName} lastName={client.lastName} />
         <span className="flex min-w-0 flex-col">
           <ClientNameTransition id={client.id}>
-            <span className="truncate text-[15.5px] font-semibold text-ink group-focus-visible:underline">
+            <span className="block truncate text-[15.5px] font-semibold text-ink group-focus-visible:underline">
               {client.displayName}
             </span>
           </ClientNameTransition>

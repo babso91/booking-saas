@@ -53,6 +53,7 @@ type ShellProps = {
   /** The section on screen (aria-current and highlight). */
   current?: Section;
   instantRoom?: boolean;
+  detailKey?: string;
   children: ReactNode;
 };
 
@@ -83,6 +84,7 @@ export function AppShell({
           key={props.current ?? "agenda"}
           section={props.current ?? "agenda"}
           instant={props.instantRoom}
+          detailKey={props.detailKey}
         >
           {props.children}
         </RoomContent>

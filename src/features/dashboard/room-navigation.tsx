@@ -15,6 +15,7 @@ import {
   useSelectionIndicator,
   type SelectionPositions,
 } from "./room-indicator-motion";
+import { DashboardContinuity, useRoomArrival } from "./route-continuity";
 import type { DashboardSection } from "./sections";
 
 type Position = { anchor: string; view: AgendaView | null; cancelled: boolean };
@@ -41,7 +42,11 @@ export function NavigationSession({
     () => ({ owner, position, remember, marks }),
     [owner, position, marks],
   );
-  return <Positions.Provider value={session}>{children}</Positions.Provider>;
+  return (
+    <Positions.Provider value={session}>
+      <DashboardContinuity>{children}</DashboardContinuity>
+    </Positions.Provider>
+  );
 }
 export const NavigationOwner = Owner.Provider;
 export function useAgendaPosition() {
@@ -107,50 +112,39 @@ function transitionName(owner: string, part: string) {
 export function RoomContent({
   section,
   instant,
+  detailKey,
   children,
 }: {
   section: DashboardSection;
   instant?: boolean;
+  detailKey?: string;
   children: ReactNode;
 }) {
   const owner = useContext(Owner);
+  const ref = useRoomArrival(section, instant, detailKey);
+  const body = (
+    <div
+      ref={ref}
+      className="flex min-h-0 min-w-0 flex-1 flex-col"
+      data-room={section}
+    >
+      {children}
+    </div>
+  );
   // A deep-linked sheet animates separately. Page snapshots paint above its portal.
   if (
     !ViewTransition ||
     instant ||
     (section !== "agenda" && section !== "today")
   )
-    return children;
+    return body;
   return (
     <ViewTransition
       name={transitionName(owner, "body")}
       default="none"
       share={"pro-room-" + section}
     >
-      <div className="flex min-h-0 min-w-0 flex-1 flex-col" data-room={section}>
-        {children}
-      </div>
-    </ViewTransition>
-  );
-}
-
-/** The same person's name travels from her directory row to the heading and back. */
-export function ClientNameTransition({
-  id,
-  children,
-}: {
-  id: string;
-  children: ReactNode;
-}) {
-  const owner = useContext(Owner);
-  if (!ViewTransition || !owner) return children;
-  return (
-    <ViewTransition
-      name={transitionName(owner, "client-" + id)}
-      default="none"
-      share="pro-room-glide"
-    >
-      {children}
+      {body}
     </ViewTransition>
   );
 }

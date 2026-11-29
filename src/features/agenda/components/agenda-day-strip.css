@@ -147,3 +147,91 @@
     -webkit-text-stroke: 1px var(--paper);
   }
 }
+
+.agenda-view-switch {
+  --view-active: var(--ink);
+  --view-ink: var(--paper-raised);
+  display: flex;
+  gap: 4px;
+  align-items: center;
+}
+.agenda-view-switch button {
+  position: relative;
+  min-height: 44px;
+  cursor: pointer;
+  padding: 0 13px;
+  border-radius: 12px;
+  font-size: 14px;
+  font-weight: 550;
+  color: var(--ink-soft);
+}
+.agenda-view-switch button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.agenda-view-switch button:hover:not([aria-pressed="true"]) {
+  color: var(--ink);
+}
+.agenda-view-switch button[aria-pressed="true"] {
+  color: var(--view-ink);
+}
+.agenda-view-switch button > span:not(.agenda-view-indicator) {
+  position: relative;
+  z-index: 1;
+}
+.agenda-view-indicator {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: var(--view-active);
+}
+.agenda-view-switch[data-agenda-switch="studio"] {
+  padding: 4px;
+  border-radius: 999px;
+  background: var(--sand);
+}
+.agenda-view-switch:is(
+    [data-agenda-switch="studio"],
+    [data-agenda-switch="ecrin"]
+  )
+  button {
+  border-radius: 999px;
+  min-height: 36px;
+}
+.agenda-view-switch[data-agenda-switch="ecrin"] {
+  --view-active: var(--accent-soft);
+  --view-ink: var(--accent-strong);
+  padding: 4px;
+  border-radius: 999px;
+}
+.agenda-view-switch[data-agenda-switch="carnet"] {
+  --view-active: var(--accent);
+  --view-ink: var(--ink);
+}
+.agenda-view-switch[data-agenda-switch="carnet"] button {
+  font-size: 15px;
+  font-weight: 400;
+  font-style: italic;
+}
+.agenda-view-switch[data-agenda-switch="carnet"] .agenda-view-indicator {
+  inset: auto 10px 8px;
+  height: 2px;
+}
+@media (forced-colors: none) {
+  .agenda-view-switch:is(
+      [data-agenda-switch="studio"],
+      [data-agenda-switch="classique"]
+    ):has([data-indicator-moving])
+    button
+    > span:not(.agenda-view-indicator) {
+    color: white;
+    mix-blend-mode: difference;
+  }
+}
+@media (forced-colors: active) {
+  .agenda-view-switch button[aria-pressed="true"] {
+    outline: 2px solid Highlight;
+  }
+}

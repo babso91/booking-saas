@@ -9,6 +9,7 @@ import {
   type TouchEvent,
 } from "react";
 
+import { AgendaViewSwitch } from "@/features/agenda/components/agenda-view-switch";
 import { AgendaDayStrip } from "@/features/agenda/components/agenda-day-strip";
 import { cn } from "@/lib/cn";
 
@@ -95,18 +96,12 @@ export function CarnetAgenda(props: StudioAgendaProps) {
         {wide ? (
           <div className={styles.toolbar}>
             {props.hideViewSwitch ? null : (
-              <div role="group" aria-label="Affichage" className={styles.views}>
-                {(["week", "day"] as const).map((option) => (
-                  <button
-                    key={option}
-                    type="button"
-                    aria-pressed={view === option}
-                    onClick={() => props.onView(option)}
-                  >
-                    {option === "week" ? "Semaine" : "Jour"}
-                  </button>
-                ))}
-              </div>
+              <AgendaViewSwitch
+                current={view}
+                options={["week", "day"]}
+                onSelect={props.onView}
+                style="carnet"
+              />
             )}
             <nav
               aria-label={view === "week" ? "Semaines" : "Jours"}
@@ -295,7 +290,8 @@ function Options({
   onNewBlock: () => void;
   fallback: RefObject<HTMLElement | null>;
 }) {
-  const { open, root, trigger, toggle, leaveFor } = useOptionsMenu(fallback);
+  const { open, rendered, root, trigger, menu, toggle, leaveFor } =
+    useOptionsMenu(fallback);
   return (
     <div ref={root} className={styles.optionsRoot}>
       <button
@@ -309,8 +305,14 @@ function Options({
       >
         Options
       </button>
-      {open ? (
-        <div id="carnet-agenda-options" className={styles.options}>
+      {rendered ? (
+        <div
+          ref={menu}
+          data-agenda-menu=""
+          inert={!open}
+          id="carnet-agenda-options"
+          className={styles.options}
+        >
           <button type="button" onClick={() => leaveFor(onNewBlock)}>
             Bloquer un créneau
           </button>

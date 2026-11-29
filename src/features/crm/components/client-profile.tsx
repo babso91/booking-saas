@@ -1,6 +1,6 @@
 "use client";
 
-import { ClientNameTransition } from "@/features/dashboard/room-navigation";
+import { ClientNameTransition } from "@/features/dashboard/route-continuity";
 
 import Link from "next/link";
 import {
@@ -605,7 +605,7 @@ function RelationshipHeader({ profile }: { profile: ClientProfileDto }) {
           size="lg"
         />
         <div className="min-w-0">
-          <ClientNameTransition id={client.id}>
+          <ClientNameTransition id={client.id} detail>
             <h1 className="font-display text-[34px] leading-none wrap-anywhere text-ink sm:text-[42px]">
               {client.displayName}
             </h1>

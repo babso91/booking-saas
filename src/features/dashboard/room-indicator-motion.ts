@@ -44,7 +44,12 @@ export function useSelectionIndicator(
     const respectMotion = (event: MediaQueryListEvent) => {
       if (event.matches) animation?.cancel();
     };
-    if (animation) preference?.addEventListener("change", respectMotion);
+    if (animation) {
+      element.setAttribute("data-indicator-moving", "");
+      const done = () => element.removeAttribute("data-indicator-moving");
+      void animation.finished.then(done, done);
+      preference?.addEventListener("change", respectMotion);
+    }
 
     return () => {
       preference?.removeEventListener("change", respectMotion);

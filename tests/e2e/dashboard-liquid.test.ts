@@ -337,3 +337,62 @@ it.skipIf(process.env.DASHBOARD_PREVIEW !== "1")(
     }
   },
 );
+
+it("keeps the client anchor through the real profile load and back to a filtered directory", async () => {
+  const pro = await professionalWithVisit("Soline", "Lina");
+  await wear(pro.browser, "atelier.light.standard.-.studio");
+  const context = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+  });
+  try {
+    await context.addCookies(
+      [...pro.browser.cookies].map(([name, value]) => ({
+        name,
+        value,
+        url: APP,
+      })),
+    );
+    const page = await context.newPage();
+    await page.addInitScript(() => {
+      const animate = Element.prototype.animate;
+      Element.prototype.animate = function (frames, options) {
+        if (
+          typeof options === "object" &&
+          (options as KeyframeAnimationOptions).id === "pro-client-travel"
+        ) {
+          const root = document.documentElement;
+          root.dataset.clientMoves = String(
+            Number(root.dataset.clientMoves ?? 0) + 1,
+          );
+        }
+        return animate.call(this, frames, options);
+      };
+    });
+    await page.goto(APP + "/app/clients?q=Lina");
+    const row = page.getByRole("link", { name: /Lina Visite/ });
+    await row.press("Enter");
+    await page
+      .getByRole("heading", { name: "Lina Visite", exact: true })
+      .waitFor();
+    await page.waitForSelector("html[data-client-moves='1']", {
+      state: "attached",
+    });
+    await page
+      .getByRole("main")
+      .getByRole("link", { name: "Clientes", exact: true })
+      .click();
+    await page.waitForURL(/clients\?q=Lina/);
+    await row.waitFor();
+    await page.waitForSelector("html[data-client-moves='2']", {
+      state: "attached",
+    });
+    await page.waitForFunction(() =>
+      document.activeElement?.matches("a[data-client-origin]"),
+    );
+    expect(await row.evaluate((el) => document.activeElement === el)).toBe(
+      true,
+    );
+  } finally {
+    await context.close();
+  }
+}, 60000);

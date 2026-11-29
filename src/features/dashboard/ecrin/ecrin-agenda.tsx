@@ -21,6 +21,7 @@ import {
   formatFullDate,
   formatWeekdayLong,
 } from "@/features/agenda/client/dates";
+import { AgendaViewSwitch } from "@/features/agenda/components/agenda-view-switch";
 import { AgendaDayStrip } from "@/features/agenda/components/agenda-day-strip";
 import { cn } from "@/lib/cn";
 
@@ -115,28 +116,13 @@ export function EcrinAgenda(props: StudioAgendaProps) {
         {wide ? (
           <div className="flex flex-wrap items-center gap-2">
             {props.hideViewSwitch ? null : (
-              <div
-                role="group"
-                aria-label="Affichage"
-                className="ecrin-object flex rounded-full p-1"
-              >
-                {(["week", "day"] as const).map((option) => (
-                  <button
-                    key={option}
-                    type="button"
-                    aria-pressed={view === option}
-                    onClick={() => props.onView(option)}
-                    className={cn(
-                      "h-9 cursor-pointer rounded-full px-4 text-[14px] transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent",
-                      view === option
-                        ? "bg-accent-soft font-medium text-accent-strong"
-                        : "text-ink-soft hover:text-ink",
-                    )}
-                  >
-                    {option === "week" ? "Semaine" : "Jour"}
-                  </button>
-                ))}
-              </div>
+              <AgendaViewSwitch
+                current={view}
+                options={["week", "day"]}
+                onSelect={props.onView}
+                style="ecrin"
+                className="ecrin-object"
+              />
             )}
             <Round
               label={view === "week" ? "Semaine précédente" : "Jour précédent"}
@@ -421,7 +407,8 @@ function Options({
   onNewBlock: () => void;
   fallback: RefObject<HTMLElement | null>;
 }) {
-  const { open, root, trigger, toggle, leaveFor } = useOptionsMenu(fallback);
+  const { open, rendered, root, trigger, menu, toggle, leaveFor } =
+    useOptionsMenu(fallback);
   return (
     <div ref={root} className="relative">
       <button
@@ -435,10 +422,13 @@ function Options({
       >
         ⋯
       </button>
-      {open ? (
+      {rendered ? (
         <div
+          ref={menu}
+          data-agenda-menu=""
+          inert={!open}
           id="ecrin-agenda-options"
-          className="ecrin-object ecrin-appear absolute top-12 right-0 z-50 flex w-64 max-w-[calc(100vw-2rem)] flex-col gap-1 rounded-[22px] p-2"
+          className="ecrin-object absolute top-12 right-0 z-50 flex w-64 max-w-[calc(100vw-2rem)] flex-col gap-1 rounded-[22px] p-2"
         >
           <button
             type="button"

@@ -864,11 +864,6 @@ button.pause {
   align-items: center;
   gap: 4px 14px;
 }
-.views {
-  display: flex;
-  gap: 2px;
-}
-.views button,
 .pager button {
   min-width: 44px;
   min-height: 44px;
@@ -878,16 +873,8 @@ button.pause {
   color: var(--ink-soft);
   cursor: pointer;
 }
-.views button:hover,
 .pager button:hover {
   color: var(--ink);
-}
-.views button[aria-pressed="true"] {
-  color: var(--ink);
-  text-decoration: underline;
-  text-decoration-color: var(--accent);
-  text-decoration-thickness: 2px;
-  text-underline-offset: 6px;
 }
 .pager {
   display: flex;

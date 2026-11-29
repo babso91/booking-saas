@@ -24,6 +24,7 @@ import type {
   AgendaBlockDto,
   AgendaDto,
 } from "@/features/agenda/data/agenda";
+import { AgendaViewSwitch } from "@/features/agenda/components/agenda-view-switch";
 import { AgendaDayStrip } from "@/features/agenda/components/agenda-day-strip";
 import { cn } from "@/lib/cn";
 
@@ -171,7 +172,12 @@ export function StudioAgenda(props: StudioAgendaProps) {
           {wide ? (
             <div className="flex flex-wrap items-center gap-2">
               {props.hideViewSwitch ? null : (
-                <ViewSwitch view={view} onView={props.onView} />
+                <AgendaViewSwitch
+                  current={view}
+                  options={["week", "day"]}
+                  onSelect={props.onView}
+                  style="studio"
+                />
               )}
               <Navigation
                 {...props}
@@ -341,39 +347,6 @@ export function StudioAgenda(props: StudioAgendaProps) {
   );
 }
 
-function ViewSwitch({
-  view,
-  onView,
-}: {
-  view: StudioView;
-  onView: (view: StudioView) => void;
-}) {
-  return (
-    <div
-      role="group"
-      aria-label="Affichage"
-      className="flex rounded-full bg-sand p-1"
-    >
-      {(["week", "day"] as const).map((option) => (
-        <button
-          key={option}
-          type="button"
-          aria-pressed={view === option}
-          onClick={() => onView(option)}
-          className={cn(
-            "h-9 cursor-pointer rounded-full px-4 text-[14px] font-bold transition-colors focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-accent",
-            view === option
-              ? "bg-ink text-paper"
-              : "text-ink-soft hover:text-ink",
-          )}
-        >
-          {option === "week" ? "Semaine" : "Jour"}
-        </button>
-      ))}
-    </div>
-  );
-}
-
 /** Previous, today, next: the same three gestures everywhere. */
 function Navigation({
   view,
@@ -457,7 +430,8 @@ function Options({
   onNewBlock: () => void;
   fallback: RefObject<HTMLElement | null>;
 }) {
-  const { open, root, trigger, toggle, leaveFor } = useOptionsMenu(fallback);
+  const { open, rendered, root, trigger, menu, toggle, leaveFor } =
+    useOptionsMenu(fallback);
   return (
     <div ref={root} className="relative">
       <button
@@ -471,8 +445,11 @@ function Options({
       >
         ⋯
       </button>
-      {open ? (
+      {rendered ? (
         <div
+          ref={menu}
+          data-agenda-menu=""
+          inert={!open}
           id="agenda-options"
           className="absolute top-12 right-0 z-50 flex w-64 max-w-[calc(100vw-2rem)] flex-col gap-1 rounded-[20px] bg-paper-raised p-2 shadow-[0_24px_48px_-20px_rgb(var(--shadow-rgb)/0.6),0_0_0_1px_var(--line)]"
         >

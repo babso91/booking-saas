@@ -1,6 +1,7 @@
 "use client";
 
 import { startTransition, useEffect, useState, type MouseEvent } from "react";
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Sheet } from "@/components/ui/sheet";
 import { AgendaDayStrip } from "@/features/agenda/components/agenda-day-strip";
@@ -19,6 +20,7 @@ import { DayBrief } from "../components/day-brief";
 import { StudioToday } from "../components/studio-today";
 import { EcrinAgendaPreview } from "../ecrin/ecrin-agenda-preview";
 import { EcrinToday } from "../ecrin/ecrin-today";
+import { ClientNameTransition } from "../route-continuity";
 import { DashboardPreviewActions } from "../preview-context";
 import { NavigationSession } from "../room-navigation";
 import { areaIdentityKey } from "../area-identity";
@@ -66,6 +68,10 @@ export function DashboardPreview() {
     sampleWeek.workingHours.days.find((day) => day.date === query.get("jour"))
       ?.date ?? SAMPLE_TODAY;
   const rdv = query.get("rdv");
+  const clientId = current === "clients" ? query.get("fiche") : null;
+  const client = sampleWeek.appointments.find(
+    ({ client }) => client.id === clientId,
+  )?.client;
   const names = Object.entries(sectionHref);
   // The URL captures the chosen material, colour and shape: it can be
   // bookmarked, refreshed, or copied without an account on the local instance.
@@ -92,9 +98,11 @@ export function DashboardPreview() {
     )
       return;
     event.preventDefault();
-    const section =
-      address.pathname === "/app" &&
-      address.searchParams.get("focus") === "jour"
+    const clientPath = /^\/app\/clients\/([^/]+)$/.exec(address.pathname);
+    const section = clientPath
+      ? "clients"
+      : address.pathname === "/app" &&
+          address.searchParams.get("focus") === "jour"
         ? "today"
         : ((names.find(([, path]) => path === address.pathname)?.[0] ??
             (address.pathname.endsWith("/agenda") ? "agenda" : undefined)) as
@@ -107,6 +115,8 @@ export function DashboardPreview() {
     }
     const url = new URL(window.location.href);
     url.searchParams.set("vue", rooms[section as Room]);
+    if (clientPath?.[1]) url.searchParams.set("fiche", clientPath[1]);
+    else url.searchParams.delete("fiche");
     for (const [from, to] of [
       ["date", "jour"],
       ["jour", "jour"],
@@ -158,33 +168,93 @@ export function DashboardPreview() {
             business={{ name: "Atelier Maëlys", slug: "atelier-maelys" }}
             current={current}
             instantRoom={current === "agenda" && !!rdv}
+            detailKey={client?.id}
           >
             {current === "appearance" ? (
               <AppearanceSettings linkedPreview />
+            ) : client ? (
+              <section className="min-h-0 flex-1 overflow-y-auto">
+                <div className="mx-auto flex w-full max-w-3xl flex-col gap-5 p-5">
+                  <Link
+                    prefetch={false}
+                    href="/app/clients"
+                    className="w-fit rounded-lg px-2 py-2 text-sm text-ink-soft hover:text-ink"
+                  >
+                    ← Clientes
+                  </Link>
+                  <header className="glass-surface rounded-[24px] border border-line bg-paper-raised p-5">
+                    <ClientNameTransition id={client.id} detail>
+                      <h1 className="font-display text-4xl">
+                        {client.displayName}
+                      </h1>
+                    </ClientNameTransition>
+                  </header>
+                  <h2 className="font-display text-2xl">Rendez-vous</h2>
+                  {sampleWeek.appointments
+                    .filter(
+                      (visit) =>
+                        visit.client.displayName === client.displayName,
+                    )
+                    .map((visit) => (
+                      <Link
+                        key={visit.id}
+                        prefetch={false}
+                        href={{
+                          pathname: "/app",
+                          query: {
+                            date: visit.localStartsAt.slice(0, 10),
+                            rdv: visit.id,
+                          },
+                        }}
+                        className="glass-surface rounded-2xl border border-line bg-paper-raised p-4"
+                      >
+                        <span className="block font-medium">
+                          {visit.service.name}
+                        </span>
+                        <span className="text-sm text-ink-soft">
+                          {formatFullDate(visit.localStartsAt.slice(0, 10))} ·{" "}
+                          {visit.localStartsAt.slice(11, 16)}
+                        </span>
+                      </Link>
+                    ))}
+                </div>
+              </section>
             ) : current === "clients" || current === "services" ? (
               <section className="mx-auto flex w-full max-w-3xl flex-col gap-3 overflow-y-auto p-5">
                 <h1 className="font-display text-4xl">
                   {current === "clients" ? "Clientes" : "Prestations"}
                 </h1>
-                {unique.map(([name, visit]) => (
-                  <button
-                    key={name}
-                    type="button"
-                    className="glass-surface rounded-2xl border border-line bg-paper-raised p-4 text-left"
-                    onClick={() =>
-                      setDetail(
-                        visit.client.displayName +
-                          " · " +
+                {unique.map(([name, visit]) =>
+                  current === "clients" ? (
+                    <Link
+                      key={name}
+                      prefetch={false}
+                      href={`/app/clients/${visit.client.id}`}
+                      data-client-origin={visit.client.id}
+                      className="glass-surface rounded-2xl border border-line bg-paper-raised p-4 text-left"
+                    >
+                      <ClientNameTransition id={visit.client.id}>
+                        {name}
+                      </ClientNameTransition>
+                    </Link>
+                  ) : (
+                    <button
+                      key={name}
+                      type="button"
+                      className="glass-surface rounded-2xl border border-line bg-paper-raised p-4 text-left"
+                      onClick={() =>
+                        setDetail(
                           visit.service.name +
-                          " · " +
-                          visit.durationMinutes +
-                          " min",
-                      )
-                    }
-                  >
-                    {name}
-                  </button>
-                ))}
+                            " · " +
+                            visit.durationMinutes +
+                            " min",
+                        )
+                      }
+                    >
+                      {name}
+                    </button>
+                  ),
+                )}
               </section>
             ) : style === "classique" ? (
               <ClassiquePreview

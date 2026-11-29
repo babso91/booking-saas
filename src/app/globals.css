@@ -777,3 +777,26 @@ input[type="search"]::-webkit-search-cancel-button {
 :root[data-motion="none"]::view-transition-new(.pro-room-agenda) {
   animation-duration: 0s;
 }
+
+/* Carry an opaque piece of the card when its label travels over other rows. */
+[data-client-moving] {
+  position: relative;
+  z-index: 2;
+  isolation: isolate;
+}
+[data-client-moving]::before {
+  content: "";
+  position: absolute;
+  inset: -5px -8px;
+  z-index: -1;
+  border-radius: 12px;
+  background: var(--paper-raised);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+[data-client-origin]:has([data-client-moving]) {
+  position: relative;
+  z-index: 3;
+}
+[data-glass] [data-agenda-menu] {
+  background: var(--paper-raised);
+}

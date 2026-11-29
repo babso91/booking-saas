@@ -22,6 +22,7 @@ export default async function ClientProfilePage({
       identity={areaIdentityOf({ user, business })}
       business={{ name: business.name, slug: business.slug }}
       current="clients"
+      detailKey={clientId}
     >
       {/* A malformed id is refused by the action (client_not_found screen).
           One instance per signed-in user, business and customer, all from

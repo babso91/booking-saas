@@ -56,6 +56,7 @@ import {
 } from "../client/layout";
 import { useCanonicalToday } from "../client/use-canonical-today";
 import { zoneOf } from "../client/zone";
+import { AgendaViewSwitch } from "./agenda-view-switch";
 import { AgendaDayStrip } from "./agenda-day-strip";
 import { AgendaError, TextAction } from "./agenda-error";
 import { saveAgendaFormatAction } from "../actions/format";
@@ -613,26 +614,14 @@ export function AgendaView({
       aria-label="Vue de l’agenda"
       className="flex flex-wrap items-center gap-1 border-b border-line px-4 py-2 sm:px-6"
     >
-      {(
-        [
-          ["day", "Jour"],
-          ["week", "Semaine"],
-          ["month", "Mois"],
-        ] as const
-      ).map(([value, label]) => (
-        <Button
-          key={value}
-          size="md"
-          variant={value === view ? "primary" : "ghost"}
-          aria-pressed={value === view}
-          onClick={() => {
-            supersede();
-            setOverrideView(value);
-          }}
-        >
-          {label}
-        </Button>
-      ))}
+      <AgendaViewSwitch
+        current={view}
+        options={["day", "week", "month"]}
+        onSelect={(value) => {
+          supersede();
+          setOverrideView(value);
+        }}
+      />
       {shareSlug && <SharePlanning slug={shareSlug} anchor={anchor} />}
       {formatSettings ? (
         <label className="ml-auto flex min-w-0 items-center gap-2 text-sm text-ink-soft">
