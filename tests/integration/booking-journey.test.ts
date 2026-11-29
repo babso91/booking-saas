@@ -490,7 +490,7 @@ describe("the journey: book, confirm, manage, cancel", () => {
     expect(confirmation!.text).toContain("80,00");
     expect(confirmation!.text).toMatch(/Prix : 80,00\s€/u);
     expect(confirmation!.text).toContain("Durée : 1 h 30");
-    expect(confirmation!.text).toMatch(/Date : \w+ \d+ \w+ \d{4} à 10 h/);
+    expect(confirmation!.text).toMatch(/Date : \S+ \d+ \S+ \d{4} à 10 h/);
     expect(confirmation!.text).toContain("(Europe/Paris)");
     const manage = `${BASE}/espace/connexion?next=${encodeURIComponent(
       `/espace/${A.id}/rendez-vous/${appointmentId}`,
