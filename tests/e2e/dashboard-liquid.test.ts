@@ -466,3 +466,85 @@ it("keeps the client anchor through the real profile load and back to a filtered
     await context.close();
   }
 }, 60000);
+
+it.skipIf(process.env.DASHBOARD_PREVIEW !== "1")(
+  "reveals both palettes in the regular modes and in Glass, with an instant reduced-motion option",
+  async () => {
+    const page = await browser.newPage({
+      viewport: { width: 390, height: 844 },
+    });
+    try {
+      await page.goto(
+        APP +
+          "/apercu/dashboard?vue=apparence&apparence=atelier.light.standard.-.studio",
+      );
+      for (const [group, tone] of [
+        ["mode", "dark"],
+        ["mode", "light"],
+        ["mode", "glass"],
+        ["lighting", "dark"],
+        ["lighting", "light"],
+      ] as const) {
+        await select(page, group, tone);
+        if (tone === "glass") {
+          await page.locator("html[data-glass]").waitFor({ state: "attached" });
+          continue;
+        }
+        await page.waitForFunction((tone) => {
+          const root = document.documentElement;
+          const style = getComputedStyle(root, "::view-transition-new(root)");
+          return (
+            root.dataset.themeReveal === tone &&
+            root.matches(":active-view-transition") &&
+            style.animationName === "theme-ink" &&
+            style.maskImage.includes("#hg-theme-ink")
+          );
+        }, tone);
+        const contour = await page
+          .locator("#hg-theme-ink path")
+          .getAttribute("d");
+        await page.waitForFunction((previous) => {
+          const path = document.querySelector("#hg-theme-ink path");
+          return path && path.getAttribute("d") !== previous;
+        }, contour);
+        await page
+          .locator("html[data-theme-reveal]")
+          .waitFor({ state: "detached" });
+        expect(
+          await page
+            .locator("html")
+            .evaluate((el) => getComputedStyle(el).colorScheme),
+        ).toBe(tone);
+        expect(
+          await page
+            .locator(`input[name="${group}"][value="${tone}"]`)
+            .isChecked(),
+        ).toBe(true);
+      }
+      await select(page, "backdrop", "universe");
+      await page.waitForFunction(
+        () =>
+          document.documentElement.dataset.themeReveal === "backdrop" &&
+          document.documentElement.matches(":active-view-transition"),
+      );
+      await page
+        .locator("html[data-theme-reveal]")
+        .waitFor({ state: "detached" });
+      expect(await page.locator("html").getAttribute("data-scenery")).toBe(
+        "universe",
+      );
+      expect(await page.locator("#hg-theme-ink").count()).toBe(0);
+
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      await select(page, "lighting", "dark");
+      expect(await page.locator("html[data-theme-reveal]").count()).toBe(0);
+      expect(
+        await page
+          .locator("html")
+          .evaluate((el) => getComputedStyle(el).colorScheme),
+      ).toBe("dark");
+    } finally {
+      await page.close();
+    }
+  },
+);

@@ -36,6 +36,8 @@ import { useFinish } from "./finish-provider";
 import { useAppearance } from "./appearance-provider";
 import { DashboardImageControl } from "./dashboard-image-control";
 import { useDashboardMedia } from "./dashboard-media-provider";
+import { revealTheme } from "../optics/reveal-theme";
+import { inkOriginOf, type InkOrigin } from "../optics/ink-mask";
 
 // "Apparence": her area, her way. Every choice applies at once to the whole
 // area (the preview below is made of the real components), and is kept on her
@@ -232,7 +234,14 @@ export function AppearanceSettings({
                   value={mode}
                   compact
                   checked={appearance.mode === mode}
-                  onSelect={() => set({ mode })}
+                  onSelect={(origin) =>
+                    revealTheme(
+                      mode === "glass" ? finish.lighting : mode,
+                      appearance.motion,
+                      origin,
+                      () => set({ mode }),
+                    )
+                  }
                 >
                   <span className="flex items-center gap-2 text-[14px] font-medium text-ink">
                     <span
@@ -269,7 +278,11 @@ export function AppearanceSettings({
                       value={id}
                       compact
                       checked={finish.lighting === id}
-                      onSelect={() => changeFinish({ lighting: id })}
+                      onSelect={(origin) =>
+                        revealTheme(id, appearance.motion, origin, () =>
+                          changeFinish({ lighting: id }),
+                        )
+                      }
                     >
                       {label}
                     </Choice>
@@ -298,7 +311,14 @@ export function AppearanceSettings({
                             finish.backdrop === "photo" &&
                             !media?.images.wallpaper)
                         }
-                        onSelect={() => changeFinish({ backdrop: id })}
+                        onSelect={(origin) =>
+                          revealTheme(
+                            "backdrop",
+                            appearance.motion,
+                            origin,
+                            () => changeFinish({ backdrop: id }),
+                          )
+                        }
                       >
                         {label}
                       </Choice>
@@ -306,10 +326,23 @@ export function AppearanceSettings({
                 </div>
                 <DashboardImageControl
                   kind="wallpaper"
-                  onChange={(hasImage) => {
-                    if (hasImage) changeFinish({ backdrop: "photo" });
-                    else if (finish.backdrop === "photo")
-                      changeFinish({ backdrop: "plain" });
+                  onChange={(hasImage, origin, apply) => {
+                    if (!hasImage && finish.backdrop !== "photo") {
+                      apply();
+                      return;
+                    }
+                    revealTheme(
+                      "backdrop",
+                      appearance.motion,
+                      origin,
+                      () => {
+                        apply();
+                        changeFinish({
+                          backdrop: hasImage ? "photo" : "plain",
+                        });
+                      },
+                      apply,
+                    );
                   }}
                 />
               </Group>
@@ -536,12 +569,24 @@ function Choice({
   name: string;
   value?: string;
   checked: boolean;
-  onSelect: () => void;
+  onSelect: (origin: InkOrigin) => void;
   compact?: boolean;
   children: ReactNode;
 }) {
+  const pointer = useRef<InkOrigin | null>(null);
   return (
     <label
+      onPointerDown={(event) => {
+        pointer.current = checked
+          ? null
+          : { x: event.clientX, y: event.clientY };
+      }}
+      onPointerCancel={() => {
+        pointer.current = null;
+      }}
+      onKeyDown={() => {
+        pointer.current = null;
+      }}
       className={cn(
         "glass-surface relative flex cursor-pointer flex-col rounded-2xl border bg-paper-raised transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent",
         compact ? "min-h-12 justify-center px-3.5 py-2" : "p-3.5",
@@ -555,7 +600,13 @@ function Choice({
         name={name}
         value={value}
         checked={checked}
-        onChange={onSelect}
+        onChange={(event) => {
+          const input = event.currentTarget;
+          const origin =
+            pointer.current ?? inkOriginOf(input.labels?.[0] ?? input);
+          pointer.current = null;
+          onSelect(origin);
+        }}
         className="sr-only"
       />
       {children}

@@ -21,7 +21,11 @@ type MediaContext = {
   images: DashboardMedia;
   canEditLogo: boolean;
   preview: boolean;
-  replace: (kind: DashboardMediaKind, file: File | null) => Promise<void>;
+  replace: (
+    kind: DashboardMediaKind,
+    file: File | null,
+    present?: (apply: () => void) => void,
+  ) => Promise<void>;
 };
 const Context = createContext<MediaContext | null>(null);
 export const useDashboardMedia = () => useContext(Context);
@@ -44,7 +48,11 @@ export function DashboardMediaProvider({
     return () => urls.forEach((url) => URL.revokeObjectURL(url));
   }, []);
 
-  async function replace(kind: DashboardMediaKind, file: File | null) {
+  async function replace(
+    kind: DashboardMediaKind,
+    file: File | null,
+    present?: (apply: () => void) => void,
+  ) {
     if (file && file.size > dashboardImageMaxBytes) {
       throw new Error("Choisis un fichier de 4 Mo maximum.");
     }
@@ -63,10 +71,6 @@ export function DashboardMediaProvider({
           throw new Error("Choisis une image JPEG, PNG, WebP ou AVIF lisible.");
         }
       }
-      const previous = previewUrls.current.get(kind);
-      if (previous) URL.revokeObjectURL(previous);
-      if (src) previewUrls.current.set(kind, src);
-      else previewUrls.current.delete(kind);
     } else {
       const response = await fetch(dashboardMediaUrl(kind, membershipId), {
         method: file ? "POST" : "DELETE",
@@ -80,8 +84,24 @@ export function DashboardMediaProvider({
         );
       }
       src = result.src;
+      if (src && present) {
+        const image = new Image();
+        image.src = src;
+        // Have the real photo ready before the new scene is captured.
+        await image.decode().catch(() => undefined);
+      }
     }
-    setImages((current) => ({ ...current, [kind]: src }));
+    const apply = () => {
+      if (!membershipId) {
+        const previous = previewUrls.current.get(kind);
+        if (previous) URL.revokeObjectURL(previous);
+        if (src) previewUrls.current.set(kind, src);
+        else previewUrls.current.delete(kind);
+      }
+      setImages((current) => ({ ...current, [kind]: src }));
+    };
+    if (present) present(apply);
+    else apply();
   }
 
   return (

@@ -1,12 +1,13 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
   dashboardImageAccept,
   type DashboardMediaKind,
 } from "../dashboard-media";
 import { useDashboardMedia } from "./dashboard-media-provider";
+import { inkOriginOf, type InkOrigin } from "../optics/ink-mask";
 
 const labels = {
   wallpaper: {
@@ -26,10 +27,11 @@ export function DashboardImageControl({
   onChange,
 }: {
   kind: DashboardMediaKind;
-  onChange?: (hasImage: boolean) => void;
+  onChange?: (hasImage: boolean, origin: InkOrigin, apply: () => void) => void;
 }) {
   const media = useDashboardMedia();
   const id = useId();
+  const pointer = useRef<InkOrigin | null>(null);
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState("");
   const [failed, setFailed] = useState(false);
@@ -38,13 +40,16 @@ export function DashboardImageControl({
   const { replace, preview } = media;
   const image = media.images[kind];
 
-  async function update(file: File | null) {
+  async function update(file: File | null, origin: InkOrigin) {
     setPending(true);
     setMessage("");
     setFailed(false);
     try {
-      await replace(kind, file);
-      onChange?.(!!file);
+      await replace(
+        kind,
+        file,
+        onChange ? (apply) => onChange(!!file, origin, apply) : undefined,
+      );
       setMessage(preview ? "Aperçu mis à jour." : "Enregistré.");
     } catch (error) {
       setFailed(true);
@@ -81,14 +86,27 @@ export function DashboardImageControl({
           accept={dashboardImageAccept}
           className="peer sr-only"
           disabled={pending}
+          onKeyDown={() => {
+            pointer.current = null;
+          }}
           onChange={(event) => {
-            const file = event.currentTarget.files?.[0];
-            event.currentTarget.value = "";
-            if (file) void update(file);
+            const input = event.currentTarget;
+            const file = input.files?.[0];
+            const origin =
+              pointer.current ?? inkOriginOf(input.labels?.[0] ?? input);
+            pointer.current = null;
+            input.value = "";
+            if (file) void update(file, origin);
           }}
         />
         <label
           htmlFor={id}
+          onPointerDown={(event) => {
+            pointer.current = { x: event.clientX, y: event.clientY };
+          }}
+          onPointerCancel={() => {
+            pointer.current = null;
+          }}
           className="flex min-h-11 cursor-pointer items-center rounded-xl border border-line bg-paper-raised px-4 text-sm font-medium peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent peer-disabled:cursor-wait peer-disabled:opacity-60"
         >
           {image ? labels[kind].change : labels[kind].add}
@@ -97,7 +115,14 @@ export function DashboardImageControl({
           <Button
             variant="ghost"
             disabled={pending}
-            onClick={() => void update(null)}
+            onClick={(event) =>
+              void update(
+                null,
+                event.detail
+                  ? { x: event.clientX, y: event.clientY }
+                  : inkOriginOf(event.currentTarget),
+              )
+            }
           >
             {labels[kind].remove}
           </Button>

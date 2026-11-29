@@ -1,5 +1,6 @@
 @import "tailwindcss";
 @import "../features/appearance/glass.css";
+@import "../features/appearance/optics/theme-reveal.css";
 @import "../components/ui/sheet.css";
 @import "../features/agenda/components/agenda-day-strip.css";
 @import "../features/dashboard/navigation-tabs.css";
