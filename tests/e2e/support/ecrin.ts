@@ -108,6 +108,7 @@ export async function expectAccessible(page: Page, what: string) {
         .getAnimations()
         .filter(
           (animation) =>
+            animation.timeline instanceof DocumentTimeline &&
             animation.effect?.getComputedTiming().iterations !== Infinity,
         )
         .map((animation) => animation.finished.catch(() => undefined)),

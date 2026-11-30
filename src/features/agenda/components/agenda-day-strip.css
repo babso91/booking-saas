@@ -1,8 +1,8 @@
 .agenda-days {
   --day-height: 56px;
   --day-radius: 16px;
-  --day-fill: var(--ink);
-  --day-selected: var(--paper);
+  --day-fill: color-mix(in srgb, var(--ink) 12%, var(--paper));
+  --day-selected: var(--ink);
   position: relative;
   display: grid;
   flex: 1;
@@ -38,6 +38,7 @@
   pointer-events: none;
   border-radius: inherit;
   background: var(--day-fill);
+  box-shadow: inset 0 0 0 1px var(--line-strong);
 }
 .agenda-day-name,
 .agenda-day-number {
@@ -132,25 +133,9 @@
   }
 }
 
-@media (forced-colors: none) {
-  .agenda-days:not([data-agenda-days="ecrin"])
-    :is(.agenda-day-name, .agenda-day-number) {
-    color: white;
-    mix-blend-mode: difference;
-  }
-  .agenda-days:not([data-agenda-days="ecrin"])
-    > button[data-today]:not([aria-pressed="true"])
-    .agenda-day-number {
-    color: var(--accent);
-    mix-blend-mode: normal;
-    paint-order: stroke fill;
-    -webkit-text-stroke: 1px var(--paper);
-  }
-}
-
 .agenda-view-switch {
-  --view-active: var(--ink);
-  --view-ink: var(--paper-raised);
+  --view-active: color-mix(in srgb, var(--ink) 12%, var(--paper));
+  --view-ink: var(--ink);
   display: flex;
   gap: 4px;
   align-items: center;
@@ -218,17 +203,6 @@
 .agenda-view-switch[data-agenda-switch="carnet"] .agenda-view-indicator {
   inset: auto 10px 8px;
   height: 2px;
-}
-@media (forced-colors: none) {
-  .agenda-view-switch:is(
-      [data-agenda-switch="studio"],
-      [data-agenda-switch="classique"]
-    ):has([data-indicator-moving])
-    button
-    > span:not(.agenda-view-indicator) {
-    color: white;
-    mix-blend-mode: difference;
-  }
 }
 @media (forced-colors: active) {
   .agenda-view-switch button[aria-pressed="true"] {

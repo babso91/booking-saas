@@ -123,7 +123,7 @@ export function StudioShell({
               "h-11 items-center rounded-full px-2.5 text-[14px] font-bold whitespace-nowrap transition-colors min-[360px]:px-3.5 min-[360px]:text-[14.5px] focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-paper sm:px-4",
               item.wide ? "hidden md:flex" : "flex",
               current === item.section
-                ? "text-ink"
+                ? "text-paper"
                 : "text-paper/75 hover:text-paper",
             )}
           >
@@ -135,7 +135,10 @@ export function StudioShell({
           data-room-link=""
           aria-current={inMobileMore ? "page" : undefined}
           onClick={() => setOpen(true)}
-          className="flex h-11 cursor-pointer items-center rounded-full px-2.5 text-[14px] font-bold min-[360px]:px-3.5 min-[360px]:text-[14.5px] whitespace-nowrap text-paper/75 hover:text-paper focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-paper md:hidden"
+          className={cn(
+            "flex h-11 cursor-pointer items-center rounded-full px-2.5 text-[14px] font-bold min-[360px]:px-3.5 min-[360px]:text-[14.5px] whitespace-nowrap focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-paper md:hidden",
+            inMobileMore ? "text-paper" : "text-paper/75 hover:text-paper",
+          )}
         >
           {inMobileMore && <RoomIndicator lane="studio" />}
           <span className="pro-room-label">Plus</span>

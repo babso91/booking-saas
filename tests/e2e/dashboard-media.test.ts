@@ -1,7 +1,7 @@
 import sharp from "sharp";
 import { expect, it } from "vitest";
 import { launchBrowser } from "./support/browser";
-import { APP, professionalWithVisit, wear } from "./support/studio";
+import { APP, db, professionalWithVisit, wear } from "./support/studio";
 
 it.skipIf(process.env.DASHBOARD_PREVIEW !== "1")(
   "opens the file picker and replaces a Glass wallpaper without moving the dashboard viewport",
@@ -123,6 +123,62 @@ it("saves a private Glass wallpaper and a dashboard logo, then removes them", as
     const staleMembership = new URL(wallpaperUrl);
     staleMembership.searchParams.set("membre", crypto.randomUUID());
     expect((await page.request.get(staleMembership.href)).status()).toBe(404);
+
+    const outsider = await professionalWithVisit("Mélanie", "Camille");
+    const headers = {
+      cookie: outsider.browser.header(),
+      "X-Higani-Membership": logoUrl.searchParams.get("membre")!,
+    };
+    for (const url of [logoUrl, wallpaperUrl]) {
+      expect((await fetch(url, { headers })).status).toBe(404);
+      expect((await fetch(url, { headers, method: "DELETE" })).status).toBe(
+        403,
+      );
+    }
+    const logoPath = `${professional.businessId}/logo.webp`;
+    const direct = await professional.browser
+      .supabase()
+      .storage.from("dashboard-media")
+      .download(logoPath);
+    expect(direct.error).not.toBeNull();
+    const directWrite = await outsider.browser
+      .supabase()
+      .storage.from("dashboard-media")
+      .upload(logoPath, file.buffer, {
+        contentType: "image/webp",
+        upsert: true,
+      });
+    expect(directWrite.error).not.toBeNull();
+
+    await db.query(
+      "delete from public.business_members where business_id = $1",
+      [outsider.businessId],
+    );
+    const {
+      rows: [practitioner],
+    } = await db.query<{ id: string }>(
+      "insert into public.business_members (business_id, user_id, role) values ($1, $2, 'practitioner') returning id",
+      [professional.businessId, outsider.browser.member!.userId],
+    );
+    const memberHeaders = {
+      ...headers,
+      "X-Higani-Membership": practitioner!.id,
+    };
+    const teamLogo = new URL(logoUrl);
+    const privateWallpaper = new URL(wallpaperUrl);
+    teamLogo.searchParams.set("membre", practitioner!.id);
+    privateWallpaper.searchParams.set("membre", practitioner!.id);
+    expect((await fetch(teamLogo, { headers: memberHeaders })).status).toBe(
+      200,
+    );
+    expect(
+      (await fetch(teamLogo, { method: "DELETE", headers: memberHeaders }))
+        .status,
+    ).toBe(403);
+    expect(
+      (await fetch(privateWallpaper, { headers: memberHeaders })).status,
+    ).toBe(404);
+    expect((await page.request.get(wallpaperUrl.href)).status()).toBe(200);
 
     await page.reload();
     await page.locator("html[data-glass][data-scenery=photo]").waitFor();

@@ -112,7 +112,7 @@ function AreaFrame({ business, current = "agenda", children }: ShellProps) {
     cn(
       "flex h-11 items-center gap-3 rounded-xl px-3 text-[15px] font-medium transition-colors",
       current === section
-        ? "text-paper-raised"
+        ? "font-semibold text-ink"
         : "text-ink-soft hover:text-ink",
     );
 

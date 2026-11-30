@@ -671,13 +671,6 @@ input[type="search"]::-webkit-search-cancel-button {
   align-items: center;
   gap: inherit;
 }
-@media (forced-colors: none) {
-  .glass-studio-dock[data-room-track] .pro-room-label,
-  aside[data-room-track] .pro-room-label {
-    color: white;
-    mix-blend-mode: difference;
-  }
-}
 @media (forced-colors: active) {
   [data-room-link][aria-current="page"] {
     outline: 2px solid Highlight;
@@ -699,10 +692,12 @@ input[type="search"]::-webkit-search-cancel-button {
   background: var(--accent-soft);
 }
 .pro-room-indicator[data-lane="studio"] {
-  background: var(--paper);
+  background: color-mix(in srgb, var(--ink) 80%, var(--paper));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--paper) 35%, transparent);
 }
 .pro-room-indicator[data-lane="classique-rail"] {
-  background: var(--ink);
+  background: color-mix(in srgb, var(--ink) 12%, var(--paper-raised));
+  box-shadow: inset 2px 0 var(--accent);
 }
 .pro-room-indicator[data-lane="carnet-tabs"] {
   background: var(--paper);
