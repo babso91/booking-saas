@@ -59,11 +59,9 @@ it("publishes the chosen Core booking format, preserves it across universes and 
       await formats.getByRole("radio", { name: /^Classique/ }).isChecked(),
     ).toBe(true);
     await formats.getByRole("radio", { name: /^Chronologique/ }).check();
-    await formats.getByRole("button", { name: "Essayer ce parcours" }).click();
+    await formats.getByRole("button", { name: "Simuler ce parcours" }).click();
     const preview = page.getByRole("dialog", { name: /Réserver chez/ });
-    await preview
-      .getByText("Aperçu du parcours · Rien n’est réservé")
-      .waitFor();
+    await preview.getByText("Simulation · Rien n’est réservé").waitFor();
     // Chronologique: the next seven bookable days, then the seven after.
     await preview.getByRole("button", { name: "Sept jours suivants" }).click();
     await preview
@@ -220,7 +218,7 @@ it("returns from contact to the same week or day and closes a Calendar preview b
       .getByRole("button", { name: "Réservation", exact: true })
       .click();
     await studio.getByRole("radio", { name: /^Calendrier/ }).check();
-    const opener = studio.getByRole("button", { name: "Essayer ce parcours" });
+    const opener = studio.getByRole("button", { name: "Simuler ce parcours" });
     await opener.click();
     const dialog = page.getByRole("dialog", { name: /Réserver chez/ });
     const button = (name: string) =>
@@ -277,7 +275,7 @@ it("returns from contact to the same week or day and closes a Calendar preview b
         .getAttribute("aria-pressed"),
     ).toBe("true");
     await opener.click();
-    await dialog.getByRole("button", { name: /Fermer l’aperçu/ }).click();
+    await dialog.getByRole("button", { name: /Fermer la simulation/ }).click();
     await dialog.waitFor({ state: "detached" });
     expect(await noSideScroll(page)).toBe(true);
     expect(errors).toEqual([]);

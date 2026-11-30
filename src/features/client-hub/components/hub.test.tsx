@@ -1594,6 +1594,10 @@ describe("identity of every answer (X-Client-Hub-Account)", () => {
     );
     inHub(<HubLoyalty businessId={B1} />);
     await screen.findByText("Solde : 340 points");
+    // Read under her own sign-in, before the other one takes over.
+    const older = await screen.findByRole("button", {
+      name: "Afficher les plus anciens",
+    });
     me = ines();
     api.on("GET", new RegExp(`${B1}/loyalty/ledger$`), (call) =>
       call.search.get("cursor")
@@ -1601,9 +1605,7 @@ describe("identity of every answer (X-Client-Hub-Account)", () => {
         : ok({ items: [], nextCursor: null }),
     );
     api.on("GET", new RegExp(`${B1}/loyalty$`), ok(loyalty(12)));
-    fireEvent.click(
-      await screen.findByRole("button", { name: "Afficher les plus anciens" }),
-    );
+    fireEvent.click(older);
     expect(await screen.findByText("Solde : 12 points")).toBeTruthy();
     expect(screen.queryByText("Solde : 340 points")).toBeNull();
     expect(router.replace).not.toHaveBeenCalledWith("/espace/connexion");

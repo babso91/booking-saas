@@ -659,7 +659,7 @@ describe("editing and deactivating", () => {
     await flush();
     const see = () =>
       fireEvent.click(
-        screen.getByRole("button", { name: "Voir comme une cliente" }),
+        screen.getByRole("button", { name: "Prévisualiser sans enregistrer" }),
       );
     type(/^Prix/, "abc");
     see();
@@ -681,7 +681,7 @@ describe("editing and deactivating", () => {
     // Closed, her form is as she left it.
     fireEvent.click(
       within(
-        screen.getByRole("dialog", { name: "Comme mes clientes" }),
+        screen.getByRole("dialog", { name: "Prévisualisation" }),
       ).getByRole("button", { name: "Fermer" }),
     );
     expect(screen.queryByTitle(/Ta page, sur/)).toBeNull();
@@ -1432,14 +1432,8 @@ describe("her categories", () => {
     expect(
       screen.getAllByRole("button", { name: /^Copier le lien de / }),
     ).toHaveLength(1);
-    // Seen as her clients see it, in one tap (Higani 43).
-    expect(
-      screen
-        .getByRole("link", { name: /^Voir Rehaussement de cils/ })
-        .getAttribute("href"),
-    ).toBe(
-      `/b/studio-test?prestation=rehaussement-de-cils-${cils.id.slice(0, 8)}`,
-    );
+    // Never a link to her real page from here (Higani 43).
+    expect(screen.queryByRole("link", { name: /^Voir / })).toBeNull();
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.assign(navigator, { clipboard: { writeText } });
     fireEvent.click(

@@ -940,7 +940,7 @@ function Footer({
           onClick={onPreview}
           disabled={busy}
         >
-          Voir comme une cliente
+          Prévisualiser sans enregistrer
         </Button>
       ) : null}
       <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">

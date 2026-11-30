@@ -163,10 +163,11 @@ function ServicesScreen({
   slug: string;
   site: SitePreview | null;
 }) {
-  const [previewed, setPreviewed] = useState<{
-    command: ServiceCommand;
-    serviceId: string | null;
-  } | null>(null);
+  const [previewed, setPreviewed] = useState<
+    | { service: string }
+    | { command: ServiceCommand; serviceId: string | null }
+    | null
+  >(null);
   const [load, setLoad] = useState<Load>({ status: "loading" });
   const [run, setRun] = useState(0);
   const [sheet, setSheet] = useState<ServiceSheetTarget | null>(null);
@@ -522,6 +523,11 @@ function ServicesScreen({
                     row={row?.id === service.id ? row : null}
                     locked={pending || ordering === "saving"}
                     onEdit={() => setSheet({ mode: "edit", service })}
+                    onSimulate={
+                      site
+                        ? () => setPreviewed({ service: service.id })
+                        : undefined
+                    }
                     readCurrent={() => readCurrent(service.id)}
                     onQuickSaved={(saved) => {
                       replace(saved);
@@ -636,10 +642,16 @@ function ServicesScreen({
             <ClientView
               config={site.config}
               hours={site.hours}
-              catalog={showcaseOf(previewCatalog(load, previewed))}
+              catalog={showcaseOf(
+                previewCatalog(load, "command" in previewed ? previewed : null),
+              )}
               reviews={null}
-              what="Ta prestation, pas encore enregistrée"
-              unsaved
+              {...("command" in previewed
+                ? {
+                    what: "Ta prestation, pas encore enregistrée",
+                    unsaved: true,
+                  }
+                : { what: "Ta page", openService: previewed.service })}
               onClose={() => setPreviewed(null)}
             />,
             document.body,
@@ -733,17 +745,19 @@ function ServicesScreen({
 }
 
 /**
- * Her catalogue as her clients would see it with these values: proposed,
- * its category shown. Nothing is saved.
+ * Her catalogue as her clients see it; with a draft, as they would see it
+ * with these values: proposed, its category shown. Nothing is saved.
  */
 function previewCatalog(
   load: Extract<Load, { status: "ready" }>,
-  { command, serviceId }: { command: ServiceCommand; serviceId: string | null },
+  draft: { command: ServiceCommand; serviceId: string | null } | null,
 ) {
   const entries = load.services.map((service) => ({
     ...service,
     options: load.options[service.id] ?? [],
   }));
+  if (!draft) return showcase(load.categories, entries, load.currency);
+  const { command, serviceId } = draft;
   const before = entries.find((service) => service.id === serviceId);
   const shown = {
     id: "preview",
@@ -775,6 +789,7 @@ function ServiceRow({
   row,
   locked,
   onEdit,
+  onSimulate,
   readCurrent,
   onQuickSaved,
   onGone,
@@ -795,6 +810,8 @@ function ServiceRow({
   row: RowState | null;
   locked: boolean;
   onEdit: () => void;
+  /** Its booking walked as a client, nothing booked (point 43). */
+  onSimulate?: () => void;
   /** Her duration and price, changed on the row (point 42). */
   readCurrent: () => Promise<CurrentService>;
   onQuickSaved: (service: ServiceView) => void;
@@ -906,15 +923,16 @@ function ServiceRow({
         </button>
         {link ? (
           <>
-            <a
-              href={link}
-              target="_blank"
-              rel="noopener"
-              aria-label={`Voir ${service.name} comme une cliente (nouvel onglet)`}
-              className={small}
-            >
-              Voir
-            </a>
+            {onSimulate ? (
+              <button
+                type="button"
+                onClick={onSimulate}
+                aria-label={`Simuler la réservation de ${service.name}`}
+                className={small}
+              >
+                Simuler
+              </button>
+            ) : null}
             <CopyLink path={link} name={service.name} className={small} />
           </>
         ) : null}

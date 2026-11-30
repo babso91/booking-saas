@@ -75,7 +75,11 @@ export function BookingConfirmation({
     <section aria-labelledby="booking-done" className="flex flex-col gap-5">
       <div id="booking-done">
         <StepHeading headingRef={headingRef}>
-          {confirmed ? "Rendez-vous confirmé" : "Réservation retrouvée"}
+          {simulated
+            ? "Rendez-vous confirmé (simulation)"
+            : confirmed
+              ? "Rendez-vous confirmé"
+              : "Réservation retrouvée"}
         </StepHeading>
       </div>
 

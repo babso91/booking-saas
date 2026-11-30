@@ -44,6 +44,7 @@ export function ClientView({
   reviews,
   what,
   unsaved = false,
+  openService,
   onClose,
 }: {
   config: SiteConfig;
@@ -54,6 +55,8 @@ export function ClientView({
   what: string;
   /** A service not saved yet (point 43): opened on her services. */
   unsaved?: boolean;
+  /** A saved service, its booking opened at once. */
+  openService?: string;
   onClose: () => void;
 }) {
   const frame = useRef<HTMLIFrameElement>(null);
@@ -70,9 +73,10 @@ export function ClientView({
       hours,
       reviews,
       unsaved,
+      openService,
     };
     frame.current?.contentWindow?.postMessage(message, window.location.origin);
-  }, [config, catalog, hours, reviews, unsaved]);
+  }, [config, catalog, hours, reviews, unsaved, openService]);
 
   // Ready, the frame asks; then each edit is sent as she makes it.
   useEffect(() => {
@@ -85,7 +89,7 @@ export function ClientView({
     return () => window.removeEventListener("message", onMessage);
   }, [send]);
 
-  // It grows out of « Voir comme mes clientes », and gives the focus back
+  // It grows out of « Simuler le parcours cliente », and gives the focus back
   // to it (ringed) when it closes: she finds where she was.
   const root = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
@@ -131,6 +135,7 @@ export function ClientView({
     return () => observer.disconnect();
   }, []);
 
+  const title = unsaved ? "Prévisualisation" : "Simulation du parcours cliente";
   const size = DEVICES[device];
   const scale =
     space.width && space.height
@@ -148,14 +153,14 @@ export function ClientView({
       // Above a form (its Escape and Tab are then this view's).
       data-sheet=""
       aria-modal="true"
-      aria-label="Comme mes clientes"
+      aria-label={title}
       className="fixed inset-0 z-[80] flex flex-col bg-[#1B1B1A] text-white"
       style={{ fontFamily: "var(--font-lab-sans)" }}
     >
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 pt-[max(env(safe-area-inset-top),12px)] pb-3">
         {/* Its own line on a phone, beside the controls on a computer. */}
         <div className="min-w-0 basis-full md:basis-0 md:flex-1">
-          <p className="text-[15px] font-semibold">Comme mes clientes</p>
+          <p className="text-[15px] font-semibold">{title}</p>
           <p className="text-[12.5px] leading-snug text-white/65">
             {unsaved
               ? `${what}. Rien n’est enregistré ni réservé.`

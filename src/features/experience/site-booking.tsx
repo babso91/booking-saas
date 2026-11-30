@@ -208,7 +208,7 @@ export function SiteBooking({
             onClick={dismiss}
             className="-mr-2 min-h-11 shrink-0 cursor-pointer px-2"
           >
-            <Detail>{previewSlug ? "Fermer l’aperçu" : "Fermer"} ✕</Detail>
+            <Detail>{previewSlug ? "Fermer la simulation" : "Fermer"} ✕</Detail>
           </button>
         </div>
         <div
@@ -216,11 +216,6 @@ export function SiteBooking({
           className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pt-5 pb-[max(env(safe-area-inset-bottom),24px)] sm:px-6"
         >
           <div className="mx-auto w-full max-w-xl">
-            {previewSlug ? (
-              <p className="mb-4 text-sm text-ink-muted">
-                Aperçu du parcours · Rien n’est réservé
-              </p>
-            ) : null}
             {source ? (
               <PublicBooking
                 business={source.business}

@@ -22,6 +22,8 @@ export type FrameShow = {
   reviews: ReviewPage | null;
   /** A service not saved yet: shown at her services, its booking closed. */
   unsaved?: boolean;
+  /** A saved service: its booking opened at once. */
+  openService?: string;
 };
 
 /** A message from this same site's window `from`, of this type. */

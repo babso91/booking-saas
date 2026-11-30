@@ -645,9 +645,15 @@ describe("Studio: find, keep, check (points 120 to 124)", () => {
 
     // « Comme mes clientes » on a phone: its title on its own line, and
     // Escape from inside her page closes it.
-    await page.getByRole("button", { name: "Voir comme mes clientes" }).click();
-    const view = page.getByRole("dialog", { name: "Comme mes clientes" });
-    const title = view.getByText("Comme mes clientes", { exact: true });
+    await page
+      .getByRole("button", { name: "Simuler le parcours cliente" })
+      .click();
+    const view = page.getByRole("dialog", {
+      name: "Simulation du parcours cliente",
+    });
+    const title = view.getByText("Simulation du parcours cliente", {
+      exact: true,
+    });
     expect((await title.boundingBox())!.width).toBeGreaterThan(300);
     const inside = page.frameLocator('iframe[title^="Ta page"]');
     await inside
@@ -717,8 +723,12 @@ describe("Studio: find, keep, check (points 120 to 124)", () => {
     );
     await page.goto(`${APP}/app/site`);
     await saved(page);
-    await page.getByRole("button", { name: "Voir comme mes clientes" }).click();
-    const dialog = page.getByRole("dialog", { name: "Comme mes clientes" });
+    await page
+      .getByRole("button", { name: "Simuler le parcours cliente" })
+      .click();
+    const dialog = page.getByRole("dialog", {
+      name: "Simulation du parcours cliente",
+    });
     await dialog.waitFor();
     const iframe = page.locator('iframe[title^="Ta page"]');
     await expect.poll(attr(iframe, "style")).toMatch(/width: 390px/);
@@ -817,8 +827,12 @@ describe("a service, seen on her page before it is saved (point 43)", () => {
     await edit.click();
     const form = page.getByRole("dialog", { name: "Modifier la prestation" });
     await form.getByLabel("Nom").fill("Rehaussement signature");
-    await form.getByRole("button", { name: "Voir comme une cliente" }).click();
-    const view = page.getByRole("dialog", { name: "Comme mes clientes" });
+    await form
+      .getByRole("button", { name: "Prévisualiser sans enregistrer" })
+      .click();
+    const view = page.getByRole("dialog", {
+      name: "Prévisualisation",
+    });
     const frame = page.frameLocator('iframe[title^="Ta page"]');
     await frame.getByText("Rehaussement signature").first().waitFor();
     await view.getByText("Rien n’est enregistré ni réservé").waitFor();
@@ -1000,6 +1014,29 @@ describe("Studio: her informative sections (point 16)", () => {
     expect(await noSideScroll(page)).toBe(true);
     await expectAccessible(page, "her page, her questions");
     await capture(page, "p11-page-320");
+
+    // A client's visit says nothing of it; hers, from her studio, that her
+    // page is real, at every step of its booking (point 43).
+    expect(await page.getByText(/réservation.* réelle/i).count()).toBe(0);
+    await page.goto(`${APP}/app/site`);
+    const real = page.getByRole("link", { name: /^Voir le site publié/ });
+    const href = await real.getAttribute("href");
+    await page.goto(`${APP}${href}`);
+    await page.getByText(/une réservation faite ici est réelle/).waitFor();
+    expect(new URL(page.url()).hash).toBe("");
+    expect(await noSideScroll(page)).toBe(true);
+    await expectAccessible(page, "her own visit");
+    await capture(page, "p43-real-page-320");
+    await page
+      .locator("[data-header-action]")
+      .getByRole("button", { name: "Réserver" })
+      .click();
+    await page
+      .getByRole("dialog", { name: /Réserver chez/ })
+      .getByText("Site publié · Réservation réelle")
+      .waitFor();
+    await page.waitForTimeout(600);
+    await capture(page, "p43-real-booking-320");
     expect(errors).toEqual([]);
     expect(consoleErrors).toEqual([]);
   });

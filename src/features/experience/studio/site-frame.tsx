@@ -68,8 +68,8 @@ export function SiteFrame({
     return (
       <main className="flex min-h-dvh flex-col items-center justify-center gap-3 bg-[#141414] p-8 text-center text-white">
         <p className="max-w-sm text-[15px] leading-relaxed text-white/80">
-          Cet aperçu s’ouvre depuis ton Studio, avec « Voir comme mes clientes
-          ».
+          Cet aperçu s’ouvre depuis ton Studio, avec « Simuler le parcours
+          cliente ».
         </p>
         <Link href="/app/site" className="font-semibold underline">
           Ouvrir mon Studio
@@ -93,6 +93,7 @@ export function SiteFrame({
       photoSource={studioPhoto}
       // A preview: her booking is tried, never taken.
       booking={null}
+      openService={shown.openService}
       previewSlug={unsaved ? undefined : slug}
       fontClasses={fontClasses}
       hours={shown.hours}

@@ -38,6 +38,7 @@ const STEPS: readonly BookingStep[] = [
   "done",
 ];
 import { NO_FILTER, type SlotFilter } from "../client/slot-filter";
+import { BookingMode } from "./booking-mode";
 import { SlotStep, type CalendarPosition } from "./slot-step";
 
 /**
@@ -191,6 +192,7 @@ export function PublicBooking({
           : "mx-auto flex min-h-dvh w-full max-w-xl flex-col gap-7 px-4 pt-8 pb-16 sm:px-6 sm:pt-12"
       }
     >
+      <BookingMode simulated={preview} />
       {embedded ? null : (
         <header className="flex flex-col gap-2">
           <p className="text-[13px] font-medium tracking-wide text-ink-muted uppercase">
