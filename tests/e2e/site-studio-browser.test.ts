@@ -913,7 +913,16 @@ describe("a service, seen on her page before it is saved (point 43)", () => {
         )
       ).rows,
     ).toHaveLength(0);
-    await view.getByRole("button", { name: "Fermer" }).click();
+    // Its own opaque ground, whatever her look (Glass), and Escape closes it
+    // alone: her form stays.
+    await page.evaluate(() =>
+      document.documentElement.setAttribute("data-glass", ""),
+    );
+    expect(
+      await view.evaluate((node) => getComputedStyle(node).backgroundColor),
+    ).toBe("rgb(27, 27, 26)");
+    await view.getByRole("button", { name: "Fermer" }).focus();
+    await page.keyboard.press("Escape");
     await view.waitFor({ state: "detached" });
     expect(await form.getByLabel("Nom").inputValue()).toBe(
       "Rehaussement signature",

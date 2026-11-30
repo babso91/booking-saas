@@ -109,20 +109,34 @@ export function ClientView({
     return () => markReturn(opener);
   }, []);
 
+  // Over a form (on <body>): what is behind cannot be reached.
+  useEffect(() => {
+    const view = root.current;
+    if (view?.parentElement !== document.body) return;
+    const behind = [...document.body.children].filter(
+      (node) => node !== view && !node.hasAttribute("inert"),
+    );
+    behind.forEach((node) => node.setAttribute("inert", ""));
+    return () => behind.forEach((node) => node.removeAttribute("inert"));
+  }, []);
+
   // Escape closes it, here or from inside her page (which says so).
   useEffect(() => {
     close.current?.focus();
     const onKey = (event: KeyboardEvent) => {
+      // First here, and only here: over a form, its own keys wait.
+      if (event.key === "Escape" || event.key === "Tab")
+        event.stopImmediatePropagation();
       if (event.key === "Escape") onClose();
     };
     const onMessage = (event: MessageEvent) => {
       if (fromOwnWindow(event, frame.current?.contentWindow, FRAME_ESCAPE))
         onClose();
     };
-    document.addEventListener("keydown", onKey);
+    window.addEventListener("keydown", onKey, true);
     window.addEventListener("message", onMessage);
     return () => {
-      document.removeEventListener("keydown", onKey);
+      window.removeEventListener("keydown", onKey, true);
       window.removeEventListener("message", onMessage);
     };
   }, [onClose]);
@@ -153,8 +167,6 @@ export function ClientView({
     <div
       ref={root}
       role="dialog"
-      // Above a form (its Escape and Tab are then this view's).
-      data-sheet=""
       aria-modal="true"
       aria-label={title}
       className="fixed inset-0 z-[80] flex flex-col bg-[#1B1B1A] text-white"
