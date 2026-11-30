@@ -43,6 +43,7 @@ export function ClientView({
   hours,
   reviews,
   what,
+  unsaved = false,
   onClose,
 }: {
   config: SiteConfig;
@@ -51,6 +52,8 @@ export function ClientView({
   reviews: ReviewPage | null;
   /** What is shown: her draft or her page online. */
   what: string;
+  /** A service not saved yet (point 43): opened on her services. */
+  unsaved?: boolean;
   onClose: () => void;
 }) {
   const frame = useRef<HTMLIFrameElement>(null);
@@ -66,9 +69,10 @@ export function ClientView({
       catalog,
       hours,
       reviews,
+      unsaved,
     };
     frame.current?.contentWindow?.postMessage(message, window.location.origin);
-  }, [config, catalog, hours, reviews]);
+  }, [config, catalog, hours, reviews, unsaved]);
 
   // Ready, the frame asks; then each edit is sent as she makes it.
   useEffect(() => {
@@ -141,6 +145,8 @@ export function ClientView({
     <div
       ref={root}
       role="dialog"
+      // Above a form (its Escape and Tab are then this view's).
+      data-sheet=""
       aria-modal="true"
       aria-label="Comme mes clientes"
       className="fixed inset-0 z-[80] flex flex-col bg-[#1B1B1A] text-white"
@@ -151,8 +157,9 @@ export function ClientView({
         <div className="min-w-0 basis-full md:basis-0 md:flex-1">
           <p className="text-[15px] font-semibold">Comme mes clientes</p>
           <p className="text-[12.5px] leading-snug text-white/65">
-            {what}, avec tes vraies prestations. Tu peux tout essayer : rien
-            n’est réservé.
+            {unsaved
+              ? `${what}. Rien n’est enregistré ni réservé.`
+              : `${what}, avec tes vraies prestations. Tu peux tout essayer : rien n’est réservé.`}
           </p>
         </div>
         <div

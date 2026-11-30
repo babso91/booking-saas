@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { createPortal } from "react-dom";
 import {
   useEffect,
   useRef,
@@ -30,6 +31,7 @@ import {
   categoriesAfterMove,
   orderAfterMove,
   sectionsOf,
+  showcase,
   type CatalogCategory,
 } from "@/features/catalog/client/catalog-view";
 import type { ServiceOption } from "@/features/catalog/model";
@@ -39,10 +41,18 @@ import {
   reorderServicesAction,
   setServiceActiveAction,
 } from "@/features/services/actions/services";
+import { showcaseOf } from "@/features/experience/catalog/model";
+import type { SiteConfig } from "@/features/experience/engine/config";
+import type { UsualHours } from "@/features/experience/practical";
+import { ClientView } from "@/features/experience/studio/client-view";
 import { cn } from "@/lib/cn";
 
 import { creationKey, pendingCreationSnapshot } from "../client/service-drafts";
-import { durationLabel, type ServiceView } from "../client/service-form";
+import {
+  durationLabel,
+  type ServiceCommand,
+  type ServiceView,
+} from "../client/service-form";
 import {
   CategorySheet,
   type CategorySheetTarget,
@@ -117,10 +127,13 @@ const linkAction =
 export function ServicesManager({
   scope,
   slug,
+  site = null,
 }: {
   scope: DraftScope;
   /** Her public page, for each service's direct link (point 29). */
   slug: string;
+  /** Her page as her clients see it, to preview a service on it (point 43). */
+  site?: SitePreview | null;
 }) {
   // One screen per identity (signed-in user and business). The page can be
   // rendered again for another identity without being unmounted (sign-in
@@ -129,10 +142,31 @@ export function ServicesManager({
   // previous identity is ever shown, kept or sent under the new one. Late
   // answers of the previous screen land on an unmounted tree and are
   // dropped.
-  return <ServicesScreen key={scopeId(scope)} scope={scope} slug={slug} />;
+  return (
+    <ServicesScreen
+      key={scopeId(scope)}
+      scope={scope}
+      slug={slug}
+      site={site}
+    />
+  );
 }
 
-function ServicesScreen({ scope, slug }: { scope: DraftScope; slug: string }) {
+export type SitePreview = { config: SiteConfig; hours: UsualHours[] | null };
+
+function ServicesScreen({
+  scope,
+  slug,
+  site,
+}: {
+  scope: DraftScope;
+  slug: string;
+  site: SitePreview | null;
+}) {
+  const [previewed, setPreviewed] = useState<{
+    command: ServiceCommand;
+    serviceId: string | null;
+  } | null>(null);
   const [load, setLoad] = useState<Load>({ status: "loading" });
   const [run, setRun] = useState(0);
   const [sheet, setSheet] = useState<ServiceSheetTarget | null>(null);
@@ -589,8 +623,28 @@ function ServicesScreen({ scope, slug }: { scope: DraftScope; slug: string }) {
           onGone={reload}
           onReload={reload}
           readCurrent={readCurrent}
+          onPreview={
+            site
+              ? (command, serviceId) => setPreviewed({ command, serviceId })
+              : undefined
+          }
         />
       ) : null}
+      {/* Over the form, which stays as she left it. */}
+      {site && previewed && load.status === "ready"
+        ? createPortal(
+            <ClientView
+              config={site.config}
+              hours={site.hours}
+              catalog={showcaseOf(previewCatalog(load, previewed))}
+              reviews={null}
+              what="Ta prestation, pas encore enregistrée"
+              unsaved
+              onClose={() => setPreviewed(null)}
+            />,
+            document.body,
+          )
+        : null}
 
       <CategorySheet
         target={categorySheet}
@@ -675,6 +729,38 @@ function ServicesScreen({ scope, slug }: { scope: DraftScope; slug: string }) {
         ) : null}
       </ConfirmDialog>
     </div>
+  );
+}
+
+/**
+ * Her catalogue as her clients would see it with these values: proposed,
+ * its category shown. Nothing is saved.
+ */
+function previewCatalog(
+  load: Extract<Load, { status: "ready" }>,
+  { command, serviceId }: { command: ServiceCommand; serviceId: string | null },
+) {
+  const entries = load.services.map((service) => ({
+    ...service,
+    options: load.options[service.id] ?? [],
+  }));
+  const before = entries.find((service) => service.id === serviceId);
+  const shown = {
+    id: "preview",
+    displayOrder: Number.MAX_SAFE_INTEGER,
+    options: [],
+    ...before,
+    ...command,
+    active: true,
+  };
+  return showcase(
+    load.categories.map((category) =>
+      category.id === command.categoryId
+        ? { ...category, visible: true }
+        : category,
+    ),
+    [...entries.filter((service) => service !== before), shown],
+    load.currency,
   );
 }
 

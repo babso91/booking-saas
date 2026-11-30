@@ -799,6 +799,48 @@ describe("Studio: find, keep, check (points 120 to 124)", () => {
 
 // Higani point 16: her informative sections, written in Sections, shown in
 // her preview at once, placed by the arrows under Signature.
+describe("a service, seen on her page before it is saved (point 43)", () => {
+  it("phone 390: her values on her page, nothing written, her form kept", async () => {
+    const pro = await professionalWithVisit("Opale", "Eva");
+    const { page, errors, consoleErrors } = await studioPage(
+      pro,
+      390,
+      true,
+      false,
+    );
+    await page.goto(`${APP}/app/site`);
+    await saved(page);
+    await page.goto(`${APP}/app/services`);
+    const edit = page.getByRole("button", { name: /^Modifier Rehaussement/ });
+    await edit.waitFor();
+    await edit.click();
+    const form = page.getByRole("dialog", { name: "Modifier la prestation" });
+    await form.getByLabel("Nom").fill("Rehaussement signature");
+    await form.getByRole("button", { name: "Voir comme une cliente" }).click();
+    const view = page.getByRole("dialog", { name: "Comme mes clientes" });
+    const frame = page.frameLocator('iframe[title^="Ta page"]');
+    await frame.getByText("Rehaussement signature").first().waitFor();
+    await view.getByText("Rien n’est enregistré ni réservé").waitFor();
+    await page.waitForTimeout(600);
+    await capture(page, "p43-unsaved-390");
+    expect(
+      (
+        await db.query(
+          "select 1 from public.services where business_id = $1 and name = 'Rehaussement signature'",
+          [pro.businessId],
+        )
+      ).rows,
+    ).toHaveLength(0);
+    await view.getByRole("button", { name: "Fermer" }).click();
+    await view.waitFor({ state: "detached" });
+    expect(await form.getByLabel("Nom").inputValue()).toBe(
+      "Rehaussement signature",
+    );
+    expect(errors).toEqual([]);
+    expect(consoleErrors).toEqual([]);
+  });
+});
+
 describe("Studio: her informative sections (point 16)", () => {
   it("desktop 1280: added, written, saved, placed, withdrawn", async () => {
     const pro = await professionalWithVisit("Opale", "Eva");

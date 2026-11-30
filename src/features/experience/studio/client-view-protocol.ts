@@ -20,6 +20,8 @@ export type FrameShow = {
   catalog: ShowcaseGroup[];
   hours: UsualHours[] | null;
   reviews: ReviewPage | null;
+  /** A service not saved yet: shown at her services, its booking closed. */
+  unsaved?: boolean;
 };
 
 /** A message from this same site's window `from`, of this type. */

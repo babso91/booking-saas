@@ -59,6 +59,11 @@ export function SiteFrame({
     };
   }, []);
 
+  const unsaved = shown?.unsaved === true;
+  useEffect(() => {
+    if (unsaved) document.getElementById("prestations")?.scrollIntoView();
+  }, [unsaved]);
+
   if (alone)
     return (
       <main className="flex min-h-dvh flex-col items-center justify-center gap-3 bg-[#141414] p-8 text-center text-white">
@@ -88,7 +93,7 @@ export function SiteFrame({
       photoSource={studioPhoto}
       // A preview: her booking is tried, never taken.
       booking={null}
-      previewSlug={slug}
+      previewSlug={unsaved ? undefined : slug}
       fontClasses={fontClasses}
       hours={shown.hours}
       reviews={

@@ -1,18 +1,52 @@
 import type { Metadata } from "next";
 
 import { requireReadyBusiness } from "@/features/auth/data/guards";
+import { getPublicBusinessHours } from "@/features/businesses/data/public-business";
 import { areaIdentityOf } from "@/features/dashboard/area-identity";
 import { AppShell } from "@/features/agenda/components/app-shell";
-import { ServicesManager } from "@/features/services/components/services-manager";
+import { renderConfigOf } from "@/features/experience/engine/from-site";
+import { ensureReadable } from "@/features/experience/engine/harmony";
+import { effective } from "@/features/experience/studio/plans";
+import {
+  ServicesManager,
+  type SitePreview,
+} from "@/features/services/components/services-manager";
+import { getSite } from "@/features/sites/data/sites";
+import { createServerSupabaseClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = {
   title: "Prestations",
 };
 
+/** Her page, to preview a service on it (Higani 43). Never blocks her list. */
+async function sitePreview(business: {
+  id: string;
+  slug: string;
+}): Promise<SitePreview | null> {
+  try {
+    const client = await createServerSupabaseClient();
+    const [site, hours] = await Promise.all([
+      getSite(client, business.id),
+      getPublicBusinessHours(client, business.slug),
+    ]);
+    return site?.config
+      ? {
+          config: ensureReadable(
+            effective(renderConfigOf(site.config), site.plan),
+          ),
+          hours,
+        }
+      : null;
+  } catch {
+    return null;
+  }
+}
+
 export default async function ServicesPage() {
   // Also checked here: the layout guard does not stop the page from being
   // rendered into the payload of its redirect response.
   const { user, business } = await requireReadyBusiness();
+  const site = await sitePreview(business);
 
   return (
     <AppShell
@@ -24,6 +58,7 @@ export default async function ServicesPage() {
       <ServicesManager
         scope={{ userId: user.id, businessId: business.id }}
         slug={business.slug}
+        site={site}
       />
     </AppShell>
   );

@@ -9,6 +9,9 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { renderConfigOf } from "@/features/experience/engine/from-site";
+import { sampleSite } from "@/features/experience/fixtures/sample-sites";
+
 import type { ServiceView } from "../client/service-form";
 import { ServicesManager } from "./services-manager";
 
@@ -631,6 +634,60 @@ describe("editing and deactivating", () => {
       await submit();
       expect(screen.queryByText("Rehaussement")).toBeNull();
     });
+  });
+
+  it("seen on her page before it is saved; a wrong value is said first (Higani 43)", async () => {
+    globalThis.ResizeObserver = class {
+      observe() {}
+      disconnect() {}
+    } as unknown as typeof ResizeObserver;
+    window.matchMedia = vi.fn().mockReturnValue({ matches: true });
+    const existing = service({ name: "Rehaussement", priceCents: 6500 });
+    actions.listServicesAction.mockResolvedValue(ok([existing]));
+    actions.getBookingSettingsAction.mockResolvedValue(settings);
+    render(
+      <ServicesManager
+        scope={A}
+        slug="studio-test"
+        site={{ config: renderConfigOf(sampleSite("mila")), hours: null }}
+      />,
+    );
+    await flush();
+    fireEvent.click(
+      list().getByRole("button", { name: "Modifier Rehaussement" }),
+    );
+    await flush();
+    const see = () =>
+      fireEvent.click(
+        screen.getByRole("button", { name: "Voir comme une cliente" }),
+      );
+    type(/^Prix/, "abc");
+    see();
+    expect(screen.queryByTitle(/Ta page, sur/)).toBeNull();
+    type(/^Prix/, "70");
+    see();
+    const frame = screen.getByTitle(/Ta page, sur/) as HTMLIFrameElement;
+    const post = vi.spyOn(frame.contentWindow!, "postMessage");
+    fireEvent.load(frame);
+    const sent = post.mock.calls.at(-1)![0] as {
+      unsaved: boolean;
+      catalog: { services: { name: string; priceCents: number }[] }[];
+    };
+    expect(sent.unsaved).toBe(true);
+    expect(sent.catalog[0]!.services).toMatchObject([
+      { name: "Rehaussement", priceCents: 7000 },
+    ]);
+    expect(actions.updateServiceAction).not.toHaveBeenCalled();
+    // Closed, her form is as she left it.
+    fireEvent.click(
+      within(
+        screen.getByRole("dialog", { name: "Comme mes clientes" }),
+      ).getByRole("button", { name: "Fermer" }),
+    );
+    expect(screen.queryByTitle(/Ta page, sur/)).toBeNull();
+    expect((dialog().getByLabelText(/^Prix/) as HTMLInputElement).value).toBe(
+      "70",
+    );
   });
 
   it("F. changed elsewhere: nothing is saved, the current version is shown field by field, the draft is kept", async () => {
