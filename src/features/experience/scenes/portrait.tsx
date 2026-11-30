@@ -39,8 +39,8 @@ function Editorial({ index }: { index: number }) {
   const reveal = useReveal();
   const portrait = config.content.portrait;
   const { ink, bg } = config.tokens.palette;
-  // Her name is large: 3:1.
-  const veil = (veilStrength(ink, bg, 3) * 100).toFixed(0);
+  // Her name is large: 3:1, with some room for her photo's grade.
+  const veil = (veilStrength(ink, bg, 3.3) * 100).toFixed(0);
   return (
     <section className="bg-[var(--u-bg)] text-[var(--u-ink)]">
       <div className="mx-auto max-w-[1100px] px-5 pt-6 pb-28 md:pb-36">

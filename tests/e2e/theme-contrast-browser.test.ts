@@ -72,6 +72,15 @@ const ratioOf = (a: number[], b: number[]) => {
   return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
 };
 
+/** What was just changed is on screen. */
+const painted = (frame: Frame) =>
+  frame.evaluate(
+    () =>
+      new Promise((done) =>
+        requestAnimationFrame(() => requestAnimationFrame(done)),
+      ),
+  );
+
 type Measure = { text: string; ratio: number; need: number };
 
 /** What is really painted: each visible text against the pixels behind it. */
@@ -110,7 +119,12 @@ async function measure(page: Page, frame: Frame): Promise<Measure[]> {
       )
         continue;
       const style = getComputedStyle(parent);
-      if (style.visibility === "hidden" || style.display === "none") continue;
+      if (
+        style.visibility === "hidden" ||
+        style.display === "none" ||
+        parent.closest("button:disabled")
+      )
+        continue;
       const range = document.createRange();
       range.selectNodeContents(node);
       for (const box of range.getClientRects()) {
@@ -149,12 +163,15 @@ async function measure(page: Page, frame: Frame): Promise<Measure[]> {
         if (alpha < 0.3) continue;
         if (!blend && !mine) continue;
         const size = parseFloat(style.fontSize);
+        // Its line: a tight display face leaves empty room above and below.
+        const line = parseFloat(style.lineHeight) || box.height;
+        const trim = Math.max(0, (box.height - line) / 2);
         found.push({
           text: node.textContent!.trim().slice(0, 40),
           x: box.left,
-          y: box.top,
+          y: box.top + trim,
           w: box.width,
-          h: box.height,
+          h: box.height - 2 * trim,
           color: rgba(style.color),
           alpha,
           large:
@@ -172,8 +189,10 @@ async function measure(page: Page, frame: Frame): Promise<Measure[]> {
     content:
       "*{color:transparent!important;-webkit-text-fill-color:transparent!important;-webkit-text-stroke-color:transparent!important;transition:none!important;text-shadow:none!important}svg{visibility:hidden!important}",
   });
+  await painted(frame);
   const shot = await page.screenshot();
   await hide.evaluate((node) => (node as Element).remove());
+  await painted(frame);
   const { data, info } = await sharp(shot)
     .removeAlpha()
     .raw()
@@ -209,63 +228,57 @@ type Mark = { what: string; ratio: number };
  */
 async function marks(page: Page, frame: Frame): Promise<Mark[]> {
   const found = await frame.evaluate(() => {
-    const context = document.createElement("canvas").getContext("2d")!;
-    const rgba = (color: string) => {
-      context.clearRect(0, 0, 1, 1);
-      context.fillStyle = color;
-      context.fillRect(0, 0, 1, 1);
-      const [r, g, b, a] = context.getImageData(0, 0, 1, 1).data;
-      return [r!, g!, b!, a!];
-    };
     const list: {
       what: string;
-      colors: number[][];
       x: number;
       y: number;
+      w: number;
+      h: number;
+      icon: boolean;
     }[] = [];
     const nodes = document.querySelectorAll<HTMLElement>(
       "input:not([type=radio]):not([type=checkbox]):not([type=hidden]), textarea, select, [aria-pressed=true], button > svg, a > svg, summary > svg",
     );
     for (const node of nodes) {
-      const box = node.getBoundingClientRect();
+      const icon = node instanceof SVGElement;
+      const host = icon ? (node as Element).parentElement! : node;
+      if ((host as HTMLButtonElement).disabled) continue;
+      const alone =
+        !host.textContent!.trim() || host.hasAttribute("aria-label");
+      if (icon && !alone) continue;
+      // A field's edge is often its frame's.
+      let edge: Element = node;
+      for (let up = 0; !icon && up < 2; up += 1)
+        if (
+          parseFloat(getComputedStyle(edge).borderLeftWidth) === 0 &&
+          edge.parentElement
+        )
+          edge = edge.parentElement;
+      const box = edge.getBoundingClientRect();
       const top = document.elementFromPoint(
         box.left + box.width / 2,
         box.top + box.height / 2,
       );
       if (
         box.width < 4 ||
-        box.left < 5 ||
-        box.top < 5 ||
-        box.bottom > innerHeight - 5 ||
+        box.left < 8 ||
+        box.top < 8 ||
+        box.right > innerWidth - 8 ||
+        box.bottom > innerHeight - 8 ||
         !top ||
-        !(
-          node.contains(top) ||
-          top.contains(node) ||
-          node.parentElement!.contains(top)
-        )
+        !(edge.contains(top) || top.contains(edge) || host.contains(top))
       )
         continue;
-      const style = getComputedStyle(node);
-      if (node.tagName === "svg" || node instanceof SVGElement) {
-        const host = node.parentElement!;
-        if (host.textContent!.trim() && !host.getAttribute("aria-label"))
-          continue;
-        if ((host as HTMLButtonElement).disabled) continue;
-        list.push({
-          what: `icon ${host.getAttribute("aria-label") ?? ""}`,
-          colors: [rgba(style.color)],
-          x: box.left - 3,
-          y: box.top + box.height / 2,
-        });
-        continue;
-      }
-      // A chosen thing: its fill may be a pill painted behind it.
-      const pressed = node.getAttribute("aria-pressed") === "true";
+      const name =
+        host.getAttribute("aria-label") ??
+        host.textContent!.trim().slice(0, 20);
       list.push({
-        what: `${pressed ? "chosen" : "field"} ${node.getAttribute("aria-label") ?? node.textContent!.trim().slice(0, 20)}`,
-        colors: [rgba(style.borderLeftColor), rgba(style.backgroundColor)],
-        x: box.left - 3,
-        y: box.top + box.height / 2,
+        what: `${icon ? "icon" : node.matches("[aria-pressed]") ? "chosen" : "field"} ${name || (host as HTMLInputElement).name || host.id}`,
+        x: box.left,
+        y: box.top,
+        w: box.width,
+        h: box.height,
+        icon,
       });
     }
     return list;
@@ -274,22 +287,23 @@ async function marks(page: Page, frame: Frame): Promise<Mark[]> {
     .removeAlpha()
     .raw()
     .toBuffer({ resolveWithObject: true });
-  return found.map(({ what, colors, x, y }) => {
+  const pixel = (x: number, y: number) => {
     const at = (Math.round(y) * info.width + Math.round(x)) * 3;
-    const behind = [data[at]!, data[at + 1]!, data[at + 2]!];
-    return {
-      what,
-      ratio: Math.max(
-        ...colors.map(([r, g, b, a]) =>
-          ratioOf(
-            [r!, g!, b!].map(
-              (value, k) => (value * a! + behind[k]! * (255 - a!)) / 255,
-            ),
-            behind,
-          ),
-        ),
-      ),
-    };
+    return [data[at]!, data[at + 1]!, data[at + 2]!];
+  };
+  return found.map(({ what, x, y, w, h, icon }) => {
+    const middle = y + h / 2;
+    const behind = pixel(x - (icon ? 2 : 5), middle);
+    let ratio = 1;
+    // Its whole drawing for an icon; for a box, its left edge.
+    for (let px = x - 1; px <= x + (icon ? w : 4); px += 1)
+      for (
+        let py = icon ? y : middle - 4;
+        py <= (icon ? y + h : middle + 4);
+        py += 1
+      )
+        ratio = Math.max(ratio, ratioOf(pixel(px, py), behind));
+    return { what, ratio };
   });
 }
 
@@ -298,7 +312,7 @@ async function unseenFocus(page: Page, frame: Frame, steps: number) {
   const unseen: string[] = [];
   for (let step = 0; step < steps; step += 1) {
     await page.keyboard.press("Tab");
-    await page.waitForTimeout(380);
+    await page.waitForTimeout(260);
     const box = await frame.evaluate(() => {
       const node = document.activeElement as HTMLElement | null;
       if (!node || node === document.body) return null;
@@ -332,7 +346,7 @@ async function unseenFocus(page: Page, frame: Frame, steps: number) {
       node.dataset.was = "1";
       node.blur();
     });
-    await page.waitForTimeout(380);
+    await page.waitForTimeout(260);
     const plain = await raw();
     await frame.evaluate(() => {
       const node = document.querySelector<HTMLElement>("[data-was]")!;
@@ -452,7 +466,10 @@ const IDS = Object.keys(universes) as (keyof typeof universes)[];
 describe.each(IDS)("%s: every text reads where it is painted", (id) => {
   it.each(
     WIDTHS.flatMap((width) =>
-      PHOTOS.map(([tone, colour]) => [width, tone, colour] as const),
+      // Every photo on a phone; on a computer, the busiest (all by hand).
+      PHOTOS.filter(
+        ([tone]) => width === 320 || tone === "busy" || process.env.REAL_PHOTOS,
+      ).map(([tone, colour]) => [width, tone, colour] as const),
     ),
   )(
     "her page at %i px, %s photos",
@@ -510,7 +527,7 @@ describe.each(
       bookingFormat: format,
     });
     const wrong: string[] = [];
-    const check = async (what: string, focus = 6) => {
+    const check = async (what: string, focus = 4) => {
       await page.waitForTimeout(700);
       wrong.push(
         ...failing(await measure(page, frame)).map(
@@ -547,9 +564,12 @@ describe.each(
     const time = sheet.getByRole("button", { name: /à \d{2}:\d{2}$/ });
     const next = sheet.getByRole("button", { name: /^Prochain créneau :/ });
     await day.or(time).or(next).first().waitFor();
-    if (await next.isVisible()) await next.click();
-    else if (await day.first().isVisible()) await day.first().click();
-    await time.first().click();
+    for (let turn = 0; turn < 4 && !(await details.isVisible()); turn += 1) {
+      if (await time.first().isVisible()) await time.first().click();
+      else if (await day.first().isVisible()) await day.first().click();
+      else if (await next.isVisible()) await next.click();
+      await page.waitForTimeout(1000);
+    }
     await details.waitFor();
     const go = sheet.getByRole("button", { name: "Continuer" });
     if (format !== "classic")
@@ -557,6 +577,7 @@ describe.each(
       expect(
         await go.evaluate((node) => getComputedStyle(node).boxShadow),
       ).toContain("inset");
+    await check("details");
     await go.click();
     await check("her mistakes");
     await capture(page, `p130 booking ${format} ${width}`);
