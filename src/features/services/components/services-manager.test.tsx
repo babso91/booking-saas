@@ -649,7 +649,11 @@ describe("editing and deactivating", () => {
       <ServicesManager
         scope={A}
         slug="studio-test"
-        site={{ config: renderConfigOf(sampleSite("mila")), hours: null }}
+        site={{
+          config: renderConfigOf(sampleSite("mila")),
+          hours: null,
+          started: false,
+        }}
       />,
     );
     await flush();
@@ -666,6 +670,8 @@ describe("editing and deactivating", () => {
     expect(screen.queryByTitle(/Ta page, sur/)).toBeNull();
     type(/^Prix/, "70");
     see();
+    // Without a site of hers yet, said to be an example.
+    expect(screen.getByText(/Exemple de page/)).toBeTruthy();
     const frame = screen.getByTitle(/Ta page, sur/) as HTMLIFrameElement;
     const post = vi.spyOn(frame.contentWindow!, "postMessage");
     fireEvent.load(frame);

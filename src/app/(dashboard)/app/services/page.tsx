@@ -7,6 +7,8 @@ import { AppShell } from "@/features/agenda/components/app-shell";
 import { renderConfigOf } from "@/features/experience/engine/from-site";
 import { ensureReadable } from "@/features/experience/engine/harmony";
 import { effective } from "@/features/experience/studio/plans";
+import { firstDraft } from "@/features/experience/studio/saved";
+import { universes } from "@/features/experience/studio/universes";
 import {
   ServicesManager,
   type SitePreview,
@@ -22,6 +24,7 @@ export const metadata: Metadata = {
 async function sitePreview(business: {
   id: string;
   slug: string;
+  name: string;
 }): Promise<SitePreview | null> {
   try {
     const client = await createServerSupabaseClient();
@@ -29,14 +32,15 @@ async function sitePreview(business: {
       getSite(client, business.id),
       getPublicBusinessHours(client, business.slug),
     ]);
-    return site?.config
-      ? {
-          config: ensureReadable(
-            effective(renderConfigOf(site.config), site.plan),
-          ),
-          hours,
-        }
-      : null;
+    // No draft yet: the page her studio would start from, said as such.
+    const config = site?.config
+      ? renderConfigOf(site.config)
+      : firstDraft(universes.mila, business.name);
+    return {
+      config: ensureReadable(effective(config, site?.plan ?? "core")),
+      hours,
+      started: Boolean(site?.config),
+    };
   } catch {
     return null;
   }

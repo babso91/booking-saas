@@ -152,7 +152,12 @@ export function ServicesManager({
   );
 }
 
-export type SitePreview = { config: SiteConfig; hours: UsualHours[] | null };
+export type SitePreview = {
+  config: SiteConfig;
+  hours: UsualHours[] | null;
+  /** Her site has a draft of hers; otherwise an example of one. */
+  started: boolean;
+};
 
 function ServicesScreen({
   scope,
@@ -648,10 +653,15 @@ function ServicesScreen({
               reviews={null}
               {...("command" in previewed
                 ? {
-                    what: "Ta prestation, pas encore enregistrée",
+                    what: site.started
+                      ? "Ta prestation, pas encore enregistrée"
+                      : `${EXAMPLE}, avec ta prestation`,
                     unsaved: true,
                   }
-                : { what: "Ta page", openService: previewed.service })}
+                : {
+                    what: site.started ? "Ta page" : EXAMPLE,
+                    openService: previewed.service,
+                  })}
               onClose={() => setPreviewed(null)}
             />,
             document.body,
@@ -743,6 +753,8 @@ function ServicesScreen({
     </div>
   );
 }
+
+const EXAMPLE = "Exemple de page (ton site n’est pas encore commencé)";
 
 /**
  * Her catalogue as her clients see it; with a draft, as they would see it
