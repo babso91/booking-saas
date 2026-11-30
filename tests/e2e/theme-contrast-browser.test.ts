@@ -418,8 +418,8 @@ async function pointed(page: Page, frame: Frame) {
   const look = async (what: string) => {
     await page.waitForTimeout(380);
     wrong.push(
-      ...failing(await measure(page, frame)).map((text) => `${what}: ${text}`),
       ...dim(await marks(page, frame)).map((text) => `${what}: ${text}`),
+      ...failing(await measure(page, frame)).map((text) => `${what}: ${text}`),
     );
   };
   for (const { x, y, name } of spots.slice(0, 10)) {
@@ -570,10 +570,13 @@ describe.each(IDS)("%s: every text reads where it is painted", (id) => {
         for (let y = 0; y < height; y += 700) {
           await frame.evaluate((top) => window.scrollTo(0, top), y);
           await page.waitForTimeout(250);
+          // Icons before texts: those are hidden to be measured, and WebKit
+          // paints them back late.
+          const seen = dim(await marks(page, frame));
           const measures = await measure(page, frame);
           measured += measures.length;
           wrong.push(...failing(measures).map((text) => `y ${y}: ${text}`));
-          wrong.push(...dim(await marks(page, frame)));
+          wrong.push(...seen);
         }
         expect(wrong, `hostile: ${hostile}`).toEqual([]);
         expect(measured).toBeGreaterThan(20);
@@ -702,10 +705,10 @@ describe.each(
     const check = async (what: string, thorough = true) => {
       await page.waitForTimeout(700);
       wrong.push(
+        ...dim(await marks(page, frame)).map((text) => `${what}: ${text}`),
         ...failing(await measure(page, frame)).map(
           (text) => `${what}: ${text}`,
         ),
-        ...dim(await marks(page, frame)).map((text) => `${what}: ${text}`),
         ...failing(await measure(page, frame, "disabled"), 3).map(
           (text) => `${what}, disabled: ${text}`,
         ),
