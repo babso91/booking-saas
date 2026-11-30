@@ -722,7 +722,7 @@ function ServiceRow({
   const opener = useRef<HTMLButtonElement>(null);
   const closeQuick = () => {
     setQuick(false);
-    requestAnimationFrame(() => opener.current?.focus());
+    opener.current?.focus();
   };
   const base =
     "flex h-10 min-w-10 cursor-pointer items-center justify-center rounded-xl px-2.5 text-[13.5px] font-medium disabled:cursor-not-allowed disabled:opacity-40";
@@ -749,8 +749,8 @@ function ServiceRow({
             <button
               ref={opener}
               type="button"
-              onClick={() => setQuick(true)}
-              disabled={locked || quick}
+              onClick={() => setQuick(!quick)}
+              disabled={locked}
               aria-expanded={quick}
               // What is written first (voice control), then what it does.
               aria-label={`${durationLabel(service.durationMinutes)} · ${formatPrice(service.priceCents, currency)}, changer la durée et le prix de ${service.name}`}
