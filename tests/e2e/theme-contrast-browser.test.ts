@@ -430,6 +430,8 @@ async function pointed(page: Page, frame: Frame) {
     // Let go elsewhere: nothing is chosen.
     await page.mouse.move(2, 2);
     await page.mouse.up();
+    // A drag over a text selects it: not a state of the page.
+    await frame.evaluate(() => getSelection()?.removeAllRanges());
     await page.waitForTimeout(200);
   }
   return wrong;
@@ -533,6 +535,8 @@ const PHOTOS = [
   ...(process.env.REAL_PHOTOS ? ([["real", "real"]] as const) : []),
 ] as const;
 const WIDTHS = [320, 1280];
+/** Every state of every format at both widths: long, by hand. */
+const ALL = Boolean(process.env.ALL_STATES);
 const IDS = Object.keys(universes) as (keyof typeof universes)[];
 
 describe.each(IDS)("%s: every text reads where it is painted", (id) => {
@@ -584,7 +588,7 @@ it.each(IDS)(
   async (id) => {
     const page = await opened(390, "busy");
     const wrong: string[] = [];
-    for (const hostile of [false, true]) {
+    for (const hostile of ALL ? [false, true] : [false]) {
       const frame = await show(page, themed(id, hostile));
       for (const place of [0, "prestations"] as const) {
         await frame.evaluate(
@@ -705,7 +709,8 @@ describe.each(
           (text) => `${what}, disabled: ${text}`,
         ),
       );
-      if (!thorough) return;
+      if (!thorough || !(ALL || (width === 390 && format === "showcase")))
+        return;
       wrong.push(
         ...(await pointed(page, frame)).map((text) => `${what}, ${text}`),
         ...(await unseenFocus(page, frame, 60)).map(
