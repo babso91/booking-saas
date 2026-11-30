@@ -103,21 +103,27 @@ export default async function PublicBookingPage({
     />
   );
 
+  // None yet: not one of her sections, nor in her menu (Higani point 23).
+  const empty = reviewPage?.count === 0;
+
   if (config)
     return (
-      <MiniSite
-        reviews={reviews}
-        config={config}
-        catalog={showcaseOf(page.catalog)}
-        photoBase={publicPhotoBase(page.business.slug)}
-        // The same booking as her booking page: her catalogue, options
-        // included, priced and timed by the server.
-        booking={{ business: page.business, catalog: page.catalog }}
-        hours={page.hours}
-        nextSlots={page.nextSlots}
-        fontClasses={siteFontClasses}
-        openService={linked?.id}
-      />
+      <>
+        <MiniSite
+          reviews={empty ? undefined : reviews}
+          config={config}
+          catalog={showcaseOf(page.catalog)}
+          photoBase={publicPhotoBase(page.business.slug)}
+          // The same booking as her booking page: her catalogue, options
+          // included, priced and timed by the server.
+          booking={{ business: page.business, catalog: page.catalog }}
+          hours={page.hours}
+          nextSlots={page.nextSlots}
+          fontClasses={siteFontClasses}
+          openService={linked?.id}
+        />
+        {empty ? reviews : null}
+      </>
     );
 
   return (

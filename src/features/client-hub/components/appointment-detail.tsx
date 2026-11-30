@@ -2,7 +2,7 @@
 
 import type { Route } from "next";
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 
 import {
   ArrowRightIcon,
@@ -60,6 +60,7 @@ function Detail({
   listed: boolean;
   appointmentId: string;
 }) {
+  const [openedAt] = useState(() => Date.now());
   const read = useHubRead(`${id}:${appointmentId}`, (signal) =>
     fetchAppointment(id, appointmentId, signal),
   );
@@ -117,7 +118,10 @@ function Detail({
     appointment.status === "confirmed"
       ? relativeDay(appointment.startsAt, zone)
       : null;
-  const upcoming = appointment.status === "confirmed";
+  const past = Date.parse(appointment.endsAt) <= openedAt;
+  const upcoming = appointment.status === "confirmed" && !past;
+  const reviewable =
+    past && ["confirmed", "completed"].includes(appointment.status);
 
   return (
     <>
@@ -234,6 +238,14 @@ function Detail({
               : "Reprendre cette prestation"}{" "}
             <ArrowRightIcon size={16} />
           </Link>
+          {reviewable ? (
+            <Link
+              href={`${bookingHref(place.slug)}#avis` as Route}
+              className="inline-flex min-h-11 w-fit items-center text-[14.5px] font-medium text-ink underline underline-offset-4"
+            >
+              Laisser un avis
+            </Link>
+          ) : null}
         </section>
 
         <p className="text-[12.5px] text-ink-muted">

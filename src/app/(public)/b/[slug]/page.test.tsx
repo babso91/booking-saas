@@ -121,7 +121,10 @@ describe("/b/[slug]", () => {
       "Studio Mila",
     );
     const page = await PublicBookingPage(params("studio-mila") as never);
-    expect(page.props).toMatchObject({
+    // No review yet: none of her sections (Higani 23).
+    const [site] = page.props.children;
+    expect(site.props.reviews).toBeUndefined();
+    expect(site.props).toMatchObject({
       catalog: groups,
       // Her booking: the catalogue as the server projects it, options
       // included, never a list of services of its own.
@@ -171,12 +174,12 @@ describe("/b/[slug]", () => {
     const site = await PublicBookingPage(
       params("studio-mila", linked) as never,
     );
-    expect(site.props.openService).toBe(lash.id);
+    expect(site.props.children[0].props.openService).toBe(lash.id);
     // Gone, hidden or unknown: her page as it always opens.
     const plain = await PublicBookingPage(
       params("studio-mila", { prestation: "manucure-0badc0de" }) as never,
     );
-    expect(plain.props.openService).toBeUndefined();
+    expect(plain.props.children[0].props.openService).toBeUndefined();
   });
 
   it("any other failure reading the site is not swallowed", async () => {
