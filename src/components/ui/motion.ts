@@ -243,7 +243,7 @@ export function useCarryTo(
     const frame = requestAnimationFrame(() => {
       carried = null;
       el.style.opacity = "";
-      if (reveal) el.scrollIntoView({ block: "center" });
+      if (reveal) el.scrollIntoView?.({ block: "center" });
       if (reduced()) return;
       const to = el.getBoundingClientRect();
       el.animate(
