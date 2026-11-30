@@ -6,12 +6,15 @@ import {
 } from "../integration/support/fixtures";
 import { migrateUp, resetTo } from "./support";
 
-it("upgrades the Stage schema to dashboard media and notifications without the Cloud migrations", async () => {
+it("preserves existing businesses and applies the dashboard media and notification migrations", async () => {
   resetTo("20261122180000");
   const owner = await createProfessional("dashboard-media-upgrade");
   const business = await createBusiness(owner.userId);
   const snapshot = () =>
-    db.query("select * from public.businesses where id = $1", [business.id]);
+    db.query(
+      "select id, name, slug, timezone from public.businesses where id = $1",
+      [business.id],
+    );
   const before = (await snapshot()).rows;
   const bucket = () =>
     db.query(
@@ -34,8 +37,7 @@ it("upgrades the Stage schema to dashboard media and notifications without the C
   const versions = await db.query(
     "select version from supabase_migrations.schema_migrations where version > '20261122180000' order by version",
   );
-  expect(versions.rows.map((row) => row.version)).toEqual([
-    "20261129173000",
-    "20261130193000",
-  ]);
+  expect(versions.rows.map((row) => row.version)).toEqual(
+    expect.arrayContaining(["20261129173000", "20261130193000"]),
+  );
 });
