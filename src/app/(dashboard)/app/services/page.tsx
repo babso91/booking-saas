@@ -6,9 +6,8 @@ import { areaIdentityOf } from "@/features/dashboard/area-identity";
 import { AppShell } from "@/features/agenda/components/app-shell";
 import { renderConfigOf } from "@/features/experience/engine/from-site";
 import { ensureReadable } from "@/features/experience/engine/harmony";
+import { sampleSite } from "@/features/experience/fixtures/sample-sites";
 import { effective } from "@/features/experience/studio/plans";
-import { firstDraft } from "@/features/experience/studio/saved";
-import { universes } from "@/features/experience/studio/universes";
 import {
   ServicesManager,
   type SitePreview,
@@ -32,10 +31,14 @@ async function sitePreview(business: {
       getSite(client, business.id),
       getPublicBusinessHours(client, business.slug),
     ]);
-    // No draft yet: the page her studio would start from, said as such.
-    const config = site?.config
-      ? renderConfigOf(site.config)
-      : firstDraft(universes.mila, business.name);
+    // No draft yet: an example in her name, said as such.
+    const example = sampleSite("mila");
+    const config = renderConfigOf(
+      site?.config ?? {
+        ...example,
+        brand: { ...example.brand, name: business.name },
+      },
+    );
     return {
       config: ensureReadable(effective(config, site?.plan ?? "core")),
       hours,
