@@ -59,19 +59,25 @@ it("publishes the chosen Core booking format, preserves it across universes and 
       await formats.getByRole("radio", { name: /^Classique/ }).isChecked(),
     ).toBe(true);
     await formats.getByRole("radio", { name: /^Chronologique/ }).check();
-    await formats.getByRole("button", { name: "Essayer ce parcours" }).click();
-    const preview = page.getByRole("dialog", { name: /Réserver chez/ });
-    await preview
-      .getByText("Aperçu du parcours · Réservation désactivée")
-      .waitFor();
+    await formats.getByRole("button", { name: "Simuler ce parcours" }).click();
+    // In its own document, which cannot book (point 43).
+    const preview = page
+      .frameLocator('iframe[title^="Ta page"]')
+      .getByRole("dialog", { name: /Réserver chez/ });
+    await preview.getByText("Simulation · Rien n’est réservé").waitFor();
     // Chronologique: the next seven bookable days, then the seven after.
     await preview.getByRole("button", { name: "Sept jours suivants" }).click();
     await preview
       .getByRole("button", { name: / à \d{2}:\d{2}$/ })
       .first()
       .waitFor();
-    await preview.getByRole("button", { name: /Fermer/ }).click();
-    await preview.waitFor({ state: "detached" });
+    const simulation = page.getByRole("dialog", {
+      name: "Simulation du parcours cliente",
+    });
+    await simulation
+      .getByRole("button", { name: "Fermer", exact: true })
+      .click();
+    await simulation.waitFor({ state: "detached" });
     await saved.waitFor();
     await page.getByRole("button", { name: "Univers", exact: true }).click();
     await page.getByRole("button", { name: /Maison Alma/ }).click();
@@ -220,9 +226,12 @@ it("returns from contact to the same week or day and closes a Calendar preview b
       .getByRole("button", { name: "Réservation", exact: true })
       .click();
     await studio.getByRole("radio", { name: /^Calendrier/ }).check();
-    const opener = studio.getByRole("button", { name: "Essayer ce parcours" });
+    const opener = studio.getByRole("button", { name: "Simuler ce parcours" });
     await opener.click();
-    const dialog = page.getByRole("dialog", { name: /Réserver chez/ });
+    // In its own document, which cannot book (point 43).
+    const dialog = page
+      .frameLocator('iframe[title^="Ta page"]')
+      .getByRole("dialog", { name: /Réserver chez/ });
     const button = (name: string) =>
       dialog.getByRole("button", { name, exact: true });
     const back = dialog.getByRole("button", { name: /Retour$/ });
@@ -235,7 +244,8 @@ it("returns from contact to the same week or day and closes a Calendar preview b
     const name = (await slot.getAttribute("aria-label"))!;
     await slot.click();
     await dialog.getByRole("heading", { name: "Vos coordonnées" }).waitFor();
-    await page.goBack();
+    // The simulation's own step: the studio's page does not move.
+    await page.evaluate(() => window.history.back());
     await dialog
       .getByRole("heading", { name: "Choisissez un créneau" })
       .waitFor();
@@ -277,7 +287,7 @@ it("returns from contact to the same week or day and closes a Calendar preview b
         .getAttribute("aria-pressed"),
     ).toBe("true");
     await opener.click();
-    await dialog.getByRole("button", { name: /Fermer l’aperçu/ }).click();
+    await dialog.getByRole("button", { name: /Fermer la simulation/ }).click();
     await dialog.waitFor({ state: "detached" });
     expect(await noSideScroll(page)).toBe(true);
     expect(errors).toEqual([]);

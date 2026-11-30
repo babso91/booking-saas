@@ -54,6 +54,7 @@ import { euros, minutes } from "../engine/engine";
 import { advise, ensureReadable } from "../engine/harmony";
 import { emptyPractical, whatsappHref } from "../practical";
 import { LinksFields } from "./links-fields";
+import { OWN_VISIT_HASH } from "@/features/public-booking/components/booking-mode";
 import { isInfoComplete } from "../sections";
 import { newQuestion, QuestionsFields } from "./questions-fields";
 import { suggestionsFor } from "./suggestions";
@@ -681,7 +682,7 @@ export function Studio({
                     onClick={onClientView}
                     className="h-9 shrink-0 cursor-pointer rounded-full bg-[#141414] px-3.5 text-[13px] font-semibold text-white"
                   >
-                    Voir comme mes clientes
+                    Simuler le parcours cliente
                   </button>
                 ) : null}
                 {published ? <LiveLink path={publicPath} /> : null}
@@ -864,7 +865,7 @@ export function Studio({
                             onClick={onPreviewBooking}
                             className="min-h-11 self-start rounded-full border border-black/25 px-4 text-sm font-semibold"
                           >
-                            Essayer ce parcours
+                            Simuler ce parcours
                           </button>
                         ) : null}
                         {bookingFormats.map((format) => (
@@ -2317,12 +2318,13 @@ function Choice<T extends string>({
 function LiveLink({ path }: { path: string }) {
   return (
     <a
-      href={path}
+      // Real: said on the page too (point 43).
+      href={`${path}${OWN_VISIT_HASH}`}
       target="_blank"
       rel="noopener"
       className="flex h-9 min-w-0 items-center gap-1.5 rounded-full px-2 text-[13px] font-semibold text-[#2B3BFF] underline-offset-4 hover:underline"
     >
-      <span className="truncate">Voir mon site en ligne</span>
+      <span className="truncate">Voir le site publié</span>
       <span aria-hidden="true">↗</span>
       <span className="sr-only"> (nouvel onglet)</span>
     </a>

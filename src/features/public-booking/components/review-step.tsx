@@ -176,12 +176,10 @@ export function ReviewStep({
         fullWidth
         state={isSending ? "loading" : "idle"}
         loadingLabel="Réservation en cours…"
-        disabled={preview || flow.blockedByPending}
+        disabled={flow.blockedByPending}
         onClick={flow.actions.confirm}
       >
-        {preview
-          ? "Confirmation désactivée dans l’aperçu"
-          : "Confirmer la réservation"}
+        {preview ? "Simuler la confirmation" : "Confirmer la réservation"}
       </Button>
     </section>
   );

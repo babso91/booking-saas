@@ -59,12 +59,17 @@ export function SiteFrame({
     };
   }, []);
 
+  const unsaved = shown?.unsaved === true;
+  useEffect(() => {
+    if (unsaved) document.getElementById("prestations")?.scrollIntoView();
+  }, [unsaved]);
+
   if (alone)
     return (
       <main className="flex min-h-dvh flex-col items-center justify-center gap-3 bg-[#141414] p-8 text-center text-white">
         <p className="max-w-sm text-[15px] leading-relaxed text-white/80">
-          Cet aperçu s’ouvre depuis ton Studio, avec « Voir comme mes clientes
-          ».
+          Cet aperçu s’ouvre depuis ton Studio, avec « Simuler le parcours
+          cliente ».
         </p>
         <Link href="/app/site" className="font-semibold underline">
           Ouvrir mon Studio
@@ -88,11 +93,24 @@ export function SiteFrame({
       photoSource={studioPhoto}
       // A preview: her booking is tried, never taken.
       booking={null}
-      previewSlug={slug}
+      openService={shown.openService}
+      openBooking={shown.openBooking}
+      // Opened on its booking: closing it closes the simulation.
+      onBookingClose={
+        shown.openBooking || shown.openService
+          ? () =>
+              window.parent.postMessage(
+                { type: FRAME_ESCAPE },
+                window.location.origin,
+              )
+          : undefined
+      }
+      previewSlug={unsaved ? undefined : slug}
       fontClasses={fontClasses}
       hours={shown.hours}
       reviews={
-        shown.reviews?.count === 0 ? undefined : (
+        // Not read for an unsaved service: left out, never said as a failure.
+        unsaved || shown.reviews?.count === 0 ? undefined : (
           <ReviewsSection
             slug={slug}
             initial={shown.reviews}

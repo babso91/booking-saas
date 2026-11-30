@@ -1,5 +1,14 @@
 import type { NextConfig } from "next";
 
+// The simulation of her booking (Higani point 43) runs in its own document.
+// The browser itself keeps it from writing: two policies, both applied.
+// From this site only, and only to the public reads of a business; no form
+// is ever sent. Whatever its code does, it reaches no other route.
+const SIMULATION_POLICY = [
+  "connect-src 'self'; form-action 'none'; frame-ancestors 'self'",
+  "connect-src *:*/api/public/businesses/ *:*/api/sites/photos/",
+].join(", ");
+
 const nextConfig: NextConfig = {
   // The Docker image (Dockerfile) runs the standalone server; elsewhere
   // (dev, CI, next start) the default output is unchanged.
@@ -7,6 +16,19 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   reactStrictMode: true,
   typedRoutes: true,
+  async headers() {
+    // In development, its own reloading needs a socket.
+    return process.env.NODE_ENV === "production"
+      ? [
+          {
+            source: "/app/site/apercu",
+            headers: [
+              { key: "Content-Security-Policy", value: SIMULATION_POLICY },
+            ],
+          },
+        ]
+      : [];
+  },
 };
 
 export default nextConfig;
