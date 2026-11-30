@@ -58,8 +58,8 @@ beforeEach(async () => {
     businessId: business.id,
     clientId: ines,
     serviceId: service,
-    startsAt: "2026-12-01T09:00:00Z",
-    endsAt: "2026-12-01T10:00:00Z",
+    startsAt: "2036-12-01T09:00:00Z",
+    endsAt: "2036-12-01T10:00:00Z",
   });
   await db.query(
     `update public.appointments
@@ -456,8 +456,8 @@ describe("point 205: erasing her data", () => {
         businessId: business.id,
         clientId: ines,
         serviceId: service,
-        startsAt: "2027-02-01T09:00:00Z",
-        endsAt: "2027-02-01T10:00:00Z",
+        startsAt: "2037-02-01T09:00:00Z",
+        endsAt: "2037-02-01T10:00:00Z",
       }),
     ).rejects.toMatchObject({ message: "client_erased" });
 
