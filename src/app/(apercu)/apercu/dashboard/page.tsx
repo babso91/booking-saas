@@ -26,6 +26,7 @@ export default async function Preview({
       <AppearanceProvider
         initial={initial}
         initialFinish={{
+          ...defaultFinish,
           tabs:
             finishOptions.shape.tabs.safeParse(query.onglets).data ?? "orbit",
           lighting:

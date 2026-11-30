@@ -17,6 +17,7 @@ import { CarnetAgendaPreview } from "../carnet/carnet-agenda-preview";
 import { CarnetToday } from "../carnet/carnet-today";
 import { todayModel } from "../client/today-model";
 import { DayBrief } from "../components/day-brief";
+import { BookingNotifications } from "../components/booking-notifications";
 import { StudioToday } from "../components/studio-today";
 import { EcrinAgendaPreview } from "../ecrin/ecrin-agenda-preview";
 import { EcrinToday } from "../ecrin/ecrin-today";
@@ -37,6 +38,16 @@ const sampleToday = {
   serverNow: now,
   frozenNow: now,
 };
+const sampleNotifications = sampleWeek.appointments
+  .filter((appointment) => appointment.localStartsAt >= `${SAMPLE_TODAY}T15:00`)
+  .slice(0, 3)
+  .map((appointment, index) => ({
+    id: appointment.id,
+    service: appointment.service.name,
+    startsAt: appointment.localStartsAt,
+    createdAt: `${SAMPLE_TODAY}T13:${50 - index * 10}`,
+    read: index === 2,
+  }));
 const rooms = {
   today: "aujourdhui",
   agenda: "agenda",
@@ -162,118 +173,120 @@ export function DashboardPreview() {
   return (
     <DashboardPreviewActions value={setDetail}>
       <div className="contents" onClickCapture={navigate}>
-        <NavigationSession owner={areaIdentityKey(SAMPLE_IDENTITY)}>
-          <AppShell
-            identity={SAMPLE_IDENTITY}
-            business={{ name: "Atelier Maëlys", slug: "atelier-maelys" }}
-            current={current}
-            instantRoom={current === "agenda" && !!rdv}
-            detailKey={client?.id}
-          >
-            {current === "appearance" ? (
-              <AppearanceSettings linkedPreview />
-            ) : client ? (
-              <section className="min-h-0 flex-1 overflow-y-auto">
-                <div className="mx-auto flex w-full max-w-3xl flex-col gap-5 p-5">
-                  <Link
-                    prefetch={false}
-                    href="/app/clients"
-                    className="w-fit rounded-lg px-2 py-2 text-sm text-ink-soft hover:text-ink"
-                  >
-                    ← Clientes
-                  </Link>
-                  <header className="glass-surface rounded-[24px] border border-line bg-paper-raised p-5">
-                    <ClientNameTransition id={client.id} detail>
-                      <h1 className="font-display text-4xl">
-                        {client.displayName}
-                      </h1>
-                    </ClientNameTransition>
-                  </header>
-                  <h2 className="font-display text-2xl">Rendez-vous</h2>
-                  {sampleWeek.appointments
-                    .filter(
-                      (visit) =>
-                        visit.client.displayName === client.displayName,
-                    )
-                    .map((visit) => (
-                      <Link
-                        key={visit.id}
-                        prefetch={false}
-                        href={{
-                          pathname: "/app",
-                          query: {
-                            date: visit.localStartsAt.slice(0, 10),
-                            rdv: visit.id,
-                          },
-                        }}
-                        className="glass-surface rounded-2xl border border-line bg-paper-raised p-4"
-                      >
-                        <span className="block font-medium">
-                          {visit.service.name}
-                        </span>
-                        <span className="text-sm text-ink-soft">
-                          {formatFullDate(visit.localStartsAt.slice(0, 10))} ·{" "}
-                          {visit.localStartsAt.slice(11, 16)}
-                        </span>
-                      </Link>
-                    ))}
-                </div>
-              </section>
-            ) : current === "clients" || current === "services" ? (
-              <section className="mx-auto flex w-full max-w-3xl flex-col gap-3 overflow-y-auto p-5">
-                <h1 className="font-display text-4xl">
-                  {current === "clients" ? "Clientes" : "Prestations"}
-                </h1>
-                {unique.map(([name, visit]) =>
-                  current === "clients" ? (
+        <BookingNotifications sample={sampleNotifications}>
+          <NavigationSession owner={areaIdentityKey(SAMPLE_IDENTITY)}>
+            <AppShell
+              identity={SAMPLE_IDENTITY}
+              business={{ name: "Atelier Maëlys", slug: "atelier-maelys" }}
+              current={current}
+              instantRoom={current === "agenda" && !!rdv}
+              detailKey={client?.id}
+            >
+              {current === "appearance" ? (
+                <AppearanceSettings linkedPreview />
+              ) : client ? (
+                <section className="min-h-0 flex-1 overflow-y-auto">
+                  <div className="mx-auto flex w-full max-w-3xl flex-col gap-5 p-5">
                     <Link
-                      key={name}
                       prefetch={false}
-                      href={`/app/clients/${visit.client.id}`}
-                      data-client-origin={visit.client.id}
-                      className="glass-surface rounded-2xl border border-line bg-paper-raised p-4 text-left"
+                      href="/app/clients"
+                      className="w-fit rounded-lg px-2 py-2 text-sm text-ink-soft hover:text-ink"
                     >
-                      <ClientNameTransition id={visit.client.id}>
-                        {name}
-                      </ClientNameTransition>
+                      ← Clientes
                     </Link>
-                  ) : (
-                    <button
-                      key={name}
-                      type="button"
-                      className="glass-surface rounded-2xl border border-line bg-paper-raised p-4 text-left"
-                      onClick={() =>
-                        setDetail(
-                          visit.service.name +
-                            " · " +
-                            visit.durationMinutes +
-                            " min",
-                        )
-                      }
-                    >
-                      {name}
-                    </button>
-                  ),
-                )}
-              </section>
-            ) : style === "classique" ? (
-              <ClassiquePreview
-                key={current + date}
-                todayRoom={current === "today"}
-                date={date}
-                onDetail={setDetail}
-              />
-            ) : current === "today" ? (
-              <Today {...sampleToday} />
-            ) : (
-              <Agenda
-                key={date + (rdv ?? "")}
-                {...previewAgenda}
-                initialVisitId={rdv ?? undefined}
-              />
-            )}
-          </AppShell>
-        </NavigationSession>
+                    <header className="glass-surface rounded-[24px] border border-line bg-paper-raised p-5">
+                      <ClientNameTransition id={client.id} detail>
+                        <h1 className="font-display text-4xl">
+                          {client.displayName}
+                        </h1>
+                      </ClientNameTransition>
+                    </header>
+                    <h2 className="font-display text-2xl">Rendez-vous</h2>
+                    {sampleWeek.appointments
+                      .filter(
+                        (visit) =>
+                          visit.client.displayName === client.displayName,
+                      )
+                      .map((visit) => (
+                        <Link
+                          key={visit.id}
+                          prefetch={false}
+                          href={{
+                            pathname: "/app",
+                            query: {
+                              date: visit.localStartsAt.slice(0, 10),
+                              rdv: visit.id,
+                            },
+                          }}
+                          className="glass-surface rounded-2xl border border-line bg-paper-raised p-4"
+                        >
+                          <span className="block font-medium">
+                            {visit.service.name}
+                          </span>
+                          <span className="text-sm text-ink-soft">
+                            {formatFullDate(visit.localStartsAt.slice(0, 10))} ·{" "}
+                            {visit.localStartsAt.slice(11, 16)}
+                          </span>
+                        </Link>
+                      ))}
+                  </div>
+                </section>
+              ) : current === "clients" || current === "services" ? (
+                <section className="mx-auto flex w-full max-w-3xl flex-col gap-3 overflow-y-auto p-5">
+                  <h1 className="font-display text-4xl">
+                    {current === "clients" ? "Clientes" : "Prestations"}
+                  </h1>
+                  {unique.map(([name, visit]) =>
+                    current === "clients" ? (
+                      <Link
+                        key={name}
+                        prefetch={false}
+                        href={`/app/clients/${visit.client.id}`}
+                        data-client-origin={visit.client.id}
+                        className="glass-surface rounded-2xl border border-line bg-paper-raised p-4 text-left"
+                      >
+                        <ClientNameTransition id={visit.client.id}>
+                          {name}
+                        </ClientNameTransition>
+                      </Link>
+                    ) : (
+                      <button
+                        key={name}
+                        type="button"
+                        className="glass-surface rounded-2xl border border-line bg-paper-raised p-4 text-left"
+                        onClick={() =>
+                          setDetail(
+                            visit.service.name +
+                              " · " +
+                              visit.durationMinutes +
+                              " min",
+                          )
+                        }
+                      >
+                        {name}
+                      </button>
+                    ),
+                  )}
+                </section>
+              ) : style === "classique" ? (
+                <ClassiquePreview
+                  key={current + date}
+                  todayRoom={current === "today"}
+                  date={date}
+                  onDetail={setDetail}
+                />
+              ) : current === "today" ? (
+                <Today {...sampleToday} />
+              ) : (
+                <Agenda
+                  key={date + (rdv ?? "")}
+                  {...previewAgenda}
+                  initialVisitId={rdv ?? undefined}
+                />
+              )}
+            </AppShell>
+          </NavigationSession>
+        </BookingNotifications>
         <Sheet
           open={detail !== null}
           onClose={() => setDetail(null)}

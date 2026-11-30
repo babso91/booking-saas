@@ -12,12 +12,16 @@ export const finishOptions = z.object({
   tabs: z.enum(["original", "wave", "beam", "orbit", "rise"]),
   lighting: z.enum(["light", "dark", "system"]),
   backdrop: z.enum(["plain", "universe", "photo"]),
+  notificationBadge: z.enum(["dot", "count"]),
+  notificationColor: z.string().regex(/^#[0-9a-f]{6}$/i),
 });
 export type Finish = z.infer<typeof finishOptions>;
 export const defaultFinish: Finish = {
   tabs: "original",
   lighting: "light",
   backdrop: "plain",
+  notificationBadge: "dot",
+  notificationColor: "#d9367f",
 };
 export type FinishPatch = Partial<Finish>;
 
@@ -40,5 +44,7 @@ export function readFinish(
     tabs: option("tabs"),
     lighting: option("lighting"),
     backdrop: option("backdrop"),
+    notificationBadge: option("notificationBadge"),
+    notificationColor: option("notificationColor"),
   };
 }

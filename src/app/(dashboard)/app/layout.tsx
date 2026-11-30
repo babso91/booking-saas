@@ -3,6 +3,7 @@ import { emptyDashboardMedia } from "@/features/appearance/dashboard-media";
 import { readDashboardMedia } from "@/features/appearance/server/dashboard-media";
 import { FinishProvider } from "@/features/appearance/components/finish-provider";
 import { NavigationSession } from "@/features/dashboard/room-navigation";
+import { BookingNotifications } from "@/features/dashboard/components/booking-notifications";
 import {
   areaIdentityKey,
   areaIdentityOf,
@@ -40,9 +41,11 @@ export default async function PrivateAppLayout({
         initial={session.business.finish}
       >
         <AccountAppearanceProvider area={area}>
-          <NavigationSession key={owner} owner={owner}>
-            {children}
-          </NavigationSession>
+          <BookingNotifications membershipId={session.business.membershipId}>
+            <NavigationSession key={owner} owner={owner}>
+              {children}
+            </NavigationSession>
+          </BookingNotifications>
         </AccountAppearanceProvider>
       </FinishProvider>
     </DashboardMediaProvider>

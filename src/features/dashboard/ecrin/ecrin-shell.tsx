@@ -1,6 +1,7 @@
 "use client";
 
 import { DashboardLogo } from "@/features/appearance/components/dashboard-media-provider";
+import { NotificationBell } from "../components/booking-notifications";
 
 import { RoomLink, RoomIndicator } from "../room-navigation";
 import Link from "next/link";
@@ -167,11 +168,12 @@ export function EcrinShell({
           </button>
         </nav>
 
-        <div className="hidden justify-end md:flex">
+        <div className="flex shrink-0 items-center justify-end gap-2 md:col-start-3">
+          <NotificationBell />
           <button
             type="button"
             onClick={() => setOpen(true)}
-            className="h-11 cursor-pointer rounded-full px-4 text-[14px] text-ink-soft transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+            className="hidden h-11 cursor-pointer rounded-full px-4 text-[14px] text-ink-soft transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent md:block"
           >
             Réglages
           </button>

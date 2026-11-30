@@ -1,6 +1,7 @@
 "use client";
 
 import { DashboardLogo } from "@/features/appearance/components/dashboard-media-provider";
+import { NotificationBell } from "./booking-notifications";
 
 import { RoomLink, RoomIndicator } from "../room-navigation";
 import Link from "next/link";
@@ -87,15 +88,18 @@ export function StudioShell({
             <span className="text-accent">.</span>
           </span>
         </Link>
-        <button
-          type="button"
-          onClick={() => setOpen(true)}
-          aria-label={`${initialsOf(business.name)}, ${business.name} : réglages et compte`}
-          aria-current={inMore ? "page" : undefined}
-          className="font-expanded grid size-11 shrink-0 cursor-pointer place-items-center rounded-full bg-ink text-[13px] font-extrabold text-paper focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-accent"
-        >
-          {initialsOf(business.name)}
-        </button>
+        <div className="flex shrink-0 items-center gap-2">
+          <NotificationBell />
+          <button
+            type="button"
+            onClick={() => setOpen(true)}
+            aria-label={`${initialsOf(business.name)}, ${business.name} : réglages et compte`}
+            aria-current={inMore ? "page" : undefined}
+            className="font-expanded grid size-11 shrink-0 cursor-pointer place-items-center rounded-full bg-ink text-[13px] font-extrabold text-paper focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-accent"
+          >
+            {initialsOf(business.name)}
+          </button>
+        </div>
       </header>
 
       <main className="flex min-h-0 min-w-0 flex-1 flex-col pb-[calc(env(safe-area-inset-bottom)+84px)]">

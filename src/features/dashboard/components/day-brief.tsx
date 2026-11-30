@@ -40,7 +40,7 @@ export function DayBrief({
 
   return (
     <section aria-label="Ta journée en bref" className={className}>
-      <p className="font-display text-2xl leading-tight text-ink sm:text-3xl">
+      <p className="font-display text-[clamp(2rem,6.6vw,4rem)] leading-[1.05] break-words text-ink">
         {greeting}
         {firstName ? ` ${firstName}` : ""}.
       </p>

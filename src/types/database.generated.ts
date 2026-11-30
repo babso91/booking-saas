@@ -505,6 +505,31 @@ isOneToOne: true
       referencedColumns: ["business_id","user_id"]
     }
                   ]
+                },"pro_booking_notifications": {
+                  Row: {
+                    "appointment_id": string,"created_at": string,"membership_id": string,"read_at": string | null
+                  }
+                  Insert: {
+                    "appointment_id": string,"created_at"?: string,"membership_id": string,"read_at"?: string | null
+                  }
+                  Update: {
+                    "appointment_id"?: string,"created_at"?: string,"membership_id"?: string,"read_at"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "pro_booking_notifications_appointment_id_fkey"
+      columns: ["appointment_id"]
+isOneToOne: false
+      referencedRelation: "appointments"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "pro_booking_notifications_membership_id_fkey"
+      columns: ["membership_id"]
+isOneToOne: false
+      referencedRelation: "business_members"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"profiles": {
                   Row: {
                     "created_at": string,"first_name": string | null,"id": string,"last_name": string | null,"updated_at": string
@@ -1554,6 +1579,11 @@ isOneToOne: false
                            },
 "preview_appointment_series":
 { Args: { "p_business_id": string,"p_client_id": string,"p_count": number,"p_first_local_start": string,"p_option_choice_ids": (string)[],"p_repeat_every_weeks": number,"p_service_id": string,"p_until_local_date": string }; Returns: Json
+                           },
+"pro_booking_notification_feed":
+{ Args: { "p_membership_id": string }; Returns: {
+              "appointment_id": string,"created_at": string,"is_read": boolean,"service": string,"starts_at": string
+            }[]
                            },
 "promotion_create":
 { Args: { "p_business_id": string,"p_input": Json }; Returns: Json

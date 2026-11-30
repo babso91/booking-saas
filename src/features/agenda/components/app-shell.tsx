@@ -1,6 +1,7 @@
 "use client";
 
 import { DashboardLogo } from "@/features/appearance/components/dashboard-media-provider";
+import { NotificationBell } from "@/features/dashboard/components/booking-notifications";
 
 import {
   NavigationOwner,
@@ -153,10 +154,13 @@ function AreaFrame({ business, current = "agenda", children }: ShellProps) {
         data-native-navigation=""
         aria-label="Navigation principale"
       >
-        <DashboardLogo
-          className="h-10 w-auto max-w-[10rem] self-start object-contain"
-          fallback={<BrandMark className="px-2" />}
-        />
+        <div className="flex items-center justify-between gap-2">
+          <DashboardLogo
+            className="h-10 w-auto max-w-[9rem] object-contain"
+            fallback={<BrandMark className="px-2" />}
+          />
+          <NotificationBell />
+        </div>
         <nav className="flex flex-col gap-1">
           <RoomLink
             lane="classique-rail"
@@ -254,6 +258,7 @@ function AreaFrame({ business, current = "agenda", children }: ShellProps) {
         <span className="max-w-[45%] truncate text-[14px] text-ink-soft">
           {business.name}
         </span>
+        <NotificationBell />
       </header>
 
       <main className="flex min-h-0 min-w-0 flex-1 flex-col">{children}</main>

@@ -377,6 +377,42 @@ export function AppearanceSettings({
             </p>
           </Group>
 
+          <Group legend="Badge des notifications">
+            <div className="flex flex-wrap gap-2">
+              <Choice
+                name="notification-badge"
+                value="dot"
+                compact
+                checked={finish.notificationBadge === "dot"}
+                onSelect={() => changeFinish({ notificationBadge: "dot" })}
+              >
+                Point
+              </Choice>
+              <Choice
+                name="notification-badge"
+                value="count"
+                compact
+                checked={finish.notificationBadge === "count"}
+                onSelect={() => changeFinish({ notificationBadge: "count" })}
+              >
+                Nombre
+              </Choice>
+              <label className="glass-surface flex min-h-12 cursor-pointer items-center gap-2 rounded-2xl border border-line bg-paper-raised px-3 text-sm text-ink">
+                <input
+                  type="color"
+                  value={finish.notificationColor}
+                  onChange={(event) =>
+                    changeFinish({
+                      notificationColor: event.currentTarget.value,
+                    })
+                  }
+                  className="size-8 cursor-pointer rounded-lg border border-line bg-transparent"
+                />
+                Couleur du badge
+              </label>
+            </div>
+          </Group>
+
           <Group
             legend={
               studio
