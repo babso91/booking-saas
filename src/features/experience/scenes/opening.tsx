@@ -455,6 +455,8 @@ function KineticOpening() {
           className={`absolute -right-10 -bottom-12 size-28 md:-right-16 md:-bottom-14 md:size-36 ${seal.className}`}
           style={seal.style}
           whileTap={{ scale: 0.92 }}
+          // Its button is what the keyboard reaches, not its frame.
+          tabIndex={-1}
         >
           <button
             type="button"
