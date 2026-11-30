@@ -6,6 +6,7 @@ import {
   screen,
   waitFor,
   within,
+  configure,
 } from "@testing-library/react";
 import { useEffect } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -35,6 +36,9 @@ import { HubAppointments } from "./appointments";
 import { HubHome } from "./hub-home";
 import { HubRoot } from "./hub-shell";
 import { HubLoyalty } from "./loyalty";
+
+// Whole screens by role: a busy CI machine takes over a second.
+configure({ asyncUtilTimeout: 4000 });
 
 const router = vi.hoisted(() => ({ replace: vi.fn(), push: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => router }));

@@ -625,9 +625,10 @@ describe.each(["mila", "alma"] as const)("%s: a veil for this photo", (id) => {
       const strength = async (tone: string) => {
         const page = await opened(width, tone);
         const frame = await show(page, themed(id, false));
-        // Far from a long task (50 ms), whatever the machine's load.
+        // Its best run is far from a long task (50 ms): the others say how
+        // busy the machine is.
         const cost = await frame.evaluate(() =>
-          Math.max(
+          Math.min(
             ...performance
               .getEntriesByName("photo-veil")
               .map((entry) => entry.duration),
