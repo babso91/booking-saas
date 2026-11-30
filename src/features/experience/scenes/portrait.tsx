@@ -16,6 +16,7 @@ import {
   useLessMotion,
 } from "../engine/engine";
 import { FoldedText } from "../engine/folded-text";
+import { veilStrength } from "../engine/tokens";
 
 // The person behind the work. Customers book a hand they trust: her name,
 // her craft in her own words, a photo of her at work. Two compositions:
@@ -37,6 +38,9 @@ function Editorial({ index }: { index: number }) {
   const { config } = useEngine();
   const reveal = useReveal();
   const portrait = config.content.portrait;
+  const { ink, bg } = config.tokens.palette;
+  // Her name is large: 3:1.
+  const veil = (veilStrength(ink, bg, 3) * 100).toFixed(0);
   return (
     <section className="bg-[var(--u-bg)] text-[var(--u-ink)]">
       <div className="mx-auto max-w-[1100px] px-5 pt-6 pb-28 md:pb-36">
@@ -66,7 +70,11 @@ function Editorial({ index }: { index: number }) {
                 the photo (Higani point 130). */}
             <span
               aria-hidden="true"
-              className="pointer-events-none absolute inset-x-0 -top-16 -z-10 h-[calc(4rem+clamp(27px,9.3vw,63px))] bg-[linear-gradient(180deg,transparent,color-mix(in_srgb,var(--u-bg)_88%,transparent)_4rem)] md:hidden"
+              className="pointer-events-none absolute inset-x-0 -top-16 -z-10 h-[calc(4rem+clamp(27px,9.3vw,63px))] md:hidden"
+              data-veil=""
+              style={{
+                background: `linear-gradient(180deg, transparent, color-mix(in srgb, var(--u-bg) ${veil}%, transparent) 4rem)`,
+              }}
             />
             <motion.h2
               className="-mt-[0.42em] text-[clamp(64px,22vw,150px)] leading-[0.85] [overflow-wrap:anywhere] md:mt-0"

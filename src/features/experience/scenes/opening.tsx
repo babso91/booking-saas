@@ -3,7 +3,13 @@
 import { bookingLabel, sectionTitle } from "@/features/sites/presentation";
 
 import { motion, useScroll, useTransform } from "motion/react";
-import { useRef, type CSSProperties } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type RefObject,
+} from "react";
 
 import {
   Detail,
@@ -14,7 +20,7 @@ import {
   useLessMotion,
 } from "../engine/engine";
 import type { OpeningVariant } from "../engine/config";
-import { typePairs } from "../engine/tokens";
+import { typePairs, veilStrength } from "../engine/tokens";
 import { displayWidthEm } from "./fit";
 import styles from "./opening.module.css";
 
@@ -105,6 +111,8 @@ function DidoneCutOpening() {
     "0%",
   );
   const wait = language.entrance === "bloom" ? 1.2 : 0.7;
+  const title = useRef<HTMLDivElement>(null);
+  const titleHeight = useHeight(title);
   const name = sectionTitle(config.presentation, "opening", config.brand.name);
   const uppercase = typePairs[config.tokens.type].displayCase === "uppercase";
   const fitOf = (text: string) =>
@@ -140,11 +148,20 @@ function DidoneCutOpening() {
         </div>
         <div className="grain pointer-events-none absolute inset-0" />
         <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[55%] bg-[linear-gradient(0deg,rgba(0,0,0,.85),transparent)]" />
+        {/* Beside the name, not in it: inside, its inversion would be of the
+            veil instead of the photo. Moves with it. */}
         <motion.div
-          style={{ y: titleY }}
-          className="absolute inset-x-0 bottom-0 isolate px-4 pb-[calc(max(env(safe-area-inset-bottom),14px)+76px)] text-white"
+          aria-hidden="true"
+          style={{ y: titleY, height: titleHeight ?? "45svh" }}
+          className="pointer-events-none absolute inset-x-0 bottom-0 isolate"
         >
-          <Veil color="#000" strength={62} />
+          <Veil color="#000" strength={INVERTED_VEIL} />
+        </motion.div>
+        <motion.div
+          ref={title}
+          style={{ y: titleY }}
+          className="absolute inset-x-0 bottom-0 px-4 pb-[calc(max(env(safe-area-inset-bottom),14px)+76px)] text-white mix-blend-difference"
+        >
           <p
             className={`flex justify-between ${kindLine.className}`}
             style={kindLine.style}
@@ -180,17 +197,40 @@ function DidoneCutOpening() {
 }
 
 /**
+ * White inverted by what is behind it (difference) reads at 4.5:1 over any
+ * photo from this much black.
+ */
+const INVERTED_VEIL = 0.72;
+
+/** Its height as laid out, or null before that. */
+function useHeight(ref: RefObject<HTMLElement | null>) {
+  const [height, setHeight] = useState<number | null>(null);
+  useEffect(() => {
+    if (!ref.current) return;
+    const observer = new ResizeObserver(([entry]) =>
+      setHeight(entry!.borderBoxSize[0]!.blockSize),
+    );
+    observer.observe(ref.current);
+    return () => observer.disconnect();
+  }, [ref]);
+  return height;
+}
+
+/**
  * Behind a text set on a photo (Higani point 130): it follows the text, so
- * whatever the photo and the length of her name, the words read.
+ * whatever the photo and the length of her name, the words read. Its top
+ * melts into the photo.
  */
 function Veil({ color, strength }: { color: string; strength: number }) {
-  const veil = `color-mix(in srgb, ${color} ${strength}%, transparent)`;
+  const at = (share: number) =>
+    `color-mix(in srgb, ${color} ${(strength * share * 100).toFixed(0)}%, transparent)`;
   return (
     <span
       aria-hidden="true"
-      className="pointer-events-none absolute inset-x-0 -top-28 -bottom-[100svh] -z-10"
+      data-veil=""
+      className="pointer-events-none absolute inset-x-0 -top-40 -bottom-[100svh] -z-10"
       style={{
-        background: `linear-gradient(180deg, transparent, ${veil} 6rem)`,
+        background: `linear-gradient(180deg, transparent, ${at(0.25)} 3.5rem, ${at(0.7)} 7rem, ${at(1)} 9.5rem)`,
       }}
     />
   );
@@ -199,6 +239,7 @@ function Veil({ color, strength }: { color: string; strength: number }) {
 /** Sensory cover: light blooms, the name surfaces word by word. */
 function BloomOpening() {
   const { config, motion: language } = useEngine();
+  const { palette } = config.tokens;
   const entrance = useCoverEntrance();
   const section = useRef<HTMLElement>(null);
   const { scrollYProgress } = useScroll({
@@ -261,7 +302,10 @@ function BloomOpening() {
           style={{ y: titleY }}
           className="absolute inset-x-0 bottom-[14svh] isolate px-6 text-center"
         >
-          <Veil color="var(--u-bg)" strength={82} />
+          <Veil
+            color="var(--u-bg)"
+            strength={veilStrength(palette.ink, palette.bg)}
+          />
           <h1
             className={
               words[0]

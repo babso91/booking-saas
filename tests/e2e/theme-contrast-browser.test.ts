@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 
 import { showcaseOf } from "@/features/experience/catalog/model";
 import type { SiteConfig } from "@/features/experience/engine/config";
+import { bookingFormats } from "@/features/public-booking/formats";
 import { ensureReadable } from "@/features/experience/engine/harmony";
 import { sampleCatalog } from "@/features/experience/fixtures/sample-sites";
 import {
@@ -32,13 +33,46 @@ const HOSTILE = {
   line: "#DDD5C5",
 };
 
-async function photo(background: string) {
-  return sharp({ create: { width: 64, height: 80, channels: 3, background } })
-    .jpeg({ quality: 100 })
+/** One colour, or a busy scene: light and dark masses, stripes, specks. */
+async function photo(tone: string) {
+  if (tone !== "busy")
+    return sharp({
+      create: { width: 64, height: 80, channels: 3, background: tone },
+    })
+      .jpeg({ quality: 100 })
+      .toBuffer();
+  const spots = Array.from({ length: 60 }, (_, n) => {
+    const at = (k: number, of: number) => (n * k * 7919) % of;
+    const light = [0, 255, 40, 220, 128][n % 5]!;
+    return `<ellipse cx="${at(3, 400)}" cy="${at(5, 500)}" rx="${8 + at(11, 70)}" ry="${8 + at(13, 70)}" fill="rgb(${light},${(light + n * 9) % 256},${(light + n * 17) % 256})"/>`;
+  }).join("");
+  const stripes = Array.from(
+    { length: 14 },
+    (_, n) =>
+      `<rect x="${n * 30}" width="9" height="500" fill="${n % 2 ? "#fff" : "#000"}" opacity=".55"/>`,
+  ).join("");
+  return sharp(
+    Buffer.from(
+      `<svg xmlns="http://www.w3.org/2000/svg" width="400" height="500"><rect width="400" height="500" fill="#8a7a6a"/>${spots}${stripes}</svg>`,
+    ),
+  )
+    .jpeg({ quality: 92 })
     .toBuffer();
 }
 
-type Measure = { text: string; ratio: number; need: number; at: string };
+const luminance = (color: number[]) => {
+  const [r, g, b] = color.map((value) => {
+    const part = value / 255;
+    return part <= 0.04045 ? part / 12.92 : ((part + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+};
+const ratioOf = (a: number[], b: number[]) => {
+  const [x, y] = [luminance(a), luminance(b)];
+  return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+};
+
+type Measure = { text: string; ratio: number; need: number };
 
 /** What is really painted: each visible text against the pixels behind it. */
 async function measure(page: Page, frame: Frame): Promise<Measure[]> {
@@ -49,12 +83,19 @@ async function measure(page: Page, frame: Frame): Promise<Measure[]> {
       y: number;
       w: number;
       h: number;
-      color: string;
+      color: number[];
       alpha: number;
       large: boolean;
       blend: boolean;
       cls: string;
     }[] = [];
+    const context = document.createElement("canvas").getContext("2d")!;
+    const rgba = (color: string) => {
+      context.clearRect(0, 0, 1, 1);
+      context.fillStyle = color;
+      context.fillRect(0, 0, 1, 1);
+      return [...context.getImageData(0, 0, 1, 1).data];
+    };
     const walker = document.createTreeWalker(
       document.body,
       NodeFilter.SHOW_TEXT,
@@ -114,7 +155,7 @@ async function measure(page: Page, frame: Frame): Promise<Measure[]> {
           y: box.top,
           w: box.width,
           h: box.height,
-          color: style.color,
+          color: rgba(style.color),
           alpha,
           large:
             size >= 24 || (size >= 18.66 && Number(style.fontWeight) >= 700),
@@ -137,21 +178,9 @@ async function measure(page: Page, frame: Frame): Promise<Measure[]> {
     .removeAlpha()
     .raw()
     .toBuffer({ resolveWithObject: true });
-  const lum = (r: number, g: number, b: number) => {
-    const c = [r, g, b].map((v) => {
-      const s = v / 255;
-      return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
-    });
-    return 0.2126 * c[0]! + 0.7152 * c[1]! + 0.0722 * c[2]!;
-  };
   return texts.map((t) => {
-    const m = /rgba?\(([\d.]+), ([\d.]+), ([\d.]+)(?:, ([\d.]+))?\)/.exec(
-      t.color,
-    );
-    const [r, g, b] = m
-      ? [Number(m[1]), Number(m[2]), Number(m[3])]
-      : [0, 0, 0];
-    const a = t.alpha * (m?.[4] ? Number(m[4]) : 1);
+    const [r, g, b] = t.color;
+    const a = (t.alpha * t.color[3]!) / 255;
     const ratios: number[] = [];
     for (let y = Math.floor(t.y); y < t.y + t.h; y += 2)
       for (let x = Math.floor(t.x); x < t.x + t.w; x += 3) {
@@ -161,18 +190,168 @@ async function measure(page: Page, frame: Frame): Promise<Measure[]> {
         const fg = t.blend
           ? bg.map((v) => Math.abs(255 - v))
           : [r, g, b].map((v, k) => v! * a + bg[k]! * (1 - a));
-        const l1 = lum(fg[0]!, fg[1]!, fg[2]!),
-          l2 = lum(bg[0]!, bg[1]!, bg[2]!);
-        ratios.push((Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05));
+        ratios.push(ratioOf(fg, bg));
       }
     ratios.sort((p, q) => p - q);
     return {
       text: t.text,
       ratio: ratios[Math.floor(ratios.length * 0.1)] ?? 21,
       need: t.large ? 3 : 4.5,
-      at: t.cls + (m ? "" : " COLOR? " + t.color),
     };
   });
+}
+
+type Mark = { what: string; ratio: number };
+
+/**
+ * What is not text but must be seen (WCAG 1.4.11, 3:1): a field's edge, an
+ * icon alone, what says a choice is chosen.
+ */
+async function marks(page: Page, frame: Frame): Promise<Mark[]> {
+  const found = await frame.evaluate(() => {
+    const context = document.createElement("canvas").getContext("2d")!;
+    const rgba = (color: string) => {
+      context.clearRect(0, 0, 1, 1);
+      context.fillStyle = color;
+      context.fillRect(0, 0, 1, 1);
+      const [r, g, b, a] = context.getImageData(0, 0, 1, 1).data;
+      return [r!, g!, b!, a!];
+    };
+    const list: {
+      what: string;
+      colors: number[][];
+      x: number;
+      y: number;
+    }[] = [];
+    const nodes = document.querySelectorAll<HTMLElement>(
+      "input:not([type=radio]):not([type=checkbox]):not([type=hidden]), textarea, select, [aria-pressed=true], button > svg, a > svg, summary > svg",
+    );
+    for (const node of nodes) {
+      const box = node.getBoundingClientRect();
+      const top = document.elementFromPoint(
+        box.left + box.width / 2,
+        box.top + box.height / 2,
+      );
+      if (
+        box.width < 4 ||
+        box.left < 5 ||
+        box.top < 5 ||
+        box.bottom > innerHeight - 5 ||
+        !top ||
+        !(
+          node.contains(top) ||
+          top.contains(node) ||
+          node.parentElement!.contains(top)
+        )
+      )
+        continue;
+      const style = getComputedStyle(node);
+      if (node.tagName === "svg" || node instanceof SVGElement) {
+        const host = node.parentElement!;
+        if (host.textContent!.trim() && !host.getAttribute("aria-label"))
+          continue;
+        if ((host as HTMLButtonElement).disabled) continue;
+        list.push({
+          what: `icon ${host.getAttribute("aria-label") ?? ""}`,
+          colors: [rgba(style.color)],
+          x: box.left - 3,
+          y: box.top + box.height / 2,
+        });
+        continue;
+      }
+      // A chosen thing: its fill may be a pill painted behind it.
+      const pressed = node.getAttribute("aria-pressed") === "true";
+      list.push({
+        what: `${pressed ? "chosen" : "field"} ${node.getAttribute("aria-label") ?? node.textContent!.trim().slice(0, 20)}`,
+        colors: [rgba(style.borderLeftColor), rgba(style.backgroundColor)],
+        x: box.left - 3,
+        y: box.top + box.height / 2,
+      });
+    }
+    return list;
+  });
+  const { data, info } = await sharp(await page.screenshot())
+    .removeAlpha()
+    .raw()
+    .toBuffer({ resolveWithObject: true });
+  return found.map(({ what, colors, x, y }) => {
+    const at = (Math.round(y) * info.width + Math.round(x)) * 3;
+    const behind = [data[at]!, data[at + 1]!, data[at + 2]!];
+    return {
+      what,
+      ratio: Math.max(
+        ...colors.map(([r, g, b, a]) =>
+          ratioOf(
+            [r!, g!, b!].map(
+              (value, k) => (value * a! + behind[k]! * (255 - a!)) / 255,
+            ),
+            behind,
+          ),
+        ),
+      ),
+    };
+  });
+}
+
+/** Each thing reached by Tab looks different from itself unfocused, at 3:1. */
+async function unseenFocus(page: Page, frame: Frame, steps: number) {
+  const unseen: string[] = [];
+  for (let step = 0; step < steps; step += 1) {
+    await page.keyboard.press("Tab");
+    await page.waitForTimeout(380);
+    const box = await frame.evaluate(() => {
+      const node = document.activeElement as HTMLElement | null;
+      if (!node || node === document.body) return null;
+      const { x, y, width, height } = node.getBoundingClientRect();
+      return {
+        x,
+        y,
+        width,
+        height,
+        name:
+          node.getAttribute("aria-label") ??
+          node.textContent!.trim().slice(0, 24),
+      };
+    });
+    if (!box || box.width === 0 || box.y < 8 || box.y + box.height > 836)
+      continue;
+    const clip = {
+      x: Math.max(0, box.x - 8),
+      y: Math.max(0, box.y - 8),
+      width: box.width + 16,
+      height: box.height + 16,
+    };
+    const raw = async () =>
+      (await sharp(await page.screenshot({ clip }))
+        .removeAlpha()
+        .raw()
+        .toBuffer()) as Buffer;
+    const focused = await raw();
+    await frame.evaluate(() => {
+      const node = document.activeElement as HTMLElement;
+      node.dataset.was = "1";
+      node.blur();
+    });
+    await page.waitForTimeout(380);
+    const plain = await raw();
+    await frame.evaluate(() => {
+      const node = document.querySelector<HTMLElement>("[data-was]")!;
+      delete node.dataset.was;
+      node.focus({ preventScroll: true });
+    });
+    let seen = 0;
+    for (let at = 0; at + 2 < Math.min(focused.length, plain.length); at += 3)
+      if (
+        ratioOf(
+          [focused[at]!, focused[at + 1]!, focused[at + 2]!],
+          [plain[at]!, plain[at + 1]!, plain[at + 2]!],
+        ) >= 3
+      )
+        seen += 1;
+    // At least one pixel of line along its perimeter.
+    if (seen < box.width + box.height) unseen.push(`${box.name} (${seen})`);
+  }
+  return unseen;
 }
 
 /** Her page in the client view's frame, this configuration shown. */
@@ -226,10 +405,13 @@ async function opened(width: number, colour: string) {
     height: 844,
   });
   await page.emulateMedia({ reducedMotion: "reduce" });
-  const body = await photo(colour);
-  await page.route("https://images.unsplash.com/**", (route) =>
-    route.fulfill({ contentType: "image/jpeg", body }),
-  );
+  // Her universe's own photos, from their site: only when asked by hand.
+  if (colour !== "real") {
+    const body = await photo(colour);
+    await page.route("https://images.unsplash.com/**", (route) =>
+      route.fulfill({ contentType: "image/jpeg", body }),
+    );
+  }
   return page;
 }
 
@@ -245,6 +427,11 @@ const themed = (id: keyof typeof universes, hostile: boolean): SiteConfig => {
   );
 };
 
+const dim = (found: Mark[]) =>
+  found
+    .filter(({ ratio }) => ratio < 3)
+    .map(({ what, ratio }) => `${ratio.toFixed(2)} < 3 ${what}`);
+
 const failing = (measures: Measure[]) =>
   measures
     .filter(({ ratio, need }) => ratio < need)
@@ -254,88 +441,132 @@ const failing = (measures: Measure[]) =>
 
 const PHOTOS = [
   ["white", "#ffffff"],
-  ["mid", "#808080"],
+  ["busy", "busy"],
   ["black", "#000000"],
+  // Her universe's real photos, over the network: REAL_PHOTOS=1, by hand.
+  ...(process.env.REAL_PHOTOS ? ([["real", "real"]] as const) : []),
 ] as const;
+const WIDTHS = [320, 1280];
+const IDS = Object.keys(universes) as (keyof typeof universes)[];
 
-describe.each(Object.keys(universes) as (keyof typeof universes)[])(
-  "%s: every text reads where it is painted (point 130)",
-  (id) => {
-    it.each(PHOTOS)(
-      "her page at 320 px, %s photos",
-      async (tone, colour) => {
-        const page = await opened(320, colour);
-        for (const hostile of [false, true]) {
-          const frame = await show(page, themed(id, hostile));
-          const height = await frame.evaluate(
-            () => document.documentElement.scrollHeight,
-          );
-          if (!hostile) await capture(page, `p130 ${id} ${tone}`);
-          let measured = 0;
-          for (let y = 0; y < height; y += 700) {
-            await frame.evaluate((top) => window.scrollTo(0, top), y);
-            await page.waitForTimeout(250);
-            const measures = await measure(page, frame);
-            measured += measures.length;
-            expect(failing(measures), `hostile: ${hostile}, y ${y}`).toEqual(
-              [],
-            );
-          }
-          expect(measured).toBeGreaterThan(20);
+describe.each(IDS)("%s: every text reads where it is painted", (id) => {
+  it.each(
+    WIDTHS.flatMap((width) =>
+      PHOTOS.map(([tone, colour]) => [width, tone, colour] as const),
+    ),
+  )(
+    "her page at %i px, %s photos",
+    async (width, tone, colour) => {
+      const page = await opened(width, colour);
+      for (const hostile of [false, true]) {
+        const frame = await show(page, themed(id, hostile));
+        const height = await frame.evaluate(
+          () => document.documentElement.scrollHeight,
+        );
+        if (!hostile) await capture(page, `p130 ${id} ${tone} ${width}`);
+        if (process.env.COMPARE && !hostile) {
+          // As it was: without the veils (for a side by side, by hand).
+          const before = await frame.addStyleTag({
+            content: "[data-veil]{display:none!important}",
+          });
+          await capture(page, `p130 before ${id} ${tone} ${width}`);
+          await before.evaluate((node) => (node as Element).remove());
         }
-      },
-      120_000,
-    );
+        let measured = 0;
+        const wrong: string[] = [];
+        for (let y = 0; y < height; y += 700) {
+          await frame.evaluate((top) => window.scrollTo(0, top), y);
+          await page.waitForTimeout(250);
+          const measures = await measure(page, frame);
+          measured += measures.length;
+          wrong.push(...failing(measures).map((text) => `y ${y}: ${text}`));
+          wrong.push(...dim(await marks(page, frame)));
+        }
+        expect(wrong, `hostile: ${hostile}`).toEqual([]);
+        expect(measured).toBeGreaterThan(20);
+      }
+    },
+    120_000,
+  );
+});
 
-    it("her booking, hostile colours: chosen, focused, confirmed; its button is seen", async () => {
-      const page = await opened(390, "#ffffff");
-      const frame = await show(page, {
-        ...themed(id, true),
-        bookingFormat: "showcase",
-      });
-      const check = async (what: string) => {
-        await page.waitForTimeout(700);
-        expect(failing(await measure(page, frame)), what).toEqual([]);
-      };
-      await frame
-        .locator("[data-header-action]")
-        .getByRole("button", { name: /Réserver/ })
-        .click();
-      const sheet = frame.getByRole("dialog", { name: /chez/ });
-      const service = sheet.getByRole("button", { name: /Rehaussement/ });
-      await service.first().waitFor();
+// Each format once at each width, the universes in turn.
+describe.each(
+  bookingFormats.flatMap((format, index) =>
+    WIDTHS.map(
+      (width, at) =>
+        [
+          format,
+          width === 320 ? 390 : width,
+          IDS[(index + at) % IDS.length]!,
+        ] as const,
+    ),
+  ),
+)("booking, %s at %i px (%s), hostile colours", (format, width, id) => {
+  it("texts, fields, choices, focus and mistakes are seen at each step", async () => {
+    const page = await opened(width, "#ffffff");
+    const frame = await show(page, {
+      ...themed(id, true),
+      bookingFormat: format,
+    });
+    const wrong: string[] = [];
+    const check = async (what: string, focus = 6) => {
+      await page.waitForTimeout(700);
+      wrong.push(
+        ...failing(await measure(page, frame)).map(
+          (text) => `${what}: ${text}`,
+        ),
+        ...dim(await marks(page, frame)).map((text) => `${what}: ${text}`),
+        ...(await unseenFocus(page, frame, focus)).map(
+          (text) => `${what}, focus: ${text}`,
+        ),
+      );
+    };
+    await frame
+      .locator("[data-header-action]")
+      .getByRole("button", { name: /Réserver/ })
+      .click();
+    const sheet = frame.getByRole("dialog", { name: /chez/ });
+    const choose = sheet.getByRole("heading", {
+      name: "Choisissez un créneau",
+    });
+    const details = sheet.getByRole("heading", { name: "Vos coordonnées" });
+    const service = sheet.getByRole("button", { name: /Rehaussement/ }).first();
+    await choose.or(service).first().waitFor();
+    if (await service.isVisible()) {
       await check("services");
-      await service.first().click();
-      await sheet
-        .getByRole("heading", { name: "Choisissez un créneau" })
-        .waitFor();
-      await check("slots, the chosen day and view");
-      await sheet.getByRole("button", { name: "Filtrer" }).click();
-      await sheet.getByRole("button", { name: "Matin" }).click();
-      await check("a filter chosen");
-      await sheet.getByRole("button", { name: "Tout afficher" }).click();
-      const slots = sheet.getByRole("list", { name: /^Créneaux du / });
-      const next = sheet.getByRole("button", { name: /^Prochain créneau :/ });
-      await slots.or(next).first().waitFor();
-      if (await next.isVisible()) await next.click();
-      await slots.waitFor();
-      await slots.getByRole("button").first().click();
-      await sheet.getByRole("heading", { name: "Vos coordonnées" }).waitFor();
-      const go = sheet.getByRole("button", { name: "Continuer" });
+      await service.click();
+      await choose.waitFor();
+    }
+    await check("slots");
+    await sheet.getByRole("button", { name: "Filtrer" }).click();
+    await sheet.getByRole("button", { name: "Matin" }).click();
+    await check("a filter chosen", 2);
+    await sheet.getByRole("button", { name: "Tout afficher" }).click();
+    const day = sheet.getByRole("button", { name: /, [1-9]\d* créneaux$/ });
+    const time = sheet.getByRole("button", { name: /à \d{2}:\d{2}$/ });
+    const next = sheet.getByRole("button", { name: /^Prochain créneau :/ });
+    await day.or(time).or(next).first().waitFor();
+    if (await next.isVisible()) await next.click();
+    else if (await day.first().isVisible()) await day.first().click();
+    await time.first().click();
+    await details.waitFor();
+    const go = sheet.getByRole("button", { name: "Continuer" });
+    if (format !== "classic")
       // The colour of what is behind it: outlined, still a button.
       expect(
         await go.evaluate((node) => getComputedStyle(node).boxShadow),
       ).toContain("inset");
-      await go.scrollIntoViewIfNeeded();
-      await capture(page, `p130 ${id} outlined button`);
-      await go.click();
-      await check("her mistakes");
-      await sheet.getByLabel(/^Prénom/).fill("Inès");
-      await sheet.getByLabel(/^Email/).fill("ines@client.test.local");
-      await sheet.getByLabel(/^Email/).focus();
-      await check("a field focused");
-      await sheet.getByRole("button", { name: "Continuer" }).click();
-      await check("review");
-    }, 120_000);
-  },
-);
+    await go.click();
+    await check("her mistakes");
+    await capture(page, `p130 booking ${format} ${width}`);
+    await sheet.getByLabel(/^Prénom/).fill("Inès");
+    await sheet.getByLabel(/^Email/).fill("ines@client.test.local");
+    await go.click();
+    await sheet
+      .getByRole("heading", { name: "Vérifiez et confirmez" })
+      .waitFor();
+    await check("review");
+    expect(wrong).toEqual([]);
+  }, 150_000);
+});
