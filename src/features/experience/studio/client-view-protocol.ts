@@ -24,6 +24,8 @@ export type FrameShow = {
   unsaved?: boolean;
   /** A saved service: its booking opened at once. */
   openService?: string;
+  /** Its booking opened at once. */
+  openBooking?: boolean;
 };
 
 /** A message from this same site's window `from`, of this type. */

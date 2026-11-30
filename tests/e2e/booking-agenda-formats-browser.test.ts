@@ -60,7 +60,10 @@ it("publishes the chosen Core booking format, preserves it across universes and 
     ).toBe(true);
     await formats.getByRole("radio", { name: /^Chronologique/ }).check();
     await formats.getByRole("button", { name: "Simuler ce parcours" }).click();
-    const preview = page.getByRole("dialog", { name: /Réserver chez/ });
+    // In its own document, which cannot book (point 43).
+    const preview = page
+      .frameLocator('iframe[title^="Ta page"]')
+      .getByRole("dialog", { name: /Réserver chez/ });
     await preview.getByText("Simulation · Rien n’est réservé").waitFor();
     // Chronologique: the next seven bookable days, then the seven after.
     await preview.getByRole("button", { name: "Sept jours suivants" }).click();
@@ -68,8 +71,13 @@ it("publishes the chosen Core booking format, preserves it across universes and 
       .getByRole("button", { name: / à \d{2}:\d{2}$/ })
       .first()
       .waitFor();
-    await preview.getByRole("button", { name: /Fermer/ }).click();
-    await preview.waitFor({ state: "detached" });
+    const simulation = page.getByRole("dialog", {
+      name: "Simulation du parcours cliente",
+    });
+    await simulation
+      .getByRole("button", { name: "Fermer", exact: true })
+      .click();
+    await simulation.waitFor({ state: "detached" });
     await saved.waitFor();
     await page.getByRole("button", { name: "Univers", exact: true }).click();
     await page.getByRole("button", { name: /Maison Alma/ }).click();

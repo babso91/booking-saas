@@ -810,6 +810,72 @@ describe("Studio: find, keep, check (points 120 to 124)", () => {
 
 // Higani point 16: her informative sections, written in Sections, shown in
 // her preview at once, placed by the arrows under Signature.
+describe("the simulation's document cannot write, whatever its code does (point 43)", () => {
+  it("no booking, beacon nor form leaves it; her public reads do", async () => {
+    const pro = await professionalWithVisit("Opale", "Eva");
+    const { page } = await studioPage(pro, 1280, false, true);
+    await page.goto(`${APP}/app/site`);
+    await saved(page);
+    const sent: string[] = [];
+    page.on("response", (response) => {
+      if (response.request().method() !== "GET")
+        sent.push(new URL(response.url()).pathname);
+    });
+    await page
+      .getByRole("button", { name: "Simuler le parcours cliente" })
+      .click();
+    const box = page.locator('iframe[title^="Ta page"]');
+    await page
+      .frameLocator('iframe[title^="Ta page"]')
+      .getByText("Atelier Opale")
+      .first()
+      .waitFor();
+    const frame = (await (await box.elementHandle())!.contentFrame())!;
+    sent.length = 0;
+    const slug = await slugOf(pro.businessId);
+    const tried = await frame.evaluate(async (business) => {
+      const attempt = async (path: string, method: string) => {
+        try {
+          const response = await fetch(path, {
+            method,
+            ...(method === "POST" ? { body: "{}" } : {}),
+          });
+          return response.status;
+        } catch {
+          return "blocked";
+        }
+      };
+      navigator.sendBeacon("/api/bookings", "{}");
+      const form = document.createElement("form");
+      form.method = "post";
+      form.action = "/api/bookings";
+      form.target = "_blank";
+      document.body.append(form);
+      form.submit();
+      return {
+        booking: await attempt("/api/bookings", "POST"),
+        hub: await attempt(`/api/client-hub/reviews/${business}`, "POST"),
+        waitlist: await attempt("/api/waitlist/requests", "POST"),
+        billing: await attempt("/api/billing/events", "POST"),
+        studio: await attempt("/app/site", "POST"),
+        elsewhere: await attempt("https://example.com/", "POST"),
+        read: await attempt(`/api/public/businesses/${business}`, "GET"),
+      };
+    }, slug);
+    await page.waitForTimeout(800);
+    expect(tried).toEqual({
+      booking: "blocked",
+      hub: "blocked",
+      waitlist: "blocked",
+      billing: "blocked",
+      studio: "blocked",
+      elsewhere: "blocked",
+      read: 200,
+    });
+    expect(sent).toEqual([]);
+  });
+});
+
 describe("a service, seen on her page before it is saved (point 43)", () => {
   it("phone 390: her values on her page, nothing written, her form kept", async () => {
     const pro = await professionalWithVisit("Opale", "Eva");

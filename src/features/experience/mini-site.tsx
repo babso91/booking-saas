@@ -3,13 +3,11 @@
 import { AnimatePresence, MotionConfig, motion } from "motion/react";
 import {
   useEffect,
-  useImperativeHandle,
   useLayoutEffect,
   useRef,
   useState,
   useSyncExternalStore,
   type ReactNode,
-  type Ref,
   type RefObject,
 } from "react";
 
@@ -75,7 +73,8 @@ export function MiniSite({
   photoSource,
   booking: bookable,
   previewSlug,
-  openBookingPreviewRef,
+  openBooking = false,
+  onBook,
   fontClasses,
   edit,
   hours = null,
@@ -101,7 +100,10 @@ export function MiniSite({
    */
   booking: { business: PublicBusiness; catalog: PublicCatalog } | null;
   previewSlug?: string;
-  openBookingPreviewRef?: Ref<() => void>;
+  /** Its booking opened at once, on no service. */
+  openBooking?: boolean;
+  /** Her studio: her booking is simulated elsewhere (point 43), never here. */
+  onBook?: (serviceId?: string) => void;
   /** The faces of the universes (fonts.ts), declared on the site's root. */
   fontClasses: string;
   /** Her usual weekly hours (get_public_business_hours), for her infos. */
@@ -124,7 +126,9 @@ export function MiniSite({
           serviceId: openService,
           date: slot ? wallDate(slot.localStartsAt) : undefined,
         }
-      : null;
+      : openBooking
+        ? {}
+        : null;
   });
   // Its sheet is a portal: drawn once the page runs, never on the server.
   const running = useSyncExternalStore(
@@ -136,7 +140,6 @@ export function MiniSite({
   // and is found again on return.
   const pressed = useRef<HTMLElement | null>(null);
   const [indexFrom, setIndexFrom] = useState<HTMLElement | null>(null);
-  useImperativeHandle(openBookingPreviewRef, () => () => setBooking({}), []);
   const returnTo = useRef<HTMLElement | null>(null);
   const siteRoot = useRef<HTMLDivElement>(null);
   const armed = useRevealArming(siteRoot);
@@ -193,6 +196,7 @@ export function MiniSite({
               ((asset, width) => `${photoBase}/${asset}/${width}`),
             edit,
             book: (service) => {
+              if (onBook) return onBook(service?.id);
               // A service with a next slot opens on that day.
               const slot = service ? next[service.id] : undefined;
               const from = triggerOf(pressed.current);

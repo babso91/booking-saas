@@ -94,6 +94,7 @@ export function SiteFrame({
       // A preview: her booking is tried, never taken.
       booking={null}
       openService={shown.openService}
+      openBooking={shown.openBooking}
       previewSlug={unsaved ? undefined : slug}
       fontClasses={fontClasses}
       hours={shown.hours}

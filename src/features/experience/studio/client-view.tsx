@@ -45,6 +45,7 @@ export function ClientView({
   what,
   unsaved = false,
   openService,
+  openBooking = false,
   onClose,
 }: {
   config: SiteConfig;
@@ -57,6 +58,7 @@ export function ClientView({
   unsaved?: boolean;
   /** A saved service, its booking opened at once. */
   openService?: string;
+  openBooking?: boolean;
   onClose: () => void;
 }) {
   const frame = useRef<HTMLIFrameElement>(null);
@@ -74,9 +76,10 @@ export function ClientView({
       reviews,
       unsaved,
       openService,
+      openBooking,
     };
     frame.current?.contentWindow?.postMessage(message, window.location.origin);
-  }, [config, catalog, hours, reviews, unsaved, openService]);
+  }, [config, catalog, hours, reviews, unsaved, openService, openBooking]);
 
   // Ready, the frame asks; then each edit is sent as she makes it.
   useEffect(() => {
@@ -201,6 +204,8 @@ export function ClientView({
           <iframe
             ref={frame}
             src={CLIENT_VIEW_PATH}
+            // With its response's policy (next.config.ts): it cannot book.
+            sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox"
             title={`Ta page, sur ${device === "phone" ? "un téléphone" : "un ordinateur"}`}
             onLoad={send}
             className="origin-top-left border-0"
