@@ -228,7 +228,10 @@ it("returns from contact to the same week or day and closes a Calendar preview b
     await studio.getByRole("radio", { name: /^Calendrier/ }).check();
     const opener = studio.getByRole("button", { name: "Simuler ce parcours" });
     await opener.click();
-    const dialog = page.getByRole("dialog", { name: /Réserver chez/ });
+    // In its own document, which cannot book (point 43).
+    const dialog = page
+      .frameLocator('iframe[title^="Ta page"]')
+      .getByRole("dialog", { name: /Réserver chez/ });
     const button = (name: string) =>
       dialog.getByRole("button", { name, exact: true });
     const back = dialog.getByRole("button", { name: /Retour$/ });
@@ -241,7 +244,8 @@ it("returns from contact to the same week or day and closes a Calendar preview b
     const name = (await slot.getAttribute("aria-label"))!;
     await slot.click();
     await dialog.getByRole("heading", { name: "Vos coordonnées" }).waitFor();
-    await page.goBack();
+    // The simulation's own step: the studio's page does not move.
+    await page.evaluate(() => window.history.back());
     await dialog
       .getByRole("heading", { name: "Choisissez un créneau" })
       .waitFor();

@@ -75,6 +75,7 @@ export function MiniSite({
   previewSlug,
   openBooking = false,
   onBook,
+  onBookingClose,
   fontClasses,
   edit,
   hours = null,
@@ -104,6 +105,8 @@ export function MiniSite({
   openBooking?: boolean;
   /** Her studio: her booking is simulated elsewhere (point 43), never here. */
   onBook?: (serviceId?: string) => void;
+  /** Its booking was closed. */
+  onBookingClose?: () => void;
   /** The faces of the universes (fonts.ts), declared on the site's root. */
   fontClasses: string;
   /** Her usual weekly hours (get_public_business_hours), for her infos. */
@@ -307,6 +310,7 @@ export function MiniSite({
                 onClose={() => {
                   setBooking(null);
                   forgetServiceLink();
+                  onBookingClose?.();
                 }}
               />
             ) : null}

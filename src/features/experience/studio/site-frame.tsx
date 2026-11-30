@@ -95,6 +95,16 @@ export function SiteFrame({
       booking={null}
       openService={shown.openService}
       openBooking={shown.openBooking}
+      // Opened on its booking: closing it closes the simulation.
+      onBookingClose={
+        shown.openBooking || shown.openService
+          ? () =>
+              window.parent.postMessage(
+                { type: FRAME_ESCAPE },
+                window.location.origin,
+              )
+          : undefined
+      }
       previewSlug={unsaved ? undefined : slug}
       fontClasses={fontClasses}
       hours={shown.hours}
