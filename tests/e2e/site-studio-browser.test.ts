@@ -781,6 +781,7 @@ describe("Studio: find, keep, check (points 120 to 124)", () => {
       .getByRole("button", { name: "Simuler la confirmation" })
       .click();
     await sheet.getByText("Simulation : rien n’a été réservé").waitFor();
+    await page.waitForTimeout(800);
     await capture(page, "p43-simulation-1280");
     expect(await written()).toEqual(before);
 
@@ -821,6 +822,7 @@ describe("a service, seen on her page before it is saved (point 43)", () => {
     const frame = page.frameLocator('iframe[title^="Ta page"]');
     await frame.getByText("Rehaussement signature").first().waitFor();
     await view.getByText("Rien n’est enregistré ni réservé").waitFor();
+    expect(await frame.getByText("Avis des clientes").count()).toBe(0);
     await page.waitForTimeout(600);
     await capture(page, "p43-unsaved-390");
     expect(
