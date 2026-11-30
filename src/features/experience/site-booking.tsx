@@ -218,7 +218,7 @@ export function SiteBooking({
           <div className="mx-auto w-full max-w-xl">
             {previewSlug ? (
               <p className="mb-4 text-sm text-ink-muted">
-                Aperçu du parcours · Réservation désactivée
+                Aperçu du parcours · Rien n’est réservé
               </p>
             ) : null}
             {source ? (

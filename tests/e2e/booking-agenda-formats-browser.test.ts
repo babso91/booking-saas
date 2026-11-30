@@ -62,7 +62,7 @@ it("publishes the chosen Core booking format, preserves it across universes and 
     await formats.getByRole("button", { name: "Essayer ce parcours" }).click();
     const preview = page.getByRole("dialog", { name: /Réserver chez/ });
     await preview
-      .getByText("Aperçu du parcours · Réservation désactivée")
+      .getByText("Aperçu du parcours · Rien n’est réservé")
       .waitFor();
     // Chronologique: the next seven bookable days, then the seven after.
     await preview.getByRole("button", { name: "Sept jours suivants" }).click();

@@ -672,8 +672,35 @@ export function useBookingFlow({
     setStep("service");
   }
 
+  /**
+   * Higani point 43: in a preview, the journey to its end, made of what is
+   * on screen. Nothing is sent nor kept, so there is nothing to undo.
+   */
+  function simulate() {
+    if (!service || !slot || !slotQuote) return;
+    setBooking({
+      appointmentId: "simulation",
+      startsAt: slot.startsAt,
+      endsAt: new Date(
+        Date.parse(slot.startsAt) + slotQuote.durationMinutes * 60_000,
+      ).toISOString(),
+      timezone: business.timezone,
+      serviceName: service.name,
+      durationMinutes: slotQuote.durationMinutes,
+      priceCents: slotQuote.priceCents,
+      options: slotQuote.options,
+      currency: slotQuote.currency,
+      businessName: business.name,
+      status: "confirmed",
+      replayed: false,
+    });
+    setBookedSlot(slot);
+    setStep("done");
+  }
+
   async function send(request: PendingBooking) {
-    if (preview || sending.current) return;
+    if (sending.current) return;
+    if (preview) return simulate();
     const { command: sent, key } = request;
     sending.current = true;
     lastKey.current = key;

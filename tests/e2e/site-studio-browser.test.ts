@@ -766,16 +766,23 @@ describe("Studio: find, keep, check (points 120 to 124)", () => {
     await sheet
       .getByRole("heading", { name: "Vérifiez et confirmez" })
       .waitFor();
-    const confirm = sheet.getByRole("button", {
-      name: "Confirmation désactivée dans l’aperçu",
-    });
-    expect(await confirm.isDisabled()).toBe(true);
-    // Never taken: no client of that name was created.
-    const { rows } = await db.query(
-      "select 1 from public.clients where business_id = $1 and first_name = 'Inès'",
-      [pro.businessId],
-    );
-    expect(rows).toHaveLength(0);
+    // Simulated to its end (point 43): nothing written, whatever the table.
+    const written = async () =>
+      (
+        await db.query(
+          `select (select count(*) from public.clients where business_id = $1) as clients,
+                  (select count(*) from public.appointments where business_id = $1) as appointments,
+                  (select count(*) from public.email_events where business_id = $1) as emails`,
+          [pro.businessId],
+        )
+      ).rows[0];
+    const before = await written();
+    await sheet
+      .getByRole("button", { name: "Simuler la confirmation" })
+      .click();
+    await sheet.getByText("Simulation : rien n’a été réservé").waitFor();
+    await capture(page, "p43-simulation-1280");
+    expect(await written()).toEqual(before);
 
     await expectAccessible(page, "client view");
     // Escape goes to the document that holds the focus: the frame's own

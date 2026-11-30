@@ -279,6 +279,7 @@ export function PublicBooking({
               ) : flow.booking ? (
                 <BookingConfirmation
                   booking={flow.booking}
+                  simulated={preview}
                   local={flow.bookedLocal}
                   cancellationPolicy={business.cancellationPolicy}
                   place={place}
