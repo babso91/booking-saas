@@ -127,7 +127,7 @@ export function AvailabilityCalendar({
     flow.actions.chooseCalendarSlot(day, start);
   }
   const navClass =
-    "min-h-11 min-w-11 rounded-xl border border-line bg-paper-raised text-ink disabled:opacity-40";
+    "min-h-11 min-w-11 rounded-xl border border-line bg-paper-raised text-ink disabled:opacity-60";
   return (
     <div className="flex min-w-0 flex-col gap-3">
       <header className="flex items-center justify-between gap-2">

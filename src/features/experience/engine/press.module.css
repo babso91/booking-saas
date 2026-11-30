@@ -8,3 +8,11 @@
     transition: scale 160ms var(--ease-out-soft);
   }
 }
+
+/* Her keyboard focus, on any colour or photo (Higani point 130): a light
+   line and a dark one, so one of the two is always seen. */
+.site :is(button, a, summary):focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 0;
+  box-shadow: 0 0 0 6px #000;
+}

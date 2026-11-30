@@ -11,7 +11,7 @@ import {
 } from "@/features/public-booking/client/api";
 import { PublicBooking } from "@/features/public-booking/components/public-booking";
 
-import { ctaColors } from "./engine/tokens";
+import { blendsIn, ctaColors } from "./engine/tokens";
 import styles from "./site-booking.module.css";
 import { Detail, Display, GradedPhoto, useEngine } from "./engine/engine";
 import { SitePortal, useModal } from "./engine/modal";
@@ -142,6 +142,9 @@ export function SiteBooking({
         aria-modal="true"
         aria-label={`${bookingLabel(config.presentation)} chez ${config.brand.name}`}
         data-booking-entry={sheet ? "sheet" : "page"}
+        data-cta-edge={
+          blendsIn(cta.fill, config.tokens.palette.paper) || undefined
+        }
         className={
           (themed ? styles.universe + " " : "") +
           (sheet

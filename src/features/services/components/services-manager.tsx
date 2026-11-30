@@ -819,7 +819,18 @@ function ServiceRow({
           Modifier
         </button>
         {link ? (
-          <CopyLink path={link} name={service.name} className={small} />
+          <>
+            <a
+              href={link}
+              target="_blank"
+              rel="noopener"
+              aria-label={`Voir ${service.name} comme une cliente (nouvel onglet)`}
+              className={small}
+            >
+              Voir
+            </a>
+            <CopyLink path={link} name={service.name} className={small} />
+          </>
         ) : null}
         {/* Alone in its section: nowhere to go, no arrows to read. */}
         {count > 1 ? (

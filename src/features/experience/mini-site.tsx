@@ -34,7 +34,7 @@ import {
 } from "./engine/engine";
 import revealStyles from "./engine/reveal.module.css";
 import {
-  contrast,
+  blendsIn,
   cssVariables,
   ctaColors,
   inkOn,
@@ -497,11 +497,9 @@ function QuickBook({ waiting }: { waiting: string | null }) {
     config.tokens,
     config.quickBook === "bar" ? config.tokens.palette.accent : "#FFFFFF",
   );
-  // A colour close to the night surface gets an outline: still a button.
-  const outline =
-    contrast(cta.fill, config.tokens.palette.bg) < 1.6
-      ? "inset 0 0 0 1.5px currentColor"
-      : undefined;
+  const outline = blendsIn(cta.fill, config.tokens.palette.bg)
+    ? "inset 0 0 0 1.5px currentColor"
+    : undefined;
   const [scrolledAway, setScrolledAway] = useState(false);
   // Nothing to book yet: no button that leads nowhere.
   const hidden = scrolledAway || count === 0;
