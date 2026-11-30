@@ -551,6 +551,88 @@ describe("editing and deactivating", () => {
     expect(list().getByText(/70,00\s€/)).toBeTruthy();
   });
 
+  describe("on its row (Higani 42)", () => {
+    const open = () =>
+      fireEvent.click(
+        list().getByRole("button", { name: /changer la durée et le prix/ }),
+      );
+    const form = () =>
+      within(
+        list().getByRole("form", { name: "Durée et prix de Rehaussement" }),
+      );
+    const write = (name: RegExp, value: string) =>
+      fireEvent.change(form().getByLabelText(name), { target: { value } });
+    const submit = async () => {
+      fireEvent.click(form().getByRole("button", { name: /^Enregistrer/ }));
+      await flush();
+    };
+
+    it("sends only what changed, on the version she read; a wrong value is never sent", async () => {
+      const existing = service({ name: "Rehaussement", priceCents: 6500 });
+      await renderManager([existing]);
+      open();
+      write(/^Prix/, "abc");
+      await submit();
+      expect(actions.updateServiceAction).not.toHaveBeenCalled();
+      expect(form().getByText(/Indique un prix/)).toBeTruthy();
+      write(/^Prix/, "70");
+      actions.updateServiceAction.mockResolvedValueOnce(
+        ok({ ...existing, priceCents: 7000, version: 2 }),
+      );
+      await submit();
+      expect(actions.updateServiceAction).toHaveBeenCalledWith({
+        serviceId: existing.id,
+        expectedVersion: existing.version,
+        changes: { priceCents: 7000 },
+      });
+      expect(list().getByText(/70,00\s€/)).toBeTruthy();
+      expect(list().queryByRole("form")).toBeNull();
+    });
+
+    it("changed elsewhere: said, then hers alone on the new version", async () => {
+      const existing = service({ name: "Rehaussement", priceCents: 6500 });
+      await renderManager([existing]);
+      open();
+      write(/^Prix/, "70");
+      actions.updateServiceAction.mockResolvedValueOnce(fail("stale_service"));
+      actions.listServicesAction.mockResolvedValue(
+        ok([
+          { ...existing, durationMinutes: 90, priceCents: 6800, version: 2 },
+        ]),
+      );
+      await submit();
+      expect(
+        form().getByText(/a changé ailleurs : 1 h 30 · 68,00\s€/),
+      ).toBeTruthy();
+      actions.updateServiceAction.mockResolvedValueOnce(
+        ok({ ...existing, durationMinutes: 90, priceCents: 7000, version: 3 }),
+      );
+      await submit();
+      expect(actions.updateServiceAction).toHaveBeenLastCalledWith({
+        serviceId: existing.id,
+        expectedVersion: 2,
+        changes: { priceCents: 7000 },
+      });
+    });
+
+    it("refused: her values stay; gone: the list is read again", async () => {
+      const existing = service({ name: "Rehaussement", priceCents: 6500 });
+      await renderManager([existing]);
+      open();
+      write(/^Durée/, "80");
+      actions.updateServiceAction.mockResolvedValueOnce(fail("internal"));
+      await submit();
+      expect(form().getByText(/Tes valeurs sont gardées/)).toBeTruthy();
+      expect((form().getByLabelText(/^Durée/) as HTMLInputElement).value).toBe(
+        "80",
+      );
+      actions.updateServiceAction.mockResolvedValueOnce(fail("not_found"));
+      actions.listServicesAction.mockResolvedValue(ok([]));
+      await submit();
+      expect(screen.queryByText("Rehaussement")).toBeNull();
+    });
+  });
+
   it("F. changed elsewhere: nothing is saved, the current version is shown field by field, the draft is kept", async () => {
     const scrolled = vi.fn();
     Element.prototype.scrollIntoView = scrolled;

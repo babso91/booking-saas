@@ -170,6 +170,30 @@ describe.each(VARIANTS)(
         .click();
       await page.getByText("Lien copié").waitFor();
       await check("service link copied");
+
+      // Her price, changed on the row (point 42).
+      const summary = page.getByRole("button", {
+        name: /changer la durée et le prix de Rehaussement de cils/,
+      });
+      await summary.click();
+      const quick = page.getByRole("form", {
+        name: "Durée et prix de Rehaussement de cils",
+      });
+      await quick.getByLabel("Prix").fill("72,50");
+      await check("quick edit");
+      await quick.getByRole("button", { name: "Enregistrer" }).click();
+      await quick.waitFor({ state: "detached" });
+      expect(
+        await summary.evaluate((node) => node === document.activeElement),
+      ).toBe(true);
+      expect(
+        (
+          await db.query(
+            "select price_cents from public.services where business_id = $1",
+            [businessId],
+          )
+        ).rows,
+      ).toEqual([{ price_cents: 7250 }]);
       expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(
         new RegExp(
           `^${APP}/b/${slug}\\?prestation=rehaussement-de-cils-[0-9a-f]{8}$`,

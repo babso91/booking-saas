@@ -48,6 +48,7 @@ import {
   type CategorySheetTarget,
   type CurrentCategory,
 } from "./category-sheet";
+import { QuickEdit } from "./quick-edit";
 import {
   ServiceSheet,
   type CurrentService,
@@ -487,6 +488,17 @@ function ServicesScreen({ scope, slug }: { scope: DraftScope; slug: string }) {
                     row={row?.id === service.id ? row : null}
                     locked={pending || ordering === "saving"}
                     onEdit={() => setSheet({ mode: "edit", service })}
+                    readCurrent={() => readCurrent(service.id)}
+                    onQuickSaved={(saved) => {
+                      replace(saved);
+                      setAnnouncement(`${saved.name} est enregistrée.`);
+                    }}
+                    onGone={() => {
+                      setAnnouncement(
+                        "Cette prestation n’existe plus : la liste a été rechargée.",
+                      );
+                      reload();
+                    }}
                     onToggle={() => void toggleActive(service)}
                     onMove={(delta) => void move(service, delta)}
                     onDelete={() => {
@@ -677,6 +689,9 @@ function ServiceRow({
   row,
   locked,
   onEdit,
+  readCurrent,
+  onQuickSaved,
+  onGone,
   onToggle,
   onMove,
   onDelete,
@@ -694,11 +709,21 @@ function ServiceRow({
   row: RowState | null;
   locked: boolean;
   onEdit: () => void;
+  /** Her duration and price, changed on the row (point 42). */
+  readCurrent: () => Promise<CurrentService>;
+  onQuickSaved: (service: ServiceView) => void;
+  onGone: () => void;
   onToggle: () => void;
   onMove: (delta: -1 | 1) => void;
   onDelete: () => void;
 }) {
   const switchId = `active-${service.id}`;
+  const [quick, setQuick] = useState(false);
+  const opener = useRef<HTMLButtonElement>(null);
+  const closeQuick = () => {
+    setQuick(false);
+    requestAnimationFrame(() => opener.current?.focus());
+  };
   const base =
     "flex h-10 min-w-10 cursor-pointer items-center justify-center rounded-xl px-2.5 text-[13.5px] font-medium disabled:cursor-not-allowed disabled:opacity-40";
   const small = cn(base, "text-ink-soft hover:bg-sand hover:text-ink");
@@ -721,8 +746,19 @@ function ServiceRow({
             ) : null}
           </Heading>
           <p className="text-[14px] text-ink-soft tabular-nums">
-            {durationLabel(service.durationMinutes)} ·{" "}
-            {formatPrice(service.priceCents, currency)}
+            <button
+              ref={opener}
+              type="button"
+              onClick={() => setQuick(true)}
+              disabled={locked || quick}
+              aria-expanded={quick}
+              // What is written first (voice control), then what it does.
+              aria-label={`${durationLabel(service.durationMinutes)} · ${formatPrice(service.priceCents, currency)}, changer la durée et le prix de ${service.name}`}
+              className="min-h-11 cursor-pointer underline decoration-line-strong underline-offset-4 hover:text-ink disabled:cursor-default disabled:no-underline"
+            >
+              {durationLabel(service.durationMinutes)} ·{" "}
+              {formatPrice(service.priceCents, currency)}
+            </button>
             {options.length > 0
               ? ` · ${options.length} ${options.length > 1 ? "options" : "option"}`
               : ""}
@@ -749,6 +785,20 @@ function ServiceRow({
           />
         </label>
       </div>
+
+      {quick ? (
+        <QuickEdit
+          service={service}
+          currency={currency}
+          readCurrent={readCurrent}
+          onSaved={(saved) => {
+            closeQuick();
+            onQuickSaved(saved);
+          }}
+          onGone={onGone}
+          onClose={closeQuick}
+        />
+      ) : null}
 
       {row?.kind === "active" && row.error ? (
         <p role="alert" className="text-[13.5px] text-danger">
