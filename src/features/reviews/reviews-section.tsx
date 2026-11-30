@@ -280,14 +280,17 @@ export function ReviewsSection({
           </ul>
         ) : null}
         {!list && (
-          <button
-            type="button"
-            className={action}
-            disabled={busy}
-            onClick={() => void run(() => loadPage(0))}
-          >
-            Charger les avis
-          </button>
+          <div className="mt-4 flex flex-col items-start gap-3">
+            <p>Les avis n’ont pas pu être chargés.</p>
+            <button
+              type="button"
+              className={action}
+              disabled={busy}
+              onClick={() => void run(() => loadPage(0))}
+            >
+              Réessayer
+            </button>
+          </div>
         )}
         {list && list.count > 12 && (
           <div className="mt-4 flex gap-3">

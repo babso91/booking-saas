@@ -20,7 +20,7 @@ it("without a review, nothing; a client who comes to leave the first one sees it
   expect(title()).toBeTruthy();
 });
 
-it("with one, or unread (a retry), it shows", () => {
+it("with one, or unreadable (said, with a retry), it shows", () => {
   const { unmount } = render(
     <ReviewsSection
       slug="mila"
@@ -33,6 +33,9 @@ it("with one, or unread (a retry), it shows", () => {
   );
   expect(title()).toBeTruthy();
   unmount();
+  // A failed read is said as such, never as « no review ».
   render(<ReviewsSection slug="mila" initial={null} />);
   expect(title()).toBeTruthy();
+  expect(screen.getByText("Les avis n’ont pas pu être chargés.")).toBeTruthy();
+  expect(screen.queryByText("Aucun avis pour le moment.")).toBeNull();
 });
