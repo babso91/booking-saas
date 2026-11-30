@@ -160,6 +160,10 @@ export function GradedPhoto({
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
         src={photos(id, 828)}
+        // A demo photo, from another site: readable (engine/photo-veil.ts).
+        crossOrigin={
+          photos(id, 828).startsWith("http") ? "anonymous" : undefined
+        }
         srcSet={PHOTO_WIDTHS.map(
           (width) => `${photos(id, width)} ${width}w`,
         ).join(", ")}
