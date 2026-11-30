@@ -27,6 +27,24 @@ const publishedPractical = z
   })
   .catch({ practical: null });
 
+const readablePractical = z.object({
+  practical: z
+    .object({
+      address: z.string(),
+      access: z.string(),
+      instructions: z.string(),
+      payment: z.string(),
+      accessibility: z.string(),
+    })
+    .partial()
+    .nullish(),
+});
+
+/** False for a damaged configuration, which practicalOf reads as empty. */
+export function isReadablePractical(config: unknown) {
+  return readablePractical.safeParse(config).success;
+}
+
 /** Her lines of text, without control characters (at most 8). */
 export function practicalLines(value: string | undefined) {
   return (value ?? "")
