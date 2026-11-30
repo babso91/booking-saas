@@ -18,6 +18,7 @@ import {
 import { FoldedText } from "../engine/folded-text";
 import { usePhotoVeil } from "../engine/photo-veil";
 import { veilStrength } from "../engine/tokens";
+import { useFade } from "../engine/veil";
 
 // The person behind the work. Customers book a hand they trust: her name,
 // her craft in her own words, a photo of her at work. Two compositions:
@@ -52,6 +53,8 @@ function Editorial({ index }: { index: number }) {
     full: portrait.photo ? veilStrength(ink, bg, 3.3) : 0,
     filter: grade.filter,
   });
+  const fade = useRef<HTMLSpanElement>(null);
+  const opacity = useFade(fade, strength);
   return (
     <section className="bg-[var(--u-bg)] text-[var(--u-ink)]">
       <div className="mx-auto max-w-[1100px] px-5 pt-6 pb-28 md:pb-36">
@@ -83,14 +86,13 @@ function Editorial({ index }: { index: number }) {
           <div className="relative z-10 md:col-span-6">
             {/* Her name overlaps the photo: veiled there, so it reads whatever
                 the photo (Higani point 130). */}
-            <motion.span
+            <span
+              ref={fade}
               aria-hidden="true"
               className="pointer-events-none absolute inset-x-0 -top-16 -z-10 h-[calc(4rem+clamp(27px,9.3vw,63px))] md:hidden"
               data-veil=""
-              initial={false}
-              animate={{ opacity: strength }}
-              transition={{ duration: 0.7, ease: "easeOut" }}
               style={{
+                opacity,
                 background:
                   "linear-gradient(180deg, transparent, var(--u-bg) 4rem)",
               }}

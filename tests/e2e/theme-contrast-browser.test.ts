@@ -197,6 +197,8 @@ async function measure(
   const shot = await page.screenshot();
   await hide.evaluate((node) => (node as Element).remove());
   await painted(frame);
+  // WebKit paints them back late.
+  await page.waitForTimeout(80);
   const { data, info } = await sharp(shot)
     .removeAlpha()
     .raw()
