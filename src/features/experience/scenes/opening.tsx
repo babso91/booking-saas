@@ -142,8 +142,9 @@ function DidoneCutOpening() {
         <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[55%] bg-[linear-gradient(0deg,rgba(0,0,0,.85),transparent)]" />
         <motion.div
           style={{ y: titleY }}
-          className="absolute inset-x-0 bottom-0 px-4 pb-[calc(max(env(safe-area-inset-bottom),14px)+76px)] text-white mix-blend-difference"
+          className="absolute inset-x-0 bottom-0 isolate px-4 pb-[calc(max(env(safe-area-inset-bottom),14px)+76px)] text-white"
         >
+          <Veil color="#000" strength={62} />
           <p
             className={`flex justify-between ${kindLine.className}`}
             style={kindLine.style}
@@ -178,6 +179,23 @@ function DidoneCutOpening() {
   );
 }
 
+/**
+ * Behind a text set on a photo (Higani point 130): it follows the text, so
+ * whatever the photo and the length of her name, the words read.
+ */
+function Veil({ color, strength }: { color: string; strength: number }) {
+  const veil = `color-mix(in srgb, ${color} ${strength}%, transparent)`;
+  return (
+    <span
+      aria-hidden="true"
+      className="pointer-events-none absolute inset-x-0 -top-28 -bottom-[100svh] -z-10"
+      style={{
+        background: `linear-gradient(180deg, transparent, ${veil} 6rem)`,
+      }}
+    />
+  );
+}
+
 /** Sensory cover: light blooms, the name surfaces word by word. */
 function BloomOpening() {
   const { config, motion: language } = useEngine();
@@ -206,7 +224,7 @@ function BloomOpening() {
   const kindLine = enter(
     "rise",
     { duration: 1.4, delay: wait + 0.8, ease: language.ease },
-    { "--rise": "0px", "--to-opacity": "0.8" },
+    { "--rise": "0px" },
   );
 
   return (
@@ -241,8 +259,9 @@ function BloomOpening() {
         />
         <motion.div
           style={{ y: titleY }}
-          className="absolute inset-x-0 bottom-[14svh] px-6 text-center"
+          className="absolute inset-x-0 bottom-[14svh] isolate px-6 text-center"
         >
+          <Veil color="var(--u-bg)" strength={82} />
           <h1
             className={
               words[0]
@@ -273,10 +292,7 @@ function BloomOpening() {
               );
             })}
           </h1>
-          <p
-            className={`mt-4 opacity-80 ${kindLine.className}`}
-            style={kindLine.style}
-          >
+          <p className={`mt-4 ${kindLine.className}`} style={kindLine.style}>
             <Detail>
               {config.brand.kind} · {config.brand.location}
             </Detail>

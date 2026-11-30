@@ -62,6 +62,12 @@ function Editorial({ index }: { index: number }) {
             <EditTarget slot="portrait" />
           </motion.div>
           <div className="relative z-10 md:col-span-6">
+            {/* Her name overlaps the photo: veiled there, so it reads whatever
+                the photo (Higani point 130). */}
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-x-0 -top-16 -z-10 h-[calc(4rem+clamp(27px,9.3vw,63px))] bg-[linear-gradient(180deg,transparent,color-mix(in_srgb,var(--u-bg)_88%,transparent)_4rem)] md:hidden"
+            />
             <motion.h2
               className="-mt-[0.42em] text-[clamp(64px,22vw,150px)] leading-[0.85] [overflow-wrap:anywhere] md:mt-0"
               {...reveal(1)}
