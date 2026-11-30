@@ -1,5 +1,9 @@
 "use client";
 
+import { DashboardLogo } from "@/features/appearance/components/dashboard-media-provider";
+import { NotificationBell } from "../components/booking-notifications";
+
+import { RoomLink, RoomIndicator } from "../room-navigation";
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
 
@@ -94,6 +98,8 @@ export function EcrinShell({
     (item) => item.section === current && !item.phoneOnly,
   );
 
+  const inMobileMore = more.some((item) => item.section === current);
+
   return (
     <div className="glass-ground ecrin-ground flex h-dvh flex-col overflow-hidden text-ink">
       <header className="grid shrink-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-4 px-4 pt-[calc(env(safe-area-inset-top)+10px)] pb-2 md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] md:px-8 md:pt-5 md:pb-3">
@@ -105,7 +111,10 @@ export function EcrinShell({
             aria-current={inMore ? "page" : undefined}
             className="ecrin-object ecrin-press font-engraved grid size-11 shrink-0 cursor-pointer place-items-center rounded-full pl-[0.1em] text-[15px] tracking-[0.1em] text-ink focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-accent"
           >
-            {initialsOf(business.name)}
+            <DashboardLogo
+              className="size-8 rounded-full object-contain"
+              fallback={initialsOf(business.name)}
+            />
           </button>
           <Link
             href={sectionHref.today}
@@ -116,32 +125,39 @@ export function EcrinShell({
         </div>
 
         <nav
+          data-native-navigation=""
+          data-room-track=""
           aria-label="Navigation principale"
           className="glass-dock ecrin-object fixed bottom-[calc(env(safe-area-inset-bottom)+10px)] left-1/2 z-30 flex w-[calc(100vw-20px)] max-w-[420px] -translate-x-1/2 items-stretch gap-0.5 rounded-[26px] p-1.5 md:static md:w-auto md:max-w-none md:translate-x-0 md:rounded-full"
         >
           {rooms.map((room) => (
-            <Link
+            <RoomLink
               key={room.section}
+              lane="ecrin"
+              section={room.section}
+              current={current}
               href={sectionHref[room.section]}
-              aria-current={current === room.section ? "page" : undefined}
               className={cn(
                 "min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-[20px] py-1.5 text-[11.5px] text-ink-soft transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent md:flex-row md:gap-2 md:rounded-full md:px-4 md:py-2 md:text-[14px]",
                 room.wide ? "hidden md:flex" : "flex",
                 current === room.section &&
-                  "bg-accent-soft font-medium text-accent-strong hover:text-accent-strong",
+                  "font-medium text-accent-strong hover:text-accent-strong",
               )}
             >
               <span className="md:hidden">
                 <room.icon size={21} />
               </span>
               {room.label}
-            </Link>
+            </RoomLink>
           ))}
           <button
             type="button"
+            data-room-link=""
+            aria-current={inMobileMore ? "page" : undefined}
             onClick={() => setOpen(true)}
             className="flex min-w-0 flex-1 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-[20px] py-1.5 text-[11.5px] text-ink-soft focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent md:hidden"
           >
+            {inMobileMore && <RoomIndicator lane="ecrin" />}
             <span
               aria-hidden="true"
               className="text-[18px] leading-[21px] font-medium"
@@ -152,11 +168,12 @@ export function EcrinShell({
           </button>
         </nav>
 
-        <div className="hidden justify-end md:flex">
+        <div className="flex shrink-0 items-center justify-end gap-2 md:col-start-3">
+          <NotificationBell />
           <button
             type="button"
             onClick={() => setOpen(true)}
-            className="h-11 cursor-pointer rounded-full px-4 text-[14px] text-ink-soft transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+            className="hidden h-11 cursor-pointer rounded-full px-4 text-[14px] text-ink-soft transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent md:block"
           >
             Réglages
           </button>

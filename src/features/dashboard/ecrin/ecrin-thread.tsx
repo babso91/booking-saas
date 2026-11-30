@@ -345,6 +345,7 @@ function VisitCapsule({
       onClick={onOpen}
       className={cn(
         "ecrin-press flex w-full cursor-pointer flex-col justify-center gap-0.5 rounded-[24px] px-5 py-3 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent",
+        "glass-tinted",
         ecrinLookClass[lookId],
         isNext && "outline-2 outline-offset-2 outline-accent",
       )}

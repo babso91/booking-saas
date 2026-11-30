@@ -1,8 +1,18 @@
 "use client";
 
+import { DashboardLogo } from "@/features/appearance/components/dashboard-media-provider";
+import { NotificationBell } from "@/features/dashboard/components/booking-notifications";
+
+import {
+  NavigationOwner,
+  RoomContent,
+  RoomIndicator,
+  RoomLink,
+} from "@/features/dashboard/room-navigation";
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
 
+import { NavigationTabs } from "@/features/dashboard/components/navigation-tabs";
 import { PublicLink } from "@/components/shared/public-link";
 import { BrandMark } from "@/components/shared/brand-mark";
 import {
@@ -45,6 +55,8 @@ type ShellProps = {
   business: Business;
   /** The section on screen (aria-current and highlight). */
   current?: Section;
+  instantRoom?: boolean;
+  detailKey?: string;
   children: ReactNode;
 };
 
@@ -67,7 +79,27 @@ export function AppShell({
   /** From the page's guard (requireReadyBusiness), never from the client. */
   identity: AreaIdentity;
 }) {
-  return <AreaFrame key={areaIdentityKey(identity)} {...props} />;
+  const owner = areaIdentityKey(identity);
+  return (
+    <NavigationOwner key={owner} value={owner}>
+      <AreaFrame {...props}>
+        <RoomContent
+          key={props.current ?? "agenda"}
+          section={props.current ?? "agenda"}
+          instant={props.instantRoom}
+          detailKey={props.detailKey}
+        >
+          {props.children}
+        </RoomContent>
+      </AreaFrame>
+      <NavigationTabs
+        current={props.current ?? "agenda"}
+        business={props.business}
+        owner={owner}
+        instant={props.instantRoom}
+      />
+    </NavigationOwner>
+  );
 }
 
 /**
@@ -80,10 +112,16 @@ function AreaFrame({ business, current = "agenda", children }: ShellProps) {
     cn(
       "flex h-11 items-center gap-3 rounded-xl px-3 text-[15px] font-medium transition-colors",
       current === section
-        ? "bg-ink text-paper-raised"
-        : "text-ink-soft hover:bg-sand hover:text-ink",
+        ? "font-semibold text-ink"
+        : "text-ink-soft hover:text-ink",
     );
 
+  const inAccount =
+    current === "calendar" ||
+    current === "hours" ||
+    current === "loyalty" ||
+    current === "site" ||
+    current === "appearance";
   const [accountOpen, setAccountOpen] = useState(false);
   const style = useDashboardStyle();
 
@@ -112,66 +150,99 @@ function AreaFrame({ business, current = "agenda", children }: ShellProps) {
     <div className="glass-ground flex h-dvh flex-col overflow-hidden bg-paper lg:flex-row">
       <aside
         className="glass-dock hidden w-60 shrink-0 flex-col gap-8 border-r border-line bg-paper-raised px-4 py-6 lg:flex"
+        data-room-track=""
+        data-native-navigation=""
         aria-label="Navigation principale"
       >
-        <BrandMark className="px-2" />
+        <div className="flex items-center justify-between gap-2">
+          <DashboardLogo
+            className="h-10 w-auto max-w-[9rem] object-contain"
+            fallback={<BrandMark className="px-2" />}
+          />
+          <NotificationBell />
+        </div>
         <nav className="flex flex-col gap-1">
-          <Link
+          <RoomLink
+            lane="classique-rail"
+            section="today"
+            current={current}
+            href="/app?focus=jour"
+            className={item("today")}
+          >
+            <ClockIcon size={18} /> Aujourd’hui
+          </RoomLink>
+          <RoomLink
+            lane="classique-rail"
+            section="agenda"
+            current={current}
             href="/app"
-            aria-current={current === "agenda" ? "page" : undefined}
             className={item("agenda")}
           >
             <CalendarIcon size={18} /> Agenda
-          </Link>
-          <Link
+          </RoomLink>
+          <RoomLink
+            section="clients"
+            current={current}
+            lane="classique-rail"
             href={CLIENTS}
-            aria-current={current === "clients" ? "page" : undefined}
             className={item("clients")}
           >
             <UsersIcon size={18} /> Clientes
-          </Link>
-          <Link
+          </RoomLink>
+          <RoomLink
+            section="services"
+            current={current}
+            lane="classique-rail"
             href={SERVICES}
-            aria-current={current === "services" ? "page" : undefined}
             className={item("services")}
           >
             <SparkIcon size={18} /> Prestations
-          </Link>
-          <Link
+          </RoomLink>
+          <RoomLink
+            section="loyalty"
+            current={current}
+            lane="classique-rail"
             href={LOYALTY}
-            aria-current={current === "loyalty" ? "page" : undefined}
             className={item("loyalty")}
           >
             <GiftIcon size={18} /> Fidélité
-          </Link>
-          <Link
+          </RoomLink>
+          <RoomLink
+            section="hours"
+            current={current}
+            lane="classique-rail"
             href={HOURS}
-            aria-current={current === "hours" ? "page" : undefined}
             className={item("hours")}
           >
             <ClockIcon size={18} /> Horaires
-          </Link>
-          <Link
+          </RoomLink>
+          <RoomLink
+            section="calendar"
+            current={current}
+            lane="classique-rail"
             href={CALENDAR_SETTINGS}
-            aria-current={current === "calendar" ? "page" : undefined}
             className={item("calendar")}
           >
             <CalendarSyncIcon size={18} /> Google Calendar
-          </Link>
-          <Link
+          </RoomLink>
+          <RoomLink
+            section="site"
+            current={current}
+            lane="classique-rail"
             href={SITE}
-            aria-current={current === "site" ? "page" : undefined}
             className={item("site")}
           >
             <GlobeIcon size={18} /> Mon site
-          </Link>
-          <Link
+          </RoomLink>
+          <RoomLink
+            section="appearance"
+            current={current}
+            lane="classique-rail"
             href={APPEARANCE}
-            aria-current={current === "appearance" ? "page" : undefined}
             className={item("appearance")}
           >
             <PaletteIcon size={18} /> Apparence
-          </Link>
+          </RoomLink>
         </nav>
         <div className="mt-auto flex flex-col gap-3 rounded-2xl border border-line bg-paper p-4">
           <p className="truncate font-display text-[20px] leading-tight text-ink">
@@ -183,62 +254,80 @@ function AreaFrame({ business, current = "agenda", children }: ShellProps) {
       </aside>
 
       <header className="glass-surface flex h-14 shrink-0 items-center justify-between border-b border-line bg-paper-raised px-4 pt-[env(safe-area-inset-top)] lg:hidden">
-        <BrandMark />
+        <DashboardLogo fallback={<BrandMark />} />
         <span className="max-w-[45%] truncate text-[14px] text-ink-soft">
           {business.name}
         </span>
+        <NotificationBell />
       </header>
 
       <main className="flex min-h-0 min-w-0 flex-1 flex-col">{children}</main>
 
       <nav
+        data-room-track=""
+        data-native-navigation=""
         aria-label="Navigation principale"
-        className="glass-dock grid shrink-0 grid-cols-4 border-t border-line bg-paper-raised pb-[env(safe-area-inset-bottom)] lg:hidden"
+        className="glass-dock grid shrink-0 grid-cols-5 border-t border-line bg-paper-raised pb-[env(safe-area-inset-bottom)] lg:hidden"
       >
-        <Link
+        <RoomLink
+          lane="classique-dock"
+          section="today"
+          current={current}
+          href="/app?focus=jour"
+          className={cn(
+            "flex h-16 flex-col items-center justify-center gap-1 text-[11.5px]",
+            current === "today" ? "font-semibold text-ink" : "text-ink-soft",
+          )}
+        >
+          <ClockIcon size={21} /> Aujourd’hui
+        </RoomLink>
+        <RoomLink
+          lane="classique-dock"
+          section="agenda"
+          current={current}
           href="/app"
-          aria-current={current === "agenda" ? "page" : undefined}
           className={cn(
             "flex h-16 flex-col items-center justify-center gap-1 text-[11.5px]",
             current === "agenda" ? "font-semibold text-ink" : "text-ink-soft",
           )}
         >
           <CalendarIcon size={21} /> Agenda
-        </Link>
-        <Link
+        </RoomLink>
+        <RoomLink
+          section="clients"
+          current={current}
+          lane="classique-dock"
           href={CLIENTS}
-          aria-current={current === "clients" ? "page" : undefined}
           className={cn(
             "flex h-16 flex-col items-center justify-center gap-1 text-[11.5px]",
             current === "clients" ? "font-semibold text-ink" : "text-ink-soft",
           )}
         >
           <UsersIcon size={21} /> Clientes
-        </Link>
-        <Link
+        </RoomLink>
+        <RoomLink
+          section="services"
+          current={current}
+          lane="classique-dock"
           href={SERVICES}
-          aria-current={current === "services" ? "page" : undefined}
           className={cn(
             "flex h-16 flex-col items-center justify-center gap-1 text-[11.5px]",
             current === "services" ? "font-semibold text-ink" : "text-ink-soft",
           )}
         >
           <SparkIcon size={21} /> Prestations
-        </Link>
+        </RoomLink>
         <button
           type="button"
+          data-room-link=""
+          aria-current={inAccount ? "page" : undefined}
           onClick={() => setAccountOpen(true)}
           className={cn(
             "flex h-16 cursor-pointer flex-col items-center justify-center gap-1 text-[11.5px]",
-            current === "calendar" ||
-              current === "hours" ||
-              current === "loyalty" ||
-              current === "site" ||
-              current === "appearance"
-              ? "font-semibold text-ink"
-              : "text-ink-soft",
+            inAccount ? "font-semibold text-ink" : "text-ink-soft",
           )}
         >
+          {inAccount && <RoomIndicator lane="classique-dock" />}
           <UserIcon size={21} /> Compte
         </button>
       </nav>

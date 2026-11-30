@@ -1,5 +1,7 @@
 "use client";
 
+import { DayBrief } from "@/features/dashboard/components/day-brief";
+
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
@@ -63,12 +65,14 @@ const hasNote = (visit: TodayVisit) =>
   Boolean(visit.appointment.internalNotes?.trim());
 
 export function StudioToday({
+  firstName,
   agenda,
   date,
   serverNow,
   frozenNow,
 }: {
   /** The agenda around today (its week), as the agenda reads it. */
+  firstName?: string;
   agenda: AgendaDto;
   /** Today: the business's civil date, from PostgreSQL. */
   date: string;
@@ -111,7 +115,14 @@ export function StudioToday({
   return (
     <div className="min-h-0 flex-1 overflow-y-auto">
       <div className="mx-auto flex w-full max-w-[1400px] flex-col gap-10 pb-10 lg:gap-12">
-        <Hero model={model} now={now} />
+        <div>
+          <DayBrief
+            model={model}
+            firstName={firstName}
+            className="px-4 pb-4 lg:px-10"
+          />
+          <Hero model={model} now={now} />
+        </div>
         <Day model={model} now={now} />
         <Figures model={model} />
         <Notes model={model} />
@@ -141,6 +152,7 @@ function Hero({ model, now }: { model: TodayModel; now: number }) {
   return (
     <section
       aria-label="Maintenant"
+      data-sheet-origin=""
       className="glass-signature mx-2 grid gap-5 rounded-[28px] bg-signature px-5 pt-6 pb-5 text-on-signature lg:mx-6 lg:grid-cols-[auto_minmax(0,1fr)_minmax(240px,320px)] lg:items-end lg:gap-12 lg:px-10 lg:pt-9 lg:pb-8"
     >
       <Clock time={model.nowTime} date={model.date} />
@@ -360,7 +372,7 @@ function Day({ model, now }: { model: TodayModel; now: number }) {
   const narrow = (visit: TodayVisit) => left(visit.end) - left(visit.start) < 7;
 
   return (
-    <section aria-labelledby="journee" className="mx-4 lg:mx-10">
+    <section aria-labelledby="journee" className="liquid-card mx-4 lg:mx-10">
       <div className="flex items-baseline justify-between gap-3 border-b-2 border-ink pb-2.5">
         <h1
           id="journee"
@@ -589,7 +601,7 @@ function Figures({ model }: { model: TodayModel }) {
   return (
     <section
       aria-label="Chiffres"
-      className="mx-4 grid grid-cols-2 border-t-2 border-ink lg:mx-10 lg:grid-cols-[1fr_1fr_1fr_1.4fr]"
+      className="liquid-card mx-4 grid grid-cols-2 border-t-2 border-ink lg:mx-10 lg:grid-cols-[1fr_1fr_1fr_1.4fr]"
     >
       <Figure label="Aujourd’hui" value={String(model.counts.total)}>
         {model.counts.total === 0
@@ -706,7 +718,7 @@ function Notes({ model }: { model: TodayModel }) {
   if (model.notes.length === 0) return null;
   const count = model.notes.length;
   return (
-    <section aria-labelledby="notes" className="mx-4 lg:mx-10">
+    <section aria-labelledby="notes" className="liquid-card mx-4 lg:mx-10">
       <div className="flex items-center justify-between gap-3 border-t border-line pt-3.5">
         <h2 id="notes" className={cn(eyebrow, "text-ink")}>
           À ne pas oublier · {count} note{count > 1 ? "s" : ""}

@@ -9,13 +9,8 @@ import {
   type TouchEvent,
 } from "react";
 
-import {
-  dayNumber,
-  formatFullDate,
-  formatWeekdayShort,
-  startOfWeek,
-  visibleRange,
-} from "@/features/agenda/client/dates";
+import { AgendaViewSwitch } from "@/features/agenda/components/agenda-view-switch";
+import { AgendaDayStrip } from "@/features/agenda/components/agenda-day-strip";
 import { cn } from "@/lib/cn";
 
 import { dayFlow, distinctBookings } from "../agenda/day-flow";
@@ -101,18 +96,12 @@ export function CarnetAgenda(props: StudioAgendaProps) {
         {wide ? (
           <div className={styles.toolbar}>
             {props.hideViewSwitch ? null : (
-              <div role="group" aria-label="Affichage" className={styles.views}>
-                {(["week", "day"] as const).map((option) => (
-                  <button
-                    key={option}
-                    type="button"
-                    aria-pressed={view === option}
-                    onClick={() => props.onView(option)}
-                  >
-                    {option === "week" ? "Semaine" : "Jour"}
-                  </button>
-                ))}
-              </div>
+              <AgendaViewSwitch
+                current={view}
+                options={["week", "day"]}
+                onSelect={props.onView}
+                style="carnet"
+              />
             )}
             <nav
               aria-label={view === "week" ? "Semaines" : "Jours"}
@@ -199,7 +188,7 @@ export function CarnetAgenda(props: StudioAgendaProps) {
         )}
       </header>
 
-      {wide ? null : (
+      {view === "day" && (
         <DayStrip
           anchor={anchor}
           today={today}
@@ -241,7 +230,7 @@ export function CarnetAgenda(props: StudioAgendaProps) {
             className={styles.scroll}
           >
             <div className={cn(styles.spread, styles.daySpread)}>
-              <div className={styles.page}>
+              <div className={`liquid-card ${styles.page}`}>
                 {flow && data ? (
                   <CarnetEntries
                     flow={flow}
@@ -255,7 +244,10 @@ export function CarnetAgenda(props: StudioAgendaProps) {
                 ) : null}
               </div>
               {flow && model ? (
-                <aside className={styles.margin} aria-label="En marge">
+                <aside
+                  className={`liquid-card ${styles.margin}`}
+                  aria-label="En marge"
+                >
                   <Register
                     model={model}
                     flow={flow}
@@ -298,7 +290,8 @@ function Options({
   onNewBlock: () => void;
   fallback: RefObject<HTMLElement | null>;
 }) {
-  const { open, root, trigger, toggle, leaveFor } = useOptionsMenu(fallback);
+  const { open, rendered, root, trigger, menu, toggle, leaveFor } =
+    useOptionsMenu(fallback);
   return (
     <div ref={root} className={styles.optionsRoot}>
       <button
@@ -312,8 +305,14 @@ function Options({
       >
         Options
       </button>
-      {open ? (
-        <div id="carnet-agenda-options" className={styles.options}>
+      {rendered ? (
+        <div
+          ref={menu}
+          data-agenda-menu=""
+          inert={!open}
+          id="carnet-agenda-options"
+          className={styles.options}
+        >
           <button type="button" onClick={() => leaveFor(onNewBlock)}>
             Bloquer un créneau
           </button>
@@ -343,7 +342,6 @@ function DayStrip({
   onSelect: (date: string) => void;
   onShift: StudioAgendaProps["onShift"];
 }) {
-  const { days } = visibleRange("week", startOfWeek(anchor));
   return (
     <div className={styles.dayStrip}>
       <button
@@ -354,27 +352,12 @@ function DayStrip({
       >
         ←
       </button>
-      <div
-        role="group"
-        aria-label="Jours de la semaine"
-        className={styles.stripDays}
-      >
-        {days.map((date) => (
-          <button
-            key={date}
-            type="button"
-            aria-pressed={date === anchor}
-            data-today={date === today ? "" : undefined}
-            onClick={() => onSelect(date)}
-          >
-            <span aria-hidden="true">
-              {formatWeekdayShort(date).slice(0, 2)}
-            </span>
-            <b>{dayNumber(date)}</b>
-            <span className="sr-only">, {formatFullDate(date)}</span>
-          </button>
-        ))}
-      </div>
+      <AgendaDayStrip
+        style="carnet"
+        anchor={anchor}
+        today={today}
+        onSelect={onSelect}
+      />
       <button
         type="button"
         aria-label="Semaine suivante"

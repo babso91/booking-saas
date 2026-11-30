@@ -56,6 +56,7 @@ export default async function EcrinTodayPreview({
         current="today"
       >
         <EcrinToday
+          firstName="Maëlys"
           agenda={week}
           date={date}
           serverNow={now}

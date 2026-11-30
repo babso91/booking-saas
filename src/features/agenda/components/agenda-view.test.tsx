@@ -192,7 +192,7 @@ describe("loading", () => {
     );
 
     await user.click(
-      screen.getByRole("button", { name: "dimanche 4 octobre 2026" }),
+      screen.getByRole("button", { name: /dimanche 4 octobre 2026/ }),
     );
     await waitFor(() =>
       expect(lastCall(actions.getAgendaAction)).toMatchObject({

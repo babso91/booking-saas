@@ -1,0 +1,214 @@
+@property --tab-center {
+  syntax: "<percentage>";
+  inherits: true;
+  initial-value: 10%;
+}
+
+[data-tabs]:not([data-tabs="original"]) [data-native-navigation] {
+  display: none;
+}
+[data-tabs]:not([data-tabs="original"]) .glass-ground main {
+  padding-bottom: calc(84px + env(safe-area-inset-bottom));
+}
+[data-tabs]:not([data-tabs="original"])[data-style="classique"] .glass-ground {
+  flex-direction: column;
+}
+[data-tabs]:not([data-tabs="original"])[data-style="classique"]
+  .glass-ground
+  > header {
+  display: flex;
+}
+.format-tabs,
+.tab-sample {
+  --nav-base: var(--ink);
+  --nav-label: var(--paper-raised);
+  --nav-glow: color-mix(in srgb, var(--signature) 43%, var(--nav-label));
+  color: var(--nav-glow);
+}
+.format-tabs {
+  --tab-icon-size: 19px;
+  position: fixed;
+  bottom: calc(11px + env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 33;
+  width: min(calc(100% - 24px), 430px);
+  height: 58px;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  isolation: isolate;
+  transition: --tab-center 250ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  filter: drop-shadow(0 7px 10px rgb(var(--shadow-rgb) / 0.28));
+}
+.format-tabs .tab-base {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  border-radius: 23px;
+  background-color: var(--nav-base);
+  box-shadow: inset 0 1px 0 #ffffff52;
+}
+.format-tabs[data-format="orbit"] .tab-base {
+  mask-image: radial-gradient(
+    ellipse calc(var(--tab-icon-size) + 6px) calc(var(--tab-icon-size) + 8px) at
+      var(--tab-center) -4px,
+    transparent 93%,
+    black 100%
+  );
+}
+.format-tabs .tab-marker {
+  width: 20%;
+  position: absolute;
+  inset-block: 0;
+  left: calc(var(--tab-center) - 10%);
+  pointer-events: none;
+  z-index: -1;
+}
+.tab-shape {
+  width: 100%;
+  height: 100%;
+  display: block;
+  overflow: visible;
+  pointer-events: none;
+}
+.format-tabs :is(a, button) {
+  color: var(--nav-label);
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 3px;
+  font-size: clamp(9px, 2.8vw, 12px);
+  font-weight: 550;
+  min-width: 0;
+  touch-action: manipulation;
+  cursor: pointer;
+  line-height: 1.15;
+}
+.format-tabs :is(a, button) > svg {
+  width: var(--tab-icon-size);
+  height: var(--tab-icon-size);
+  flex: none;
+  transition: transform 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.format-tabs :is(a, button):focus-visible {
+  outline: 2px solid var(--nav-label);
+  outline-offset: -5px;
+  border-radius: 20px;
+}
+.format-tabs [data-selected] {
+  font-weight: 750;
+}
+.format-tabs[data-format="wave"] [data-selected] svg {
+  transform: translateY(-3px);
+}
+.format-tabs:is([data-format="orbit"], [data-format="rise"])
+  [data-selected]
+  svg {
+  transform: translateY(-10px);
+}
+.format-tabs[data-format="orbit"] [data-selected] svg {
+  color: var(--on-signature);
+}
+.format-tabs[data-format="wave"] .tab-marker {
+  height: 64%;
+  top: 0;
+}
+/* Keep the light pattern inside the track as its crest moves across. */
+.tab-wave-glass {
+  display: none;
+}
+
+[data-glass] .format-tabs {
+  --nav-body: light-dark(var(--ink), var(--paper-raised));
+  --nav-base: color-mix(in srgb, var(--nav-body) 72%, transparent);
+  --nav-label: light-dark(var(--paper), var(--ink));
+  --nav-glow: color-mix(in oklab, var(--signature) 58%, white);
+  --nav-orbit-light: var(--glass-field-light);
+  /* A filter on the wrapper would isolate the rail from the scrolling page. */
+  filter: none;
+}
+[data-glass] .format-tabs .tab-base {
+  background-color: var(--nav-base);
+  background-image: linear-gradient(174deg, #fff2, transparent 49%, #fff2);
+  box-shadow:
+    inset 0 1px 1px #ffffffe0,
+    inset 1px 1px 7px #ffffff33,
+    inset 0 -2px 7px #ffffff2c,
+    0 0 0 1px #ffffff38,
+    0 10px 22px -7px rgb(var(--shadow-rgb) / 0.58);
+}
+[data-glass] .format-tabs[data-format="wave"] {
+  overflow: clip;
+  border-radius: 23px;
+}
+[data-glass] .format-tabs[data-format="wave"] .tab-marker {
+  height: 100%;
+}
+[data-glass] .format-tabs[data-format="wave"] .tab-wave-standard {
+  display: none;
+}
+[data-glass] .format-tabs[data-format="wave"] .tab-wave-glass {
+  display: inline;
+}
+[data-glass] .format-tabs .tab-wave-edge {
+  filter: drop-shadow(0 0 2px currentColor) drop-shadow(0 0 4px currentColor);
+}
+[data-glass] .format-tabs[data-format="beam"] .tab-shape {
+  filter: drop-shadow(0 -1px 4px currentColor);
+}
+[data-glass] .format-tabs[data-format="orbit"] .tab-shape circle {
+  filter: drop-shadow(0 2px 3px #0007);
+}
+[data-glass] .format-tabs[data-format="rise"] .tab-shape {
+  filter: drop-shadow(0 -2px 3px #ffffff49);
+}
+
+@media (prefers-reduced-transparency: reduce), (forced-colors: active) {
+  [data-glass] .format-tabs {
+    --nav-base: var(--nav-body);
+  }
+  [data-glass] .format-tabs .tab-base {
+    background-image: none;
+    box-shadow: none;
+  }
+  [data-glass] .format-tabs :is(.tab-wave-edge, .tab-shape, .tab-shape circle) {
+    filter: none;
+  }
+}
+
+.tab-sample {
+  display: block;
+  position: relative;
+  margin: 6px auto;
+  width: 68px;
+  height: 29px;
+  border-radius: 10px;
+  background: var(--nav-base);
+}
+.tab-sample .tab-shape {
+  display: block;
+  width: 36px;
+  margin: auto;
+}
+@media (prefers-reduced-motion: reduce) {
+  :is(.format-tabs, .format-tabs *) {
+    transition: none !important;
+  }
+}
+[data-motion="discrete"] :is(.format-tabs, .format-tabs *),
+[data-motion="none"] :is(.format-tabs, .format-tabs *) {
+  transition: none;
+}
+@media (forced-colors: active) {
+  .format-tabs .tab-base {
+    background: Canvas;
+    border: 1px solid CanvasText;
+    mask: none;
+  }
+  .format-tabs [aria-current="page"] {
+    outline: 2px solid Highlight;
+    border-radius: 12px;
+  }
+}

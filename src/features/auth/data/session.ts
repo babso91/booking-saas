@@ -1,4 +1,9 @@
 import "server-only";
+import {
+  defaultFinish,
+  readFinish,
+  type Finish,
+} from "@/features/appearance/finish";
 
 import {
   agendaPreferenceKey,
@@ -11,6 +16,7 @@ import { databaseException } from "@/lib/supabase/errors";
 import type { AppSupabaseClient } from "@/lib/supabase/types";
 
 export type SessionUser = {
+  firstName?: string;
   id: string;
   email: string | null;
   emailConfirmed: boolean;
@@ -25,6 +31,7 @@ export type OnboardedBusiness = {
    */
   membershipId: string;
   preferredAgendaFormat?: AgendaFormat;
+  finish?: Finish;
   /**
    * Her role. A practitioner reaches only her own agenda and the customers
    * she receives (docs/TEAM_CONTRACT.md, « Rôle praticienne »).
@@ -72,7 +79,11 @@ export async function getSessionState(
     return { status: "unauthenticated" };
   }
 
+  const givenName = data.user.user_metadata?.first_name;
   const user: SessionUser = {
+    ...(typeof givenName === "string" && givenName.trim()
+      ? { firstName: givenName.trim() }
+      : {}),
     id: data.user.id,
     email: data.user.email ?? null,
     emailConfirmed: Boolean(data.user.email_confirmed_at),
@@ -94,6 +105,10 @@ export async function getSessionState(
     return { status: "onboarding_required", user };
   }
 
+  const finish = readFinish(data.user.user_metadata, membership.id);
+  const hasFinish = (Object.keys(finish) as (keyof Finish)[]).some(
+    (k) => finish[k] !== defaultFinish[k],
+  );
   const preferred = readAgendaFormat(
     data.user.user_metadata?.[agendaPreferenceKey(membership.id)],
   );
@@ -103,6 +118,7 @@ export async function getSessionState(
     business: {
       id: membership.business_id,
       membershipId: membership.id,
+      ...(hasFinish ? { finish } : {}),
       ...(preferred === "classic" ? {} : { preferredAgendaFormat: preferred }),
       role: membership.role,
       slug: membership.businesses.slug,

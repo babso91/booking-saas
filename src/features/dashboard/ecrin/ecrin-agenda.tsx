@@ -20,10 +20,9 @@ import {
   formatDuration,
   formatFullDate,
   formatWeekdayLong,
-  formatWeekdayShort,
-  startOfWeek,
-  visibleRange,
 } from "@/features/agenda/client/dates";
+import { AgendaViewSwitch } from "@/features/agenda/components/agenda-view-switch";
+import { AgendaDayStrip } from "@/features/agenda/components/agenda-day-strip";
 import { cn } from "@/lib/cn";
 
 import { dayFlow, distinctBookings } from "../agenda/day-flow";
@@ -117,28 +116,13 @@ export function EcrinAgenda(props: StudioAgendaProps) {
         {wide ? (
           <div className="flex flex-wrap items-center gap-2">
             {props.hideViewSwitch ? null : (
-              <div
-                role="group"
-                aria-label="Affichage"
-                className="ecrin-object flex rounded-full p-1"
-              >
-                {(["week", "day"] as const).map((option) => (
-                  <button
-                    key={option}
-                    type="button"
-                    aria-pressed={view === option}
-                    onClick={() => props.onView(option)}
-                    className={cn(
-                      "h-9 cursor-pointer rounded-full px-4 text-[14px] transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent",
-                      view === option
-                        ? "bg-accent-soft font-medium text-accent-strong"
-                        : "text-ink-soft hover:text-ink",
-                    )}
-                  >
-                    {option === "week" ? "Semaine" : "Jour"}
-                  </button>
-                ))}
-              </div>
+              <AgendaViewSwitch
+                current={view}
+                options={["week", "day"]}
+                onSelect={props.onView}
+                style="ecrin"
+                className="ecrin-object"
+              />
             )}
             <Round
               label={view === "week" ? "Semaine précédente" : "Jour précédent"}
@@ -259,7 +243,8 @@ export function EcrinAgenda(props: StudioAgendaProps) {
                     </EcrinDial>
                   ) : null}
                   <div className="flex justify-center">
-                    <DayStrip
+                    <AgendaDayStrip
+                      style="ecrin"
                       anchor={anchor}
                       today={today}
                       onSelect={props.onSelectDay}
@@ -300,7 +285,8 @@ export function EcrinAgenda(props: StudioAgendaProps) {
             >
               <ChevronLeftIcon size={16} />
             </button>
-            <DayStrip
+            <AgendaDayStrip
+              style="ecrin"
               anchor={anchor}
               today={today}
               onSelect={props.onSelectDay}
@@ -421,7 +407,8 @@ function Options({
   onNewBlock: () => void;
   fallback: RefObject<HTMLElement | null>;
 }) {
-  const { open, root, trigger, toggle, leaveFor } = useOptionsMenu(fallback);
+  const { open, rendered, root, trigger, menu, toggle, leaveFor } =
+    useOptionsMenu(fallback);
   return (
     <div ref={root} className="relative">
       <button
@@ -435,10 +422,13 @@ function Options({
       >
         ⋯
       </button>
-      {open ? (
+      {rendered ? (
         <div
+          ref={menu}
+          data-agenda-menu=""
+          inert={!open}
           id="ecrin-agenda-options"
-          className="ecrin-object ecrin-appear absolute top-12 right-0 z-50 flex w-64 max-w-[calc(100vw-2rem)] flex-col gap-1 rounded-[22px] p-2"
+          className="ecrin-object absolute top-12 right-0 z-50 flex w-64 max-w-[calc(100vw-2rem)] flex-col gap-1 rounded-[22px] p-2"
         >
           <button
             type="button"
@@ -458,67 +448,6 @@ function Options({
           </label>
         </div>
       ) : null}
-    </div>
-  );
-}
-
-/** The days of the week shown, as pearls. */
-function DayStrip({
-  anchor,
-  today,
-  onSelect,
-}: {
-  anchor: string;
-  today: string | null;
-  onSelect: (date: string) => void;
-}) {
-  const { days } = visibleRange("week", startOfWeek(anchor));
-  return (
-    <div
-      role="group"
-      aria-label="Jours de la semaine"
-      className="relative isolate grid min-w-0 flex-1 grid-cols-7"
-    >
-      <span
-        aria-hidden="true"
-        className="ecrin-day-cursor pointer-events-none absolute inset-y-0 left-0 grid w-[calc(100%/7)] place-items-center"
-        style={{ transform: `translateX(${days.indexOf(anchor) * 100}%)` }}
-      >
-        <span className="size-9 rounded-full bg-signature" />
-      </span>
-      {days.map((date) => {
-        const selected = date === anchor;
-        return (
-          <button
-            key={date}
-            type="button"
-            onClick={() => onSelect(date)}
-            aria-pressed={selected}
-            className="group relative flex h-11 min-w-0 cursor-pointer flex-col items-center justify-center focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-accent"
-          >
-            <span
-              className={cn(
-                "grid size-9 place-items-center rounded-full leading-none transition-colors",
-                selected
-                  ? "text-on-signature"
-                  : date === today
-                    ? "text-accent"
-                    : "text-ink-soft group-hover:text-ink",
-              )}
-            >
-              <span className="flex flex-col items-center">
-                <span className="text-[14.5px] tabular-nums">
-                  {dayNumber(date)}
-                </span>
-                <span className="text-[8.5px] tracking-[0.06em] uppercase">
-                  {formatWeekdayShort(date).slice(0, 2)}
-                </span>
-              </span>
-            </span>
-            <span className="sr-only">, {formatFullDate(date)}</span>
-          </button>
-        );
-      })}
     </div>
   );
 }

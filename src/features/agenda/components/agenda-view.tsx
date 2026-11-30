@@ -8,6 +8,9 @@ import {
   useSyncExternalStore,
 } from "react";
 
+import { DayBrief } from "@/features/dashboard/components/day-brief";
+import { todayModel } from "@/features/dashboard/client/today-model";
+import { useAgendaPosition } from "@/features/dashboard/room-navigation";
 import { Button } from "@/components/ui/button";
 import {
   BanIcon,
@@ -41,12 +44,8 @@ import { useMediaQuery } from "@/lib/hooks/use-media-query";
 import { addDaysToLocalDate } from "@/lib/time/local-date";
 
 import {
-  dayNumber,
-  formatFullDate,
-  formatWeekdayShort,
   periodLabel,
   shiftAnchor,
-  startOfWeek,
   visibleRange,
   type AgendaView as View,
 } from "../client/dates";
@@ -57,6 +56,8 @@ import {
 } from "../client/layout";
 import { useCanonicalToday } from "../client/use-canonical-today";
 import { zoneOf } from "../client/zone";
+import { AgendaViewSwitch } from "./agenda-view-switch";
+import { AgendaDayStrip } from "./agenda-day-strip";
 import { AgendaError, TextAction } from "./agenda-error";
 import { saveAgendaFormatAction } from "../actions/format";
 import {
@@ -115,12 +116,16 @@ const IDENTITY_LOST = new Set<UiError["code"]>([
  */
 export function AgendaView({
   today: initialToday,
+  todayRoom = false,
+  firstName,
   initialDate,
   initialAppointmentId,
   initialCreate,
   formatSettings,
   shareSlug,
 }: {
+  todayRoom?: boolean;
+  firstName?: string;
   shareSlug?: string;
   formatSettings?: {
     membershipId: string;
@@ -140,6 +145,13 @@ export function AgendaView({
   /** The business's date today, from PostgreSQL. */
   today: string;
 }) {
+  const navigation = useAgendaPosition();
+  const remember = navigation?.remember;
+  const [restored] = useState(() =>
+    !todayRoom && !initialDate && !initialAppointmentId && !initialCreate
+      ? navigation?.position
+      : null,
+  );
   const wide = useMediaQuery("(min-width: 768px)");
   const style = useDashboardStyle();
   // Studio, Écrin and Carnet: other presentations of this same controller, where a
@@ -175,26 +187,38 @@ export function AgendaView({
     } else setFormatError(true);
   }
 
-  const [overrideView, setOverrideView] = useState<View | null>(null);
-  const view: View =
-    overrideView ??
-    (format === "visual"
-      ? "month"
-      : format === "availability"
-        ? "week"
-        : format === "salon"
-          ? "day"
-          : wide
-            ? designed
-              ? studioView
-              : "week"
-            : "day");
+  const [overrideView, setOverrideView] = useState<View | null>(
+    restored?.view ?? null,
+  );
+  const view: View = todayRoom
+    ? "day"
+    : (overrideView ??
+      (format === "visual"
+        ? "month"
+        : format === "availability"
+          ? "week"
+          : format === "salon"
+            ? "day"
+            : wide
+              ? designed
+                ? studioView
+                : "week"
+              : "day"));
   const clock = useSyncExternalStore(subscribeClock, clockBucket, () => 0);
 
   const canonical = useCanonicalToday(initialToday, clock);
 
-  const [anchor, setAnchor] = useState(initialDate ?? initialToday);
-  const [includeCancelled, setIncludeCancelled] = useState(false);
+  const [selectedDate, setAnchor] = useState(
+    initialDate ?? restored?.anchor ?? initialToday,
+  );
+  const anchor = todayRoom ? (canonical.date ?? initialToday) : selectedDate;
+  const [includeCancelled, setIncludeCancelled] = useState(
+    restored?.cancelled ?? false,
+  );
+  useEffect(() => {
+    if (!todayRoom)
+      remember?.({ anchor, view: overrideView, cancelled: includeCancelled });
+  }, [remember, todayRoom, anchor, overrideView, includeCancelled]);
   const [reloadToken, setReloadToken] = useState(0);
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [failed, setFailed] = useState<Failed | null>(null);
@@ -590,26 +614,14 @@ export function AgendaView({
       aria-label="Vue de l’agenda"
       className="flex flex-wrap items-center gap-1 border-b border-line px-4 py-2 sm:px-6"
     >
-      {(
-        [
-          ["day", "Jour"],
-          ["week", "Semaine"],
-          ["month", "Mois"],
-        ] as const
-      ).map(([value, label]) => (
-        <Button
-          key={value}
-          size="md"
-          variant={value === view ? "primary" : "ghost"}
-          aria-pressed={value === view}
-          onClick={() => {
-            supersede();
-            setOverrideView(value);
-          }}
-        >
-          {label}
-        </Button>
-      ))}
+      <AgendaViewSwitch
+        current={view}
+        options={["day", "week", "month"]}
+        onSelect={(value) => {
+          supersede();
+          setOverrideView(value);
+        }}
+      />
       {shareSlug && <SharePlanning slug={shareSlug} anchor={anchor} />}
       {formatSettings ? (
         <label className="ml-auto flex min-w-0 items-center gap-2 text-sm text-ink-soft">
@@ -648,7 +660,11 @@ export function AgendaView({
     </nav>
   );
 
-  if (format !== "classic" || view === "month" || (view === "week" && !wide)) {
+  if (
+    (!todayRoom && format !== "classic") ||
+    view === "month" ||
+    (view === "week" && !wide)
+  ) {
     return (
       <div className="flex min-h-0 flex-1 flex-col">
         {viewPicker}
@@ -741,47 +757,59 @@ export function AgendaView({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      {viewPicker}
+      {!todayRoom && viewPicker}
       <header className="flex flex-col gap-3 border-b border-line bg-paper glass-surface px-4 pt-3 pb-3 sm:px-6 lg:px-8 lg:pt-6">
+        {todayRoom && data && clock && today === anchor ? (
+          <DayBrief
+            model={todayModel(data, anchor, clock * 30_000)}
+            firstName={firstName}
+            showNext
+          />
+        ) : null}
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-2">
             <h1
               className="truncate font-display text-[28px] leading-none text-ink sm:text-[34px]"
               aria-live="polite"
             >
+              {todayRoom ? "Aujourd’hui · " : ""}
               {periodLabel(view, range)}
             </h1>
           </div>
-          <div className="flex items-center gap-1.5">
-            <IconButton
-              label={view === "week" ? "Semaine précédente" : "Jour précédent"}
-              onClick={() => navigate(shiftAnchor(view, anchor, -1))}
-            >
-              <ChevronLeftIcon size={19} />
-            </IconButton>
-            <Button
-              variant="secondary"
-              size="md"
-              onClick={() => withToday(navigate)}
-              // Never disabled: whether today is on screen is PostgreSQL's
-              // to say, at the click. The hint below is display only.
-              data-on-today={today !== null && range.days.includes(today)}
-              className={cn(
-                "h-10 px-3.5",
-                today !== null &&
-                  range.days.includes(today) &&
-                  "text-ink-muted",
-              )}
-            >
-              Aujourd’hui
-            </Button>
-            <IconButton
-              label={view === "week" ? "Semaine suivante" : "Jour suivant"}
-              onClick={() => navigate(shiftAnchor(view, anchor, 1))}
-            >
-              <ChevronRightIcon size={19} />
-            </IconButton>
-          </div>
+          {!todayRoom && (
+            <div className="flex items-center gap-1.5">
+              <IconButton
+                label={
+                  view === "week" ? "Semaine précédente" : "Jour précédent"
+                }
+                onClick={() => navigate(shiftAnchor(view, anchor, -1))}
+              >
+                <ChevronLeftIcon size={19} />
+              </IconButton>
+              <Button
+                variant="secondary"
+                size="md"
+                onClick={() => withToday(navigate)}
+                // Never disabled: whether today is on screen is PostgreSQL's
+                // to say, at the click. The hint below is display only.
+                data-on-today={today !== null && range.days.includes(today)}
+                className={cn(
+                  "h-10 px-3.5",
+                  today !== null &&
+                    range.days.includes(today) &&
+                    "text-ink-muted",
+                )}
+              >
+                Aujourd’hui
+              </Button>
+              <IconButton
+                label={view === "week" ? "Semaine suivante" : "Jour suivant"}
+                onClick={() => navigate(shiftAnchor(view, anchor, 1))}
+              >
+                <ChevronRightIcon size={19} />
+              </IconButton>
+            </div>
+          )}
           <div className="hidden items-center gap-2 md:flex">
             <Button
               variant="secondary"
@@ -801,8 +829,13 @@ export function AgendaView({
           </div>
         </div>
 
-        {view === "day" ? (
-          <DayStrip anchor={anchor} today={today} onSelect={navigate} />
+        {!todayRoom && view === "day" ? (
+          <AgendaDayStrip
+            style="classique"
+            anchor={anchor}
+            today={today}
+            onSelect={navigate}
+          />
         ) : null}
 
         <label className="flex w-fit cursor-pointer items-center gap-2 text-[13.5px] text-ink-soft">
@@ -913,54 +946,6 @@ function IconButton({
 }
 
 /** Week of the selected day on phones: one tap to any day. */
-function DayStrip({
-  anchor,
-  today,
-  onSelect,
-}: {
-  anchor: string;
-  today: string | null;
-  onSelect: (date: string) => void;
-}) {
-  const { days } = visibleRange("week", startOfWeek(anchor));
-  return (
-    <div
-      className="grid grid-cols-7 gap-1"
-      role="group"
-      aria-label="Jours de la semaine"
-    >
-      {days.map((date) => {
-        const selected = date === anchor;
-        return (
-          <button
-            key={date}
-            type="button"
-            onClick={() => onSelect(date)}
-            aria-pressed={selected}
-            aria-label={formatFullDate(date)}
-            className={cn(
-              "flex h-14 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-2xl text-[12px] transition-colors",
-              selected
-                ? "bg-ink text-paper-raised"
-                : "text-ink-soft hover:bg-sand",
-            )}
-          >
-            <span className="uppercase">{formatWeekdayShort(date)}</span>
-            <span
-              className={cn(
-                "text-[16px] font-semibold tabular-nums",
-                !selected && date === today && "text-accent",
-              )}
-            >
-              {dayNumber(date)}
-            </span>
-          </button>
-        );
-      })}
-    </div>
-  );
-}
-
 function AgendaSkeleton() {
   return (
     <div className="flex flex-1 flex-col gap-4 p-4 sm:p-8" aria-busy="true">

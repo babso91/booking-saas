@@ -1,3 +1,4 @@
+import { loadRenderedAppearance } from "@/features/appearance/server/area-appearance";
 import type { Metadata } from "next";
 
 import { requireReadyBusiness } from "@/features/auth/data/guards";
@@ -25,7 +26,10 @@ export default async function AgendaPage({ searchParams }: PageProps<"/app">) {
   // Also checked here: the layout guard does not stop the page from being
   // rendered into the payload of its redirect response.
   const { user, business } = await requireReadyBusiness();
-  const { date, rdv, noter } = await searchParams;
+  const { date, rdv, noter, focus } = await searchParams;
+  const appointmentId = requestedAppointment(rdv);
+  const todayRoom =
+    focus === "jour" && (await loadRenderedAppearance()).style === "classique";
   // The business's date today, from the calendar authority (PostgreSQL).
   const client = await createServerSupabaseClient();
   const [{ today }, progress, signature] = await Promise.all([
@@ -37,6 +41,8 @@ export default async function AgendaPage({ searchParams }: PageProps<"/app">) {
 
   return (
     <AppShell
+      current={todayRoom ? "today" : "agenda"}
+      instantRoom={appointmentId !== undefined || noter === "1"}
       identity={areaIdentityOf({ user, business })}
       business={{ name: business.name, slug: business.slug }}
     >
@@ -46,7 +52,9 @@ export default async function AgendaPage({ searchParams }: PageProps<"/app">) {
         </div>
       )}
       <AgendaView
-        key={business.membershipId}
+        key={business.membershipId + (todayRoom ? "/today" : "/agenda")}
+        todayRoom={todayRoom}
+        firstName={user.firstName}
         shareSlug={business.slug}
         formatSettings={
           signature
@@ -59,7 +67,7 @@ export default async function AgendaPage({ searchParams }: PageProps<"/app">) {
         }
         today={today}
         initialDate={requestedDay(date)}
-        initialAppointmentId={requestedAppointment(rdv)}
+        initialAppointmentId={appointmentId}
         initialCreate={noter === "1"}
       />
     </AppShell>

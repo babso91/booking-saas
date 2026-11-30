@@ -1,3 +1,4 @@
+import type { Finish } from "./finish";
 import { contrast, isHexColor, mix, readableTone } from "@/lib/color/contrast";
 
 import {
@@ -131,13 +132,15 @@ export function paletteFor(
   ambiance: AmbianceId,
   mode: Mode | "glass",
   accent: string | null,
+  glassLight: Mode = "light",
 ): AppliedPalette {
   const glass = mode === "glass";
-  const base = glass ? glassBase : basePalette(style, ambiance, mode);
+  const light = mode === "glass" ? glassLight : mode;
+  const base = basePalette(style, ambiance, light);
   const chosen =
     accent ??
     (glass
-      ? defaultAccent(style, ambiance)
+      ? defaultAccent(style, ambiance, light)
       : style === "studio"
         ? STUDIO_SIGNATURE
         : null);
@@ -146,7 +149,7 @@ export function paletteFor(
   const surfaces = [base.paper, base.paperRaised, base.sand];
   if (glass) surfaces.push(base.line); // Darkest part of the frosted work surface.
   const tone = readableTone(chosen, surfaces, base.ink);
-  const soft = mix(chosen, base.paper, mode === "dark" ? 0.78 : 0.86);
+  const soft = mix(chosen, base.paper, light === "dark" ? 0.78 : 0.86);
   const strong = readableTone(
     mix(tone, base.ink, 0.25),
     [...surfaces, soft],
@@ -154,6 +157,9 @@ export function paletteFor(
   );
   return {
     ...base,
+    inkMuted: glass
+      ? readableTone(base.inkMuted, surfaces, base.ink)
+      : base.inkMuted,
     accent: tone,
     accentStrong: strong,
     accentSoft: soft,
@@ -205,21 +211,6 @@ const names: [keyof AppliedPalette, string][] = [
   ["shadowRgb", "--shadow-rgb"],
 ];
 
-// The room casts a warm light; the professional's tint belongs to the glass.
-const glassBase: Palette = {
-  ...ecrinPalettes.light,
-  paper: "#EFE6DC",
-  paperRaised: "#FFF9F2",
-  sand: "#E5D9CC",
-  sandDeep: "#D8C9BC",
-  line: "#C5B4A7",
-  lineStrong: "#948275",
-  ink: "#241E1C",
-  inkSoft: "#453B37",
-  inkMuted: "#51453F",
-  shadowRgb: "66 40 29",
-};
-
 function declarations(palette: AppliedPalette, mode: Mode) {
   return [
     ...names.map(([key, name]) => `${name}:${palette[key]};`),
@@ -234,7 +225,10 @@ function declarations(palette: AppliedPalette, mode: Mode) {
  * (the area's root, and <html> while she is in it, for panels rendered on
  * <body>). Only validated values reach it (parseAppearance).
  */
-export function appearanceCss(value: Appearance) {
+export function appearanceCss(
+  value: Appearance,
+  lighting: Finish["lighting"] = "light",
+) {
   const scope = "[data-appearance]";
   const of = (mode: Mode) =>
     declarations(
@@ -242,25 +236,32 @@ export function appearanceCss(value: Appearance) {
       mode,
     );
   if (value.mode === "glass") {
-    const palette = paletteFor(
-      value.style,
-      value.ambiance,
-      "glass",
-      value.accent,
-    );
-    const tint = value.accent ?? defaultAccent(value.style, value.ambiance);
-    // Keep both ends of the coloured reflection legible with the same ink.
-    const awayFromInk =
-      palette.onSignature === glassBase.ink
-        ? glassBase.paperRaised
-        : glassBase.ink;
-    const fieldShade = mix(palette.signature, awayFromInk, 0.38);
-    const fieldLight = readableTone(
-      mix(palette.signature, palette.onSignature, 0.24),
-      [palette.onSignature],
-      awayFromInk,
-    );
-    return `${scope}{${declarations(palette, "light")}--glass-tint:${tint};--glass-field-shade:${fieldShade};--glass-field-light:${fieldLight};}`;
+    const material = (mode: Mode) => {
+      const palette = paletteFor(
+        value.style,
+        value.ambiance,
+        "glass",
+        value.accent,
+        mode,
+      );
+      const tint =
+        value.accent ?? defaultAccent(value.style, value.ambiance, mode);
+      const { dark, light } = inksOf(palette);
+      const awayFromInk = palette.onSignature === dark ? light : dark;
+      const fieldShade = mix(palette.signature, awayFromInk, 0.38);
+      const fieldLight = readableTone(
+        mix(palette.signature, palette.onSignature, 0.24),
+        [palette.onSignature],
+        awayFromInk,
+      );
+      return (
+        declarations(palette, mode) +
+        `--glass-tint:${tint};--glass-field-shade:${fieldShade};--glass-field-light:${fieldLight};`
+      );
+    };
+    if (lighting === "system")
+      return `${scope}{${material("light")}}@media (prefers-color-scheme:dark){${scope}{${material("dark")}}}`;
+    return `${scope}{${material(lighting)}}`;
   }
   if (value.mode === "light") return `${scope}{${of("light")}}`;
   if (value.mode === "dark") return `${scope}{${of("dark")}}`;
@@ -273,9 +274,13 @@ export function accentKeptAsIs(
   ambiance: AmbianceId,
   mode: Mode | "glass",
   accent: string,
+  glassLight: Mode = "light",
 ) {
-  const base =
-    mode === "glass" ? glassBase : basePalette(style, ambiance, mode);
+  const base = basePalette(
+    style,
+    ambiance,
+    mode === "glass" ? glassLight : mode,
+  );
   const surfaces = [base.paper, base.paperRaised, base.sand];
   if (mode === "glass") surfaces.push(base.line);
   return surfaces.every((surface) => contrast(accent, surface) >= 4.5);

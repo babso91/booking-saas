@@ -1,3 +1,13 @@
+import { DashboardMediaProvider } from "@/features/appearance/components/dashboard-media-provider";
+import { emptyDashboardMedia } from "@/features/appearance/dashboard-media";
+import { readDashboardMedia } from "@/features/appearance/server/dashboard-media";
+import { FinishProvider } from "@/features/appearance/components/finish-provider";
+import { NavigationSession } from "@/features/dashboard/room-navigation";
+import { BookingNotifications } from "@/features/dashboard/components/booking-notifications";
+import {
+  areaIdentityKey,
+  areaIdentityOf,
+} from "@/features/dashboard/area-identity";
 import { requireReadyBusiness } from "@/features/auth/data/guards";
 import { AccountAppearanceProvider } from "@/features/appearance/components/appearance-provider";
 import { loadArea } from "@/features/appearance/server/area-appearance";
@@ -11,12 +21,33 @@ import { loadArea } from "@/features/appearance/server/area-appearance";
 export default async function PrivateAppLayout({
   children,
 }: LayoutProps<"/app">) {
-  await requireReadyBusiness();
-  const area = await loadArea();
+  const session = await requireReadyBusiness();
+  const owner = areaIdentityKey(areaIdentityOf(session));
+  const [area, images] = await Promise.all([
+    loadArea(),
+    readDashboardMedia(session.business).catch(() => emptyDashboardMedia),
+  ]);
 
   return (
-    <AccountAppearanceProvider area={area}>
-      {children}
-    </AccountAppearanceProvider>
+    <DashboardMediaProvider
+      key={owner}
+      membershipId={session.business.membershipId}
+      canEditLogo={session.business.role !== "practitioner"}
+      initial={images}
+    >
+      <FinishProvider
+        key={owner}
+        membershipId={session.business.membershipId}
+        initial={session.business.finish}
+      >
+        <AccountAppearanceProvider area={area}>
+          <BookingNotifications membershipId={session.business.membershipId}>
+            <NavigationSession key={owner} owner={owner}>
+              {children}
+            </NavigationSession>
+          </BookingNotifications>
+        </AccountAppearanceProvider>
+      </FinishProvider>
+    </DashboardMediaProvider>
   );
 }

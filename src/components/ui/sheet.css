@@ -1,0 +1,24 @@
+[data-sheet][data-from-control] {
+  animation: none;
+  transform-origin: center;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-sheet][data-from-control=""] > * {
+    animation: pro-sheet-content 220ms ease-out both;
+  }
+  [data-sheet][data-from-control="closing"] > * {
+    opacity: 0;
+    transition: opacity 70ms ease-out;
+  }
+}
+
+@keyframes pro-sheet-content {
+  0%,
+  36% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
+}

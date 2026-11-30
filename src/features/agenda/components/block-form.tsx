@@ -76,8 +76,10 @@ export function BlockForm({
   onDeleted,
   onCancel,
   onRefresh,
+  preview = false,
 }: {
   mode: BlockFormMode;
+  preview?: boolean;
   /** The business zone sent by the server, or null (labels without offsets). */
   zone: Zone | null;
   onSaved: (block: AgendaBlockDto) => void;
@@ -118,7 +120,7 @@ export function BlockForm({
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (submitState !== "idle") return;
+    if (preview || submitState !== "idle") return;
 
     const missing: Record<string, string> = {};
     if (!values.startDate) missing.startDate = "Choisis une date.";
@@ -157,7 +159,7 @@ export function BlockForm({
   }
 
   async function remove() {
-    if (!block || deleting) return;
+    if (preview || !block || deleting) return;
     setDeleting(true);
     const result = await callAction(() =>
       deleteBlockAction({ blockId: block.id, expectedVersion: block.version }),
@@ -315,6 +317,7 @@ export function BlockForm({
       <div className="sticky -bottom-6 -mx-5 -mb-6 flex flex-col gap-2 border-t border-line bg-paper-raised px-5 pt-3 pb-[max(env(safe-area-inset-bottom),1.25rem)] sm:-mx-6 sm:px-6">
         <Button
           type="submit"
+          disabled={preview}
           fullWidth
           size="md"
           state={submitState}
@@ -329,7 +332,7 @@ export function BlockForm({
             size="md"
             fullWidth
             onClick={() => setConfirmDelete(true)}
-            disabled={submitState !== "idle"}
+            disabled={preview || submitState !== "idle"}
           >
             <span className="text-danger">Supprimer</span>
           </Button>

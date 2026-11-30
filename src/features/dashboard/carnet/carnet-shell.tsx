@@ -1,5 +1,9 @@
 "use client";
 
+import { DashboardLogo } from "@/features/appearance/components/dashboard-media-provider";
+import { NotificationBell } from "../components/booking-notifications";
+
+import { RoomLink, RoomIndicator } from "../room-navigation";
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
 
@@ -55,62 +59,83 @@ export function CarnetShell({
       <div className={`glass-paper ${styles.sheet}`}>
         <header className={styles.head}>
           <Link href={sectionHref.today} className={styles.studio}>
-            {business.name}
+            <span className="flex items-center gap-2">
+              <DashboardLogo />
+              <span className="truncate">{business.name}</span>
+            </span>
           </Link>
-          {/* The agenda has its own, where the day or week is known. */}
-          {current === "agenda" ? null : (
-            <Link href={NOTE_HREF} className={styles.new}>
-              <span aria-hidden="true">+</span>
-              <span className={styles.newLong}>Noter un rendez-vous</span>
-              <span className={styles.newShort}>
-                Noter<span className="sr-only"> un rendez-vous</span>
-              </span>
-            </Link>
-          )}
+          <div className="flex shrink-0 items-center gap-2">
+            <NotificationBell />
+            {/* The agenda has its own, where the day or week is known. */}
+            {current === "agenda" ? null : (
+              <Link href={NOTE_HREF} className={styles.new}>
+                <span aria-hidden="true">+</span>
+                <span className={styles.newLong}>Noter un rendez-vous</span>
+                <span className={styles.newShort}>
+                  Noter<span className="sr-only"> un rendez-vous</span>
+                </span>
+              </Link>
+            )}
+          </div>
         </header>
 
         <main className={styles.main}>{children}</main>
 
-        <nav aria-label="Navigation principale" className={styles.tabs}>
+        <nav
+          data-native-navigation=""
+          data-room-track=""
+          aria-label="Navigation principale"
+          className={styles.tabs}
+        >
           {tabs.map((tab) => (
-            <Link
+            <RoomLink
               key={tab.section}
+              lane="carnet-tabs"
+              section={tab.section}
+              current={current}
               href={sectionHref[tab.section]}
               className={styles.tab}
-              aria-current={current === tab.section ? "page" : undefined}
             >
               {tab.label}
-            </Link>
+            </RoomLink>
           ))}
           <button
             type="button"
             className={styles.tab}
+            data-room-link=""
             aria-current={inSettings ? "page" : undefined}
             onClick={() => setOpen(true)}
           >
+            {inSettings && <RoomIndicator lane="carnet-tabs" />}
             Réglages
           </button>
         </nav>
       </div>
 
       <nav
+        data-native-navigation=""
+        data-room-track=""
         aria-label="Navigation principale"
         className={`glass-dock ${styles.ribbon}`}
       >
         {ribbon.map((tab) => (
-          <Link
+          <RoomLink
             key={tab.section}
+            lane="carnet-ribbon"
+            section={tab.section}
+            current={current}
             href={sectionHref[tab.section]}
-            aria-current={current === tab.section ? "page" : undefined}
           >
             {tab.label}
-          </Link>
+          </RoomLink>
         ))}
         <button
           type="button"
+          data-room-link=""
           aria-current={inMore ? "page" : undefined}
           onClick={() => setOpen(true)}
         >
+          {inMore && <RoomIndicator lane="carnet-ribbon" />}
           Plus
         </button>
       </nav>

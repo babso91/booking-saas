@@ -1,284 +1,327 @@
-/* A warm room behind a frosted work surface. Only the professional area opts in. */
-@property --glass-hue {
-  syntax: "<color>";
-  inherits: true;
-  initial-value: transparent;
+@property --liquid-reflection-angle {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 21deg;
 }
 
+/* Room light and surface geometry are shared by every dashboard universe.
+   The glass samples the same light as the canvas, including on a plain ground. */
 [data-glass] {
-  --glass-hue: var(--glass-tint);
-  --glass-rail: color-mix(in srgb, var(--glass-hue) 37%, #2a201f);
-  --glass-rim: color-mix(in srgb, var(--glass-hue) 18%, #fff9ef);
-  --glass-skin: linear-gradient(137deg, #fffaf47a, #fffaf418 44%, #fffaf436);
-  --glass-shadow:
-    inset 0 1px 0 #fffbf2cf, inset 1px 0 0 #fff8eb52, inset 0 -1px 0 #68463329,
-    0 0 0 1px #67473821, 0 7px 17px -11px #3d251c64;
+  --liquid-halo: color-mix(in srgb, var(--glass-tint) 18%, transparent);
+  --liquid-scene:
+    radial-gradient(ellipse at 12% 12%, var(--liquid-halo), transparent 68%),
+    linear-gradient(
+      132deg,
+      var(--paper) 16%,
+      light-dark(#fdfcff, #2b2b3c) 42%,
+      var(--paper) 42.8%,
+      var(--paper) 66%,
+      light-dark(#eceaf4, #161624)
+    );
+  --liquid-decoration: block;
+  --liquid-ray: light-dark(#ffffffed, #f0f1ffc4);
+  --liquid-reflection: light-dark(#ffffffad, #e1e5ff2a);
+  --liquid-rim: color-mix(in srgb, var(--ink) 20%, var(--paper-raised));
+  --liquid-edge:
+    inset 0 1px 1px var(--liquid-reflection),
+    inset 0 -1px 2px color-mix(in srgb, var(--ink) 23%, transparent),
+    0 0 0 1px var(--liquid-rim), 0 10px 21px -18px rgb(var(--shadow-rgb) / 0.72);
+  --liquid-control-sheen: linear-gradient(
+    156deg,
+    light-dark(#fff5, #fff2),
+    transparent 39% 75%,
+    color-mix(in srgb, var(--glass-tint) 8%, transparent)
+  );
+}
+
+[data-glass][data-scenery="universe"][data-style="studio"] {
+  --liquid-scene:
+    linear-gradient(
+      123deg,
+      transparent 0 37%,
+      var(--liquid-halo) 38% 44%,
+      transparent 44.2% 62%,
+      var(--liquid-halo) 63% 69%,
+      transparent 69.3%
+    ),
+    linear-gradient(25deg, var(--paper), var(--accent-soft) 56%, var(--paper));
+}
+[data-glass][data-scenery="universe"][data-style="ecrin"] {
+  --liquid-scene:
+    radial-gradient(
+      ellipse at 78% 36%,
+      transparent 32%,
+      var(--liquid-halo) 32.3%,
+      transparent 33.2% 39%,
+      var(--liquid-halo) 39.2%,
+      transparent 40%
+    ),
+    radial-gradient(ellipse at 30% 68%, var(--accent-soft), var(--paper) 68%);
+}
+[data-glass][data-scenery="universe"][data-style="carnet"] {
+  --liquid-scene:
+    repeating-linear-gradient(
+      0deg,
+      transparent 0 31px,
+      color-mix(in srgb, var(--ink) 10%, transparent) 31px 32px
+    ),
+    linear-gradient(
+      90deg,
+      var(--paper) 0 12%,
+      var(--liquid-halo) 12% 12.4%,
+      var(--paper) 12.4% 100%
+    );
+}
+[data-glass][data-scenery="universe"][data-style="classique"] {
+  --liquid-scene:
+    radial-gradient(ellipse at 6% 15%, var(--accent-soft), transparent 60%),
+    linear-gradient(
+      132deg,
+      transparent 42%,
+      var(--liquid-halo) 42.2%,
+      transparent 43.1% 73%,
+      var(--liquid-halo) 73.3%,
+      transparent 74%
+    ),
+    linear-gradient(35deg, var(--sand), var(--paper));
+}
+[data-glass][data-scenery="photo"] {
+  --liquid-scene:
+    linear-gradient(
+      158deg,
+      color-mix(in srgb, var(--paper) 77%, transparent),
+      color-mix(in srgb, var(--paper) 63%, transparent) 57%,
+      color-mix(in srgb, var(--paper) 70%, transparent)
+    ),
+    var(--liquid-wallpaper, linear-gradient(transparent, transparent));
+  --liquid-scene-size: cover;
+  /* The stationary shell paints the photo once. Scrolling panes refract
+     their own light while the photo shows through their translucent fill. */
+  --liquid-surface-scene: linear-gradient(
+    132deg,
+    var(--liquid-halo),
+    transparent 44% 77%,
+    var(--liquid-reflection)
+  );
+  --liquid-fill: 79%;
+}
+[data-glass][data-scenery="photo"] .glass-paper {
+  background-color: color-mix(in srgb, var(--paper) 29%, transparent);
+  --liquid-opacity: 0.12;
 }
 
 [data-glass] .glass-ground {
-  --glass-edge: 0px;
-  position: relative;
   isolation: isolate;
   color: var(--ink);
-  background-color: var(--paper);
+  background: var(--paper);
+}
+[data-glass]:is([data-scenery="universe"], [data-scenery="photo"])
+  .glass-ground {
+  background-image: var(--liquid-scene);
+  background-size: var(--liquid-scene-size, 100vw 100dvh);
+  background-position: center;
 }
 
-[data-glass] .glass-ground::before,
-[data-glass] .glass-ground::after {
-  content: "";
-  position: absolute;
-  pointer-events: none;
-}
-
-/* One stationary photograph for the room. Its window light stays warm across tint changes. */
-[data-glass] .glass-ground::before {
-  inset: 0;
-  z-index: -2;
-  background:
-    radial-gradient(
-      ellipse at 10% 65%,
-      color-mix(in srgb, var(--glass-hue) 19%, transparent),
-      transparent 56%
-    ),
-    url("./studio-window.webp") center 55% / cover no-repeat,
-    #b79c84;
-}
-
-[data-glass] .glass-ground::after {
-  inset: var(--glass-edge);
-  z-index: -1;
-  border-radius: inherit;
-  background:
-    radial-gradient(
-      ellipse at 0% 70%,
-      color-mix(in srgb, var(--glass-hue) 9%, transparent),
-      transparent 63%
-    ),
-    linear-gradient(
-      113deg,
-      #fff4eac9,
-      #fff4eab3 37%,
-      #fffbf1cd 55%,
-      #f8eadbc2 86%
-    );
-  box-shadow: var(--glass-shadow);
-}
-
-@media (min-width: 768px) {
-  [data-glass] .glass-ground {
-    --glass-edge: clamp(8px, 1vw, 18px);
-  }
-  [data-glass] .glass-ground:not([data-carnet-frame]) {
-    padding: var(--glass-edge);
-  }
-  [data-glass] .glass-ground::after {
-    border-radius: 20px;
-  }
-}
-
+/* Sample the ambient light on a separate layer so the ink stays sharp. */
 [data-glass]
-  :is(.glass-paper, .glass-surface, .ecrin-object, .glass-dock, [data-sheet]) {
-  background: var(--glass-skin), var(--paper-raised);
-  box-shadow: var(--glass-shadow);
-}
-[data-glass] .glass-studio-dock,
-[data-glass] aside.glass-dock {
-  background: var(--glass-rail);
-  box-shadow: var(--glass-shadow);
-}
-[data-glass] aside.glass-dock {
-  border-radius: 17px;
-}
-[data-glass] aside.glass-dock > a:first-child {
-  --ink: #fffaf4;
-  --paper-raised: var(--glass-rail);
-  color: var(--ink);
-}
-[data-glass] aside.glass-dock nav a {
-  color: #fffaf5;
-}
-[data-glass] aside.glass-dock nav a:hover {
-  background-color: #fff8f124;
-}
-[data-glass] aside.glass-dock nav a[aria-current="page"] {
-  background: #fff8ee;
-  color: var(--ink);
-}
+  :where(
+    .glass-paper,
+    .liquid-card,
+    .glass-signature,
+    .glass-surface,
+    .glass-tinted,
+    .ecrin-object,
+    .glass-dock,
+    .glass-studio-dock,
+    .liquid-rail,
+    [data-sheet],
+    [data-agenda-menu],
+    :where(.glass-ground, [data-sheet])
+      :where(.bg-paper-raised, .bg-paper, .bg-sand, .bg-accent-soft)
+      :where([class*="rounded"])
+      :not(
+        :where(input, textarea, select, span, .animate-pulse, [role="switch"])
+      )
+  ) {
+  isolation: isolate;
+  --liquid-filter: url("#hg-liquid-panel");
+  --liquid-pigment: var(--paper-raised);
+  --liquid-opacity: 0.64;
 
-@supports (
-  (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))
-) {
-  /* Frost the room once. Scrolling rows and calendar cells don't each own a live filter. */
-  [data-glass] .glass-ground::after {
-    -webkit-backdrop-filter: blur(13px);
-    backdrop-filter: blur(13px);
+  &:not(:where(.fixed, .absolute, .sticky, .glass-dock)) {
+    position: relative;
   }
-  [data-glass] .glass-paper {
-    background: var(--glass-skin), rgb(255 245 230 / 0.3);
-  }
-  [data-glass] :is(.glass-surface, .ecrin-object) {
-    background: var(--glass-skin), rgb(255 249 240 / 0.51);
-  }
-  [data-glass] :is(.glass-dock, [data-sheet]) {
-    background:
-      var(--glass-skin),
-      color-mix(in srgb, var(--glass-hue) 10%, rgb(255 247 236 / 0.75));
-    -webkit-backdrop-filter: blur(21px) saturate(1.15);
-    backdrop-filter: blur(21px) saturate(1.15);
-  }
-  [data-glass] [data-sheet] {
-    background: var(--glass-skin), rgb(255 247 237 / 0.88);
-  }
-  [data-glass] aside.glass-dock,
-  [data-glass] .glass-studio-dock {
-    background:
-      linear-gradient(140deg, #fff3e512, transparent 40%, #22121129),
-      color-mix(in srgb, var(--glass-rail) 96%, transparent);
-    -webkit-backdrop-filter: blur(18px);
-    backdrop-filter: blur(18px);
-  }
-}
-[data-glass] .glass-paper::before,
-[data-glass] .glass-paper::after {
-  background: rgb(255 247 236 / 0.34);
-}
-[data-glass] .glass-surface:has(input:checked) {
-  border-color: var(--accent);
-  box-shadow:
-    inset 0 0 0 1px var(--accent),
-    var(--glass-shadow);
-}
-[data-glass] .ecrin-next-visit {
-  box-shadow:
-    inset 3px 0 var(--accent),
-    var(--glass-shadow);
-}
 
-/* The hero is coloured glass: the bright facet and its shadow both take her tint. */
-[data-glass] :is(.glass-signature, .ecrin-visits .bg-signature) {
-  background-color: color-mix(
-    in srgb,
-    var(--glass-field-shade) 85%,
-    transparent
-  );
-  background-image: linear-gradient(
-    109deg,
-    var(--signature) 10%,
-    transparent 33%,
-    color-mix(in srgb, var(--glass-field-light) 42%, transparent) 42%,
-    var(--glass-field-light) 46%,
-    transparent 51% 60%,
-    var(--signature) 89%
-  );
-  background-size: 165% 100%;
-  background-position: 50% 50%;
-  box-shadow: var(--glass-shadow);
-}
-[data-glass] .ecrin-visit-sheet footer {
-  background: transparent;
-}
-
-/* Light gathers in the bevel of the lens, with clear space behind its engraved figures. */
-[data-glass] .ecrin-instrument::before {
-  content: "";
-  position: absolute;
-  inset: 6.1%;
-  border-radius: 50%;
-  pointer-events: none;
-  background:
-    radial-gradient(
-      ellipse at 49% 43%,
-      #fff7efda 9%,
-      #fff7ef8f 43%,
-      transparent 71%
-    ),
-    linear-gradient(
-      114deg,
-      transparent 18%,
-      #fffdf398 30%,
-      transparent 38% 57%,
-      #fffaea86 65%,
-      transparent 73%
-    ),
-    linear-gradient(
-      157deg,
-      color-mix(in srgb, var(--glass-hue) 19%, #fffbf0) 5%,
-      color-mix(in srgb, var(--glass-hue) 9%, transparent) 42%,
-      color-mix(in srgb, var(--glass-hue) 46%, #e4c9aa) 96%
+  &:not(:where(.glass-tinted)) {
+    background-color: color-mix(
+      in srgb,
+      color-mix(in srgb, var(--liquid-pigment) 76%, var(--paper))
+        var(--liquid-fill, 100%),
+      transparent
     );
-  box-shadow:
-    inset 2px 3px 4px #fff9e9ed,
-    inset -1px -3px 4px #6d4b4142,
-    0 0 0 1px var(--glass-rim),
-    0 21px 30px -21px #3c201daa;
-}
-[data-glass] .ecrin-dial-face stop:where(:first-child) {
-  stop-color: var(--paper-raised);
-  stop-opacity: 0.13;
-}
-[data-glass] .ecrin-dial-face stop:where(:last-child) {
-  stop-color: var(--glass-hue);
-  stop-opacity: 0.07;
-}
-[data-glass] .ecrin-dial-lens {
-  stroke: var(--glass-rim);
-  stroke-width: 2;
-}
+  }
 
-/* Light arrives once; nothing loops while a professional reads the schedule. */
-@media (prefers-reduced-motion: no-preference) {
-  [data-glass][data-motion="standard"] {
-    transition: --glass-hue 320ms ease-out;
+  &:not(:where(.glass-tinted, :focus-visible, :focus-within)) {
+    box-shadow: var(--liquid-edge);
   }
-  [data-glass][data-motion="standard"] .glass-ground::before {
-    animation: glass-room-light 860ms ease-out both;
+
+  &::before {
+    content: "";
+    display: var(--liquid-decoration);
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    clip-path: border-box;
+    pointer-events: none;
+    background-image: var(--liquid-surface-scene, var(--liquid-scene));
+    background-size: cover;
+    background-position: center;
+    filter: var(--liquid-filter);
+    opacity: var(--liquid-opacity);
   }
-  [data-glass][data-motion="standard"] .glass-signature {
-    animation: glass-catch-light 900ms cubic-bezier(0.2, 0.65, 0.25, 1) both;
+
+  /* Light catches on the bevel and crosses to the opposite edge. */
+  &::after {
+    content: "";
+    display: var(--liquid-decoration);
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    padding: 2px;
+    border-radius: inherit;
+    pointer-events: none;
+    background: conic-gradient(
+      from var(--liquid-reflection-angle),
+      var(--liquid-ray),
+      var(--liquid-reflection) 11%,
+      transparent 25% 35%,
+      color-mix(in srgb, var(--glass-tint) 35%, transparent) 46%,
+      var(--liquid-ray) 56%,
+      transparent 70%,
+      var(--liquid-reflection) 86%,
+      var(--liquid-ray)
+    );
+    mask:
+      linear-gradient(#000 0 0) content-box,
+      linear-gradient(#000 0 0);
+    mask-composite: exclude;
+    opacity: 0.73;
   }
-  [data-glass][data-motion="standard"] .ecrin-instrument::before {
-    background-size:
-      100% 100%,
-      140% 100%,
-      100% 100%;
-    animation: glass-lens-light 1120ms cubic-bezier(0.2, 0.65, 0.25, 1) both;
-  }
-  @keyframes glass-room-light {
-    from {
-      opacity: 0.32;
+
+  @media (hover: hover) and (prefers-reduced-motion: no-preference) {
+    &:where(button, a, label)::after {
+      transition:
+        opacity 180ms ease-out,
+        --liquid-reflection-angle 320ms ease-out;
     }
-    to {
+    &:where(button, a, label):is(:hover, :focus-visible)::after {
+      --liquid-reflection-angle: 53deg;
       opacity: 1;
     }
   }
-  @keyframes glass-catch-light {
-    from {
-      background-position-x: 0%;
-    }
-    to {
-      background-position-x: 50%;
-    }
-  }
-  @keyframes glass-lens-light {
-    from {
-      background-position:
-        center,
-        0% 50%,
-        center;
-    }
-    to {
-      background-position:
-        center,
-        65% 50%,
-        center;
-    }
-  }
 }
 
+[data-glass]:is([data-style="classique"], [data-style="carnet"]) .glass-dock {
+  position: relative;
+}
+[data-glass] .glass-tinted {
+  --liquid-opacity: 0.16;
+}
+
+/* Fields and semantic colours keep their original fill and focus treatment. */
+[data-glass]
+  :where(.glass-ground, [data-sheet])
+  :where(
+    button:not(:disabled),
+    input:not([type="radio"], [type="checkbox"], [type="range"]),
+    select,
+    textarea,
+    a.bg-ink,
+    a.bg-signature
+  ):where([class*="rounded"]):not([class*="repeating-linear-gradient"]) {
+  background-image: var(--liquid-control-sheen);
+}
+[data-glass]
+  :where(.glass-ground, [data-sheet])
+  :where(.bg-paper-raised, .bg-paper, .bg-sand, .bg-accent-soft)
+  :where([class*="rounded"]):where(button, a, label):not(.glass-tinted) {
+  --liquid-filter: url("#hg-liquid-control");
+}
+
+[data-glass] :where(.glass-ground, [data-sheet]) .bg-paper {
+  --liquid-pigment: var(--paper);
+}
+[data-glass] :where(.glass-ground, [data-sheet]) .bg-sand {
+  --liquid-pigment: var(--sand);
+}
+[data-glass] :where(.glass-ground, [data-sheet]) .bg-accent-soft {
+  --liquid-pigment: var(--accent-soft);
+  --liquid-opacity: 0.23;
+}
+
+[data-glass] .glass-paper {
+  --liquid-opacity: 0.21;
+}
+[data-glass] .glass-paper::after {
+  display: none;
+}
+
+[data-glass] :where(.glass-dock, .glass-studio-dock, .liquid-rail) {
+  --liquid-filter: url("#hg-liquid-control");
+}
+[data-glass] :where(.glass-dock, .glass-studio-dock, .liquid-rail) {
+  --liquid-opacity: 0.18;
+  background-color: color-mix(in srgb, var(--paper-raised) 75%, transparent);
+  background-image: var(--liquid-control-sheen);
+  -webkit-backdrop-filter: blur(1.5px) var(--liquid-filter);
+  backdrop-filter: blur(1.5px) var(--liquid-filter);
+}
+[data-glass] .glass-studio-dock {
+  background-color: color-mix(in srgb, var(--ink) 86%, transparent);
+}
+
+[data-glass]
+  :where(.glass-dock, .glass-studio-dock, [data-room-track])
+  .pro-room-indicator {
+  background-image: var(--liquid-control-sheen);
+  box-shadow: inset 0 1px 1px var(--liquid-reflection);
+}
+
+[data-glass] .glass-signature {
+  --liquid-opacity: 0.13;
+  background-color: var(--signature);
+  background-image: linear-gradient(
+    128deg,
+    var(--glass-field-light),
+    var(--signature) 47%,
+    var(--glass-field-shade)
+  );
+}
+
+[data-glass] :where([data-sheet], [data-agenda-menu]) {
+  --liquid-opacity: 0.32;
+  background-color: var(--paper-raised);
+}
+[data-glass] [data-sheet] footer {
+  background-color: transparent;
+}
+[data-glass] .liquid-card {
+  border-radius: 18px;
+  padding: clamp(12px, 2vw, 24px);
+}
+[data-glass] .glass-surface:has(input:checked) {
+  outline: 1px solid var(--accent);
+  outline-offset: -2px;
+}
+[data-glass] .ecrin-next-visit {
+  border-inline-start: 3px solid var(--accent);
+}
+
+/* Mode swatches are displayed even when the current mode is opaque. */
 .mode-swatch {
   pointer-events: none;
   display: inline-block;
-  box-sizing: border-box;
   flex: 0 0 1rem;
   height: 1rem;
   border: 1px solid #82838c;
@@ -292,50 +335,78 @@
   background: linear-gradient(90deg, #eeeef1 50%, #20232a 50%);
 }
 .mode-swatch[data-mode-swatch="glass"] {
-  border-color: color-mix(in srgb, currentColor 45%, #a08c7a);
   background: linear-gradient(
-    120deg,
-    #cbad92 5%,
-    #fff8e9 32%,
-    currentColor 58%,
-    #e7ccaf 89%
+    130deg,
+    #bccbd4,
+    #fff 27%,
+    currentColor 67%,
+    #ebf2f2
   );
-  box-shadow: inset 0 1px 1px #fffcf1ce;
+  box-shadow: inset 0 1px 1px white;
 }
 
 @media (prefers-reduced-transparency: reduce), (forced-colors: active) {
-  [data-glass] .glass-ground::before,
-  [data-glass] .glass-ground::after,
-  [data-glass] .ecrin-instrument::before {
-    display: none;
+  [data-glass][data-scenery] {
+    --liquid-scene: none;
+    --liquid-surface-scene: none;
+    --liquid-fill: 100%;
+    --liquid-filter: none;
+    --liquid-edge: none;
+    --liquid-control-sheen: none;
+    --liquid-decoration: none;
   }
-  [data-glass] .glass-ground {
+  [data-glass][data-scenery] .glass-ground {
     background: var(--paper);
   }
-  [data-glass]
-    :is(
-      .glass-paper,
-      .glass-surface,
-      .ecrin-object,
-      .glass-dock,
-      [data-sheet]
-    ) {
-    background: var(--paper-raised);
+  [data-glass] :where(.glass-dock, .glass-studio-dock, .liquid-rail) {
+    background-color: var(--paper-raised);
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
   }
-  [data-glass] aside.glass-dock,
   [data-glass] .glass-studio-dock {
-    background: var(--glass-rail);
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
+    background-color: var(--ink);
   }
-  [data-glass] :is(.glass-signature, .ecrin-visits .bg-signature) {
-    animation: none;
+  [data-glass] .glass-signature {
     background: var(--signature);
   }
-  [data-glass] .ecrin-dial-face stop {
-    stop-color: var(--paper-raised);
-    stop-opacity: 1;
+}
+
+/* The full-size Écrin dial bends a circular sample underneath the engraved
+   ticks and hands. The instruments in the week grid stay inexpensive. */
+[data-glass] .ecrin-instrument {
+  isolation: isolate;
+}
+[data-glass] .ecrin-instrument::before,
+[data-glass] .ecrin-instrument::after {
+  content: "";
+  pointer-events: none;
+  position: absolute;
+  inset: 7.8%;
+  border-radius: 50%;
+}
+[data-glass] .ecrin-instrument::before {
+  background:
+    radial-gradient(ellipse at 29% 18%, #ffffff33 0%, transparent 42%),
+    var(--liquid-surface-scene, var(--liquid-scene)) center / cover;
+  filter: url("#hg-liquid-dial");
+  clip-path: circle();
+}
+[data-glass] .ecrin-instrument .ecrin-dial-lens {
+  fill-opacity: 0.57;
+}
+[data-glass] .ecrin-instrument::after {
+  box-shadow:
+    inset 1px 2px 2px #ffffffe0,
+    inset -2px -3px 3px #8192ac76,
+    inset 3px 0 6px #a7cdf43b,
+    inset 0 0 1px 1px var(--liquid-rim);
+}
+@media (prefers-reduced-transparency: reduce), (forced-colors: active) {
+  [data-glass] .ecrin-instrument::before,
+  [data-glass] .ecrin-instrument::after {
+    display: none;
+  }
+  [data-glass] .ecrin-instrument .ecrin-dial-lens {
+    fill-opacity: 1;
   }
 }

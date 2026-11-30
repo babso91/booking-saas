@@ -203,7 +203,7 @@ describe("her choice follows her", () => {
     const { browser } = await professionalWithVisit("Ambre", "Rose");
     const { page } = await open(browser);
     await page
-      .locator('input[type="color"]')
+      .getByLabel("Une autre couleur", { exact: true })
       .evaluate((input: HTMLInputElement) => {
         const set = Object.getOwnPropertyDescriptor(
           HTMLInputElement.prototype,

@@ -390,6 +390,7 @@ export function EcrinWeek({
                         onClick={() => onOpenAppointment(appointment)}
                         className={cn(
                           "@container ecrin-press absolute z-20 flex cursor-pointer flex-col justify-center overflow-hidden rounded-[14px] px-2 text-left hover:z-30 focus-visible:z-30 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent",
+                          "glass-tinted",
                           ecrinLookClass[lookId],
                           (continuesBefore || part > 0) && "rounded-t-[3px]",
                           (continuesAfter || part < pieces.length - 1) &&

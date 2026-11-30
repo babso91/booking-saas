@@ -1,0 +1,17 @@
+/* The dashboard fills the viewport. Only its interior panes can scroll. */
+:root:has(.glass-ground [data-room]) {
+  overflow: hidden;
+  overscroll-behavior-y: none;
+}
+
+[data-room] :is(.overflow-y-auto, .overflow-auto) {
+  overscroll-behavior-y: none;
+}
+
+[data-scroll-pull="top"] {
+  transform-origin: center bottom;
+}
+
+[data-scroll-pull="bottom"] {
+  transform-origin: center top;
+}

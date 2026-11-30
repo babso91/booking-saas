@@ -305,6 +305,7 @@ function VisitCard({
         "relative flex w-full cursor-pointer flex-col justify-between gap-2 overflow-hidden rounded-[18px] p-3.5 text-left transition-[transform,box-shadow] duration-150 hover:-translate-y-px hover:shadow-[0_14px_28px_-16px_rgb(var(--shadow-rgb)/0.6)] focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-accent active:translate-y-0 motion-reduce:transition-none",
         roomy && "p-4",
         behind && "gap-1.5 py-3",
+        "glass-tinted",
         look.className,
         isNext && "ring-[3px] ring-accent ring-offset-2 ring-offset-paper",
       )}

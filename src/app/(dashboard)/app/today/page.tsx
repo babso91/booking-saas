@@ -44,18 +44,21 @@ export default async function TodayPage() {
     >
       {appearance.style === "carnet" ? (
         <CarnetToday
+          firstName={user.firstName}
           agenda={agenda}
           date={today.date}
           serverNow={Date.parse(today.now)}
         />
       ) : appearance.style === "ecrin" ? (
         <EcrinToday
+          firstName={user.firstName}
           agenda={agenda}
           date={today.date}
           serverNow={Date.parse(today.now)}
         />
       ) : (
         <StudioToday
+          firstName={user.firstName}
           agenda={agenda}
           date={today.date}
           serverNow={Date.parse(today.now)}

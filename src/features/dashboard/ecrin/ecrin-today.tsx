@@ -1,5 +1,7 @@
 "use client";
 
+import { DayBrief } from "@/features/dashboard/components/day-brief";
+
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -61,12 +63,14 @@ const caps =
   "font-engraved text-[11.5px] tracking-[0.2em] text-ink-soft uppercase";
 
 export function EcrinToday({
+  firstName,
   agenda,
   date,
   serverNow,
   frozenNow,
   previewQuery,
 }: {
+  firstName?: string;
   agenda: AgendaDto;
   date: string;
   serverNow: number;
@@ -122,6 +126,11 @@ export function EcrinToday({
       tabIndex={0}
       className="min-h-0 flex-1 overflow-y-auto overscroll-contain focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-accent"
     >
+      <DayBrief
+        model={model}
+        firstName={firstName}
+        className="mx-auto max-w-[1400px] px-4 py-3 md:px-8"
+      />
       <div className="mx-auto grid w-full max-w-[1400px] gap-8 px-4 pt-2 pb-10 md:px-8 xl:grid-cols-[minmax(0,1fr)_minmax(0,520px)_minmax(0,1fr)] xl:items-start">
         <h1 className="sr-only">Aujourd’hui, {formatFullDate(date)}</h1>
         <section

@@ -18,15 +18,14 @@ import {
   formatDayMonth,
   formatFullDate,
   formatWeekdayLong,
-  formatWeekdayShort,
-  startOfWeek,
-  visibleRange,
 } from "@/features/agenda/client/dates";
 import type {
   AgendaAppointmentDto,
   AgendaBlockDto,
   AgendaDto,
 } from "@/features/agenda/data/agenda";
+import { AgendaViewSwitch } from "@/features/agenda/components/agenda-view-switch";
+import { AgendaDayStrip } from "@/features/agenda/components/agenda-day-strip";
 import { cn } from "@/lib/cn";
 
 import { distinctBookings } from "./day-flow";
@@ -173,7 +172,12 @@ export function StudioAgenda(props: StudioAgendaProps) {
           {wide ? (
             <div className="flex flex-wrap items-center gap-2">
               {props.hideViewSwitch ? null : (
-                <ViewSwitch view={view} onView={props.onView} />
+                <AgendaViewSwitch
+                  current={view}
+                  options={["week", "day"]}
+                  onSelect={props.onView}
+                  style="studio"
+                />
               )}
               <Navigation
                 {...props}
@@ -236,7 +240,8 @@ export function StudioAgenda(props: StudioAgendaProps) {
                 <ChevronLeftIcon size={18} />
               </RoundButton>
             )}
-            <DayStrip
+            <AgendaDayStrip
+              style="studio"
               anchor={anchor}
               today={today}
               onSelect={props.onSelectDay}
@@ -342,39 +347,6 @@ export function StudioAgenda(props: StudioAgendaProps) {
   );
 }
 
-function ViewSwitch({
-  view,
-  onView,
-}: {
-  view: StudioView;
-  onView: (view: StudioView) => void;
-}) {
-  return (
-    <div
-      role="group"
-      aria-label="Affichage"
-      className="flex rounded-full bg-sand p-1"
-    >
-      {(["week", "day"] as const).map((option) => (
-        <button
-          key={option}
-          type="button"
-          aria-pressed={view === option}
-          onClick={() => onView(option)}
-          className={cn(
-            "h-9 cursor-pointer rounded-full px-4 text-[14px] font-bold transition-colors focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-accent",
-            view === option
-              ? "bg-ink text-paper"
-              : "text-ink-soft hover:text-ink",
-          )}
-        >
-          {option === "week" ? "Semaine" : "Jour"}
-        </button>
-      ))}
-    </div>
-  );
-}
-
 /** Previous, today, next: the same three gestures everywhere. */
 function Navigation({
   view,
@@ -458,7 +430,8 @@ function Options({
   onNewBlock: () => void;
   fallback: RefObject<HTMLElement | null>;
 }) {
-  const { open, root, trigger, toggle, leaveFor } = useOptionsMenu(fallback);
+  const { open, rendered, root, trigger, menu, toggle, leaveFor } =
+    useOptionsMenu(fallback);
   return (
     <div ref={root} className="relative">
       <button
@@ -472,8 +445,11 @@ function Options({
       >
         ⋯
       </button>
-      {open ? (
+      {rendered ? (
         <div
+          ref={menu}
+          data-agenda-menu=""
+          inert={!open}
           id="agenda-options"
           className="absolute top-12 right-0 z-50 flex w-64 max-w-[calc(100vw-2rem)] flex-col gap-1 rounded-[20px] bg-paper-raised p-2 shadow-[0_24px_48px_-20px_rgb(var(--shadow-rgb)/0.6),0_0_0_1px_var(--line)]"
         >
@@ -523,60 +499,6 @@ function RoundButton({
     >
       {children}
     </button>
-  );
-}
-
-/** The week of the day shown: one tap to any of its days. */
-function DayStrip({
-  anchor,
-  today,
-  onSelect,
-}: {
-  anchor: string;
-  today: string | null;
-  onSelect: (date: string) => void;
-}) {
-  const { days } = visibleRange("week", startOfWeek(anchor));
-  return (
-    <div
-      className="grid min-w-0 flex-1 grid-cols-7 gap-0.5 min-[360px]:gap-1"
-      role="group"
-      aria-label="Jours de la semaine"
-    >
-      {days.map((date) => {
-        const selected = date === anchor;
-        return (
-          <button
-            key={date}
-            type="button"
-            onClick={() => onSelect(date)}
-            aria-pressed={selected}
-            className={cn(
-              "flex h-[60px] min-w-0 cursor-pointer flex-col items-center justify-center gap-1 rounded-[14px] transition-colors focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-accent",
-              selected ? "bg-ink text-paper" : "text-ink-soft hover:bg-sand",
-            )}
-          >
-            <span className="font-expanded text-[10.5px] font-bold tracking-[0.04em] uppercase">
-              <span className="min-[400px]:hidden">
-                {formatWeekdayShort(date).slice(0, 2)}
-              </span>
-              <span className="hidden min-[400px]:inline">
-                {formatWeekdayShort(date).slice(0, 3)}
-              </span>
-            </span>
-            <span
-              className={cn(
-                "font-condensed text-[24px] leading-none font-black tabular-nums",
-                !selected && date === today && "text-accent",
-              )}
-            >
-              {dayNumber(date)}
-            </span>
-            <span className="sr-only">, {formatFullDate(date)}</span>
-          </button>
-        );
-      })}
-    </div>
   );
 }
 

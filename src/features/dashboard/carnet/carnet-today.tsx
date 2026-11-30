@@ -1,5 +1,7 @@
 "use client";
 
+import { DayBrief } from "@/features/dashboard/components/day-brief";
+
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useSyncExternalStore } from "react";
@@ -46,11 +48,13 @@ export function Dateline({ date, level = 1 }: { date: string; level?: 1 | 2 }) {
 }
 
 export function CarnetToday({
+  firstName,
   agenda,
   date,
   serverNow,
   frozenNow,
 }: {
+  firstName?: string;
   agenda: AgendaDto;
   date: string;
   serverNow: number;
@@ -91,18 +95,20 @@ export function CarnetToday({
   return (
     <div tabIndex={0} className={styles.scroll}>
       <div className={styles.spread}>
-        <div className={styles.page}>
+        <div className={`liquid-card ${styles.page}`}>
           <p className={styles.folio}>{folioOf(date)}</p>
           <Dateline date={date} />
-          <p className={styles.lede}>
-            {ledeOf(model).map((part, index) =>
-              part.marked ? (
-                <em key={index}>{part.text}</em>
-              ) : (
-                <span key={index}>{part.text}</span>
-              ),
-            )}
-          </p>
+          <DayBrief model={model} firstName={firstName} className="mt-3">
+            <p className={styles.lede}>
+              {ledeOf(model).map((part, index) =>
+                part.marked ? (
+                  <em key={index}>{part.text}</em>
+                ) : (
+                  <span key={index}>{part.text}</span>
+                ),
+              )}
+            </p>
+          </DayBrief>
           {model.closures.length ? (
             <p className={styles.closureNote}>
               {model.closures
@@ -131,7 +137,7 @@ export function CarnetToday({
           </section>
         </div>
 
-        <aside className={styles.margin} aria-label="En marge">
+        <aside className={`liquid-card ${styles.margin}`} aria-label="En marge">
           <Register model={model} flow={flow} />
           <MarginNotes flow={flow} />
           <WeekVials model={model} />
