@@ -14,6 +14,9 @@
   background: var(--booking-cta);
   color: var(--booking-on-cta);
 }
+.universe[data-cta-edge] :global(button.bg-ink:not(:disabled)) {
+  box-shadow: inset 0 0 0 1.5px currentColor;
+}
 .universe :global(button[data-state]) {
   border-radius: var(--s-control);
 }

@@ -1375,6 +1375,14 @@ describe("her categories", () => {
     expect(
       screen.getAllByRole("button", { name: /^Copier le lien de / }),
     ).toHaveLength(1);
+    // Seen as her clients see it, in one tap (Higani 43).
+    expect(
+      screen
+        .getByRole("link", { name: /^Voir Rehaussement de cils/ })
+        .getAttribute("href"),
+    ).toBe(
+      `/b/studio-test?prestation=rehaussement-de-cils-${cils.id.slice(0, 8)}`,
+    );
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.assign(navigator, { clipboard: { writeText } });
     fireEvent.click(

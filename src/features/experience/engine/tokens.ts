@@ -276,6 +276,10 @@ export function readableOn(background: string, candidates: string[]) {
   );
 }
 
+/** A button this close to what is behind it gets an outline: still a button. */
+export const blendsIn = (fill: string, behind: string) =>
+  contrast(fill, behind) < 1.6;
+
 /**
  * The booking buttons' colours: her chosen colour (`tokens.cta`), or the
  * universe's own (`fallback`). The text is never chosen, it is computed:
