@@ -7,7 +7,12 @@ import {
   getPublicBusinessHours,
 } from "@/features/businesses/data/public-business";
 import { businessSlugSchema } from "@/features/businesses/schemas/slug";
+import { getNextSlots } from "@/features/availability/data/slots";
 import { getPublicCatalog } from "@/features/catalog/data/catalog";
+import {
+  linkedService,
+  SERVICE_LINK_PARAM,
+} from "@/features/catalog/service-link";
 import { showcaseOf } from "@/features/experience/catalog/model";
 import { siteFontClasses } from "@/features/experience/fonts";
 import { MiniSite } from "@/features/experience/mini-site";
@@ -45,8 +50,17 @@ const readPublicPage = cache(async (slug: string) => {
   ]);
   if (!catalog) return null;
   // Her usual hours, for her site's "Infos pratiques" only.
-  const hours = site ? await getPublicBusinessHours(client, parsed.data) : [];
-  return { business, catalog, site, hours };
+  const [hours, nextSlots] = site
+    ? await Promise.all([
+        getPublicBusinessHours(client, parsed.data),
+        // Her next slots (Higani point 2): a hint, never a broken page.
+        getNextSlots(client, parsed.data).catch((error: unknown) => {
+          console.error("Next slots unavailable", error);
+          return null;
+        }),
+      ])
+    : [[], null];
+  return { business, catalog, site, hours, nextSlots };
 });
 
 export async function generateMetadata({
@@ -65,9 +79,16 @@ export async function generateMetadata({
 
 export default async function PublicBookingPage({
   params,
+  searchParams,
 }: PageProps<"/b/[slug]">) {
   const page = await readPublicPage((await params).slug);
   if (!page) notFound();
+  // A direct link to one of her services (point 29): its booking opens.
+  const asked = (await searchParams)[SERVICE_LINK_PARAM];
+  const linked = linkedService(
+    page.catalog.groups.flatMap((group) => group.services),
+    typeof asked === "string" ? asked : undefined,
+  );
   const reviewPage = await publicReviews(
     createPublicSupabaseClient(),
     page.business.slug,
@@ -93,13 +114,19 @@ export default async function PublicBookingPage({
         // included, priced and timed by the server.
         booking={{ business: page.business, catalog: page.catalog }}
         hours={page.hours}
+        nextSlots={page.nextSlots}
         fontClasses={siteFontClasses}
+        openService={linked?.id}
       />
     );
 
   return (
     <>
-      <PublicBooking business={page.business} catalog={page.catalog} />
+      <PublicBooking
+        business={page.business}
+        catalog={page.catalog}
+        initialServiceId={linked?.id}
+      />
       {reviews}
     </>
   );

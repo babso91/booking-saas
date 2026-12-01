@@ -9,9 +9,13 @@ import {
   type ReactNode,
 } from "react";
 
+import type { PageKey } from "@/features/sites/presentation";
+
 import type { CatalogService, ShowcaseGroup } from "../catalog/model";
+import type { NextSlots } from "../next-slot";
 import type { PhotoSlot, SiteConfig } from "./config";
 import { grades, motions, typePairs } from "./tokens";
+import { atMostTwice } from "./photo-sizes";
 
 // What every scene variant receives: the site's config, its resolved
 // tokens, her catalogue as customers see it (business data, given from
@@ -26,6 +30,11 @@ export type EngineEdit = {
   /** Opens a service in the catalogue editor. */
   service: (id: string) => void;
   selectedService: string | null;
+  /**
+   * Opens her studio where a section is edited (Higani point 120): each
+   * section of the preview says « Modifier » and leads there.
+   */
+  section?: (kind: PageKey) => void;
 };
 
 /** The widths every photo exists in (docs/SITE_PUBLISHING_CONTRACT.md § 8). */
@@ -45,6 +54,10 @@ type Engine = {
   catalog: ShowcaseGroup[];
   book: (service: CatalogService | null) => void;
   edit?: EngineEdit;
+  /** Her next bookable slot by service (Higani point 2): a hint only. */
+  next?: NextSlots;
+  /** Her today (business time zone), to say « Demain » rightly. */
+  today?: string;
 };
 
 const Context = createContext<Engine | null>(null);
@@ -150,7 +163,7 @@ export function GradedPhoto({
         srcSet={PHOTO_WIDTHS.map(
           (width) => `${photos(id, width)} ${width}w`,
         ).join(", ")}
-        sizes={sizes}
+        sizes={atMostTwice(sizes)}
         alt={alt}
         loading={eager ? "eager" : "lazy"}
         fetchPriority={eager ? "high" : "auto"}

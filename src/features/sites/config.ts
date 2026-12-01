@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { siteLinkNetworks } from "./links";
 import { pageSectionKinds } from "./presentation";
 
 import { bookingFormats } from "@/features/public-booking/formats";
@@ -48,6 +49,16 @@ export const siteLimits = {
   practicalAccessibility: 300,
   practicalPhone: 30,
   practicalEmail: 120,
+  practicalLateness: 300,
+  practicalNoShow: 300,
+  practicalCompanions: 300,
+  practicalWhatsapp: 30,
+  links: 8,
+  linkUrl: 300,
+  linkLabel: 40,
+  infoSections: 4,
+  infoSectionTitle: 48,
+  infoSectionText: 1500,
 } as const;
 
 /**
@@ -144,17 +155,70 @@ const practical = z
       "Adresse e-mail invalide.",
     ),
     showHours: z.boolean(),
+    // Her conditions before booking (Higani point 6). Absent from sites
+    // published before: nothing is shown for them.
+    // Higani point 4: a messaging number, shown as a WhatsApp link when it
+    // reads as an international number; never blocks her draft.
+    whatsapp: plainText(siteLimits.practicalWhatsapp).optional(),
+    lateness: plainText(siteLimits.practicalLateness).optional(),
+    noShow: plainText(siteLimits.practicalNoShow).optional(),
+    companions: plainText(siteLimits.practicalCompanions).optional(),
   })
   .strict();
+
+/**
+ * Her links elsewhere (Higani point 3). Kept as she typed them (plain
+ * text, an address or her @name): the page links only what reads as an
+ * http(s) address (experience/reach.ts), so a half-typed link never blocks
+ * her draft and nothing else is ever linked.
+ */
+const links = z
+  .array(
+    z
+      .object({
+        network: z.enum(siteLinkNetworks),
+        url: plainText(siteLimits.linkUrl),
+        label: plainText(siteLimits.linkLabel).optional(),
+      })
+      .strict(),
+  )
+  .max(siteLimits.links);
+
+/**
+ * Her informative sections (Higani point 16): a title and her text each,
+ * added to her scenes. Only those with both are published (sections.ts).
+ */
+const infoId = z.string().regex(/^[a-z0-9-]{1,40}$/);
+const infoSections = z
+  .array(
+    z
+      .object({
+        id: infoId,
+        title: plainText(siteLimits.infoSectionTitle),
+        text: plainText(siteLimits.infoSectionText),
+      })
+      .strict(),
+  )
+  .max(siteLimits.infoSections)
+  .refine(
+    (sections) =>
+      new Set(sections.map((item) => item.id)).size === sections.length,
+    "Une section apparaît deux fois.",
+  );
 
 const sceneKind = z.enum(["opening", "intro", "work", "portrait", "services"]);
 
 const pageKind = z.enum(pageSectionKinds);
+/** A place in her page's order: a section kind, or `info:<id>`. */
+const pageKey = z.union([
+  pageKind,
+  z.string().regex(/^info:[a-z0-9-]{1,40}$/) as z.ZodType<`info:${string}`>,
+]);
 const presentation = z
   .object({
     order: z
-      .array(pageKind)
-      .max(pageSectionKinds.length)
+      .array(pageKey)
+      .max(pageSectionKinds.length + siteLimits.infoSections)
       .refine((items) => new Set(items).size === items.length)
       .optional(),
     labels: z
@@ -262,6 +326,8 @@ export const siteConfigSchema = z
     quickBook: z.enum(["bar", "pill"]),
     /** Absent on versions published before it: no block of hers. */
     practical: practical.optional(),
+    links: links.optional(),
+    infoSections: infoSections.optional(),
   })
   .strict();
 

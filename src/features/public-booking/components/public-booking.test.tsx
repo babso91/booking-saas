@@ -138,6 +138,10 @@ const api = {
       (serviceId: string, date: string, choices?: string) => Promise<Response>
     >(),
   booking: vi.fn<(body: Record<string, unknown>) => Promise<Response>>(),
+  calendar:
+    vi.fn<
+      (serviceId: string, from: string, through: string) => Promise<Response>
+    >(),
 };
 const bookingBodies = () =>
   api.booking.mock.calls.map(([body]) => body as Record<string, unknown>);
@@ -171,16 +175,21 @@ beforeEach(() => {
   api.business.mockImplementation(() =>
     ok({ business, services, catalog: catalogOf(services) }),
   );
+  api.calendar.mockImplementation((_, from) =>
+    ok({ days: [{ date: from, slots: slotsFor(from) }] }),
+  );
   globalThis.fetch = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
     const url = new URL(String(input), "http://localhost");
     if (url.pathname === "/api/bookings") {
       return api.booking(JSON.parse(String(init?.body)));
     }
     if (url.pathname.endsWith("/availability")) {
-      if (url.searchParams.has("through")) {
-        const date = url.searchParams.get("date")!;
-        return ok({ days: [{ date, slots: slotsFor(date) }] });
-      }
+      if (url.searchParams.has("through"))
+        return api.calendar(
+          url.searchParams.get("serviceId")!,
+          url.searchParams.get("date")!,
+          url.searchParams.get("through")!,
+        );
       const choices = url.searchParams.get("optionChoiceIds");
       // Answers only when there are some: the call is the one of before.
       return choices === null
@@ -214,6 +223,13 @@ const field = (label: RegExp) =>
   screen.getByLabelText(label) as HTMLInputElement;
 const type = (label: RegExp, value: string) =>
   fireEvent.change(field(label), { target: { value } });
+/** Her name and phone, one tap away (Higani point 66). */
+const openOptional = () =>
+  fireEvent.click(
+    screen.getByRole("button", {
+      name: "Ajouter mon nom ou un téléphone (facultatif)",
+    }),
+  );
 const fillContact = () => {
   type(/^Prénom/, "  Inès ");
   type(/^Email/, " Ines.Benali@Exemple.FR ");
@@ -280,6 +296,45 @@ describe("from her mini-site", () => {
         ([serviceId]) => serviceId === SERVICE_B,
       ),
     ).toBe(true);
+  });
+
+  // Higani point 2: her site said « Prochaine dispo · jeu. 26 nov. »; the
+  // booking opens on that day, not on today.
+  it("a service tapped with its next slot opens on that day", async () => {
+    const day = addDays(today, 3);
+    render(
+      <PublicBooking
+        business={business}
+        catalog={catalogOf(services)}
+        embedded
+        initialServiceId={SERVICE_B}
+        initialDate={day}
+      />,
+    );
+    await screen.findByRole("heading", { name: "Choisissez un créneau" });
+    await waitFor(() =>
+      expect(api.availability).toHaveBeenCalledWith(SERVICE_B, day),
+    );
+    expect(api.availability).not.toHaveBeenCalledWith(SERVICE_B, today);
+  });
+
+  it.each([
+    ["in the past", -1],
+    ["past her booking horizon", business.maximumBookingAdvanceDays + 1],
+  ])("a day %s is not kept: today instead", async (_, offset) => {
+    render(
+      <PublicBooking
+        business={business}
+        catalog={catalogOf(services)}
+        embedded
+        initialServiceId={SERVICE_B}
+        initialDate={addDays(today, offset)}
+      />,
+    );
+    await screen.findByRole("heading", { name: "Choisissez un créneau" });
+    await waitFor(() =>
+      expect(api.availability).toHaveBeenCalledWith(SERVICE_B, today),
+    );
   });
 
   it("a service tapped there opens on its required options, never straight on slots", async () => {
@@ -449,6 +504,194 @@ describe("published booking formats", () => {
   });
 });
 
+// Higani point 37: a long catalogue (eight services and more) offers a
+// search by name, category or a word of the description; the results
+// replace the list, in her order, whatever the format.
+describe("a long catalogue: find a service", () => {
+  const item = (
+    n: number,
+    name: string,
+    description: string | null = null,
+  ) => ({
+    id: `30000000-0000-4000-8000-0000000001${String(n).padStart(2, "0")}`,
+    name,
+    description,
+    durationMinutes: 60,
+    priceCents: 5000,
+    options: [],
+  });
+  const long: PublicCatalog = {
+    currency: "EUR",
+    groups: [
+      {
+        category: { id: "cils", name: "Cils & regard" },
+        services: [
+          item(1, "Volume russe"),
+          item(2, "Volume mixte"),
+          item(3, "Rehaussement", "Courbés et teintés."),
+        ],
+      },
+      {
+        category: { id: "ongles", name: "Ongles" },
+        services: [
+          item(4, "Pose gel"),
+          item(5, "Semi-permanent mains"),
+          item(6, "Dépose"),
+        ],
+      },
+      {
+        category: null,
+        services: [
+          item(7, "Restructuration sourcils"),
+          item(8, "Teinture sourcils"),
+        ],
+      },
+    ],
+  };
+  it("point 33: shortcuts to her categories, those without one named; a shortcut leads to its heading", async () => {
+    render(<PublicBooking business={business} catalog={long} />);
+    const nav = within(screen.getByRole("navigation", { name: "Catégories" }));
+    expect(nav.getAllByRole("button").map((item) => item.textContent)).toEqual([
+      "Cils & regard",
+      "Ongles",
+      "Autres prestations",
+    ]);
+    fireEvent.click(nav.getByRole("button", { name: "Ongles" }));
+    expect(document.activeElement).toBe(
+      screen.getByRole("heading", { level: 3, name: "Ongles" }),
+    );
+    // Searching, the shortcuts step aside.
+    fireEvent.change(
+      screen.getByRole("searchbox", { name: "Rechercher une prestation" }),
+      { target: { value: "gel" } },
+    );
+    expect(screen.queryByRole("navigation", { name: "Catégories" })).toBeNull();
+  });
+
+  it("point 33: a short catalogue has no shortcuts", () => {
+    render(
+      <PublicBooking
+        business={business}
+        catalog={{ ...long, groups: long.groups.slice(0, 1) }}
+      />,
+    );
+    expect(screen.queryByRole("navigation", { name: "Catégories" })).toBeNull();
+  });
+
+  it("point 35: a long description, three lines first, read in full on demand; her line breaks kept", () => {
+    const description =
+      "Inclus : dépose, soin et pose.\nRésultat : un regard ouvert pendant six semaines.\nÀ prévoir : venir sans maquillage.\nRetouche conseillée à trois semaines.";
+    render(
+      <PublicBooking
+        business={business}
+        catalog={{
+          currency: "EUR",
+          groups: [
+            {
+              category: null,
+              services: [item(9, "Volume russe", description)],
+            },
+          ],
+        }}
+      />,
+    );
+    const text = screen.getByText(/Inclus : dépose/);
+    expect(text.className).toContain("line-clamp-3");
+    expect(text.className).toContain("whitespace-pre-line");
+    const more = screen.getByRole("button", { name: "Lire la suite" });
+    expect(more.getAttribute("aria-expanded")).toBe("false");
+    fireEvent.click(more);
+    expect(text.className).not.toContain("line-clamp-3");
+    expect(
+      screen
+        .getByRole("button", { name: "Réduire" })
+        .getAttribute("aria-expanded"),
+    ).toBe("true");
+  });
+
+  it("point 35: a short description has no « Lire la suite »", () => {
+    render(<PublicBooking business={business} catalog={long} />);
+    expect(screen.getByText("Courbés et teintés.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Lire la suite" })).toBeNull();
+  });
+
+  const searchBox = () =>
+    screen.getByRole("searchbox", { name: "Rechercher une prestation" });
+  const search = (value: string) =>
+    fireEvent.change(searchBox(), { target: { value } });
+  const all = long.groups.flatMap((group) =>
+    group.services.map((service) => service.name),
+  );
+  /** The services offered, in the order shown. */
+  const names = () =>
+    screen
+      .queryAllByRole("button")
+      .map((button) => all.find((name) => button.textContent?.startsWith(name)))
+      .filter(Boolean);
+
+  beforeEach(() => {
+    api.business.mockImplementation(() =>
+      ok({ business, services, catalog: long }),
+    );
+  });
+
+  it("a short catalogue has no search field", () => {
+    renderPage();
+    expect(
+      screen.queryByRole("searchbox", { name: "Rechercher une prestation" }),
+    ).toBeNull();
+  });
+
+  it("by name, by category, by a word of the description; says how many", () => {
+    render(<PublicBooking business={business} catalog={long} />);
+    expect(names()).toHaveLength(8);
+    search("sourcils");
+    expect(names()).toEqual(["Restructuration sourcils", "Teinture sourcils"]);
+    expect(screen.getByText("2 prestations")).toBeTruthy();
+    search("ONGLES");
+    expect(names()).toEqual(["Pose gel", "Semi-permanent mains", "Dépose"]);
+    expect(screen.getByRole("heading", { name: "Ongles" })).toBeTruthy();
+    search("teintes");
+    expect(names()).toEqual(["Rehaussement"]);
+    expect(screen.getByText("1 prestation")).toBeTruthy();
+  });
+
+  it("nothing found: says so, and one tap shows her whole catalogue again", () => {
+    render(<PublicBooking business={business} catalog={long} />);
+    search("brushing");
+    expect(names()).toEqual([]);
+    expect(
+      screen.getByText("Aucune prestation ne correspond à « brushing »"),
+    ).toBeTruthy();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Effacer la recherche" }),
+    );
+    expect(names()).toHaveLength(8);
+    expect((searchBox() as HTMLInputElement).value).toBe("");
+  });
+
+  it("guided: a search goes past the choice of a category, and back", async () => {
+    render(
+      <PublicBooking business={business} catalog={long} format="guided" />,
+    );
+    expect(
+      screen.getByRole("heading", {
+        name: "Quelle catégorie vous intéresse ?",
+      }),
+    ).toBeTruthy();
+    search("gel");
+    expect(
+      screen.getByRole("heading", { name: "Choisissez une prestation" }),
+    ).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /^Ongles/ })).toBeNull();
+    search("");
+    expect(screen.getByRole("button", { name: /^Ongles/ })).toBeTruthy();
+    search("gel");
+    await chooseService("Pose gel");
+    expect(api.availability.mock.calls[0]![0]).toBe(item(4, "").id);
+  });
+});
+
 describe("days and slots", () => {
   it("lists the real slots of the business's today, as the business's wall clocks (never the device's)", async () => {
     renderPage();
@@ -468,26 +711,148 @@ describe("days and slots", () => {
     ).toBe("true");
   });
 
-  it("a day without slots says so and offers the next day", async () => {
-    api.availability.mockImplementation((_, date) =>
-      ok({
-        date,
+  describe("a day or a period without a slot (point 60)", () => {
+    const daysFrom = (from: string, through: string) => {
+      const list: string[] = [];
+      for (let day = from; day <= through; day = addDays(day, 1))
+        list.push(day);
+      return list;
+    };
+    /** Her calendar read: slots on `open` only. */
+    const openOn =
+      (open: string) => (_: string, from: string, through: string) =>
+        ok({
+          days: daysFrom(from, through).map((date) => ({
+            date,
+            slots: date === open ? slotsFor(date) : [],
+          })),
+        });
+    const dayOpenOn = (open: string) =>
+      api.availability.mockImplementation((_, date) =>
+        ok({
+          date,
+          timezone: TZ,
+          slots: date === open ? slotsFor(date) : [],
+          quote: quoteOf(SERVICE_A),
+        }),
+      );
+    const horizon = addDays(today, business.maximumBookingAdvanceDays);
+
+    it("an empty day offers her next real slot, past the closed days", async () => {
+      const open = addDays(today, 4);
+      dayOpenOn(open);
+      api.calendar.mockImplementation(openOn(open));
+      renderPage();
+      await chooseService();
+      expect(
+        await screen.findByText("Aucun créneau disponible ce jour-là."),
+      ).toBeTruthy();
+      const next = await screen.findByRole("button", {
+        name: `Prochain créneau : ${dayLabel(open)} à 09:30`,
+      });
+      // Read after that day, up to her horizon, by her real calendar.
+      expect(api.calendar).toHaveBeenCalledWith(
+        SERVICE_A,
+        addDays(today, 1),
+        horizon,
+      );
+      expect(screen.queryByRole("button", { name: /^Voir le / })).toBeNull();
+      fireEvent.click(next);
+      expect(await slotButton("09:30")).toBeTruthy();
+      expect(api.availability).toHaveBeenLastCalledWith(SERVICE_A, open);
+    });
+
+    it("nothing up to her horizon is said, with another service to try", async () => {
+      dayOpenOn("");
+      api.calendar.mockImplementation(openOn(""));
+      renderPage();
+      await chooseService();
+      expect(
+        await screen.findByText(
+          `Les réservations en ligne sont ouvertes jusqu’au ${dayLabel(horizon)} : aucun créneau d’ici là.`,
+        ),
+      ).toBeTruthy();
+      fireEvent.click(
+        screen.getByRole("button", { name: "Choisir une autre prestation" }),
+      );
+      expect(
+        await screen.findByRole("button", { name: /Pose cil à cil/ }),
+      ).toBeTruthy();
+    });
+
+    it("if that search cannot be read, the next day stays one tap away", async () => {
+      dayOpenOn(addDays(today, 1));
+      api.calendar.mockImplementation(() => refuse(500, "internal"));
+      renderPage();
+      await chooseService();
+      const tomorrow = addDays(today, 1);
+      fireEvent.click(
+        await screen.findByRole("button", {
+          name: `Voir le ${dayLabel(tomorrow)}`,
+        }),
+      );
+      expect(await slotButton("09:30")).toBeTruthy();
+      expect(api.availability).toHaveBeenLastCalledWith(SERVICE_A, tomorrow);
+    });
+
+    it("an empty week offers the next slot and moves there", async () => {
+      const open = addDays(today, 12);
+      api.calendar.mockImplementation(openOn(open));
+      render(
+        <PublicBooking
+          business={business}
+          catalog={catalogOf([services[0]!])}
+          format="chronological"
+        />,
+      );
+      expect(
+        await screen.findByText("Aucun créneau disponible sur cette période."),
+      ).toBeTruthy();
+      fireEvent.click(
+        await screen.findByRole("button", {
+          name: `Prochain créneau : ${dayLabel(open)} à 09:30`,
+        }),
+      );
+      expect(
+        await screen.findByRole("heading", { name: dayLabel(open) }),
+      ).toBeTruthy();
+      expect(
+        screen.queryByText("Aucun créneau disponible sur cette période."),
+      ).toBeNull();
+    });
+  });
+
+  // Higani, 27/11: « une micro seconde ça écrit durée », a jump between two
+  // days. A day does not change her price: it stays while the day loads.
+  it("another day keeps her price on screen while its slots load", async () => {
+    renderPage();
+    await chooseService();
+    expect(await screen.findByText(/2 h · 110,00\s€/)).toBeTruthy();
+    const later = deferred();
+    api.availability.mockImplementationOnce(() => later.promise);
+    const tomorrow = addDays(today, 1);
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: new RegExp(`, ${dayLabel(tomorrow)}$`),
+      }),
+    );
+    await flush();
+    expect(screen.queryByText(/Calcul du prix/)).toBeNull();
+    expect(screen.getByText(/2 h · 110,00\s€/)).toBeTruthy();
+    later.resolve(
+      await ok({
+        date: tomorrow,
         timezone: TZ,
-        slots: date === today ? [] : slotsFor(date),
+        slots: slotsFor(tomorrow),
         quote: quoteOf(SERVICE_A),
       }),
     );
-    renderPage();
-    await chooseService();
     expect(
-      await screen.findByText("Aucun créneau disponible ce jour-là."),
+      await screen.findByRole("list", {
+        name: `Créneaux du ${dayLabel(tomorrow)}`,
+      }),
     ).toBeTruthy();
-    const tomorrow = addDays(today, 1);
-    fireEvent.click(
-      screen.getByRole("button", { name: `Voir le ${dayLabel(tomorrow)}` }),
-    );
-    expect(await slotButton("09:30")).toBeTruthy();
-    expect(api.availability).toHaveBeenLastCalledWith(SERVICE_A, tomorrow);
+    expect(screen.getByText(/2 h · 110,00\s€/)).toBeTruthy();
   });
 
   it("a later answer for an earlier day or service never replaces the latest choice", async () => {
@@ -558,6 +923,7 @@ describe("contact details", () => {
     fireEvent.click(await slotButton("09:30"));
     await screen.findByRole("heading", { name: "Vos coordonnées" });
     type(/^Email/, "ines@exemple");
+    openOptional();
     type(/^Téléphone/, "abc");
     fireEvent.click(screen.getByRole("button", { name: "Continuer" }));
     await flush();
@@ -571,6 +937,172 @@ describe("contact details", () => {
       screen.getByRole("heading", { name: "Vos coordonnées" }),
     ).toBeTruthy();
     expect(api.booking).not.toHaveBeenCalled();
+  });
+});
+
+// Higani 56, 69, 77: where she receives and how to reach her, before
+// and after booking, from what her site publishes; her general location
+// when she publishes no address.
+describe("where, and how to reach her", () => {
+  const place = {
+    address: "12 rue Mercière, 69002 Lyon",
+    area: "",
+    instructions: "Venir démaquillée.",
+    phone: "04 78 00 00 00",
+    email: "contact@exemple.fr",
+  };
+  const book = async () => {
+    await chooseService();
+    fireEvent.click(await slotButton("09:30"));
+    await screen.findByRole("heading", { name: "Vos coordonnées" });
+    fillContact();
+    fireEvent.click(screen.getByRole("button", { name: "Continuer" }));
+    await screen.findByRole("heading", { name: "Vérifiez et confirmez" });
+  };
+
+  it("her site's address before she commits, then with directions, her instructions and her contact", async () => {
+    render(
+      <PublicBooking
+        business={business}
+        catalog={catalogOf(services)}
+        embedded
+        place={place}
+      />,
+    );
+    await book();
+    expect(screen.getByText("Lieu")).toBeTruthy();
+    expect(screen.getByText("12 rue Mercière, 69002 Lyon")).toBeTruthy();
+    api.booking.mockImplementationOnce(() =>
+      ok({ booking: bookingFor() }, 201),
+    );
+    fireEvent.click(confirmButton());
+    await screen.findByRole("heading", { name: "Rendez-vous confirmé" });
+    expect(screen.getByText("12 rue Mercière, 69002 Lyon")).toBeTruthy();
+    const directions = screen.getByRole("link", { name: /Itinéraire/ });
+    expect(directions.getAttribute("href")).toMatch(
+      /^https:\/\/www\.google\.com\/maps\/search\/\?api=1&query=12%20rue/,
+    );
+    expect(directions.getAttribute("target")).toBe("_blank");
+    expect(screen.getByText("Avant de venir")).toBeTruthy();
+    expect(screen.getByText("Venir démaquillée.")).toBeTruthy();
+    expect(
+      screen.getByRole("link", { name: "04 78 00 00 00" }).getAttribute("href"),
+    ).toBe("tel:0478000000");
+    expect(
+      screen
+        .getByRole("link", { name: "contact@exemple.fr" })
+        .getAttribute("href"),
+    ).toBe("mailto:contact@exemple.fr");
+    // Into her own calendar (point 79): Google's form, or a calendar file.
+    const calendar = within(
+      screen.getByRole("group", { name: "Ajouter à votre agenda" }),
+    );
+    const google = new URL(
+      calendar
+        .getByRole("link", { name: /Google Agenda/ })
+        .getAttribute("href")!,
+    );
+    expect(google.origin).toBe("https://calendar.google.com");
+    expect(google.searchParams.get("location")).toBe(place.address);
+    expect(google.searchParams.get("details")).toContain(
+      "Avant de venir : Venir démaquillée.",
+    );
+    expect(
+      calendar.getByRole("button", { name: "Apple, Outlook…" }),
+    ).toBeTruthy();
+  });
+
+  it("her conditions are read before she commits (point 6)", async () => {
+    render(
+      <PublicBooking
+        business={{
+          ...business,
+          cancellationPolicy: "Annulation gratuite jusqu’à 24 h avant.",
+        }}
+        catalog={catalogOf(services)}
+        embedded
+        place={{
+          ...place,
+          lateness: "Au-delà de 15 minutes, la prestation peut être écourtée.",
+          noShow: "",
+          companions: "Les enfants ne peuvent pas être accueillis.",
+        }}
+      />,
+    );
+    await book();
+    const block = screen.getByRole("region", {
+      name: "À savoir avant de confirmer",
+    });
+    expect(
+      within(block)
+        .getAllByRole("term")
+        .map((term) => term.textContent),
+    ).toEqual(["Annulation", "Retard", "Accompagnants", "Avant de venir"]);
+    expect(
+      within(block).getByText(
+        "Au-delà de 15 minutes, la prestation peut être écourtée.",
+      ),
+    ).toBeTruthy();
+    // Read before the button that commits her.
+    expect(
+      block.compareDocumentPosition(confirmButton()) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(api.booking).not.toHaveBeenCalled();
+  });
+
+  it("without a site or terms, no conditions block; her terms alone when she has some", async () => {
+    const { unmount } = render(
+      <PublicBooking
+        business={business}
+        catalog={catalogOf(services)}
+        embedded
+      />,
+    );
+    await book();
+    expect(
+      screen.queryByRole("region", { name: "À savoir avant de confirmer" }),
+    ).toBeNull();
+    unmount();
+    // Another visit, not this booking taken back (point 67).
+    window.sessionStorage.clear();
+    render(
+      <PublicBooking
+        business={{ ...business, cancellationPolicy: "48 h avant." }}
+        catalog={catalogOf(services)}
+        embedded
+      />,
+    );
+    await book();
+    const block = screen.getByRole("region", {
+      name: "À savoir avant de confirmer",
+    });
+    expect(
+      within(block)
+        .getAllByRole("term")
+        .map((term) => term.textContent),
+    ).toEqual(["Annulation"]);
+  });
+
+  it("without a site: her general location, no directions, no contact she did not publish", async () => {
+    render(
+      <PublicBooking
+        business={business}
+        catalog={catalogOf(services)}
+        embedded
+      />,
+    );
+    await book();
+    expect(screen.getByText("Vancouver, Main Street")).toBeTruthy();
+    api.booking.mockImplementationOnce(() =>
+      ok({ booking: bookingFor() }, 201),
+    );
+    fireEvent.click(confirmButton());
+    await screen.findByRole("heading", { name: "Rendez-vous confirmé" });
+    expect(screen.getByText("Vancouver, Main Street")).toBeTruthy();
+    expect(screen.queryByRole("link", { name: /Itinéraire/ })).toBeNull();
+    expect(screen.queryByText("Contact")).toBeNull();
+    expect(screen.queryByText("Avant de venir")).toBeNull();
   });
 });
 
@@ -809,6 +1341,7 @@ describe("an answer that never arrives", () => {
       screen.getByRole("button", { name: "Modifier mes coordonnées" }),
     );
     await screen.findByRole("heading", { name: "Vos coordonnées" });
+    openOptional();
     type(/^Téléphone/, "06 12 34 56 78");
     fireEvent.click(screen.getByRole("button", { name: "Continuer" }));
     await screen.findByRole("heading", { name: "Vérifiez et confirmez" });
@@ -1093,6 +1626,56 @@ describe("her catalogue, with options (CATALOG_CONTRACT.md § 8, § 10)", () => 
     await screen.findByRole("heading", { name: "Vérifiez et confirmez" });
   };
 
+  it("point 55: what each answer adds, line by line, then the total, before she goes on", async () => {
+    await toOptions();
+    fireEvent.click(screen.getByRole("radio", { name: /Large/ }));
+    await screen.findByText(/1 h 05 · 44,50\s€/);
+    const box = screen.getByText("Votre prestation").parentElement!;
+    const rows = within(box)
+      .getAllByRole("term")
+      .map((term) => term.textContent);
+    expect(rows[0]).toBe("Motif au henné");
+    expect(rows).toContain("Taille du motif : Large");
+    expect(rows.at(-1)).toBe("Total");
+    expect(within(box).getByText(/^\+/)).toBeTruthy();
+  });
+
+  it("point 56: where, and her conditions on demand, before she gives her details", async () => {
+    render(
+      <PublicBooking
+        business={{
+          ...business,
+          cancellationPolicy: "Gratuite jusqu’à 24 h avant.",
+        }}
+        catalog={catalog}
+        place={{
+          address: "12 rue Mercière, 69002 Lyon",
+          area: "",
+          instructions: "",
+          phone: "",
+          email: "",
+          lateness: "Au-delà de 15 minutes, la séance est écourtée.",
+        }}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: /Motif au henné/ }));
+    await screen.findByRole("heading", {
+      name: "Personnalisez votre prestation",
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Choisir un créneau" }));
+    await screen.findByRole("heading", { name: "Choisissez un créneau" });
+    expect(screen.getByText("12 rue Mercière, 69002 Lyon")).toBeTruthy();
+    const peek = screen.getByRole("button", {
+      name: "Conditions : annulation, retard",
+    });
+    expect(screen.queryByText("Gratuite jusqu’à 24 h avant.")).toBeNull();
+    fireEvent.click(peek);
+    expect(screen.getByText("Gratuite jusqu’à 24 h avant.")).toBeTruthy();
+    expect(
+      screen.getByText("Au-delà de 15 minutes, la séance est écourtée."),
+    ).toBeTruthy();
+  });
+
   it("her categories in her order, those without one last; a price that options can raise says « dès »", () => {
     renderCatalog();
     expect(
@@ -1100,7 +1683,13 @@ describe("her catalogue, with options (CATALOG_CONTRACT.md § 8, § 10)", () => 
     ).toBeTruthy();
     const mains = within(screen.getByRole("list", { name: "Mains" }));
     expect(mains.getByText(/dès 45 min · 30,00\s€/)).toBeTruthy();
-    const rest = within(screen.getByRole("list", { name: "Prestations" }));
+    // Point 33: once others have a name, those without one say so.
+    expect(
+      screen.getByRole("heading", { level: 3, name: "Autres prestations" }),
+    ).toBeTruthy();
+    const rest = within(
+      screen.getByRole("list", { name: "Autres prestations" }),
+    );
     expect(rest.getByText(/1 h 15 · 65,50\s€/)).toBeTruthy();
     expect(rest.queryByText(/dès/)).toBeNull();
   });
@@ -1141,7 +1730,8 @@ describe("her catalogue, with options (CATALOG_CONTRACT.md § 8, § 10)", () => 
   it("books her answers with the quote she saw; the review and the confirmation say them", async () => {
     await toReviewWithOptions();
     expect(screen.getByText("Taille du motif")).toBeTruthy();
-    expect(screen.getByText("Large")).toBeTruthy();
+    // Point 55: what her answer adds, said with it.
+    expect(screen.getByText(/^Large \(\+/)).toBeTruthy();
     expect(screen.getByText(/^44,50\s€$/)).toBeTruthy();
     api.booking.mockImplementationOnce(() =>
       ok(
@@ -1164,7 +1754,7 @@ describe("her catalogue, with options (CATALOG_CONTRACT.md § 8, § 10)", () => 
       expectedPriceCents: 4450,
       expectedDurationMinutes: 65,
     });
-    expect(screen.getByText("Large")).toBeTruthy();
+    expect(screen.getByText(/^Large \(\+/)).toBeTruthy();
   });
 
   it("quote_changed: nothing booked, the new quote shown on the same slot before she confirms again", async () => {
@@ -1442,5 +2032,209 @@ describe("her catalogue, with options (CATALOG_CONTRACT.md § 8, § 10)", () => 
       await screen.findByRole("heading", { name: "Vérifiez et confirmez" });
       expect(screen.getByText(/Inès · ines.benali@exemple.fr/)).toBeTruthy();
     });
+  });
+});
+
+// Higani point 65: where she is, and what is left.
+describe("her progress, said at each step (point 65)", () => {
+  const stepLine = () =>
+    screen.getByText(/^Étape \d sur \d/).textContent?.replace(/\s+/g, " ");
+
+  it("each step says its place and what follows; the last says so", async () => {
+    renderPage();
+    expect(stepLine()).toBe(
+      "Étape 1 sur 4 · Ensuite : le créneau, vos coordonnées, puis la vérification",
+    );
+    await chooseService();
+    expect(stepLine()).toBe(
+      "Étape 2 sur 4 · Ensuite : vos coordonnées, puis la vérification",
+    );
+    fireEvent.click(await slotButton("09:30"));
+    await screen.findByRole("heading", { name: "Vos coordonnées" });
+    expect(stepLine()).toBe("Étape 3 sur 4 · Ensuite : la vérification");
+    fillContact();
+    fireEvent.click(screen.getByRole("button", { name: "Continuer" }));
+    await screen.findByRole("heading", { name: "Vérifiez et confirmez" });
+    expect(stepLine()).toBe("Étape 4 sur 4 · Dernière étape");
+  });
+});
+
+// Higani point 66: her first name and email are enough.
+describe("the least to type (point 66)", () => {
+  it("first name and email only; her name and phone one tap away, sent only if given", async () => {
+    renderPage();
+    await chooseService();
+    fireEvent.click(await slotButton("09:30"));
+    await screen.findByRole("heading", { name: "Vos coordonnées" });
+    expect(screen.queryByLabelText(/^Nom/)).toBeNull();
+    expect(screen.queryByLabelText(/^Téléphone/)).toBeNull();
+    const more = screen.getByRole("button", {
+      name: "Ajouter mon nom ou un téléphone (facultatif)",
+    });
+    expect(more.getAttribute("aria-expanded")).toBe("false");
+    fillContact();
+    fireEvent.click(screen.getByRole("button", { name: "Continuer" }));
+    await screen.findByRole("heading", { name: "Vérifiez et confirmez" });
+    api.booking.mockImplementationOnce(() =>
+      ok({ booking: bookingFor() }, 201),
+    );
+    fireEvent.click(confirmButton());
+    await screen.findByRole("heading", { name: "Rendez-vous confirmé" });
+    expect(bookingBodies()[0]).not.toHaveProperty("lastName");
+    expect(bookingBodies()[0]).not.toHaveProperty("phone");
+  });
+
+  it("opened, her name comes first, focused; given once, it stays shown", async () => {
+    renderPage();
+    await chooseService();
+    fireEvent.click(await slotButton("09:30"));
+    await screen.findByRole("heading", { name: "Vos coordonnées" });
+    openOptional();
+    await waitFor(() => expect(document.activeElement).toBe(field(/^Nom/)));
+    type(/^Nom/, "Benali");
+    fillContact();
+    fireEvent.click(screen.getByRole("button", { name: "Continuer" }));
+    await screen.findByRole("heading", { name: "Vérifiez et confirmez" });
+    fireEvent.click(
+      screen.getByRole("button", { name: "Modifier mes coordonnées" }),
+    );
+    await screen.findByRole("heading", { name: "Vos coordonnées" });
+    expect(field(/^Nom/).value).toBe("Benali");
+  });
+});
+
+// Higani point 67: an accident never makes her start again.
+describe("her booking in progress, taken back (point 67)", () => {
+  const DRAFT = `public-booking-draft:${business.slug}`;
+
+  it("reloaded on the last step: back there, same slot read again, nothing booked until she confirms", async () => {
+    const first = renderPage();
+    await toReview();
+    first.unmount();
+    expect(api.booking).not.toHaveBeenCalled();
+
+    renderPage();
+    expect(
+      await screen.findByText(
+        "Votre réservation reprend là où vous l’aviez laissée",
+      ),
+    ).toBeTruthy();
+    await screen.findByRole("heading", { name: "Vérifiez et confirmez" });
+    expect(screen.getByText("Inès · ines.benali@exemple.fr")).toBeTruthy();
+    expect(api.booking).not.toHaveBeenCalled();
+    api.booking.mockImplementationOnce(() =>
+      ok({ booking: bookingFor() }, 201),
+    );
+    fireEvent.click(confirmButton());
+    await screen.findByRole("heading", { name: "Rendez-vous confirmé" });
+    expect(bookingBodies()).toHaveLength(1);
+    // Booked: nothing left to take back.
+    expect(window.sessionStorage.getItem(DRAFT)).toBeNull();
+  });
+
+  it("her slot taken meanwhile: that day's slots, her details kept", async () => {
+    const first = renderPage();
+    await toReview();
+    first.unmount();
+    api.availability.mockImplementation((serviceId, date) =>
+      ok({
+        date,
+        timezone: TZ,
+        slots: slotsFor(date).slice(1),
+        quote: quoteOf(serviceId),
+      }),
+    );
+    renderPage();
+    await screen.findByRole("heading", { name: "Choisissez un créneau" });
+    fireEvent.click(await slotButton("14:00"));
+    // Her details are still valid: straight to the review.
+    await screen.findByRole("heading", { name: "Vérifiez et confirmez" });
+    expect(screen.getByText("Inès · ines.benali@exemple.fr")).toBeTruthy();
+  });
+
+  it("another service asked from her site: that one opens, only her details kept", async () => {
+    const first = renderPage();
+    await toReview();
+    first.unmount();
+    render(
+      <PublicBooking
+        business={business}
+        catalog={catalogOf(services)}
+        initialServiceId={SERVICE_B}
+      />,
+    );
+    await screen.findByRole("heading", { name: "Choisissez un créneau" });
+    expect(screen.queryByText(/reprend là où/)).toBeNull();
+    await waitFor(() =>
+      expect(api.availability).toHaveBeenLastCalledWith(SERVICE_B, today),
+    );
+    fireEvent.click(await slotButton("09:30"));
+    await screen.findByRole("heading", { name: "Vérifiez et confirmez" });
+    expect(screen.getByText("Inès · ines.benali@exemple.fr")).toBeTruthy();
+  });
+
+  it("« Recommencer »: back to her services, nothing kept of that booking", async () => {
+    const first = renderPage();
+    await toReview();
+    first.unmount();
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: "Recommencer" }));
+    expect(
+      await screen.findByRole("heading", { name: "Choisissez une prestation" }),
+    ).toBeTruthy();
+    expect(screen.queryByText(/reprend là où/)).toBeNull();
+    expect(window.sessionStorage.getItem(DRAFT)).toBeNull();
+  });
+
+  it("the studio's preview keeps nothing", async () => {
+    render(
+      <PublicBooking
+        business={business}
+        catalog={catalogOf(services)}
+        preview
+      />,
+    );
+    await chooseService();
+    fireEvent.click(await slotButton("09:30"));
+    await screen.findByRole("heading", { name: "Vos coordonnées" });
+    expect(window.sessionStorage.getItem(DRAFT)).toBeNull();
+  });
+});
+
+// Higani point 70: a slot chosen, a request on its way, a booking made.
+describe("chosen, sending, booked: never confused (point 70)", () => {
+  it("says each state in words, from the choice to the answer", async () => {
+    renderPage();
+    await chooseService();
+    fireEvent.click(await slotButton("09:30"));
+    await screen.findByRole("heading", { name: "Vos coordonnées" });
+    expect(
+      screen.getByText("Créneau choisi, pas encore réservé."),
+    ).toBeTruthy();
+    fillContact();
+    fireEvent.click(screen.getByRole("button", { name: "Continuer" }));
+    await screen.findByRole("heading", { name: "Vérifiez et confirmez" });
+    expect(
+      screen.getByText(
+        "Ce créneau n’est pas encore réservé : il le sera quand vous confirmerez.",
+      ),
+    ).toBeTruthy();
+    const answer = deferred();
+    api.booking.mockImplementationOnce(() => answer.promise);
+    fireEvent.click(confirmButton());
+    expect(
+      await screen.findByText(
+        "Envoi de votre réservation… Restez sur cette page, la réponse arrive.",
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByText(/pas encore réservé/)).toBeNull();
+    answer.resolve(
+      new Response(JSON.stringify({ data: { booking: bookingFor() } }), {
+        status: 201,
+        headers: { "Content-Type": "application/json" },
+      }),
+    );
+    await screen.findByRole("heading", { name: "Rendez-vous confirmé" });
+    expect(screen.queryByText(/Envoi de votre réservation/)).toBeNull();
   });
 });

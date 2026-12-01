@@ -14,16 +14,29 @@ import { Notice } from "@/components/ui/notice";
 import type { PublicCatalog } from "@/features/catalog/model";
 
 import type { PublicBusiness } from "../client/api";
-import { useBookingFlow } from "../client/use-booking-flow";
+import { readPendingBooking } from "../client/pending-booking";
+import { useBookingFlow, type BookingStep } from "../client/use-booking-flow";
 import type { BookingFormat } from "../formats";
 import { GuidedProgress } from "./guided-progress";
 import { BookingConfirmation } from "./booking-confirmation";
 import { ContactStep } from "./contact-step";
 import { OptionsStep } from "./options-step";
 import { PendingNotice } from "./pending-notice";
+import { linkAction, type BookingPlace } from "./booking-parts";
 import { ReviewStep } from "./review-step";
 import { ServiceStep } from "./service-step";
+import { carryFrom, carrying } from "@/components/ui/motion";
+
 import styles from "./booking-motion.module.css";
+
+const STEPS: readonly BookingStep[] = [
+  "service",
+  "options",
+  "slot",
+  "contact",
+  "review",
+  "done",
+];
 import { SlotStep, type CalendarPosition } from "./slot-step";
 
 /**
@@ -40,6 +53,8 @@ export function PublicBooking({
   preview = false,
   initialServiceId,
   backRef,
+  initialDate,
+  place,
 }: {
   backRef?: Ref<() => boolean>;
   business: PublicBusiness;
@@ -58,8 +73,25 @@ export function PublicBooking({
    * options when it has some, else on its slots.
    */
   initialServiceId?: string;
+  /** The day to open on: that service's next slot, shown on her site. */
+  initialDate?: string;
+  /** Her published place and contact ("Infos pratiques" of her site). */
+  place?: BookingPlace;
 }) {
-  const flow = useBookingFlow({ business, catalog, preview });
+  const flow = useBookingFlow({ business, catalog, preview, initialDate });
+  // Each step slides in the way she travels: forward from the right, back
+  // from the left (« où suis-je ? » answered by the motion itself).
+  const [travel, setTravel] = useState({
+    step: flow.step,
+    back: false,
+    carry: false,
+  });
+  if (travel.step !== flow.step)
+    setTravel({
+      step: flow.step,
+      back: STEPS.indexOf(flow.step) < STEPS.indexOf(travel.step),
+      carry: carrying(),
+    });
   const initialView =
     format === "calendar"
       ? "month"
@@ -88,10 +120,23 @@ export function PublicBooking({
   // is aborted if the flow unmounts; a remount (React's development check,
   // a preserved subtree shown again) asks it again rather than waiting on
   // a read that will never answer.
+  //
+  // Her booking in progress in this tab (point 67) comes first when it is
+  // the one she comes back to (no other service asked): taken back where
+  // she was. Otherwise only her details are, and the asked service opens.
+  // An unconfirmed request has its own way back (PendingNotice).
   useEffect(() => {
     const id = asked.current;
-    if (!id) return;
-    flow.actions.chooseService(id);
+    const draftId = flow.draftServiceId;
+    const whole =
+      draftId !== null &&
+      (initialServiceId ?? draftId) === draftId &&
+      (preview || !readPendingBooking(business.slug));
+    if (whole) flow.actions.resume(true);
+    else {
+      flow.actions.resume(false);
+      if (id) flow.actions.chooseService(id);
+    }
     asked.current = undefined;
     return () => {
       asked.current = id;
@@ -112,7 +157,11 @@ export function PublicBooking({
     else if (flow.step === "slot" && flow.service?.options.length)
       flow.actions.goTo("options");
     else if (onlyService || initialServiceId) return false;
-    else flow.actions.goTo("service");
+    else {
+      const key = `service:${flow.service?.id}`;
+      carryFrom(key, document.querySelector(`[data-carry="${key}"]`));
+      flow.actions.goTo("service");
+    }
     return true;
   });
 
@@ -172,44 +221,69 @@ export function PublicBooking({
             <GuidedProgress flow={flow} />
           ) : null}
           {flow.step !== "done" ? <PendingNotice flow={flow} /> : null}
-          <div
-            key={flow.step}
-            className={
-              format === "calendar" || format === "chronological"
-                ? styles.step
-                : undefined
-            }
-          >
-            {flow.step === "service" ? (
-              <ServiceStep
-                flow={flow}
-                headingRef={heading}
-                format={format}
-                gallery={gallery}
-              />
-            ) : flow.step === "options" ? (
-              <OptionsStep flow={flow} headingRef={heading} />
-            ) : flow.step === "slot" ? (
-              <SlotStep
-                flow={flow}
-                headingRef={heading}
-                position={position}
-                onPosition={setPosition}
-                format={format}
-              />
-            ) : flow.step === "contact" ? (
-              <ContactStep flow={flow} headingRef={heading} />
-            ) : flow.step === "review" ? (
-              <ReviewStep flow={flow} headingRef={heading} preview={preview} />
-            ) : flow.booking ? (
-              <BookingConfirmation
-                booking={flow.booking}
-                local={flow.bookedLocal}
-                cancellationPolicy={business.cancellationPolicy}
-                onAnother={flow.actions.restart}
-                headingRef={heading}
-              />
-            ) : null}
+          {flow.notice === "resumed" && flow.step !== "done" ? (
+            <Notice
+              tone="info"
+              title="Votre réservation reprend là où vous l’aviez laissée"
+              action={
+                <button
+                  type="button"
+                  className={linkAction}
+                  onClick={flow.actions.startOver}
+                >
+                  Recommencer
+                </button>
+              }
+            >
+              Rien n’est réservé tant que vous n’avez pas confirmé.
+            </Notice>
+          ) : null}
+          <div className={styles.track}>
+            <div
+              key={flow.step}
+              className={styles.step}
+              data-back={travel.back || undefined}
+              data-carry={travel.carry || undefined}
+            >
+              {flow.step === "service" ? (
+                <ServiceStep
+                  flow={flow}
+                  headingRef={heading}
+                  format={format}
+                  gallery={gallery}
+                />
+              ) : flow.step === "options" ? (
+                <OptionsStep flow={flow} headingRef={heading} />
+              ) : flow.step === "slot" ? (
+                <SlotStep
+                  flow={flow}
+                  headingRef={heading}
+                  position={position}
+                  onPosition={setPosition}
+                  format={format}
+                  place={place}
+                />
+              ) : flow.step === "contact" ? (
+                <ContactStep flow={flow} headingRef={heading} />
+              ) : flow.step === "review" ? (
+                <ReviewStep
+                  flow={flow}
+                  headingRef={heading}
+                  preview={preview}
+                  place={place}
+                />
+              ) : flow.booking ? (
+                <BookingConfirmation
+                  booking={flow.booking}
+                  local={flow.bookedLocal}
+                  cancellationPolicy={business.cancellationPolicy}
+                  place={place}
+                  location={business.location}
+                  onAnother={flow.actions.restart}
+                  headingRef={heading}
+                />
+              ) : null}
+            </div>
           </div>
         </>
       )}
