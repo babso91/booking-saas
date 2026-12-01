@@ -208,9 +208,11 @@ export function ClientView({
           Fermer
         </button>
       </div>
-      <div ref={box} className="relative min-h-0 flex-1 overflow-hidden">
+      {/* Clipped, never scrolled: Safari would move them to a field focused
+          inside the scaled frame, and lose its head. */}
+      <div ref={box} className="relative min-h-0 flex-1 overflow-clip">
         <div
-          className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-[18px] bg-white shadow-[0_30px_80px_-30px_rgba(0,0,0,.8)]"
+          className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 overflow-clip rounded-[18px] bg-white shadow-[0_30px_80px_-30px_rgba(0,0,0,.8)]"
           style={{ width: size.width * scale, height: size.height * scale }}
         >
           <iframe
