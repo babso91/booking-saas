@@ -1197,6 +1197,26 @@ export function Studio({
                               {ideas.common.map(ideaButton)}
                               {ideaButton("")}
                             </div>
+                            <details className="mt-1">
+                              <summary className="min-h-11 cursor-pointer content-center text-[13px] font-semibold">
+                                Idées d’autres activités
+                              </summary>
+                              {ideas.others.map(({ name, titles }) => (
+                                <div
+                                  key={name}
+                                  role="group"
+                                  aria-label={name}
+                                  className="mb-3"
+                                >
+                                  <p className="mb-1.5 text-[13px] text-black/60">
+                                    {name}
+                                  </p>
+                                  <div className="flex flex-wrap gap-2">
+                                    {titles.map(ideaButton)}
+                                  </div>
+                                </div>
+                              ))}
+                            </details>
                           </div>
                         ) : (
                           <p className="text-[13px] text-black/55">

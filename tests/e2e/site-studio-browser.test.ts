@@ -998,6 +998,12 @@ describe("Studio: her informative sections (point 16)", () => {
       .getByRole("group", { name: "Pour ton activité" })
       .getByRole("button", { name: "Entretien après la pose" })
       .waitFor();
+    // Another trade's stay within reach: nobody is held to one.
+    await group.getByText("Idées d’autres activités").click();
+    await group
+      .getByRole("group", { name: "Photo et vidéo" })
+      .getByRole("button", { name: "Délais de livraison" })
+      .waitFor();
     await group
       .getByRole("button", { name: "Avant votre rendez-vous" })
       .click();

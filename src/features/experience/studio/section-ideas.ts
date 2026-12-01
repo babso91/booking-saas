@@ -6,7 +6,8 @@ import type { SiteConfig } from "../engine/config";
 // Higani points 12 and 129: titles offered for a new informative section,
 // each with what to write there. Those of her trade come first, read from
 // her own words (her activity, else her services); never a trade she must
-// choose, never written on her page by themselves.
+// choose, never written on her page by themselves. Those of every other
+// trade stay within reach: nobody is held to one.
 
 /** Starts on a question instead of a text (point 11). */
 export const FAQ_IDEA = "Questions fréquentes";
@@ -36,8 +37,10 @@ export const COMMON_IDEAS: Ideas = {
 };
 
 /** How its words start, without accents; what is asked in that trade. */
-const TRADES: readonly { starts: readonly string[]; ideas: Ideas }[] = [
+type Trade = { name: string; starts: readonly string[]; ideas: Ideas };
+const TRADES: readonly Trade[] = [
   {
+    name: "Cils et regard",
     starts: ["cil", "sourcil", "regard", "rehaussement", "lash", "brow"],
     ideas: {
       "Avant de poser des cils":
@@ -47,6 +50,7 @@ const TRADES: readonly { starts: readonly string[]; ideas: Ideas }[] = [
     },
   },
   {
+    name: "Ongles",
     starts: ["ongle", "nail", "manucur", "pedicur"],
     ideas: {
       "Dépose et ancienne pose":
@@ -56,6 +60,7 @@ const TRADES: readonly { starts: readonly string[]; ideas: Ideas }[] = [
     },
   },
   {
+    name: "Coiffure",
     starts: ["coiff", "cheveu", "barb", "coupe", "coloration", "tress", "lock"],
     ideas: {
       "Préparer vos cheveux":
@@ -65,6 +70,7 @@ const TRADES: readonly { starts: readonly string[]; ideas: Ideas }[] = [
     },
   },
   {
+    name: "Massage et bien-être",
     starts: ["massage", "masseu", "relax", "reflexo", "sophro", "spa"],
     ideas: {
       "À signaler avant la séance":
@@ -73,6 +79,7 @@ const TRADES: readonly { starts: readonly string[]; ideas: Ideas }[] = [
     },
   },
   {
+    name: "Tatouage et piercing",
     starts: ["tatou", "tattoo", "pierc", "dermograph", "microblading"],
     ideas: {
       "Votre projet":
@@ -83,6 +90,7 @@ const TRADES: readonly { starts: readonly string[]; ideas: Ideas }[] = [
     },
   },
   {
+    name: "Photo et vidéo",
     starts: ["photograph", "shooting", "video", "film"],
     ideas: {
       "Formules et livrables":
@@ -93,6 +101,7 @@ const TRADES: readonly { starts: readonly string[]; ideas: Ideas }[] = [
     },
   },
   {
+    name: "Coaching et sport",
     starts: ["coach", "sport", "fitness", "yoga", "pilates", "muscu"],
     ideas: {
       "Première séance":
@@ -104,6 +113,7 @@ const TRADES: readonly { starts: readonly string[]; ideas: Ideas }[] = [
     },
   },
   {
+    name: "Cours",
     starts: ["cours", "professeur", "enseign", "soutien", "musique", "langue"],
     ideas: {
       "Niveaux et programme":
@@ -113,6 +123,7 @@ const TRADES: readonly { starts: readonly string[]; ideas: Ideas }[] = [
     },
   },
   {
+    name: "Travaux et dépannage",
     starts: ["plomb", "electric", "jardin", "bricol", "menage", "serrur"],
     ideas: {
       "Zone et déplacement": "Où tu interviens, les frais selon la distance.",
@@ -121,6 +132,7 @@ const TRADES: readonly { starts: readonly string[]; ideas: Ideas }[] = [
     },
   },
   {
+    name: "Animaux",
     starts: ["toilett", "chien", "animal", "animaux", "canin", "felin"],
     ideas: {
       "Vaccins et santé":
@@ -130,6 +142,7 @@ const TRADES: readonly { starts: readonly string[]; ideas: Ideas }[] = [
     },
   },
   {
+    name: "Conseil et accompagnement",
     starts: [
       "conseil",
       "consult",
@@ -147,38 +160,48 @@ const TRADES: readonly { starts: readonly string[]; ideas: Ideas }[] = [
   },
 ];
 
-function tradeIn(text: string): Ideas {
+function tradeIn(text: string): Trade | null {
   const words = wordsOf(text);
-  let best: { ideas: Ideas; hits: number } = { ideas: {}, hits: 0 };
-  for (const { starts, ideas } of TRADES) {
+  let best: Trade | null = null;
+  let most = 0;
+  for (const trade of TRADES) {
     const hits = words.filter((word) =>
-      starts.some((start) => word.startsWith(start)),
+      trade.starts.some((start) => word.startsWith(start)),
     ).length;
-    if (hits > best.hits) best = { ideas, hits };
+    if (hits > most) [best, most] = [trade, hits];
   }
-  return best.ideas;
+  return best;
 }
 
 /** What she is offered: her trade's first, never a title she already has. */
 export function sectionIdeas(
   config: Pick<SiteConfig, "brand" | "infoSections">,
   catalog: readonly ShowcaseGroup[],
-): { trade: string[]; common: string[] } {
-  const own = tradeIn(config.brand.kind);
-  const ideas = Object.keys(own).length
-    ? own
-    : tradeIn(
-        catalog
-          .flatMap((group) => [
-            group.category?.name ?? "",
-            ...group.services.map((service) => service.name),
-          ])
-          .join(" "),
-      );
+): {
+  trade: string[];
+  common: string[];
+  others: { name: string; titles: string[] }[];
+} {
+  const own =
+    tradeIn(config.brand.kind) ??
+    tradeIn(
+      catalog
+        .flatMap((group) => [
+          group.category?.name ?? "",
+          ...group.services.map((service) => service.name),
+        ])
+        .join(" "),
+    );
   const taken = new Set(config.infoSections?.map((info) => info.title));
   const free = (list: Ideas) =>
     Object.keys(list).filter((title) => !taken.has(title));
-  return { trade: free(ideas), common: free(COMMON_IDEAS) };
+  return {
+    trade: own ? free(own.ideas) : [],
+    common: free(COMMON_IDEAS),
+    others: TRADES.filter((trade) => trade !== own)
+      .map(({ name, ideas }) => ({ name, titles: free(ideas) }))
+      .filter(({ titles }) => titles.length > 0),
+  };
 }
 
 const HINTS: Ideas = Object.assign(

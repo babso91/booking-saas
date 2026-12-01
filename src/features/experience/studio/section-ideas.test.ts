@@ -68,6 +68,21 @@ describe("section ideas by trade (Higani 12, 129)", () => {
     expect(ideaHint("Mon titre à moi")).toBe(INFO_HINT);
   });
 
+  it("nobody is held to a trade: every other one's ideas stay within reach", () => {
+    const { trade, others } = sectionIdeas(
+      {
+        ...site("Cils & regard"),
+        infoSections: [{ id: "a", title: "Votre projet", text: "" }],
+      },
+      [],
+    );
+    const titles = others.flatMap((other) => other.titles);
+    expect(titles).toContain("Délais de livraison");
+    expect(titles).not.toContain("Votre projet");
+    for (const title of trade) expect(titles).not.toContain(title);
+    expect(sectionIdeas(site(""), []).others).toHaveLength(11);
+  });
+
   it("every title fits her page", () => {
     for (const kind of [
       "cil",
