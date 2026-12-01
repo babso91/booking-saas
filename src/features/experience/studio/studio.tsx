@@ -54,6 +54,8 @@ import { euros, minutes } from "../engine/engine";
 import { advise, ensureReadable } from "../engine/harmony";
 import { emptyPractical, whatsappHref } from "../practical";
 import { LinksFields } from "./links-fields";
+import { isInfoComplete } from "../sections";
+import { newQuestion, QuestionsFields } from "./questions-fields";
 import { suggestionsFor } from "./suggestions";
 import { SuggestionsCard } from "./suggestions-card";
 import {
@@ -141,10 +143,12 @@ const universeMoods: Record<UniverseId, string> = {
  * Titles offered for a new informative section (Higani point 16): common
  * to appointments of every trade; she writes the text, and may retitle.
  */
+/** Starts on a question instead of a text (point 11). */
+const FAQ_IDEA = "Questions fréquentes";
 const INFO_IDEAS = [
   "Avant votre rendez-vous",
   "Déroulé d’une séance",
-  "Questions fréquentes",
+  FAQ_IDEA,
   "Mes engagements",
 ];
 
@@ -352,7 +356,7 @@ export function Studio({
   // The section she just added: opened, its text field ready.
   const [added, setAdded] = useState<string | null>(null);
 
-  function addInfoSection(title: string) {
+  function addInfoSection(title: string, asked = false) {
     const taken = new Set((config.infoSections ?? []).map((item) => item.id));
     let id = crypto.randomUUID().slice(0, 8);
     while (taken.has(id)) id = crypto.randomUUID().slice(0, 8);
@@ -363,7 +367,15 @@ export function Studio({
       (item) => item === "practical" || item === "reviews",
     );
     set({
-      infoSections: [...(config.infoSections ?? []), { id, title, text: "" }],
+      infoSections: [
+        ...(config.infoSections ?? []),
+        {
+          id,
+          title,
+          text: "",
+          ...(asked ? { questions: [newQuestion()] } : {}),
+        },
+      ],
       ...(order
         ? {
             presentation: {
@@ -382,7 +394,7 @@ export function Studio({
   function setInfoSection(
     id: string,
     patch: Partial<Omit<InfoSection, "id">>,
-    key: string,
+    key?: string,
   ) {
     set(
       {
@@ -982,10 +994,17 @@ export function Studio({
                                         }
                                       />
                                       <Text
-                                        label="Texte"
+                                        label={
+                                          info.questions?.length
+                                            ? "Texte avant les questions (facultatif)"
+                                            : "Texte"
+                                        }
                                         multiline
                                         rows={6}
-                                        autoFocus={info.id === added}
+                                        autoFocus={
+                                          info.id === added &&
+                                          !info.questions?.length
+                                        }
                                         value={info.text}
                                         placeholder="Ce que tes clientes doivent savoir, avec tes mots. Tes retours à la ligne sont gardés."
                                         maxLength={siteLimits.infoSectionText}
@@ -997,11 +1016,22 @@ export function Studio({
                                           )
                                         }
                                       />
-                                      {!info.title.trim() ||
-                                      !info.text.trim() ? (
+                                      <QuestionsFields
+                                        value={info.questions ?? []}
+                                        focusFirst={info.id === added}
+                                        onChange={(questions, key) =>
+                                          setInfoSection(
+                                            info.id,
+                                            { questions },
+                                            key,
+                                          )
+                                        }
+                                      />
+                                      {!isInfoComplete(info) ? (
                                         <p className="text-[12.5px] text-black/55">
                                           Publiée sur ta page dès qu’elle a un
-                                          titre et un texte.
+                                          titre, et un texte ou une question
+                                          avec sa réponse.
                                         </p>
                                       ) : null}
                                       <button
@@ -1146,7 +1176,9 @@ export function Studio({
                                 <button
                                   key={idea}
                                   type="button"
-                                  onClick={() => addInfoSection(idea)}
+                                  onClick={() =>
+                                    addInfoSection(idea, idea === FAQ_IDEA)
+                                  }
                                   className="min-h-11 cursor-pointer rounded-full bg-black/5 px-4 text-[13px] font-medium hover:bg-black/10"
                                 >
                                   <span aria-hidden="true">+&nbsp;</span>

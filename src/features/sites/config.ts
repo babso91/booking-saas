@@ -59,6 +59,9 @@ export const siteLimits = {
   infoSections: 4,
   infoSectionTitle: 48,
   infoSectionText: 1500,
+  infoQuestions: 12,
+  infoQuestion: 120,
+  infoAnswer: 600,
 } as const;
 
 /**
@@ -187,6 +190,7 @@ const links = z
 /**
  * Her informative sections (Higani point 16): a title and her text each,
  * added to her scenes. Only those with both are published (sections.ts).
+ * Her questions (point 11) may stand for the text, or follow it.
  */
 const infoId = z.string().regex(/^[a-z0-9-]{1,40}$/);
 const infoSections = z
@@ -196,6 +200,24 @@ const infoSections = z
         id: infoId,
         title: plainText(siteLimits.infoSectionTitle),
         text: plainText(siteLimits.infoSectionText),
+        questions: z
+          .array(
+            z
+              .object({
+                id: infoId,
+                question: plainText(siteLimits.infoQuestion),
+                answer: plainText(siteLimits.infoAnswer),
+              })
+              .strict(),
+          )
+          .max(siteLimits.infoQuestions)
+          .refine(
+            (questions) =>
+              new Set(questions.map((item) => item.id)).size ===
+              questions.length,
+            "Une question apparaît deux fois.",
+          )
+          .optional(),
       })
       .strict(),
   )

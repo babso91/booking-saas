@@ -77,9 +77,20 @@ export type Destination = {
   label: string;
 };
 
+/** A question her clients see: with its answer (Higani point 11). */
+export const isAnswered = (item: { question: string; answer: string }) =>
+  Boolean(item.question.trim() && item.answer.trim());
+
+/** A title, and a text or an answered question. */
+export const isInfoComplete = (section: InfoSection) =>
+  Boolean(
+    section.title.trim() &&
+    (section.text.trim() || section.questions?.some(isAnswered)),
+  );
+
 /**
  * Her informative sections (Higani point 16) her clients see: those with
- * a title and a text. In her studio, every one, as the place where she
+ * a title and something to say. In her studio, every one, as the place where she
  * writes what it lacks.
  */
 export function shownInfoSections(
@@ -87,7 +98,7 @@ export function shownInfoSections(
   { editing }: { editing: boolean },
 ): InfoSection[] {
   return (config.infoSections ?? []).filter(
-    (section) => editing || (section.title.trim() && section.text.trim()),
+    (section) => editing || isInfoComplete(section),
   );
 }
 

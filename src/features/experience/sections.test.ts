@@ -145,6 +145,24 @@ describe("shownInfoSections", () => {
     ).toEqual(["full"]);
   });
 
+  it("a question with its answer is enough; alone, it is not (point 11)", () => {
+    const asked = (answer: string) => ({
+      ...sampleSite("mila"),
+      infoSections: [
+        {
+          id: "faq",
+          title: "Questions",
+          text: "",
+          questions: [{ id: "a", question: "Accompagnée ?", answer }],
+        },
+      ],
+    });
+    expect(shownInfoSections(asked("Oui."), { editing: false })).toHaveLength(
+      1,
+    );
+    expect(shownInfoSections(asked(" "), { editing: false })).toEqual([]);
+  });
+
   it("her studio shows every one, to write what it lacks", () => {
     expect(
       shownInfoSections(config, { editing: true }).map((item) => item.id),

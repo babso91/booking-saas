@@ -148,4 +148,12 @@ export type SiteConfig = {
 };
 
 /** One of her informative sections: « Avant votre rendez-vous »… */
-export type InfoSection = { id: string; title: string; text: string };
+export type InfoSection = {
+  id: string;
+  title: string;
+  text: string;
+  /** Her questions and answers (Higani point 11). */
+  questions?: InfoQuestion[];
+};
+
+export type InfoQuestion = { id: string; question: string; answer: string };
