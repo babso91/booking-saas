@@ -9,8 +9,14 @@ import type {
   ClientHubLedgerEntryDto,
   ClientHubLedgerPageDto,
   ClientHubLoyaltyDto,
+  ClientHubPracticalDto,
   ClientHubProfileDto,
 } from "@/features/client-hub/types";
+import { readPublishedSite } from "@/features/notifications/data/practical";
+import {
+  isReadablePractical,
+  practicalOf,
+} from "@/features/notifications/templates/practical";
 import { AppException } from "@/lib/errors";
 import { databaseException } from "@/lib/supabase/errors";
 import type { AppSupabaseClient } from "@/lib/supabase/types";
@@ -185,7 +191,36 @@ export async function getAppointment(
     p_appointment_id: appointmentId,
   });
   if (error) throw databaseException(error);
-  return data as unknown as ClientHubAppointmentDetailDto;
+  const appointment = data as unknown as ClientHubAppointmentDetailDto;
+  if (
+    appointment.status !== "confirmed" ||
+    Date.parse(appointment.endsAt) <= Date.now()
+  ) {
+    return appointment;
+  }
+  return {
+    ...appointment,
+    practical: await readPractical(admin, appointment.business.slug),
+  };
+}
+
+/** Never fails the appointment it comes with. */
+async function readPractical(
+  admin: Admin,
+  slug: string,
+): Promise<ClientHubPracticalDto> {
+  try {
+    const site = await readPublishedSite(admin, slug);
+    if (!site) return { status: "none" };
+    if (!isReadablePractical(site.config)) throw new Error("unreadable");
+    const practical = practicalOf(site.config);
+    return practical
+      ? { status: "available", ...practical }
+      : { status: "none" };
+  } catch {
+    console.error("Client Hub practical information could not be read.");
+    return { status: "unavailable" };
+  }
 }
 
 export async function getLoyalty(

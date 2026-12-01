@@ -426,6 +426,71 @@ describe("customer cancellation", () => {
     ).toBeNull();
   });
 
+  it("her practical infos: shown, read again after a failure, gone once cancelled (Higani 83)", async () => {
+    let current: ClientHubAppointmentDetailDto = {
+      ...detail(),
+      business: { ...detail().business, location: "Paris 9e" },
+      practical: { status: "unavailable" },
+    };
+    api.on("GET", new RegExp(`${B1}/appointments/a1$`), () => ok(current));
+    api.on("POST", /appointments\/a1\/cancel$/, () => {
+      // As the server: no practical infos in the answer of a POST.
+      current = { ...current, status: "cancelled", actions: null };
+      delete current.practical;
+      return ok(current);
+    });
+    inHub(<HubAppointmentDetail businessId={B1} appointmentId="a1" />);
+    // A failure is said, and never hides her appointment.
+    await screen.findByText(/infos pratiques n’ont pas pu être chargées/);
+    expect(screen.getByRole("heading", { name: "Soin test" })).toBeTruthy();
+    expect(screen.getByText("Paris 9e")).toBeTruthy();
+
+    current = {
+      ...current,
+      practical: {
+        status: "available",
+        address: "12 rue des Lilas, Paris",
+        items: [
+          { label: "Accès", lines: ["Interphone Mila", "2e étage"] },
+          { label: "Avant de venir", lines: ["Venez sans mascara"] },
+        ],
+      },
+    };
+    fireEvent.click(screen.getByRole("button", { name: "Réessayer" }));
+    const infos = await screen.findByRole("region", {
+      name: "Avant votre venue",
+    });
+    await within(infos).findByText("2e étage");
+    expect(within(infos).getByText("Venez sans mascara")).toBeTruthy();
+    expect(
+      within(infos)
+        .getByRole("link", { name: /^Itinéraire/ })
+        .getAttribute("href"),
+    ).toContain(encodeURIComponent("12 rue des Lilas, Paris"));
+    // One address only: the precise one.
+    expect(screen.queryByText("Paris 9e")).toBeNull();
+
+    await confirm();
+    expect(await screen.findByText("Annulé")).toBeTruthy();
+    expect(
+      screen.queryByRole("region", { name: "Avant votre venue" }),
+    ).toBeNull();
+    expect(screen.getByText("Paris 9e")).toBeTruthy();
+  });
+
+  it("nothing published: no empty block (Higani 83)", async () => {
+    api.on(
+      "GET",
+      new RegExp(`${B1}/appointments/a1$`),
+      ok({ ...detail(), practical: { status: "none" } }),
+    );
+    inHub(<HubAppointmentDetail businessId={B1} appointmentId="a1" />);
+    await screen.findByRole("heading", { name: "Soin test" });
+    expect(
+      screen.queryByRole("region", { name: "Avant votre venue" }),
+    ).toBeNull();
+  });
+
   it("upcoming, into her calendar; done, the same service again in one tap (Higani 79, 81)", async () => {
     let current = detail();
     api.on("GET", new RegExp(`${B1}/appointments/a1$`), () => ok(current));
