@@ -5,8 +5,16 @@ import { isInfoKey, sectionTitle } from "@/features/sites/presentation";
 
 import type { Route } from "next";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type MouseEvent,
+} from "react";
 
+import { ShareSite } from "@/features/sharing/share-site";
 import type { SiteConfig as SavedConfig } from "@/features/sites/config";
 import type {
   SiteDto,
@@ -73,7 +81,10 @@ export function SiteStudio({
   hours = null,
   reviews = null,
   bookingRules = null,
+  openShare = false,
 }: {
+  /** Opened on « Partager » (/app/site?ouvrir=partager). */
+  openShare?: boolean;
   /** Her booking rules, summed up in the advanced settings (owner or admin only). */
   bookingRules?: BookingRules | null;
   /** Her site as read now (null: nothing saved yet). */
@@ -142,6 +153,13 @@ export function SiteStudio({
   const [photos, setPhotos] = useState(initialPhotos);
   const [open, setOpen] = useState(true);
   const [clientView, setClientView] = useState(false);
+  const [sharing, setSharing] = useState(openShare);
+  // A modal dialog exists in a browser only: none in the server's page.
+  const running = useSyncExternalStore(
+    unsubscribed,
+    () => true,
+    () => false,
+  );
   const [tabRequest, setTabRequest] = useState<{
     tab: Tab;
     at: number;
@@ -383,6 +401,24 @@ export function SiteStudio({
           onClose={() => setClientView(false)}
         />
       ) : null}
+      {sharing && running ? (
+        <ShareSite
+          slug={slug}
+          // As her clients see it, or her draft until then.
+          config={ensureReadable(effective(online?.config ?? draft, plan))}
+          published={online !== null}
+          fontClasses={fontClasses}
+          onClose={() => {
+            setSharing(false);
+            // Reloaded, her studio opens, not « Partager » again.
+            const here = new URL(window.location.href);
+            if (here.searchParams.has("ouvrir")) {
+              here.searchParams.delete("ouvrir");
+              window.history.replaceState(null, "", here);
+            }
+          }}
+        />
+      ) : null}
       <StudioPhotos.Provider value={photoSource}>
         <Studio
           open={open}
@@ -415,6 +451,7 @@ export function SiteStudio({
           onDeletePhoto={removeFromLibrary}
           flash={flash}
           publicPath={`/b/${slug}`}
+          onShare={() => setSharing(true)}
           onLeave={leave}
           hasHours={hours ? hours.length > 0 : null}
           bookingRules={bookingRules}
@@ -443,6 +480,8 @@ export function SiteStudio({
     </div>
   );
 }
+
+const unsubscribed = () => () => undefined;
 
 /** A photo withdrawn since it was chosen: its place, without it. */
 function withoutRevoked(config: SiteConfig, revoked: string[]): SiteConfig {

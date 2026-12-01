@@ -197,6 +197,7 @@ export function Studio({
   history,
   flash,
   publicPath,
+  onShare,
   onLeave,
   hasHours = null,
   bookingRules = null,
@@ -247,6 +248,8 @@ export function Studio({
   flash: string | null;
   /** Her public page (/b/[slug]), where her published site is. */
   publicPath: string;
+  /** Opens « Partager » (point 179). */
+  onShare: () => void;
   /** On her links out of the studio: her draft is saved first. */
   onLeave: (event: MouseEvent<HTMLAnchorElement>) => void;
 }) {
@@ -655,6 +658,13 @@ export function Studio({
                   </button>
                 ) : null}
                 {published ? <LiveLink path={publicPath} /> : null}
+                <button
+                  type="button"
+                  onClick={onShare}
+                  className="h-9 shrink-0 cursor-pointer rounded-full bg-black/5 px-3.5 text-[13px] font-semibold hover:bg-black/10"
+                >
+                  Partager
+                </button>
               </div>
 
               {view === "draft" && photoSlot === null ? (
@@ -2254,47 +2264,19 @@ function Choice<T extends string>({
   );
 }
 
-/** Her site online: open it as her clients do, or copy its link. */
+/** Her site online, as her clients open it. */
 function LiveLink({ path }: { path: string }) {
-  const [copied, setCopied] = useState<"yes" | "failed" | null>(null);
-
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(`${window.location.origin}${path}`);
-      setCopied("yes");
-    } catch {
-      setCopied("failed");
-    }
-    window.setTimeout(() => setCopied(null), 2500);
-  }
-
   return (
-    <div className="flex min-w-0 items-center gap-1 text-[13px]">
-      <a
-        href={path}
-        target="_blank"
-        rel="noopener"
-        className="flex h-9 min-w-0 items-center gap-1.5 rounded-full px-2 font-semibold text-[#2B3BFF] underline-offset-4 hover:underline"
-      >
-        <span className="truncate">Voir mon site en ligne</span>
-        <span aria-hidden="true">↗</span>
-        <span className="sr-only"> (nouvel onglet)</span>
-      </a>
-      <button
-        type="button"
-        onClick={copy}
-        className="h-9 shrink-0 cursor-pointer rounded-full bg-black/5 px-3 font-medium hover:bg-black/10"
-      >
-        Copier le lien
-      </button>
-      <span role="status" className="min-w-0 truncate text-black/55">
-        {copied === "yes"
-          ? "Copié"
-          : copied === "failed"
-            ? `Copie refusée : ${path}`
-            : ""}
-      </span>
-    </div>
+    <a
+      href={path}
+      target="_blank"
+      rel="noopener"
+      className="flex h-9 min-w-0 items-center gap-1.5 rounded-full px-2 text-[13px] font-semibold text-[#2B3BFF] underline-offset-4 hover:underline"
+    >
+      <span className="truncate">Voir mon site en ligne</span>
+      <span aria-hidden="true">↗</span>
+      <span className="sr-only"> (nouvel onglet)</span>
+    </a>
   );
 }
 
