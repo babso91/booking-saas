@@ -452,7 +452,10 @@ describe("a long word in her name", () => {
     ] as const) {
       await page.setViewportSize({ width, height });
       await page.goto(`${APP}/b/${rows[0]!.slug}`);
-      await page.getByRole("heading", { level: 1 }).first().waitFor();
+      const book = page
+        .locator("[data-header-action]")
+        .getByRole("button", { name: "Réserver" });
+      await book.waitFor();
       expect(await noSideScroll(page), `${width}`).toBe(true);
       // Nail Lab's cover runs her name across on purpose.
       if (universe !== "nail-lab") {
@@ -466,11 +469,8 @@ describe("a long word in her name", () => {
         expect(box!.y, `${width}`).toBeGreaterThanOrEqual(0);
       }
       // Booking stays within reach.
-      const book = await page
-        .locator("[data-header-action]")
-        .getByRole("button", { name: "Réserver" })
-        .boundingBox();
-      expect(book!.x + book!.width, `${width}`).toBeLessThanOrEqual(width);
+      const button = (await book.boundingBox())!;
+      expect(button.x + button.width, `${width}`).toBeLessThanOrEqual(width);
     }
     expect(errors).toEqual([]);
   });
