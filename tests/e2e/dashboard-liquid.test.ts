@@ -593,8 +593,9 @@ it("shows the next attainable loyalty reward using her real balance and active r
     );
     const page = await context.newPage();
     await page.goto(APP + "/app/clients/" + clientId);
+    await page.getByRole("tab", { name: "Dossier" }).click();
     const target = page.getByText(/Il manque 40 points pour « Remise de 5 € »/);
-    await target.scrollIntoViewIfNeeded();
+    await target.scrollIntoViewIfNeeded({ timeout: 10000 });
     await capture(page, "pro fidelite prochaine recompense mobile");
   } finally {
     await context.close();

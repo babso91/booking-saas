@@ -186,7 +186,7 @@ describe("the buffer and the opening", () => {
     ["Studio", StudioToday],
     ["Écrin", EcrinToday],
   ])(
-    "%s, which counts visits and not free time, says the same with or without it",
+    "%s accounts for a prior visit’s buffer only in the free-time cue",
     async (_style, Today) => {
       database([lateSunday(sunday, 30)], monday);
       const week = await readTodayWeek(client, context, monday);
@@ -197,11 +197,18 @@ describe("the buffer and the opening", () => {
       };
       const withIt = render(<Today agenda={week} {...props} />);
       const said = withIt.container.textContent;
+      expect(screen.getByText("Temps libre à 00:20 · 1 h 40")).toBeTruthy();
       withIt.unmount();
       const without = render(
         <Today agenda={{ ...week, appointments: [] }} {...props} />,
       );
-      expect(without.container.textContent).toBe(said);
+      expect(screen.getByText("Temps libre à 00:00 · 2 h")).toBeTruthy();
+      expect(without.container.textContent).toBe(
+        said?.replace(
+          "Temps libre à 00:20 · 1 h 40",
+          "Temps libre à 00:00 · 2 h",
+        ),
+      );
       expect(said).not.toMatch(/Lou Martin/);
     },
   );
