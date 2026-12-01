@@ -485,7 +485,7 @@ describe("published booking formats", () => {
     },
   );
 
-  it("studio preview reaches review without posting a booking", async () => {
+  it("a preview is walked to its confirmation, said a simulation, with nothing sent nor kept (Higani 43)", async () => {
     render(
       <PublicBooking
         business={business}
@@ -495,12 +495,17 @@ describe("published booking formats", () => {
       />,
     );
     await toReview();
-    const button = screen.getByRole("button", {
-      name: "Confirmation désactivée dans l’aperçu",
-    }) as HTMLButtonElement;
-    expect(button.disabled).toBe(true);
-    fireEvent.click(button);
+    fireEvent.click(
+      screen.getByRole("button", { name: "Simuler la confirmation" }),
+    );
+    expect(
+      await screen.findByText("Simulation : rien n’a été réservé"),
+    ).toBeTruthy();
+    expect(
+      screen.queryByRole("group", { name: "Ajouter à votre agenda" }),
+    ).toBeNull();
     expect(api.booking).not.toHaveBeenCalled();
+    expect(window.sessionStorage.length + window.localStorage.length).toBe(0);
   });
 });
 

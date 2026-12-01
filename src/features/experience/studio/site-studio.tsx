@@ -8,7 +8,6 @@ import { useRouter } from "next/navigation";
 import {
   useEffect,
   useMemo,
-  useRef,
   useState,
   useSyncExternalStore,
   type MouseEvent,
@@ -152,7 +151,11 @@ export function SiteStudio({
   );
   const [photos, setPhotos] = useState(initialPhotos);
   const [open, setOpen] = useState(true);
-  const [clientView, setClientView] = useState(false);
+  // Her simulation: closed, her page, or its booking (of a service).
+  const [clientView, setClientView] = useState<null | {
+    booking?: boolean;
+    service?: string;
+  }>(null);
   const [sharing, setSharing] = useState(openShare);
   // A modal dialog exists in a browser only: none in the server's page.
   const running = useSyncExternalStore(
@@ -164,7 +167,6 @@ export function SiteStudio({
     tab: Tab;
     at: number;
   } | null>(null);
-  const bookingPreview = useRef<() => void>(null);
   const [view, setView] = useState<"draft" | "live">("draft");
   const [photoSlot, setPhotoSlot] = useState<PhotoSlot | null>(null);
   const [replay, setReplay] = useState(0);
@@ -341,8 +343,12 @@ export function SiteStudio({
           photoSource={photoSource}
           // Her studio's preview never takes a booking.
           booking={null}
-          previewSlug={given ? undefined : slug}
-          openBookingPreviewRef={bookingPreview}
+          onBook={
+            given
+              ? undefined
+              : (service) =>
+                  setClientView(service ? { service } : { booking: true })
+          }
           fontClasses={fontClasses}
           hours={hours}
           reviews={
@@ -398,7 +404,9 @@ export function SiteStudio({
           hours={hours}
           reviews={reviews}
           what={view === "live" ? "Ta page en ligne" : "Ton brouillon"}
-          onClose={() => setClientView(false)}
+          openService={clientView.service}
+          openBooking={clientView.booking}
+          onClose={() => setClientView(null)}
         />
       ) : null}
       {sharing && running ? (
@@ -444,7 +452,7 @@ export function SiteStudio({
           onPhotoSlot={setPhotoSlot}
           onReplay={() => setReplay((value) => value + 1)}
           onPreviewBooking={
-            given ? undefined : () => bookingPreview.current?.()
+            given ? undefined : () => setClientView({ booking: true })
           }
           library={library}
           onUpload={upload}
@@ -456,7 +464,7 @@ export function SiteStudio({
           hasHours={hours ? hours.length > 0 : null}
           bookingRules={bookingRules}
           tabRequest={tabRequest}
-          onClientView={preview ? () => setClientView(true) : undefined}
+          onClientView={preview ? () => setClientView({}) : undefined}
           status={
             <DraftState
               status={sync.status}

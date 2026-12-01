@@ -44,6 +44,7 @@ import {
  */
 export function BookingConfirmation({
   booking,
+  simulated = false,
   local,
   cancellationPolicy,
   place,
@@ -52,6 +53,8 @@ export function BookingConfirmation({
   headingRef,
 }: {
   booking: Booking;
+  /** A preview walked to its end: nothing was booked (point 43). */
+  simulated?: boolean;
   /** The booked slot's wall clock, or null if the time changed since. */
   local: string | null;
   cancellationPolicy: string | null;
@@ -72,11 +75,20 @@ export function BookingConfirmation({
     <section aria-labelledby="booking-done" className="flex flex-col gap-5">
       <div id="booking-done">
         <StepHeading headingRef={headingRef}>
-          {confirmed ? "Rendez-vous confirmé" : "Réservation retrouvée"}
+          {simulated
+            ? "Rendez-vous confirmé (simulation)"
+            : confirmed
+              ? "Rendez-vous confirmé"
+              : "Réservation retrouvée"}
         </StepHeading>
       </div>
 
-      {confirmed ? (
+      {simulated ? (
+        <Notice tone="info" title="Simulation : rien n’a été réservé">
+          Aucun rendez-vous, créneau bloqué, fiche cliente ni e-mail. Voici ce
+          que verra ta cliente après avoir confirmé.
+        </Notice>
+      ) : confirmed ? (
         <Notice tone="success" title={`${booking.businessName} vous attend.`}>
           {booking.replayed
             ? "Cette réservation avait déjà été enregistrée : c’est le même rendez-vous, rien n’a été réservé en double."
@@ -144,7 +156,7 @@ export function BookingConfirmation({
       />
 
       {/* Her own calendar (point 79), for a time that still holds. */}
-      {confirmed && local ? (
+      {confirmed && local && !simulated ? (
         <AddToCalendar
           event={{
             id: booking.appointmentId,

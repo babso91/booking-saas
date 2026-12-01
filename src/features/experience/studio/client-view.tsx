@@ -43,6 +43,9 @@ export function ClientView({
   hours,
   reviews,
   what,
+  unsaved = false,
+  openService,
+  openBooking = false,
   onClose,
 }: {
   config: SiteConfig;
@@ -51,6 +54,11 @@ export function ClientView({
   reviews: ReviewPage | null;
   /** What is shown: her draft or her page online. */
   what: string;
+  /** A service not saved yet (point 43): opened on her services. */
+  unsaved?: boolean;
+  /** A saved service, its booking opened at once. */
+  openService?: string;
+  openBooking?: boolean;
   onClose: () => void;
 }) {
   const frame = useRef<HTMLIFrameElement>(null);
@@ -66,9 +74,12 @@ export function ClientView({
       catalog,
       hours,
       reviews,
+      unsaved,
+      openService,
+      openBooking,
     };
     frame.current?.contentWindow?.postMessage(message, window.location.origin);
-  }, [config, catalog, hours, reviews]);
+  }, [config, catalog, hours, reviews, unsaved, openService, openBooking]);
 
   // Ready, the frame asks; then each edit is sent as she makes it.
   useEffect(() => {
@@ -81,7 +92,7 @@ export function ClientView({
     return () => window.removeEventListener("message", onMessage);
   }, [send]);
 
-  // It grows out of « Voir comme mes clientes », and gives the focus back
+  // It grows out of « Simuler le parcours cliente », and gives the focus back
   // to it (ringed) when it closes: she finds where she was.
   const root = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
@@ -98,20 +109,34 @@ export function ClientView({
     return () => markReturn(opener);
   }, []);
 
+  // Over a form (on <body>): what is behind cannot be reached.
+  useEffect(() => {
+    const view = root.current;
+    if (view?.parentElement !== document.body) return;
+    const behind = [...document.body.children].filter(
+      (node) => node !== view && !node.hasAttribute("inert"),
+    );
+    behind.forEach((node) => node.setAttribute("inert", ""));
+    return () => behind.forEach((node) => node.removeAttribute("inert"));
+  }, []);
+
   // Escape closes it, here or from inside her page (which says so).
   useEffect(() => {
     close.current?.focus();
     const onKey = (event: KeyboardEvent) => {
+      // First here, and only here: over a form, its own keys wait.
+      if (event.key === "Escape" || event.key === "Tab")
+        event.stopImmediatePropagation();
       if (event.key === "Escape") onClose();
     };
     const onMessage = (event: MessageEvent) => {
       if (fromOwnWindow(event, frame.current?.contentWindow, FRAME_ESCAPE))
         onClose();
     };
-    document.addEventListener("keydown", onKey);
+    window.addEventListener("keydown", onKey, true);
     window.addEventListener("message", onMessage);
     return () => {
-      document.removeEventListener("keydown", onKey);
+      window.removeEventListener("keydown", onKey, true);
       window.removeEventListener("message", onMessage);
     };
   }, [onClose]);
@@ -127,6 +152,7 @@ export function ClientView({
     return () => observer.disconnect();
   }, []);
 
+  const title = unsaved ? "Prévisualisation" : "Simulation du parcours cliente";
   const size = DEVICES[device];
   const scale =
     space.width && space.height
@@ -142,17 +168,18 @@ export function ClientView({
       ref={root}
       role="dialog"
       aria-modal="true"
-      aria-label="Comme mes clientes"
+      aria-label={title}
       className="fixed inset-0 z-[80] flex flex-col bg-[#1B1B1A] text-white"
       style={{ fontFamily: "var(--font-lab-sans)" }}
     >
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 pt-[max(env(safe-area-inset-top),12px)] pb-3">
         {/* Its own line on a phone, beside the controls on a computer. */}
         <div className="min-w-0 basis-full md:basis-0 md:flex-1">
-          <p className="text-[15px] font-semibold">Comme mes clientes</p>
+          <p className="text-[15px] font-semibold">{title}</p>
           <p className="text-[12.5px] leading-snug text-white/65">
-            {what}, avec tes vraies prestations. Tu peux tout essayer : rien
-            n’est réservé.
+            {unsaved
+              ? `${what}. Rien n’est enregistré ni réservé.`
+              : `${what}, avec tes vraies prestations. Tu peux tout essayer : rien n’est réservé.`}
           </p>
         </div>
         <div
@@ -189,6 +216,8 @@ export function ClientView({
           <iframe
             ref={frame}
             src={CLIENT_VIEW_PATH}
+            // With its response's policy (next.config.ts): it cannot book.
+            sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox"
             title={`Ta page, sur ${device === "phone" ? "un téléphone" : "un ordinateur"}`}
             onLoad={send}
             className="origin-top-left border-0"

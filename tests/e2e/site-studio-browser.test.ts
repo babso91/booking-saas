@@ -645,9 +645,15 @@ describe("Studio: find, keep, check (points 120 to 124)", () => {
 
     // « Comme mes clientes » on a phone: its title on its own line, and
     // Escape from inside her page closes it.
-    await page.getByRole("button", { name: "Voir comme mes clientes" }).click();
-    const view = page.getByRole("dialog", { name: "Comme mes clientes" });
-    const title = view.getByText("Comme mes clientes", { exact: true });
+    await page
+      .getByRole("button", { name: "Simuler le parcours cliente" })
+      .click();
+    const view = page.getByRole("dialog", {
+      name: "Simulation du parcours cliente",
+    });
+    const title = view.getByText("Simulation du parcours cliente", {
+      exact: true,
+    });
     expect((await title.boundingBox())!.width).toBeGreaterThan(300);
     const inside = page.frameLocator('iframe[title^="Ta page"]');
     await inside
@@ -717,8 +723,12 @@ describe("Studio: find, keep, check (points 120 to 124)", () => {
     );
     await page.goto(`${APP}/app/site`);
     await saved(page);
-    await page.getByRole("button", { name: "Voir comme mes clientes" }).click();
-    const dialog = page.getByRole("dialog", { name: "Comme mes clientes" });
+    await page
+      .getByRole("button", { name: "Simuler le parcours cliente" })
+      .click();
+    const dialog = page.getByRole("dialog", {
+      name: "Simulation du parcours cliente",
+    });
     await dialog.waitFor();
     const iframe = page.locator('iframe[title^="Ta page"]');
     await expect.poll(attr(iframe, "style")).toMatch(/width: 390px/);
@@ -766,16 +776,24 @@ describe("Studio: find, keep, check (points 120 to 124)", () => {
     await sheet
       .getByRole("heading", { name: "Vérifiez et confirmez" })
       .waitFor();
-    const confirm = sheet.getByRole("button", {
-      name: "Confirmation désactivée dans l’aperçu",
-    });
-    expect(await confirm.isDisabled()).toBe(true);
-    // Never taken: no client of that name was created.
-    const { rows } = await db.query(
-      "select 1 from public.clients where business_id = $1 and first_name = 'Inès'",
-      [pro.businessId],
-    );
-    expect(rows).toHaveLength(0);
+    // Simulated to its end (point 43): nothing written, whatever the table.
+    const written = async () =>
+      (
+        await db.query(
+          `select (select count(*) from public.clients where business_id = $1) as clients,
+                  (select count(*) from public.appointments where business_id = $1) as appointments,
+                  (select count(*) from public.email_events where business_id = $1) as emails`,
+          [pro.businessId],
+        )
+      ).rows[0];
+    const before = await written();
+    await sheet
+      .getByRole("button", { name: "Simuler la confirmation" })
+      .click();
+    await sheet.getByText("Simulation : rien n’a été réservé").waitFor();
+    await page.waitForTimeout(800);
+    await capture(page, "p43-simulation-1280");
+    expect(await written()).toEqual(before);
 
     await expectAccessible(page, "client view");
     // Escape goes to the document that holds the focus: the frame's own
@@ -792,6 +810,128 @@ describe("Studio: find, keep, check (points 120 to 124)", () => {
 
 // Higani point 16: her informative sections, written in Sections, shown in
 // her preview at once, placed by the arrows under Signature.
+describe("the simulation's document cannot write, whatever its code does (point 43)", () => {
+  it("no booking, beacon nor form leaves it; her public reads do", async () => {
+    const pro = await professionalWithVisit("Opale", "Eva");
+    const { page } = await studioPage(pro, 1280, false, true);
+    await page.goto(`${APP}/app/site`);
+    await saved(page);
+    const sent: string[] = [];
+    page.on("response", (response) => {
+      if (response.request().method() !== "GET")
+        sent.push(new URL(response.url()).pathname);
+    });
+    await page
+      .getByRole("button", { name: "Simuler le parcours cliente" })
+      .click();
+    const box = page.locator('iframe[title^="Ta page"]');
+    await page
+      .frameLocator('iframe[title^="Ta page"]')
+      .getByText("Atelier Opale")
+      .first()
+      .waitFor();
+    const frame = (await (await box.elementHandle())!.contentFrame())!;
+    sent.length = 0;
+    const slug = await slugOf(pro.businessId);
+    const tried = await frame.evaluate(async (business) => {
+      const attempt = async (path: string, method: string) => {
+        try {
+          const response = await fetch(path, {
+            method,
+            ...(method === "POST" ? { body: "{}" } : {}),
+          });
+          return response.status;
+        } catch {
+          return "blocked";
+        }
+      };
+      navigator.sendBeacon("/api/bookings", "{}");
+      const form = document.createElement("form");
+      form.method = "post";
+      form.action = "/api/bookings";
+      form.target = "_blank";
+      document.body.append(form);
+      form.submit();
+      return {
+        booking: await attempt("/api/bookings", "POST"),
+        hub: await attempt(`/api/client-hub/reviews/${business}`, "POST"),
+        waitlist: await attempt("/api/waitlist/requests", "POST"),
+        billing: await attempt("/api/billing/events", "POST"),
+        studio: await attempt("/app/site", "POST"),
+        elsewhere: await attempt("https://example.com/", "POST"),
+        read: await attempt(`/api/public/businesses/${business}`, "GET"),
+      };
+    }, slug);
+    await page.waitForTimeout(800);
+    expect(tried).toEqual({
+      booking: "blocked",
+      hub: "blocked",
+      waitlist: "blocked",
+      billing: "blocked",
+      studio: "blocked",
+      elsewhere: "blocked",
+      read: 200,
+    });
+    expect(sent).toEqual([]);
+  });
+});
+
+describe("a service, seen on her page before it is saved (point 43)", () => {
+  it("phone 390: her values on her page, nothing written, her form kept", async () => {
+    const pro = await professionalWithVisit("Opale", "Eva");
+    const { page, errors, consoleErrors } = await studioPage(
+      pro,
+      390,
+      true,
+      false,
+    );
+    await page.goto(`${APP}/app/site`);
+    await saved(page);
+    await page.goto(`${APP}/app/services`);
+    const edit = page.getByRole("button", { name: /^Modifier Rehaussement/ });
+    await edit.waitFor();
+    await edit.click();
+    const form = page.getByRole("dialog", { name: "Modifier la prestation" });
+    await form.getByLabel("Nom").fill("Rehaussement signature");
+    await form
+      .getByRole("button", { name: "Prévisualiser sans enregistrer" })
+      .click();
+    const view = page.getByRole("dialog", {
+      name: "Prévisualisation",
+    });
+    const frame = page.frameLocator('iframe[title^="Ta page"]');
+    await frame.getByText("Rehaussement signature").first().waitFor();
+    await view.getByText("Rien n’est enregistré ni réservé").waitFor();
+    expect(await frame.getByText("Avis des clientes").count()).toBe(0);
+    await page.waitForTimeout(600);
+    await capture(page, "p43-unsaved-390");
+    expect(
+      (
+        await db.query(
+          "select 1 from public.services where business_id = $1 and name = 'Rehaussement signature'",
+          [pro.businessId],
+        )
+      ).rows,
+    ).toHaveLength(0);
+    // Its own opaque ground, whatever her look (Glass), and Escape closes it
+    // alone: her form stays.
+    await page.evaluate(() =>
+      document.documentElement.setAttribute("data-glass", ""),
+    );
+    expect(
+      await view.evaluate((node) => getComputedStyle(node).backgroundColor),
+    ).toBe("rgb(27, 27, 26)");
+    await view.getByRole("button", { name: "Fermer" }).focus();
+    await page.keyboard.press("Escape");
+    await view.waitFor({ state: "detached" });
+    expect(await form.getByLabel("Nom").inputValue()).toBe(
+      "Rehaussement signature",
+    );
+    expect(errors).toEqual([]);
+    expect(consoleErrors).toEqual([]);
+  });
+});
+
 describe("Studio: her informative sections (point 16)", () => {
   it("desktop 1280: added, written, saved, placed, withdrawn", async () => {
     const pro = await professionalWithVisit("Opale", "Eva");
@@ -949,6 +1089,29 @@ describe("Studio: her informative sections (point 16)", () => {
     expect(await noSideScroll(page)).toBe(true);
     await expectAccessible(page, "her page, her questions");
     await capture(page, "p11-page-320");
+
+    // A client's visit says nothing of it; hers, from her studio, that her
+    // page is real, at every step of its booking (point 43).
+    expect(await page.getByText(/réservation.* réelle/i).count()).toBe(0);
+    await page.goto(`${APP}/app/site`);
+    const real = page.getByRole("link", { name: /^Voir le site publié/ });
+    const href = await real.getAttribute("href");
+    await page.goto(`${APP}${href}`);
+    await page.getByText(/une réservation faite ici est réelle/).waitFor();
+    expect(new URL(page.url()).hash).toBe("");
+    expect(await noSideScroll(page)).toBe(true);
+    await expectAccessible(page, "her own visit");
+    await capture(page, "p43-real-page-320");
+    await page
+      .locator("[data-header-action]")
+      .getByRole("button", { name: "Réserver" })
+      .click();
+    await page
+      .getByRole("dialog", { name: /Réserver chez/ })
+      .getByText("Site publié · Réservation réelle")
+      .waitFor();
+    await page.waitForTimeout(600);
+    await capture(page, "p43-real-booking-320");
     expect(errors).toEqual([]);
     expect(consoleErrors).toEqual([]);
   });

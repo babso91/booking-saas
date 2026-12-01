@@ -21,6 +21,7 @@ import { PublicBooking } from "@/features/public-booking/components/public-booki
 import { getPublishedSite } from "@/features/sites/data/sites";
 import { publicReviews } from "@/features/reviews/data";
 import { sectionTitle } from "@/features/sites/presentation";
+import { OwnVisitNotice } from "@/features/public-booking/components/booking-mode";
 import { ReviewsSection } from "@/features/reviews/reviews-section";
 import { AppException } from "@/lib/errors";
 import { createPublicSupabaseClient } from "@/lib/supabase/public";
@@ -109,6 +110,7 @@ export default async function PublicBookingPage({
   if (config)
     return (
       <>
+        <OwnVisitNotice />
         <MiniSite
           reviews={empty ? undefined : reviews}
           config={config}
@@ -128,6 +130,7 @@ export default async function PublicBookingPage({
 
   return (
     <>
+      <OwnVisitNotice />
       <PublicBooking
         business={page.business}
         catalog={page.catalog}

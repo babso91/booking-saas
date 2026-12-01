@@ -74,7 +74,7 @@ describe("/b/[slug]", () => {
     const metadata = await generateMetadata(params("studio-mila") as never);
     expect(metadata.title).toBe("Réserver chez Studio Mila");
     const page = await PublicBookingPage(params("studio-mila") as never);
-    const [booking, reviews] = page.props.children;
+    const [, booking, reviews] = page.props.children;
     expect(reviews.props).toMatchObject({
       slug: "studio-mila",
       initial: { count: 0, reviews: [] },
@@ -122,7 +122,7 @@ describe("/b/[slug]", () => {
     );
     const page = await PublicBookingPage(params("studio-mila") as never);
     // No review yet: none of her sections (Higani 23).
-    const [site] = page.props.children;
+    const [, site] = page.props.children;
     expect(site.props.reviews).toBeUndefined();
     expect(site.props).toMatchObject({
       catalog: groups,
@@ -160,7 +160,7 @@ describe("/b/[slug]", () => {
     const page = await PublicBookingPage(
       params("studio-mila", linked) as never,
     );
-    expect(page.props.children[0].props.initialServiceId).toBe(lash.id);
+    expect(page.props.children[1].props.initialServiceId).toBe(lash.id);
 
     sites.getPublishedSite.mockResolvedValue({
       versionId: "v",
@@ -174,12 +174,12 @@ describe("/b/[slug]", () => {
     const site = await PublicBookingPage(
       params("studio-mila", linked) as never,
     );
-    expect(site.props.children[0].props.openService).toBe(lash.id);
+    expect(site.props.children[1].props.openService).toBe(lash.id);
     // Gone, hidden or unknown: her page as it always opens.
     const plain = await PublicBookingPage(
       params("studio-mila", { prestation: "manucure-0badc0de" }) as never,
     );
-    expect(plain.props.children[0].props.openService).toBeUndefined();
+    expect(plain.props.children[1].props.openService).toBeUndefined();
   });
 
   it("any other failure reading the site is not swallowed", async () => {

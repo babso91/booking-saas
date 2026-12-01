@@ -171,6 +171,26 @@ describe.each(VARIANTS)(
       await page.getByText("Lien copié").waitFor();
       await check("service link copied");
 
+      // Her booking simulated before any site of hers (point 43): an example,
+      // said as such, on her real service and slots.
+      await page
+        .getByRole("button", {
+          name: "Simuler la réservation de Rehaussement de cils",
+        })
+        .click();
+      const simulation = page.getByRole("dialog", {
+        name: "Simulation du parcours cliente",
+      });
+      await simulation.getByText(/Exemple de page/).waitFor();
+      await page
+        .frameLocator('iframe[title^="Ta page"]')
+        .getByText("Simulation · Rien n’est réservé")
+        .waitFor();
+      await simulation
+        .getByRole("button", { name: "Fermer", exact: true })
+        .click();
+      await simulation.waitFor({ state: "detached" });
+
       // Her price, changed on the row (point 42).
       const summary = page.getByRole("button", {
         name: /changer la durée et le prix de Rehaussement de cils/,
