@@ -417,6 +417,65 @@ describe("her long catalogue", () => {
   });
 });
 
+// Her name may hold one long word: whole on the cover, never widening the
+// page, on a narrow phone and on one held sideways.
+describe("a long word in her name", () => {
+  it.each(["mila", "alma", "nail-lab"] as const)("%s", async (universe) => {
+    const pro = await professionalWithVisit("Mila", "Lou");
+    const actor = pro.browser.member!.userId;
+    const { rows } = await db.query<{ slug: string }>(
+      "select slug from public.businesses where id = $1",
+      [pro.businessId],
+    );
+    const revision = await saveDraft(
+      pro.businessId,
+      actor,
+      0,
+      "Institut Anticonstitutionnellement",
+      universe,
+    );
+    await db.query("select * from public.publish_site($1, $2, $3)", [
+      pro.businessId,
+      actor,
+      revision,
+    ]);
+    const { page, errors } = await signedInPage(new Browser(), {
+      appearance: null,
+      width: 320,
+      height: 568,
+      phone: true,
+    });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    for (const [width, height] of [
+      [320, 568],
+      [667, 375],
+    ] as const) {
+      await page.setViewportSize({ width, height });
+      await page.goto(`${APP}/b/${rows[0]!.slug}`);
+      await page.getByRole("heading", { level: 1 }).first().waitFor();
+      expect(await noSideScroll(page), `${width}`).toBe(true);
+      // Nail Lab's cover runs her name across on purpose.
+      if (universe !== "nail-lab") {
+        const box = await page
+          .getByRole("heading", { level: 1 })
+          .getByText(/Anticonstitutionnellement/)
+          .last()
+          .boundingBox();
+        expect(box!.x, `${width}`).toBeGreaterThanOrEqual(0);
+        expect(box!.x + box!.width, `${width}`).toBeLessThanOrEqual(width);
+        expect(box!.y, `${width}`).toBeGreaterThanOrEqual(0);
+      }
+      // Booking stays within reach.
+      const book = await page
+        .locator("[data-header-action]")
+        .getByRole("button", { name: "Réserver" })
+        .boundingBox();
+      expect(book!.x + book!.width, `${width}`).toBeLessThanOrEqual(width);
+    }
+    expect(errors).toEqual([]);
+  });
+});
+
 // Higani point 2: her next availability on her site, read from her real
 // schedule by get_public_next_slots (Cloud, #127); the booking opens on
 // that day.
