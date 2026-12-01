@@ -596,6 +596,18 @@ it("shows the next attainable loyalty reward using her real balance and active r
     await page.getByRole("tab", { name: "Dossier" }).click();
     const target = page.getByText(/Il manque 40 points pour « Remise de 5 € »/);
     await target.scrollIntoViewIfNeeded({ timeout: 10000 });
+    const fidelity = page.getByRole("region", { name: "Fidélité" });
+    const gift = fidelity
+      .getByRole("button", { name: "Attribuer une récompense" })
+      .locator("svg[width='17']");
+    expect(
+      await gift.evaluate((icon) => getComputedStyle(icon).backgroundColor),
+    ).toBe("rgba(0, 0, 0, 0)");
+    expect(
+      await fidelity.evaluate(
+        (card) => getComputedStyle(card, "::before").filter,
+      ),
+    ).toContain("#hg-liquid-panel");
     await capture(page, "pro fidelite prochaine recompense mobile");
   } finally {
     await context.close();

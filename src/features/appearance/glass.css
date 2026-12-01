@@ -137,9 +137,9 @@
     [data-sheet],
     [data-agenda-menu],
     :where(.glass-ground, [data-sheet])
-      :where(.bg-paper-raised, .bg-paper, .bg-sand, .bg-accent-soft)
-      :where([class*="rounded"])
-      :not(
+      :where(.bg-paper-raised, .bg-paper, .bg-sand, .bg-accent-soft):where(
+        [class*="rounded"]
+      ):not(
         :where(input, textarea, select, span, .animate-pulse, [role="switch"])
       )
   ) {
@@ -244,8 +244,9 @@
 }
 [data-glass]
   :where(.glass-ground, [data-sheet])
-  :where(.bg-paper-raised, .bg-paper, .bg-sand, .bg-accent-soft)
-  :where([class*="rounded"]):where(button, a, label):not(.glass-tinted) {
+  :where(.bg-paper-raised, .bg-paper, .bg-sand, .bg-accent-soft):where(
+    [class*="rounded"]
+  ):where(button, a, label):not(.glass-tinted) {
   --liquid-filter: url("#hg-liquid-control");
 }
 
