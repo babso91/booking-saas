@@ -223,6 +223,22 @@ describe.each(VARIANTS)(
         name: `Créneaux du ${dayLabel(tomorrow)}`,
       });
       await slots.waitFor();
+      // Only the times that suit her (point 61), then all of them again.
+      const all = await slots.getByRole("button").allInnerTexts();
+      await sheet.getByRole("button", { name: "Filtrer" }).click();
+      await sheet.getByRole("button", { name: "Après-midi" }).click();
+      await sheet
+        .getByRole("button", { name: "Filtres : Après-midi" })
+        .waitFor();
+      const afternoon = all.filter((time) => time >= "12:00" && time < "18:00");
+      expect(afternoon.length).toBeGreaterThan(0);
+      expect(afternoon.length).toBeLessThan(all.length);
+      expect(await slots.getByRole("button").allInnerTexts()).toEqual(
+        afternoon,
+      );
+      await check("slot filters");
+      await sheet.getByRole("button", { name: "Tout afficher" }).click();
+      expect(await slots.getByRole("button").allInnerTexts()).toEqual(all);
       await slots.getByRole("button").first().click();
 
       await sheet.getByRole("heading", { name: "Vos coordonnées" }).waitFor();

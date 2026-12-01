@@ -780,6 +780,36 @@ describe("days and slots", () => {
       ).toBeTruthy();
     });
 
+    it("point 61: her next slot in one tap, then only the times that suit her", async () => {
+      const open = addDays(today, 4);
+      dayOpenOn(open);
+      api.calendar.mockImplementation(openOn(open));
+      renderPage();
+      await chooseService();
+      fireEvent.click(
+        await screen.findByRole("button", { name: "Prochain créneau" }),
+      );
+      // 09:30 that day: hidden by the evening, back with « Tout afficher ».
+      expect(await slotButton("09:30")).toBeTruthy();
+      fireEvent.click(screen.getByRole("button", { name: "Filtrer" }));
+      fireEvent.click(screen.getByRole("button", { name: "Soir" }));
+      expect(
+        await screen.findByText("Aucun créneau pour ces choix ce jour-là."),
+      ).toBeTruthy();
+      expect(
+        await screen.findByText(/^Aucun créneau pour ces choix d’ici/),
+      ).toBeTruthy();
+      expect(
+        screen.getByRole("button", { name: "Filtres : Soir" }),
+      ).toBeTruthy();
+      fireEvent.click(screen.getByRole("button", { name: "Prochain créneau" }));
+      expect(
+        await screen.findByText("Aucun créneau en ligne pour ces choix."),
+      ).toBeTruthy();
+      fireEvent.click(screen.getByRole("button", { name: "Tout afficher" }));
+      expect(await slotButton("09:30")).toBeTruthy();
+    });
+
     it("if that search cannot be read, the next day stays one tap away", async () => {
       dayOpenOn(addDays(today, 1));
       api.calendar.mockImplementation(() => refuse(500, "internal"));
