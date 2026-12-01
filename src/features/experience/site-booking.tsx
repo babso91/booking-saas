@@ -212,9 +212,11 @@ export function SiteBooking({
         </div>
         <div
           data-booking-scroll=""
-          className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pt-5 pb-[max(env(safe-area-inset-bottom),24px)] sm:px-6"
+          // The notice that stays on top (simulation) sits flush under the head,
+          // and never over what the keyboard reaches.
+          className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-[max(env(safe-area-inset-bottom),24px)] has-[[role=note]]:scroll-pt-16 sm:px-6"
         >
-          <div className="mx-auto w-full max-w-xl">
+          <div className="mx-auto w-full max-w-xl pt-5">
             {source ? (
               <PublicBooking
                 business={source.business}

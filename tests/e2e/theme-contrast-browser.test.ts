@@ -715,8 +715,8 @@ describe.each(
           (text) => `${what}, disabled: ${text}`,
         ),
       );
-      if (!thorough || !(ALL || (width === 390 && format === "showcase")))
-        return;
+      const walked = format === "showcase" || format === "calendar";
+      if (!thorough || !(ALL || (width === 390 && walked))) return;
       wrong.push(
         ...(await pointed(page, frame)).map((text) => `${what}, ${text}`),
         ...(await unseenFocus(page, frame, 60)).map(
