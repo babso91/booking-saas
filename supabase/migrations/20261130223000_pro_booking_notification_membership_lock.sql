@@ -13,9 +13,10 @@ begin
       select 1 from public.staff_members s
       where s.id = new.staff_id and s.user_id = m.user_id
     ))
-  -- Read and lock each recipient before inserting the foreign key. If a
-  -- concurrent removal commits first, that membership is no longer selected.
-  for key share of m;
+  -- A recipient being removed is skipped, never waited for: waiting could
+  -- deadlock with her account's deletion (member, then staff profile) and
+  -- lose the booking.
+  for key share of m skip locked;
   return new;
 end;
 $$;

@@ -21,7 +21,6 @@ import {
   randomIp,
 } from "./support/fixtures";
 import {
-  blockingPids,
   openTransaction,
   outcome,
   waitUntilBlocked,
@@ -83,28 +82,43 @@ beforeEach(async () => {
 
 describe("concurrent public bookings", () => {
   it.each(["commit", "rollback"] as const)(
-    "keeps the booking when a concurrent recipient removal ends with %s",
+    "never waits for a recipient being removed (%s), whose staff profile it books",
     async (resolution) => {
-      const admin = await createProfessional("notification-recipient");
+      const member = await createProfessional("notification-recipient");
       await db.query(
-        "insert into public.business_members (business_id, user_id, role) values ($1, $2, 'admin')",
-        [business.id, admin.userId],
+        "insert into public.business_members (business_id, user_id, role) values ($1, $2, 'practitioner')",
+        [business.id, member.userId],
+      );
+      // Hers is the only profile to book.
+      await db.query(
+        "update public.staff_members set bookable = (user_id = $2) where business_id = $1",
+        [business.id, member.userId],
       );
       const removing = await openTransaction();
       const booking = await openBookingTransaction();
       try {
+        // Her account's deletion: the membership first…
         await removing.connection.query(
           "delete from public.business_members where business_id = $1 and user_id = $2",
-          [business.id, admin.userId],
+          [business.id, member.userId],
         );
-        const result = outcome(
-          book(booking.connection, local("10:00"), "notifications@x.test"),
+        await booking.connection.query("set local lock_timeout = '2s'");
+        expect(
+          await outcome(
+            book(booking.connection, local("10:00"), "notifications@x.test"),
+          ),
+        ).toBe("ok");
+        // …then her staff profile, which the booking holds until it commits.
+        const profile = outcome(
+          removing.connection.query(
+            "update public.staff_members set user_id = null where business_id = $1 and user_id = $2",
+            [business.id, member.userId],
+          ),
         );
-        await waitUntilBlocked(booking.pid);
-        expect(await blockingPids(booking.pid)).toContain(removing.pid);
-        await removing.connection.query(resolution);
-        expect(await result).toBe("ok");
+        await waitUntilBlocked(removing.pid);
         await booking.connection.query("commit");
+        expect(await profile).toBe("ok");
+        await removing.connection.query(resolution);
       } finally {
         await removing.connection.query("rollback");
         removing.connection.release();
@@ -121,12 +135,7 @@ describe("concurrent public bookings", () => {
           where a.business_id = $1`,
         [business.id],
       );
-      expect(rows.map(({ user_id }) => user_id).sort()).toEqual(
-        [
-          owner.userId,
-          ...(resolution === "rollback" ? [admin.userId] : []),
-        ].sort(),
-      );
+      expect(rows).toEqual([{ user_id: owner.userId }]);
     },
   );
 

@@ -11,10 +11,7 @@ it("preserves existing businesses and applies the dashboard media and notificati
   const owner = await createProfessional("dashboard-media-upgrade");
   const business = await createBusiness(owner.userId);
   const snapshot = () =>
-    db.query(
-      "select id, name, slug, timezone from public.businesses where id = $1",
-      [business.id],
-    );
+    db.query("select * from public.businesses where id = $1", [business.id]);
   const before = (await snapshot()).rows;
   const bucket = () =>
     db.query(
