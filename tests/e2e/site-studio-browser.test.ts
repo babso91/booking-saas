@@ -944,6 +944,8 @@ describe("Studio: her informative sections (point 16)", () => {
     await asked.click();
     await answer.waitFor();
     expect(await faq.getByText("Et sinon ?").count()).toBe(0);
+    // No review yet: no empty section, not even in her menu (point 23).
+    expect(await page.getByText("Avis des clientes").count()).toBe(0);
     expect(await noSideScroll(page)).toBe(true);
     await expectAccessible(page, "her page, her questions");
     await capture(page, "p11-page-320");

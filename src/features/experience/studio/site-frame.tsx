@@ -92,16 +92,18 @@ export function SiteFrame({
       fontClasses={fontClasses}
       hours={shown.hours}
       reviews={
-        <ReviewsSection
-          slug={slug}
-          initial={shown.reviews}
-          readOnly
-          title={sectionTitle(
-            shown.config.presentation,
-            "reviews",
-            "Avis des clientes",
-          )}
-        />
+        shown.reviews?.count === 0 ? undefined : (
+          <ReviewsSection
+            slug={slug}
+            initial={shown.reviews}
+            readOnly
+            title={sectionTitle(
+              shown.config.presentation,
+              "reviews",
+              "Avis des clientes",
+            )}
+          />
+        )
       }
     />
   );
