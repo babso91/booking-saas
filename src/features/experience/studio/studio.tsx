@@ -57,6 +57,7 @@ import { LinksFields } from "./links-fields";
 import { OWN_VISIT_HASH } from "@/features/public-booking/components/booking-mode";
 import { isInfoComplete } from "../sections";
 import { newQuestion, QuestionsFields } from "./questions-fields";
+import { FAQ_IDEA, ideaHint, sectionIdeas } from "./section-ideas";
 import { suggestionsFor } from "./suggestions";
 import { SuggestionsCard } from "./suggestions-card";
 import {
@@ -138,34 +139,6 @@ const universeMoods: Record<UniverseId, string> = {
   mila: "Éditorial · noir et blanc, grandes lettres",
   alma: "Sensoriel · lent, doux, chaleureux",
   "nail-lab": "Expressif · couleur franche, mouvement vif",
-};
-
-/**
- * Titles offered for a new informative section (Higani point 16): common
- * to appointments of every trade; she writes the text, and may retitle.
- */
-/** Starts on a question instead of a text (point 11). */
-const FAQ_IDEA = "Questions fréquentes";
-const INFO_HINT =
-  "Ce que tes clientes doivent savoir, avec tes mots. Tes retours à la ligne sont gardés.";
-/** The titles she is offered, each with what to write there (points 7, 12, 13). */
-const INFO_IDEAS: Record<string, string> = {
-  "Avant votre rendez-vous": INFO_HINT,
-  "Déroulé d’une séance": INFO_HINT,
-  [FAQ_IDEA]: INFO_HINT,
-  "Mes engagements": INFO_HINT,
-  "Mon parcours":
-    "Ton approche, ton expérience, tes spécialités : ce qui te distingue.",
-  "Formations et certifications":
-    "Intitulé, organisme, année. Seulement ce que tu peux justifier.",
-  "Assurances et garanties":
-    "Ton assurance professionnelle, tes garanties. Seulement ce que tu peux justifier.",
-  "À domicile":
-    "Zone, frais de déplacement, ce que tu apportes, la place qu’il te faut.",
-  "À distance":
-    "Outil utilisé, connexion nécessaire, comment la cliente te rejoint.",
-  "Matériel et préparation":
-    "Ce que tu fournis, ce qu’elle apporte, le temps à prévoir.",
 };
 
 /** Where each section of her page is edited (Higani point 120). */
@@ -369,6 +342,18 @@ export function Studio({
   // Sections she moves with ↑ ↓ glide to their new place.
   const sectionList = useRef<HTMLDivElement>(null);
   useFlip(sectionList, sectionOrder.join());
+  const ideas = sectionIdeas(config, catalog);
+  const ideaButton = (idea: string) => (
+    <button
+      key={idea}
+      type="button"
+      onClick={() => addInfoSection(idea, idea === FAQ_IDEA)}
+      className="min-h-11 cursor-pointer rounded-full bg-black/5 px-4 text-[13px] font-medium hover:bg-black/10"
+    >
+      <span aria-hidden="true">+&nbsp;</span>
+      {idea || "Autre titre"}
+    </button>
+  );
   // The section she just added: opened, its text field ready.
   const [added, setAdded] = useState<string | null>(null);
 
@@ -1022,9 +1007,7 @@ export function Studio({
                                           !info.questions?.length
                                         }
                                         value={info.text}
-                                        placeholder={
-                                          INFO_IDEAS[info.title] ?? INFO_HINT
-                                        }
+                                        placeholder={ideaHint(info.title)}
                                         maxLength={siteLimits.infoSectionText}
                                         onChange={(text) =>
                                           setInfoSection(
@@ -1189,28 +1172,29 @@ export function Studio({
                                 : "."}{" "}
                               Choisis un titre ou écris le tien.
                             </p>
-                            <div className="flex flex-wrap gap-2">
-                              {Object.keys(INFO_IDEAS).map((idea) => (
-                                <button
-                                  key={idea}
-                                  type="button"
-                                  onClick={() =>
-                                    addInfoSection(idea, idea === FAQ_IDEA)
-                                  }
-                                  className="min-h-11 cursor-pointer rounded-full bg-black/5 px-4 text-[13px] font-medium hover:bg-black/10"
+                            {ideas.trade.length ? (
+                              <>
+                                <p
+                                  id="trade-ideas"
+                                  className="text-[13px] font-semibold"
                                 >
-                                  <span aria-hidden="true">+&nbsp;</span>
-                                  {idea}
-                                </button>
-                              ))}
-                              <button
-                                type="button"
-                                onClick={() => addInfoSection("")}
-                                className="min-h-11 cursor-pointer rounded-full bg-black/5 px-4 text-[13px] font-medium hover:bg-black/10"
-                              >
-                                <span aria-hidden="true">+&nbsp;</span>
-                                Autre titre
-                              </button>
+                                  Pour ton activité
+                                </p>
+                                <div
+                                  role="group"
+                                  aria-labelledby="trade-ideas"
+                                  className="flex flex-wrap gap-2"
+                                >
+                                  {ideas.trade.map(ideaButton)}
+                                </div>
+                                <p className="mt-1 text-[13px] font-semibold">
+                                  Pour toutes les activités
+                                </p>
+                              </>
+                            ) : null}
+                            <div className="flex flex-wrap gap-2">
+                              {ideas.common.map(ideaButton)}
+                              {ideaButton("")}
                             </div>
                           </div>
                         ) : (

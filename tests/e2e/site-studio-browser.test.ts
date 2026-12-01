@@ -974,6 +974,11 @@ describe("Studio: her informative sections (point 16)", () => {
       "Autre titre",
     ])
       await group.getByRole("button", { name: idea }).waitFor();
+    // Her trade's first (points 12, 129), read from her activity.
+    await group
+      .getByRole("group", { name: "Pour ton activité" })
+      .getByRole("button", { name: "Entretien après la pose" })
+      .waitFor();
     await group
       .getByRole("button", { name: "Avant votre rendez-vous" })
       .click();
