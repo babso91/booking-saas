@@ -902,6 +902,7 @@ export function Studio({
                           >
                             {/* eslint-disable-next-line @next/next/no-img-element */}
                             <img
+                              crossOrigin="anonymous"
                               src={photo(
                                 universes[id].config.content.cover!,
                                 480,
@@ -1290,6 +1291,7 @@ export function Studio({
                                   {id ? (
                                     // eslint-disable-next-line @next/next/no-img-element
                                     <img
+                                      crossOrigin="anonymous"
                                       src={photo(id, 480)}
                                       alt=""
                                       className={`absolute inset-0 h-full w-full ${slot === "logo" ? "object-contain p-1" : "object-cover"}`}
