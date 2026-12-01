@@ -19,12 +19,13 @@ export function GuidedProgress({ flow }: { flow: BookingFlow }) {
       aria-label="Étapes de la réservation"
       className="border-b border-line pb-4"
     >
-      <ol className="flex gap-1">
+      {/* Each as wide as its word: five of them never touch on a phone. */}
+      <ol className="flex gap-1.5 text-xs max-[359px]:text-[11px]">
         {steps.map((step, index) => (
           <li
             key={step}
             aria-current={step === flow.step ? "step" : undefined}
-            className="min-w-0 flex-1"
+            className="flex-auto"
           >
             {/* Each step's bar fills from its start as she reaches it, and
                 empties back when she returns: where she is, seen moving. */}
@@ -43,12 +44,12 @@ export function GuidedProgress({ flow }: { flow: BookingFlow }) {
                 type="button"
                 disabled={flow.isSending}
                 onClick={() => flow.actions.goTo(step)}
-                className="min-h-11 w-full text-left text-xs font-medium underline underline-offset-4"
+                className="min-h-11 w-full text-left font-medium underline underline-offset-4"
               >
                 {labels[step]}
               </button>
             ) : (
-              <span className="flex min-h-11 items-center text-xs text-ink-soft">
+              <span className="flex min-h-11 items-center text-ink-soft">
                 {labels[step]}
               </span>
             )}
