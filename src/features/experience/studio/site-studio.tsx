@@ -326,6 +326,10 @@ export function SiteStudio({
       return;
     }
     sync.adopt(read.data.config, restored.data.revision);
+    // To be listed or not is her choice of today, never an old version's.
+    const { unlisted } = draft;
+    if (Boolean(read.data.config.unlisted) !== Boolean(unlisted))
+      history.update((value) => ({ ...value, unlisted }));
     setView("draft");
     say(
       `Version ${version.number} reprise dans ton brouillon : publie-la quand tu veux.`,

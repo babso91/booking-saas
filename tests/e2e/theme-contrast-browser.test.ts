@@ -757,11 +757,10 @@ describe.each(
     }
     await details.waitFor();
     const go = sheet.getByRole("button", { name: "Continuer" });
-    if (format !== "classic")
-      // The colour of what is behind it: outlined, still a button.
-      expect(
-        await go.evaluate((node) => getComputedStyle(node).boxShadow),
-      ).toContain("inset");
+    // The colour of what is behind it: outlined, still a button.
+    expect(
+      await go.evaluate((node) => getComputedStyle(node).boxShadow),
+    ).toContain("inset");
     await check("details");
     await go.click();
     await check("her mistakes");

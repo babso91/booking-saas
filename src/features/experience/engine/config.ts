@@ -145,6 +145,8 @@ export type SiteConfig = {
    * title and her text each. Absent on versions published before them.
    */
   infoSections?: InfoSection[];
+  /** She asked search engines not to list her page (Higani point 26). */
+  unlisted?: boolean;
 };
 
 /** One of her informative sections: « Avant votre rendez-vous »… */

@@ -227,6 +227,25 @@ describe.each(VARIANTS)(
       await saved(page);
       expect((await draftOf(pro.businessId)).revision).toBe(draft.revision);
 
+      // Not listed by search engines (Higani point 26): an old version taken
+      // back never lists her again.
+      await page.getByRole("button", { name: "Infos", exact: true }).click();
+      await page.getByRole("switch", { name: /moteurs de recherche/ }).click();
+      await saved(page);
+      await page.getByRole("button", { name: "Historique" }).click();
+      await page
+        .getByRole("button", { name: "Reprendre", exact: true })
+        .click();
+      await page
+        .getByRole("button", { name: "Remplacer mon brouillon" })
+        .click();
+      await page.getByText(/Version 1 reprise/).waitFor();
+      await saved(page);
+      expect((await draftOf(pro.businessId)).config).toMatchObject({
+        universe: "alma",
+        unlisted: true,
+      });
+
       expect(errors).toEqual([]);
       expect(consoleErrors).toEqual([]);
     });

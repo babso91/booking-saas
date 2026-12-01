@@ -123,8 +123,11 @@ export async function generateMetadata({
       description,
     },
     twitter: { card: "summary_large_image", title, description },
-    // Only a site she published, and only where indexing is turned on.
-    robots: { index: Boolean(config) && publicSitesIndexable() },
+    // Only a site she published, unless she refused, and only where indexing
+    // is turned on.
+    robots: {
+      index: config !== null && !config.unlisted && publicSitesIndexable(),
+    },
   };
 }
 

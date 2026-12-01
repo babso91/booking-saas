@@ -1443,6 +1443,18 @@ export function Studio({
                           value={config.links ?? []}
                           onChange={(links) => set({ links }, "links")}
                         />
+                        <Toggle
+                          on={!config.unlisted}
+                          label="Apparaître dans les moteurs de recherche"
+                          note={
+                            config.unlisted
+                              ? "Ta page demande à ne pas être référencée : on la trouve avec son lien. Après publication, Google peut mettre quelques jours à la retirer."
+                              : "Ta page publiée peut être trouvée sur Google. Tu peux changer d’avis à tout moment, puis publier."
+                          }
+                          onChange={(on) =>
+                            set({ unlisted: on ? undefined : true }, "unlisted")
+                          }
+                        />
                       </>
                     ) : current === "colors" ? (
                       <>
@@ -1893,6 +1905,43 @@ function Advice({
   );
 }
 
+function Toggle({
+  on,
+  label,
+  note,
+  onChange,
+}: {
+  on: boolean;
+  label: string;
+  note: string;
+  onChange: (on: boolean) => void;
+}) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={on}
+      onClick={() => onChange(!on)}
+      className="flex min-h-14 w-full cursor-pointer items-center gap-3 rounded-2xl border border-black/10 bg-white px-4 py-2.5 text-left"
+    >
+      <span className="min-w-0 flex-1">
+        <span className="block text-[15px] font-medium">{label}</span>
+        <span className="block text-[12.5px] leading-snug text-black/55">
+          {note}
+        </span>
+      </span>
+      <span
+        aria-hidden="true"
+        className={`relative h-7 w-12 shrink-0 rounded-full transition-colors ${on ? "bg-[#2B3BFF]" : "bg-black/20"}`}
+      >
+        <span
+          className={`absolute top-0.5 size-6 rounded-full bg-white shadow transition-transform ${on ? "translate-x-[22px]" : "translate-x-0.5"}`}
+        />
+      </span>
+    </button>
+  );
+}
+
 /**
  * Her "Infos pratiques" (Higani point 5): what her clients read before
  * booking or coming. Every field is optional; her hours come from her
@@ -1925,32 +1974,12 @@ function PracticalFields({
         maxLength={siteLimits.practicalArea}
         {...field("area")}
       />
-      <button
-        type="button"
-        role="switch"
-        aria-checked={value.showHours}
-        onClick={() =>
-          onChange({ ...value, showHours: !value.showHours }, "showHours")
-        }
-        className="flex min-h-14 w-full cursor-pointer items-center gap-3 rounded-2xl border border-black/10 bg-white px-4 py-2.5 text-left"
-      >
-        <span className="min-w-0 flex-1">
-          <span className="block text-[15px] font-medium">
-            Afficher mes horaires habituels
-          </span>
-          <span className="block text-[12.5px] leading-snug text-black/55">
-            Lus depuis ton planning : ils restent d’accord avec tes créneaux.
-          </span>
-        </span>
-        <span
-          aria-hidden="true"
-          className={`relative h-7 w-12 shrink-0 rounded-full transition-colors ${value.showHours ? "bg-[#2B3BFF]" : "bg-black/20"}`}
-        >
-          <span
-            className={`absolute top-0.5 size-6 rounded-full bg-white shadow transition-transform ${value.showHours ? "translate-x-[22px]" : "translate-x-0.5"}`}
-          />
-        </span>
-      </button>
+      <Toggle
+        on={value.showHours}
+        label="Afficher mes horaires habituels"
+        note="Lus depuis ton planning : ils restent d’accord avec tes créneaux."
+        onChange={(showHours) => onChange({ ...value, showHours }, "showHours")}
+      />
       <Text
         label="Accès (code, étage, transports, stationnement)"
         multiline

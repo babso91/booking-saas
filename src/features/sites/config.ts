@@ -350,6 +350,8 @@ export const siteConfigSchema = z
     practical: practical.optional(),
     links: links.optional(),
     infoSections: infoSections.optional(),
+    /** She asked search engines not to list her page (Higani point 26). */
+    unlisted: z.boolean().optional(),
   })
   .strict();
 

@@ -146,6 +146,22 @@ describe("/b/[slug]", () => {
     expect(
       (await generateMetadata(params("studio-mila") as never)).robots,
     ).toEqual({ index: true });
+    // She asked not to be listed: her page still opens, with its address.
+    sites.getPublishedSite.mockResolvedValueOnce({
+      versionId: "v",
+      number: 4,
+      publishedAt: "2026-11-05T10:00:00.000Z",
+      plan: "core",
+      schemaVersion: 1,
+      config: { ...config, unlisted: true },
+      unavailableAssets: [],
+    });
+    expect(
+      await generateMetadata(params("studio-mila") as never),
+    ).toMatchObject({
+      alternates: { canonical: "/b/studio-mila" },
+      robots: { index: false },
+    });
     const page = await PublicBookingPage(params("studio-mila") as never);
     const [script, , site] = page.props.children;
     // Her page for search engines: schema.org data, closed safely.

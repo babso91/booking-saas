@@ -97,7 +97,6 @@ export function SiteBooking({
   const sheet = config.booking === "sheet";
   const enter = reduced ? 0 : origin && !sheet ? 0.42 : 0.28;
   const format = config.bookingFormat ?? "classic";
-  const themed = format !== "classic";
   const cta = ctaColors(config.tokens, config.tokens.palette.accent);
   const [attempt, setAttempt] = useState(0);
   const [sample, setSample] = useState<{
@@ -146,10 +145,10 @@ export function SiteBooking({
           blendsIn(cta.fill, config.tokens.palette.paper) || undefined
         }
         className={
-          (themed ? styles.universe + " " : "") +
+          styles.universe +
           (sheet
-            ? "fixed inset-x-0 bottom-0 z-50 flex max-h-[92dvh] flex-col overflow-hidden bg-paper text-ink shadow-[0_-30px_80px_-20px_rgba(0,0,0,.5)] outline-none"
-            : "fixed inset-0 z-50 flex flex-col bg-paper text-ink outline-none")
+            ? " fixed inset-x-0 bottom-0 z-50 flex max-h-[92dvh] flex-col overflow-hidden bg-paper text-ink shadow-[0_-30px_80px_-20px_rgba(0,0,0,.5)] outline-none"
+            : " fixed inset-0 z-50 flex flex-col bg-paper text-ink outline-none")
         }
         style={
           {
