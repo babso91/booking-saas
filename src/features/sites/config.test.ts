@@ -132,13 +132,11 @@ describe("siteConfigSchema", () => {
     expect(parse([section("avant"), section("faq")]).success).toBe(true);
     expect(parse([]).success).toBe(true);
     expect(parse([{ id: "a", title: "", text: "" }]).success).toBe(true);
-    expect(parse(["a", "b", "c", "d"].map((id) => section(id))).success).toBe(
-      true,
-    );
+    expect(parse([..."abcdefgh"].map((id) => section(id))).success).toBe(true);
     // A version published before them still reads.
     expect(siteConfigSchema.parse(base).infoSections).toBeUndefined();
     for (const bad of [
-      ["a", "b", "c", "d", "e"].map((id) => section(id)),
+      [..."abcdefghi"].map((id) => section(id)),
       [section("a"), section("a")],
       [section("A")],
       [section("a b")],

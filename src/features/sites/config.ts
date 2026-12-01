@@ -56,7 +56,7 @@ export const siteLimits = {
   links: 8,
   linkUrl: 300,
   linkLabel: 40,
-  infoSections: 4,
+  infoSections: 8,
   infoSectionTitle: 48,
   infoSectionText: 1500,
   infoQuestions: 12,
