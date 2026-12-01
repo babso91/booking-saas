@@ -1,6 +1,8 @@
 // Contracts of the Client Hub (docs/CLIENT_HUB_CONTRACT.md). Instants are
 // ISO 8601 strings; amounts are integers in minor units; points integers.
 
+import type { EmailPractical } from "@/features/notifications/templates/practical";
+
 import type { ClientHubAppointmentActions } from "./data/appointment-actions";
 
 export type ClientHubBusinessDto = {
@@ -39,7 +41,15 @@ export type ClientHubAppointmentDetailDto = ClientHubAppointmentDto & {
     location: string | null;
     cancellationPolicy: string | null;
   };
+  /** Only in GET of a confirmed appointment that has not ended. */
+  practical?: ClientHubPracticalDto;
 };
+
+/** Her published "Infos pratiques"; a failure is never read as "none". */
+export type ClientHubPracticalDto =
+  | ({ status: "available" } & EmailPractical)
+  | { status: "none" }
+  | { status: "unavailable" };
 
 export type ClientHubAppointmentsPageDto = {
   items: ClientHubAppointmentDto[];
