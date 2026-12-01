@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/icons";
 import { formatPrice } from "@/features/agenda/client/money";
 import { serviceLinkPath } from "@/features/catalog/service-link";
+import { directionsHref } from "@/features/experience/practical";
 import { AddToCalendar } from "@/features/public-booking/components/booking-confirmation";
 
 import { fetchAppointment } from "../client/api";
@@ -24,6 +25,7 @@ import {
   timeOf,
 } from "../client/format";
 import { useHubRead } from "../client/session";
+import type { ClientHubPracticalDto } from "../types";
 import { DateTile, HubErrorNotice, Loading, Pill, Skeleton } from "./hub-parts";
 import { HubPage, bookingHref, hubHref } from "./hub-shell";
 import { AppointmentCancellation } from "./appointment-cancel";
@@ -120,6 +122,10 @@ function Detail({
       : null;
   const past = Date.parse(appointment.endsAt) <= openedAt;
   const upcoming = appointment.status === "confirmed" && !past;
+  const practical = upcoming ? appointment.practical : undefined;
+  // Her precise address, below, says it better than her general location.
+  const preciseAddress =
+    practical?.status === "available" && practical.address !== null;
   const reviewable =
     past && ["confirmed", "completed"].includes(appointment.status);
 
@@ -177,11 +183,17 @@ function Detail({
                 title: `${appointment.serviceName} · ${place.name}`,
                 startsAt: appointment.startsAt,
                 endsAt: appointment.endsAt,
-                location: place.location,
+                location:
+                  (practical?.status === "available" && practical.address) ||
+                  place.location,
               }}
             />
           ) : null}
         </div>
+
+        {practical ? (
+          <BeforeComing practical={practical} onRetry={read.reload} />
+        ) : null}
 
         <section
           aria-label="Établissement"
@@ -194,7 +206,7 @@ function Detail({
             <p className="font-display text-[26px] leading-tight wrap-anywhere text-ink">
               {place.name}
             </p>
-            {place.location ? (
+            {place.location && !preciseAddress ? (
               <p className="flex items-start gap-1.5 text-[14.5px] wrap-anywhere text-ink-soft">
                 <PinIcon size={16} className="mt-0.5 shrink-0" />{" "}
                 {place.location}
@@ -253,6 +265,83 @@ function Detail({
         </p>
       </article>
     </>
+  );
+}
+
+/**
+ * Her published "Infos pratiques" (Higani point 83), read again with the
+ * appointment: a failed read is said, never taken for nothing to say.
+ */
+function BeforeComing({
+  practical,
+  onRetry,
+}: {
+  practical: ClientHubPracticalDto;
+  onRetry: () => void;
+}) {
+  if (practical.status === "none") return null;
+  return (
+    <section
+      aria-labelledby="before-coming"
+      className="flex flex-col gap-4 rounded-[28px] border border-line bg-paper-raised p-5 sm:p-6"
+    >
+      <h2
+        id="before-coming"
+        className="font-display text-[26px] leading-tight text-ink"
+      >
+        Avant votre venue
+      </h2>
+      {practical.status === "unavailable" ? (
+        <div className="flex flex-col items-start gap-1">
+          <p className="text-[14.5px] leading-relaxed text-ink-soft">
+            Les infos pratiques n’ont pas pu être chargées. Votre rendez-vous
+            n’est pas en cause.
+          </p>
+          <button
+            type="button"
+            onClick={onRetry}
+            className="inline-flex min-h-11 items-center text-[14.5px] font-medium text-ink underline underline-offset-4"
+          >
+            Réessayer
+          </button>
+        </div>
+      ) : (
+        <dl className="flex flex-col gap-4">
+          {practical.address ? (
+            <Info label="Adresse">
+              <p>{practical.address}</p>
+              <a
+                href={directionsHref(practical.address)}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex min-h-11 w-fit items-center gap-1.5 font-medium text-ink underline underline-offset-4"
+              >
+                <PinIcon size={16} className="shrink-0" /> Itinéraire
+                <span className="sr-only"> (nouvel onglet)</span>
+              </a>
+            </Info>
+          ) : null}
+          {practical.items.map(({ label, lines }) => (
+            <Info key={label} label={label}>
+              {lines.map((line, index) => (
+                <p key={index}>{line}</p>
+              ))}
+            </Info>
+          ))}
+        </dl>
+      )}
+    </section>
+  );
+}
+
+function Info({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="flex flex-col gap-1">
+      <dt className="text-[14px] font-semibold text-ink">{label}</dt>
+      <dd className="flex flex-col gap-1 text-[14.5px] leading-relaxed wrap-anywhere text-ink-soft">
+        {children}
+      </dd>
+    </div>
   );
 }
 
