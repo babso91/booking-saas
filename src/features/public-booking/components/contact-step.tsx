@@ -98,7 +98,8 @@ export function ContactStep({
           event.preventDefault();
           next();
         }}
-        className="flex flex-col gap-4"
+        // Each field's edge and focus seen on any theme (Higani point 130).
+        className="flex flex-col gap-4 [--line-strong:var(--ink-soft)] [--line:var(--ink-muted)] [&_div:has(>input):focus-within]:shadow-[0_0_0_2px_var(--ink)]"
       >
         <p className="text-[13.5px] text-ink-muted">
           Ces informations servent uniquement à l’établissement pour votre
