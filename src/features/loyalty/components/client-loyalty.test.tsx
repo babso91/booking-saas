@@ -307,6 +307,13 @@ describe("summary", () => {
     expect(
       card().queryByRole("button", { name: /Préparer l’attribution/ }),
     ).toBeNull();
+    expect(
+      (
+        card().getByRole("button", {
+          name: "Attribuer une récompense",
+        }) as HTMLButtonElement
+      ).disabled,
+    ).toBe(true);
   });
 
   it("explains a customer without any movement", async () => {

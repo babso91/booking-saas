@@ -636,6 +636,24 @@ it("shows the next attainable loyalty reward using her real balance and active r
     await page.keyboard.press("Escape");
     await review.waitFor({ state: "hidden" });
     expect(await page.getByText("100 points", { exact: true }).count()).toBe(1);
+
+    await db.query(
+      "update public.rewards set active = false where business_id = $1",
+      [pro.businessId],
+    );
+    await page.reload();
+    await page.getByRole("tab", { name: "Dossier" }).click();
+    await page.getByRole("link", { name: "Gérer les récompenses" }).waitFor();
+    expect(
+      await page
+        .getByRole("button", { name: "Attribuer une récompense" })
+        .isDisabled(),
+    ).toBe(true);
+    expect(
+      await page
+        .getByRole("button", { name: /Préparer l’attribution de/ })
+        .count(),
+    ).toBe(0);
   } finally {
     await context.close();
   }

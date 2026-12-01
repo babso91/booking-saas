@@ -326,11 +326,7 @@ export function ClientLoyalty({
           size="md"
           icon={<GiftIcon size={17} />}
           onClick={() => open("redeem")}
-          disabled={
-            !summary.programActive ||
-            rewards.length === 0 ||
-            pending.status !== "ready"
-          }
+          disabled={!canReviewReward || options.length === 0}
         >
           Attribuer une récompense
         </Button>
