@@ -332,7 +332,8 @@ describe("her long catalogue", () => {
       pro.businessId,
       actor,
       0,
-      "Studio Lumière",
+      // One word wider than a phone, in its footer's size.
+      "Institut Anticonstitutionnellement",
       "mila",
     );
     await db.query("select * from public.publish_site($1, $2, $3)", [
@@ -396,7 +397,7 @@ describe("her long catalogue", () => {
       .getByRole("button", { name: "Réserver" })
       .click();
     const sheet = page.getByRole("dialog", {
-      name: "Réserver chez Studio Lumière",
+      name: "Réserver chez Institut Anticonstitutionnellement",
     });
     await sheet
       .getByRole("heading", { name: "Choisissez une prestation" })
