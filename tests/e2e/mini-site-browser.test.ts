@@ -1,3 +1,4 @@
+import sharp from "sharp";
 import { describe, expect, it } from "vitest";
 
 import { sampleSite } from "@/features/experience/fixtures/sample-sites";
@@ -245,6 +246,41 @@ describe("her practical infos and the index", () => {
     await expectAccessible(page, "mini-site practical");
     await capture(page, "mini-site practical 390");
 
+    // Her link when shared, and her page for search engines (Higani 26,
+    // 27): her name alone, what she does, never indexed on a test server,
+    // her published practical infos as schema.org data.
+    const head = await page.evaluate(() => {
+      const meta = (selector: string) =>
+        document.querySelector(selector)?.getAttribute("content") ?? null;
+      const data = document.querySelector('script[type="application/ld+json"]');
+      return {
+        title: document.title,
+        description: meta('meta[name="description"]'),
+        robots: meta('meta[name="robots"]'),
+        image: meta('meta[property="og:image"]'),
+        data: JSON.parse(data?.textContent ?? "null"),
+      };
+    });
+    expect(head.title).toBe("Studio Lumière");
+    expect(head.description).toMatch(/^Cils & regard/);
+    expect(head.robots).toBe("noindex");
+    expect(head.data).toMatchObject({
+      "@type": "LocalBusiness",
+      name: "Studio Lumière",
+      address: "12 rue Mercière, 69002 Lyon",
+      telephone: "04 78 00 00 00",
+    });
+    expect(head.data.openingHoursSpecification).toHaveLength(3);
+    // A JPEG every messenger reads, at the size they expect.
+    const shared = new URL(head.image!);
+    const preview = await page.request.get(
+      `${APP}${shared.pathname}${shared.search}`,
+    );
+    expect(preview.status()).toBe(200);
+    expect(preview.headers()["content-type"]).toBe("image/jpeg");
+    const picture = await sharp(await preview.body()).metadata();
+    expect([picture.width, picture.height]).toEqual([1200, 630]);
+
     expect(errors).toEqual([]);
     expect(consoleErrors).toEqual([]);
   });
@@ -296,7 +332,8 @@ describe("her long catalogue", () => {
       pro.businessId,
       actor,
       0,
-      "Studio Lumière",
+      // One word wider than a phone, in its footer's size.
+      "Institut Anticonstitutionnellement",
       "mila",
     );
     await db.query("select * from public.publish_site($1, $2, $3)", [
@@ -360,7 +397,7 @@ describe("her long catalogue", () => {
       .getByRole("button", { name: "Réserver" })
       .click();
     const sheet = page.getByRole("dialog", {
-      name: "Réserver chez Studio Lumière",
+      name: "Réserver chez Institut Anticonstitutionnellement",
     });
     await sheet
       .getByRole("heading", { name: "Choisissez une prestation" })
@@ -377,6 +414,65 @@ describe("her long catalogue", () => {
 
     expect(errors).toEqual([]);
     expect(consoleErrors).toEqual([]);
+  });
+});
+
+// Her name may hold one long word: whole on the cover, never widening the
+// page, on a narrow phone and on one held sideways.
+describe("a long word in her name", () => {
+  it.each(["mila", "alma", "nail-lab"] as const)("%s", async (universe) => {
+    const pro = await professionalWithVisit("Mila", "Lou");
+    const actor = pro.browser.member!.userId;
+    const { rows } = await db.query<{ slug: string }>(
+      "select slug from public.businesses where id = $1",
+      [pro.businessId],
+    );
+    const revision = await saveDraft(
+      pro.businessId,
+      actor,
+      0,
+      "Institut Anticonstitutionnellement",
+      universe,
+    );
+    await db.query("select * from public.publish_site($1, $2, $3)", [
+      pro.businessId,
+      actor,
+      revision,
+    ]);
+    const { page, errors } = await signedInPage(new Browser(), {
+      appearance: null,
+      width: 320,
+      height: 568,
+      phone: true,
+    });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    for (const [width, height] of [
+      [320, 568],
+      [667, 375],
+    ] as const) {
+      await page.setViewportSize({ width, height });
+      await page.goto(`${APP}/b/${rows[0]!.slug}`);
+      const book = page
+        .locator("[data-header-action]")
+        .getByRole("button", { name: "Réserver" });
+      await book.waitFor();
+      expect(await noSideScroll(page), `${width}`).toBe(true);
+      // Nail Lab's cover runs her name across on purpose.
+      if (universe !== "nail-lab") {
+        const box = await page
+          .getByRole("heading", { level: 1 })
+          .getByText(/Anticonstitutionnellement/)
+          .last()
+          .boundingBox();
+        expect(box!.x, `${width}`).toBeGreaterThanOrEqual(0);
+        expect(box!.x + box!.width, `${width}`).toBeLessThanOrEqual(width);
+        expect(box!.y, `${width}`).toBeGreaterThanOrEqual(0);
+      }
+      // Booking stays within reach.
+      const button = (await book.boundingBox())!;
+      expect(button.x + button.width, `${width}`).toBeLessThanOrEqual(width);
+    }
+    expect(errors).toEqual([]);
   });
 });
 

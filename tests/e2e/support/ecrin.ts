@@ -92,9 +92,11 @@ export const applied = (page: Page) =>
       .fontFamily,
   }));
 
+// Against the screen: a phone's innerWidth grows with a page too wide for it.
 export const noSideScroll = (page: Page) =>
   page.evaluate(
-    () => document.documentElement.scrollWidth <= window.innerWidth,
+    (width) => document.documentElement.scrollWidth <= width,
+    page.viewportSize()!.width,
   );
 
 const axePath = createRequire(import.meta.url).resolve("axe-core/axe.min.js");

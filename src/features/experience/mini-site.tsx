@@ -447,7 +447,7 @@ function Footer() {
   return (
     <footer className="bg-[var(--u-bg)] px-5 pt-20 pb-36 text-[var(--u-ink)]">
       <div className="mx-auto flex max-w-[1100px] flex-col gap-3 border-t border-[var(--u-line)] pt-6">
-        <Display className="text-[40px] leading-none">
+        <Display className="text-[40px] leading-none hyphens-auto [overflow-wrap:anywhere]">
           {config.brand.name}
         </Display>
         <span className="text-[var(--u-muted)]">

@@ -98,6 +98,11 @@ C'est la `SiteConfig` du laboratoire (`engine/config.ts`), avec ces règles serv
   - Tant qu'il flotte, la page lui réserve de la place (`scroll-padding-bottom`) : un lien atteint au clavier défile au-dessus de lui (WCAG 2.4.11). Avant, « Appeler » en bas de l'écran restait caché dessous.
   - Ses mots ne se coupent plus (« RÉSER / VER » à 390 px) : la prochaine disponibilité passe à la ligne à côté.
   - Quand une réservation est en cours dans l'onglet (point 65), il propose « Reprendre ma réservation » avec la prestation choisie, si elle est toujours proposée. Rien n'est lu côté serveur. Le bouton Réserver de l'en-tête ne change pas.
+- **Partage et moteurs de recherche (Higani points 26 et 27)**, sur `/b/[slug]`, sans rien stocker de plus :
+  - titre : son nom seul (« Réserver chez … » sans site publié), jamais le nom du produit ; description : métier · lieu, puis le début de son manifeste (160 caractères au plus) ; adresse canonique et `og:url` : `/b/[slug]` sur l'origine `NEXT_PUBLIC_APP_URL` ;
+  - image d'aperçu (`opengraph-image.tsx`) : sa couverture publiée, recadrée en 1200 × 630 autour de son point focal, en JPEG (ses photos sont en WebP, que certaines messageries ne lisent pas). Elle passe par la même vérification que ses photos publiques (`public_site_photo` : publiée, à elle, non révoquée). Sans couverture, ou si elle ne peut être lue : une carte à son nom, métier et lieu, aux couleurs de son univers. Cache public 5 minutes, comme ses photos ;
+  - données schema.org `LocalBusiness` dans la page d'un site publié : nom, description, adresse, zone, téléphone et e-mail **seulement s'ils sont publiés dans ses Infos**, horaires habituels seulement si `showHours`, image : sa couverture publique ;
+  - indexation : `noindex` partout, sauf un site publié quand `PUBLIC_SITES_INDEXABLE=true`. Vide sur les environnements de test (Higani Stage), à décider pour la production.
 - **Taille :** 256 Kio au plus pour le document.
 - **Évolution :** `schema_version` est stocké avec chaque brouillon et chaque version. Une version 2 viendra avec des fonctions de migration pures (1 → 2) appliquées à la lecture, sans réécrire l'historique.
 

@@ -950,7 +950,7 @@ function ServiceRow({
         ) : null}
         {/* Alone in its section: nowhere to go, no arrows to read. */}
         {count > 1 ? (
-          <>
+          <span className="flex">
             <button
               type="button"
               onClick={() => onMove(-1)}
@@ -969,7 +969,7 @@ function ServiceRow({
             >
               ↓
             </button>
-          </>
+          </span>
         ) : null}
         <button
           type="button"

@@ -279,11 +279,15 @@ function BloomOpening() {
   // The photo blooms first, then her name surfaces: soon enough that her
   // name is read within the first seconds, even on a slow phone.
   const wait = language.entrance === "bloom" ? 0.6 : 0.45;
-  const words = sectionTitle(
-    config.presentation,
-    "opening",
-    config.brand.name,
-  ).split(" ");
+  const name = sectionTitle(config.presentation, "opening", config.brand.name);
+  const words = name.split(" ");
+  // Newsreader sets narrower than the widest face displayWidthEm covers
+  // (measured: 0.74 to 0.9 of it).
+  const widest =
+    displayWidthEm(
+      longestWord(name),
+      typePairs[config.tokens.type].displayCase === "uppercase",
+    ) * (config.tokens.type === "soft-serif" ? 0.9 : 1);
   const kindLine = enter(
     "rise",
     { duration: 1.4, delay: wait + 0.8, ease: language.ease },
@@ -327,10 +331,17 @@ function BloomOpening() {
           <Veil color="var(--u-bg)" strength={strength} />
           <h1
             data-on-photo="3"
+            // Whole: its longest word never cut; on a phone held sideways,
+            // small enough to stay under the header.
             className={
               words[0]
-                ? "text-[clamp(52px,16vw,120px)] leading-[0.95]"
+                ? "text-[length:min(clamp(52px,16vw,120px),18svh,var(--fit))] leading-[0.95]"
                 : "sr-only"
+            }
+            style={
+              {
+                "--fit": `calc((100vw - 3rem) / ${widest.toFixed(2)})`,
+              } as CSSProperties
             }
           >
             {!words[0] && config.brand.name}

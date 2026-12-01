@@ -17,12 +17,18 @@ import { showcaseOf } from "@/features/experience/catalog/model";
 import { siteFontClasses } from "@/features/experience/fonts";
 import { MiniSite } from "@/features/experience/mini-site";
 import { publicPhotoBase, publicView } from "@/features/experience/published";
+import {
+  jsonForScript,
+  localBusinessData,
+  shareDescription,
+} from "@/features/experience/share";
 import { PublicBooking } from "@/features/public-booking/components/public-booking";
 import { getPublishedSite } from "@/features/sites/data/sites";
 import { publicReviews } from "@/features/reviews/data";
 import { sectionTitle } from "@/features/sites/presentation";
 import { OwnVisitNotice } from "@/features/public-booking/components/booking-mode";
 import { ReviewsSection } from "@/features/reviews/reviews-section";
+import { publicSitesIndexable } from "@/lib/env/server";
 import { AppException } from "@/lib/errors";
 import { createPublicSupabaseClient } from "@/lib/supabase/public";
 
@@ -64,17 +70,61 @@ const readPublicPage = cache(async (slug: string) => {
   return { business, catalog, site, hours, nextSlots };
 });
 
+/** The app's origin, read at run time (one build, several origins). */
+function appOrigin() {
+  try {
+    return new URL(process.env.NEXT_PUBLIC_APP_URL ?? "");
+  } catch {
+    return undefined;
+  }
+}
+
+/** Her page in a shared link and a search engine (Higani 26, 27). */
+function shareOf(
+  page: NonNullable<Awaited<ReturnType<typeof readPublicPage>>>,
+) {
+  const { business, site } = page;
+  const config = site ? publicView(site) : null;
+  // The name her site shows (her Studio's), else her business's.
+  const name = config?.brand.name.trim() || business.name;
+  return {
+    config,
+    name,
+    // Her name alone: her page is hers, not the product's.
+    title: config ? name : `Réserver chez ${name}`,
+    description: shareDescription({
+      name,
+      config,
+      description: business.description,
+      location: business.location,
+    }),
+    path: `/b/${business.slug}`,
+  };
+}
+
 export async function generateMetadata({
   params,
 }: PageProps<"/b/[slug]">): Promise<Metadata> {
   const page = await readPublicPage((await params).slug);
+  if (!page) return { title: "Réservation", robots: { index: false } };
+  const { config, name, title, description, path } = shareOf(page);
   return {
-    title: page
-      ? page.site
-        ? page.business.name
-        : `Réserver chez ${page.business.name}`
-      : "Réservation",
-    robots: { index: false },
+    metadataBase: appOrigin(),
+    title: { absolute: title },
+    description,
+    alternates: { canonical: path },
+    // The image is opengraph-image.tsx, next to this page.
+    openGraph: {
+      type: "website",
+      locale: "fr_FR",
+      url: path,
+      siteName: name,
+      title,
+      description,
+    },
+    twitter: { card: "summary_large_image", title, description },
+    // Only a site she published, and only where indexing is turned on.
+    robots: { index: Boolean(config) && publicSitesIndexable() },
   };
 }
 
@@ -94,7 +144,7 @@ export default async function PublicBookingPage({
     createPublicSupabaseClient(),
     page.business.slug,
   ).catch(() => null);
-  const config = page.site ? publicView(page.site) : null;
+  const { config, name, description, path } = shareOf(page);
   const reviews = (
     <ReviewsSection
       key={page.business.slug}
@@ -107,9 +157,26 @@ export default async function PublicBookingPage({
   // None yet: not one of her sections, nor in her menu (Higani point 23).
   const empty = reviewPage?.count === 0;
 
-  if (config)
+  if (config) {
+    const origin = appOrigin()?.origin ?? "";
+    const cover = config.content.cover;
+    const data = localBusinessData({
+      name,
+      description,
+      url: `${origin}${path}`,
+      // Her cover as her public photos serve it (none: no image).
+      image: cover
+        ? `${origin}${publicPhotoBase(page.business.slug)}/${cover}/1200`
+        : undefined,
+      config,
+      hours: page.hours,
+    });
     return (
       <>
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: jsonForScript(data) }}
+        />
         <OwnVisitNotice />
         <MiniSite
           reviews={empty ? undefined : reviews}
@@ -127,6 +194,7 @@ export default async function PublicBookingPage({
         {empty ? reviews : null}
       </>
     );
+  }
 
   return (
     <>
