@@ -5,6 +5,8 @@ import type {
   AgendaDto,
 } from "@/features/agenda/data/agenda";
 
+import { dayFlow } from "../agenda/day-flow";
+
 // What her "today" says, derived from the agenda the server read (the same
 // DTO as the agenda: PostgreSQL is the calendar authority). Pure: given the
 // day, the week and an instant, the same answer every time.
@@ -90,6 +92,8 @@ export type TodayModel = {
   /** The first of them, or null. */
   current: TodayVisit | null;
   next: TodayVisit | null;
+  /** First remaining opening in the agenda, before service-specific rules. */
+  nextFreeTime: { from: string; minutes: number } | null;
   /** The span the day's line covers (ms), and its hour marks. */
   span: { start: number; end: number };
   ticks: TimelineTick[];
@@ -178,6 +182,11 @@ export function todayModel(
   const span = spanOf(agenda, date, bounds, visits);
   const week = weekOf(agenda, date);
   const closure = closureOf(agenda, date, week);
+  const free = nowTime
+    ? dayFlow(agenda, date, now).items.find(
+        (item) => item.kind === "free" && item.ahead,
+      )
+    : undefined;
 
   return {
     date,
@@ -189,6 +198,8 @@ export function todayModel(
     currents,
     current,
     next,
+    nextFreeTime:
+      free?.kind === "free" ? { from: free.time, minutes: free.minutes } : null,
     span,
     ticks: ticksOf(zone, span),
     pauses: agenda.blocks

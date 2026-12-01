@@ -1,7 +1,8 @@
 {
   "git": {
     "deploymentEnabled": {
-      "feat/navigation-aujourdhui-agenda": false
+      "feat/navigation-aujourdhui-agenda": false,
+      "codex/pro-quotidien-fidelite": false
     }
   }
 }

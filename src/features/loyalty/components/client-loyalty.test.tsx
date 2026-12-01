@@ -235,6 +235,32 @@ describe("summary", () => {
     ).toBeTruthy();
   });
 
+  it("names the reward this balance already covers", async () => {
+    await renderCard();
+    expect(card().getByText("Remise 5 € · 50 points")).toBeTruthy();
+  });
+
+  it("uses the nearest available target and skips a disabled reward", async () => {
+    const loyalty = summary({ balance: 40 });
+    loyalty.rewards[0]!.unavailableReason = "inactive";
+    await renderCard({ loyalty });
+    expect(card().getByText(/Il manque/).textContent).toBe(
+      "Il manque 160 points pour « Remplissage offert ».",
+    );
+  });
+
+  it("links to settings when every reward is unavailable", async () => {
+    const loyalty = summary({ balance: 40 });
+    for (const reward of loyalty.rewards) reward.unavailableReason = "inactive";
+    await renderCard({ loyalty });
+    expect(
+      card()
+        .getByRole("link", { name: "Gérer les récompenses" })
+        .getAttribute("href"),
+    ).toBe("/app/loyalty");
+    expect(card().queryByText(/Il manque/)).toBeNull();
+  });
+
   it("explains a customer without any movement", async () => {
     await renderCard({
       loyalty: summary({ balance: 0, pointsCredited: 0, pointsDebited: 0 }),
