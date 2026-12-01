@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import { requestedAppointment, requestedDay } from "./requested-day";
+import {
+  requestedAppointment,
+  requestedDay,
+  requestedTime,
+} from "./requested-day";
 
 describe("requestedDay (?date= of the agenda)", () => {
   it.each([
@@ -48,4 +52,19 @@ describe("requestedAppointment (?rdv= of the agenda)", () => {
       ]),
     ).toBeUndefined();
   });
+});
+
+describe("requestedTime (?heure= of the appointment form)", () => {
+  it("ignores a repeated query parameter", () => {
+    expect(requestedTime(["09:00", "10:00"])).toBeUndefined();
+  });
+  it.each(["00:00", "09:05", "23:59"])("accepts %s", (value) => {
+    expect(requestedTime(value)).toBe(value);
+  });
+  it.each(["9:00", "24:00", "09:60", "09:00:00", undefined])(
+    "ignores %s",
+    (value) => {
+      expect(requestedTime(value)).toBeUndefined();
+    },
+  );
 });

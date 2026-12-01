@@ -30,3 +30,10 @@ export function requestedAppointment(value: string | string[] | undefined) {
     ? value.toLowerCase()
     : undefined;
 }
+
+/** An optional local time for the agenda's appointment form. */
+export function requestedTime(value: string | string[] | undefined) {
+  return typeof value === "string" && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value)
+    ? value
+    : undefined;
+}
