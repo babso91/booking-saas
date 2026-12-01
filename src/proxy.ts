@@ -11,13 +11,13 @@ export async function proxy(request: NextRequest) {
     ? await customHostResponse(request)
     : null;
   const response = custom ?? (await refreshSupabaseSession(request));
-  // Search engines (Higani 26): her public pages and their photos only, and
-  // only where indexing is turned on. Each page then says if it wants it.
+  // Search engines (Higani 26): her public pages only, and only where
+  // indexing is turned on. Each page then says if it wants it; a photo
+  // cannot say it, so none is listed by itself.
   const { pathname } = request.nextUrl;
   const listable =
     publicSitesIndexable() &&
-    (/^\/(b|api\/public)\//.test(pathname) ||
-      (custom !== null && pathname === "/"));
+    (/^\/b\/[^/]+$/.test(pathname) || (custom !== null && pathname === "/"));
   if (!listable) response.headers.set("X-Robots-Tag", "noindex");
   return response;
 }

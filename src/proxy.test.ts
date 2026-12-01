@@ -30,7 +30,8 @@ describe("search engines (Higani point 26)", () => {
 
   it.each([
     ["/b/studio-mila", null],
-    ["/api/public/businesses/studio-mila/site/photos/x/1200", null],
+    ["/b/studio-mila/opengraph-image", "noindex"],
+    ["/api/public/businesses/studio-mila/site/photos/x/1200", "noindex"],
     ["/", "noindex"],
     ["/app", "noindex"],
     ["/app/site/apercu", "noindex"],
