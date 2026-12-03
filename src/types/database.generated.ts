@@ -980,6 +980,9 @@ isOneToOne: false
 "business_legal_profile":
 { Args: { "p_business_id": string }; Returns: Json
                            },
+"business_public_address":
+{ Args: { "p_business_id": string }; Returns: Json
+                           },
 "business_time":
 { Args: { "p_business_id": string,"p_dates"?: (string)[],"p_instants"?: (string)[],"p_locals"?: (string)[],"p_open_ranges"?: boolean }; Returns: Json
                            },
@@ -1364,6 +1367,11 @@ isOneToOne: false
 "discard_site_asset":
 { Args: { "p_actor": string,"p_asset_id": string,"p_business_id": string }; Returns: undefined
                            },
+"duplicate_service":
+{ Args: { "p_business_id": string,"p_name"?: string,"p_request_id": string,"p_service_id": string }; Returns: {
+              "service_id": string,"status": string
+            }[]
+                           },
 "email_outbox_claim":
 { Args: { "p_business_id"?: string,"p_limit"?: number,"p_per_business"?: number }; Returns: Json
                            },
@@ -1414,6 +1422,11 @@ isOneToOne: false
                            },
 "get_public_catalog":
 { Args: { "p_slug": string }; Returns: Json
+                           },
+"get_public_next_slots":
+{ Args: { "p_slug": string }; Returns: {
+              "ends_at": string,"local_ends_at": string,"local_starts_at": string,"service_id": string,"starts_at": string
+            }[]
                            },
 "get_public_services":
 { Args: { "p_slug": string }; Returns: {
@@ -1633,6 +1646,9 @@ isOneToOne: false
 "release_site_photo_reconciliation":
 { Args: { "p_run": string }; Returns: undefined
                            },
+"rename_business_slug":
+{ Args: { "p_business_id": string,"p_expected_slug": string,"p_slug": string }; Returns: string
+                           },
 "reorder_service_categories":
 { Args: { "p_business_id": string,"p_category_ids": (string)[] }; Returns: undefined
                            },
@@ -1655,6 +1671,11 @@ isOneToOne: false
         isOneToOne: false
         isSetofReturn: true
       } },
+"resolve_public_code":
+{ Args: { "p_code": string }; Returns: {
+              "hostname": string,"slug": string
+            }[]
+                           },
 "restore_site_version":
 { Args: { "p_actor": string,"p_business_id": string,"p_expected_revision": number,"p_version_id": string }; Returns: number
                            },
@@ -1751,6 +1772,11 @@ isOneToOne: false
                            },
 "site_domain_tls_allowed":
 { Args: { "p_hostname": string }; Returns: boolean
+                           },
+"site_domains_claim":
+{ Args: { "p_every_seconds": number,"p_limit": number }; Returns: {
+              "challenge": string,"domain_id": string,"generation": number,"hostname": string,"state": string
+            }[]
                            },
 "site_domains_due":
 { Args: { "p_limit": number }; Returns: {

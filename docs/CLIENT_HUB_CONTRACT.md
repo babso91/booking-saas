@@ -500,6 +500,14 @@ sinon `{ version, cancel, reschedule }` avec `allowed`, `deadlineAt` et
 `reason` (`policy_cutoff_passed`, `policy_unavailable`,
 `appointment_not_editable`).
 
+Il ajoute aussi `practical` (point 83), seulement si le rendez-vous est
+`confirmed` et pas encore terminé : `{ status: "available", address, items:
+[{ label, lines }] }`, `{ status: "none" }` (rien de publié ou de rempli) ou
+`{ status: "unavailable" }` (lecture en échec ou contenu illisible ; le
+rendez-vous répond quand même). Même lecture que les e-mails : la version
+publiée, jamais le brouillon. Absent des réponses des `POST` : relire le
+rendez-vous après un déplacement.
+
 ### Routes
 
 | Route                                                      | Entrée                                     | Réponse                     |

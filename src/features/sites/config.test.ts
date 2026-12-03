@@ -56,6 +56,155 @@ describe("siteConfigSchema", () => {
     expect(parsed.practical).toBeUndefined();
   });
 
+  it("her conditions (point 6): optional, plain and bounded", () => {
+    const conditions = {
+      lateness: "Au-delà de 15 minutes, la prestation peut être écourtée.",
+      noShow: "Prévenez-moi au plus tôt.",
+      companions: "Les enfants ne peuvent pas être accueillis.",
+    };
+    expect(
+      siteConfigSchema.parse(
+        sampleSiteConfig({ practical: { ...practical, ...conditions } }),
+      ).practical,
+    ).toMatchObject(conditions);
+    // A version published before them still reads.
+    expect(
+      siteConfigSchema.parse(sampleSiteConfig({ practical })).practical
+        ?.lateness,
+    ).toBeUndefined();
+    for (const bad of [
+      { lateness: "<i>retard</i>" },
+      { noShow: "x".repeat(301) },
+      { companions: 3 },
+    ]) {
+      expect(
+        siteConfigSchema.safeParse(
+          sampleSiteConfig({ practical: { ...practical, ...bad } } as never),
+        ).success,
+      ).toBe(false);
+    }
+  });
+
+  it("her links and WhatsApp (points 3, 4): kept as typed, plain, bounded", () => {
+    const links = [
+      { network: "instagram", url: "@studio.mila" },
+      { network: "other", url: "pas encore fini", label: "Boutique" },
+    ];
+    // A half-typed link never blocks her draft: the page decides.
+    expect(
+      siteConfigSchema.parse(
+        sampleSiteConfig({
+          practical: { ...practical, whatsapp: "+33 6" },
+          links,
+        } as never),
+      ).links,
+    ).toEqual(links);
+    expect(siteConfigSchema.parse(sampleSiteConfig()).links).toBeUndefined();
+    for (const bad of [
+      { links: [{ network: "myspace", url: "x" }] },
+      { links: [{ network: "website", url: "<a>x</a>" }] },
+      { links: [{ network: "website", url: "x".repeat(301) }] },
+      { links: [{ network: "website", url: "x", extra: true }] },
+      {
+        links: Array.from({ length: 9 }, () => ({
+          network: "website",
+          url: "x.fr",
+        })),
+      },
+      { practical: { ...practical, whatsapp: "x".repeat(31) } },
+    ]) {
+      expect(
+        siteConfigSchema.safeParse(sampleSiteConfig(bad as never)).success,
+      ).toBe(false);
+    }
+  });
+
+  // Higani point 16: her informative sections.
+  it("her informative sections (point 16): bounded, unique, plain; old versions still read", () => {
+    const base = sampleSiteConfig();
+    const section = (id: string) => ({
+      id,
+      title: "Avant votre rendez-vous",
+      text: "Venez les ongles nus.\nMerci.",
+    });
+    const parse = (infoSections: unknown) =>
+      siteConfigSchema.safeParse({ ...base, infoSections });
+    expect(parse([section("avant"), section("faq")]).success).toBe(true);
+    expect(parse([]).success).toBe(true);
+    expect(parse([{ id: "a", title: "", text: "" }]).success).toBe(true);
+    expect(parse([..."abcdefgh"].map((id) => section(id))).success).toBe(true);
+    // A version published before them still reads.
+    expect(siteConfigSchema.parse(base).infoSections).toBeUndefined();
+    for (const bad of [
+      [..."abcdefghi"].map((id) => section(id)),
+      [section("a"), section("a")],
+      [section("A")],
+      [section("a b")],
+      [section("")],
+      [section("x".repeat(41))],
+      [{ ...section("a"), title: "<b>Titre</b>" }],
+      [{ ...section("a"), text: "<b>gras</b>" }],
+      [{ ...section("a"), title: "x".repeat(49) }],
+      [{ ...section("a"), text: "x".repeat(1501) }],
+      [{ ...section("a"), extra: true }],
+    ])
+      expect(parse(bad).success).toBe(false);
+    // The limits themselves are accepted.
+    expect(
+      parse([
+        {
+          ...section("a"),
+          title: "x".repeat(48),
+          text: "y".repeat(1500),
+        },
+      ]).success,
+    ).toBe(true);
+  });
+
+  it("her questions (point 11): bounded, unique, plain; an unfinished one never blocks her draft", () => {
+    const parse = (questions: unknown) =>
+      siteConfigSchema.safeParse({
+        ...sampleSiteConfig(),
+        infoSections: [{ id: "faq", title: "Questions", text: "", questions }],
+      }).success;
+    const one = {
+      id: "a",
+      question: "Puis-je venir accompagnée ?",
+      answer: "Oui.",
+    };
+    expect(parse([one])).toBe(true);
+    expect(parse([{ id: "a", question: "", answer: "" }])).toBe(true);
+    expect(parse(undefined)).toBe(true);
+    const many = (count: number) =>
+      Array.from({ length: count }, (_, at) => ({ ...one, id: `q${at}` }));
+    expect(parse(many(12))).toBe(true);
+    for (const bad of [
+      many(13),
+      [one, one],
+      [{ ...one, question: "x".repeat(121) }],
+      [{ ...one, answer: "x".repeat(601) }],
+      [{ ...one, answer: "<b>Oui</b>" }],
+      [{ ...one, extra: true }],
+    ])
+      expect(parse(bad)).toBe(false);
+  });
+
+  it("her page's order accepts « info:<id> » next to the section kinds", () => {
+    const base = sampleSiteConfig();
+    const order = (value: unknown) =>
+      siteConfigSchema.safeParse({
+        ...base,
+        presentation: { order: value },
+      }).success;
+    expect(order(["services", "info:abc", "practical"])).toBe(true);
+    expect(order(["info:abc-1", "info:def"])).toBe(true);
+    expect(order(["info:ABC"])).toBe(false);
+    expect(order(["info:"])).toBe(false);
+    expect(order(["info:a b"])).toBe(false);
+    expect(order(["unknown"])).toBe(false);
+    expect(order(["info:abc", "info:abc"])).toBe(false);
+  });
+
   it("refuses practical infos that are not plain, or not a contact", () => {
     for (const bad of [
       { access: "<b>Code</b>" },

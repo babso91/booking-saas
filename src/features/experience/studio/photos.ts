@@ -18,7 +18,11 @@ export const isDemo = (id: string | null | undefined) =>
 /** A demo photo's id (an Unsplash photo of the lab's universes). */
 export const demo = (unsplashId: string) => `${DEMO}${unsplashId}`;
 
-/** Where a photo of her studio's preview is served. */
+/**
+ * Where a photo of her studio's preview is served. Its images ask for it as
+ * her site does (crossOrigin): Safari refuses a demo photo it first loaded
+ * without.
+ */
 export function studioPhoto(id: string, width: PhotoWidth) {
   if (isDemo(id))
     return `https://images.unsplash.com/photo-${id.slice(DEMO.length)}?auto=format&fit=crop&w=${width}&q=72`;

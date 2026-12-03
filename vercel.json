@@ -2,7 +2,8 @@
   "git": {
     "deploymentEnabled": {
       "feat/navigation-aujourdhui-agenda": false,
-      "fix/dashboard-booking-membership": false
+      "fix/dashboard-booking-membership": false,
+      "ui/higani-lot-127-142-160": false
     }
   }
 }

@@ -540,7 +540,7 @@ describe("the journey: book, confirm, manage, cancel", () => {
       `insert into public.appointments (business_id, client_id, service_id, starts_at, ends_at,
          status, service_name_snapshot, duration_minutes_snapshot, price_cents_snapshot,
          client_email_snapshot)
-       values ($1, $2, $3, now() + interval '4 days', now() + interval '4 days 1 hour',
+       values ($1, $2, $3, now() + interval '10 days', now() + interval '10 days 1 hour',
          'confirmed', 'Pose', 60, 6000, 'autre@client.test') returning id`,
       [A.id, stranger, serviceA],
     );
