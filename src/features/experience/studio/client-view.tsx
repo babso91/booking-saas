@@ -127,6 +127,9 @@ export function ClientView({
   const [entry] = useState(() => `sim-${Math.random().toString(36).slice(2)}`);
   const leaving = useRef(false);
   const closed = useRef(false);
+  // Her studio's entry before this one: Back returns there, whatever her
+  // page inside added (or is already taking back, closing her booking).
+  const before = useRef<string | null>(null);
   const closeRef = useRef(onClose);
   useEffect(() => {
     closeRef.current = onClose;
@@ -140,18 +143,26 @@ export function ClientView({
     if (leaving.current) return;
     leaving.current = true;
     if (window.history.state?.higaniSimulation !== entry) return finish();
-    window.history.go(-1 - entriesInside(frame.current?.contentWindow));
+    const inside = entriesInside(frame.current?.contentWindow);
+    const navigation = topNavigation();
+    if (navigation && before.current) {
+      const back = navigation.traverseTo(before.current);
+      back.committed.catch(() => finish());
+      back.finished.catch(() => {});
+    } else window.history.go(-1 - inside);
     // Closed once that Back lands (a removed frame may lose its entries,
     // and the count with them); never left open if it does not come.
     window.setTimeout(finish, 600);
   }, [entry, finish]);
   useEffect(() => {
-    if (window.history.state?.higaniSimulation !== entry)
+    if (window.history.state?.higaniSimulation !== entry) {
+      before.current = topNavigation()?.currentEntry?.key ?? null;
       window.history.pushState(
         { ...window.history.state, higaniSimulation: entry },
         "",
         window.location.href,
       );
+    }
     const back = () => {
       if (window.history.state?.higaniSimulation === entry) return;
       leaving.current = true;
@@ -300,4 +311,15 @@ function entriesInside(inner: Window | null | undefined): number {
   } catch {
     return 0;
   }
+}
+
+type TopNavigation = {
+  currentEntry: { key: string } | null;
+  traverseTo(key: string): {
+    committed: Promise<unknown>;
+    finished: Promise<unknown>;
+  };
+};
+function topNavigation(): TopNavigation | undefined {
+  return (window as Window & { navigation?: TopNavigation }).navigation;
 }
