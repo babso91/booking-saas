@@ -44,14 +44,14 @@ describe("simulated or real, never mistaken (Higani 43)", () => {
   });
 
   it("from that tab, « Revenir au Studio » closes it when it can, else opens her Studio", () => {
-    vi.useFakeTimers();
     const close = vi.spyOn(window, "close").mockImplementation(() => {});
     window.sessionStorage.setItem("higani:own-visit", "1");
     render(<OwnVisitNotice />);
-    fireEvent.click(screen.getByRole("button", { name: "Revenir au Studio" }));
+    const back = screen.getByRole("link", { name: "Revenir au Studio" });
+    expect(back.getAttribute("href")).toBe("/app/site");
+    fireEvent.click(back);
     expect(close).toHaveBeenCalled();
     close.mockRestore();
-    vi.useRealTimers();
   });
 
   it("without the mark, nothing: her clients never see it", () => {
