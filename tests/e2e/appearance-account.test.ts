@@ -706,6 +706,10 @@ describe("removed from the business, then back: what the wire and the database s
     const wire = await savesOnWire(page);
     await choose(page, /^Studio/);
     await said(page, SAVED);
+    // The redraw that follows Studio re-renders the page on the server: landing
+    // between the removal and the return, it found no business and the choices
+    // were gone for good. "Without waiting" is about the return, not this.
+    await drawn(page, "studio");
     const after = await removedAndBack(browser);
 
     await choose(page, /^Sombre/);
