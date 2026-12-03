@@ -21,6 +21,7 @@ const KIND: { [Key in keyof SiteConfig]-?: "hers" | "universe" } = {
   links: "hers",
   infoSections: "hers",
   unlisted: "hers",
+  foldCategories: "hers",
 };
 
 /** Her keys (what she wrote and chose), as listed above. */

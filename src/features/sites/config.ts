@@ -352,6 +352,8 @@ export const siteConfigSchema = z
     infoSections: infoSections.optional(),
     /** She asked search engines not to list her page (Higani point 26). */
     unlisted: z.boolean().optional(),
+    /** Her categories folded on her page (Higani point 24). */
+    foldCategories: z.boolean().optional(),
   })
   .strict();
 
