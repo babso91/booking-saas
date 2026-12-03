@@ -122,20 +122,29 @@ export function ClientView({
 
   // The phone's Back (Android's button, the iPhone's swipe, the browser
   // arrow) closes it too, as her booking does: one same-page entry while
-  // it is open. shortcut: closed with « Fermer » while her booking inside
-  // has its own entries, one Back press later does nothing; upgrade if seen.
+  // it is open. Closed here, Back goes over that entry and over those her
+  // booking inside added after it (Higani 75), then the simulation closes.
   const [entry] = useState(() => `sim-${Math.random().toString(36).slice(2)}`);
   const leaving = useRef(false);
+  const closed = useRef(false);
   const closeRef = useRef(onClose);
   useEffect(() => {
     closeRef.current = onClose;
   }, [onClose]);
+  const finish = useCallback(() => {
+    if (closed.current) return;
+    closed.current = true;
+    closeRef.current();
+  }, []);
   const dismiss = useCallback(() => {
     if (leaving.current) return;
     leaving.current = true;
-    if (window.history.state?.higaniSimulation === entry) window.history.back();
-    closeRef.current();
-  }, [entry]);
+    if (window.history.state?.higaniSimulation !== entry) return finish();
+    window.history.go(-1 - entriesInside(frame.current?.contentWindow));
+    // Closed once that Back lands (a removed frame may lose its entries,
+    // and the count with them); never left open if it does not come.
+    window.setTimeout(finish, 600);
+  }, [entry, finish]);
   useEffect(() => {
     if (window.history.state?.higaniSimulation !== entry)
       window.history.pushState(
@@ -144,14 +153,13 @@ export function ClientView({
         window.location.href,
       );
     const back = () => {
-      if (leaving.current || window.history.state?.higaniSimulation === entry)
-        return;
+      if (window.history.state?.higaniSimulation === entry) return;
       leaving.current = true;
-      closeRef.current();
+      finish();
     };
     window.addEventListener("popstate", back);
     return () => window.removeEventListener("popstate", back);
-  }, [entry]);
+  }, [entry, finish]);
 
   // Escape closes it, here or from inside her page (which says so).
   useEffect(() => {
@@ -266,4 +274,30 @@ export function ClientView({
       </div>
     </div>
   );
+}
+
+/**
+ * How many history entries her page inside added after the simulation's
+ * own (her booking open, a step), and from now on it ignores the Back
+ * about to go over them (it would answer with a step back and a new entry).
+ */
+function entriesInside(inner: Window | null | undefined): number {
+  if (!inner) return 0;
+  try {
+    inner.addEventListener(
+      "popstate",
+      (event) => event.stopImmediatePropagation(),
+      true,
+    );
+    // The Navigation API counts them all; without it, her open booking's one.
+    const { navigation } = inner as Window & {
+      navigation?: { currentEntry?: { index: number } | null };
+    };
+    return (
+      navigation?.currentEntry?.index ??
+      (inner.history.state?.higaniBooking ? 1 : 0)
+    );
+  } catch {
+    return 0;
+  }
 }

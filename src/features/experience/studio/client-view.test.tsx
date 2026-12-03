@@ -5,6 +5,7 @@ import {
   fireEvent,
   render,
   screen,
+  waitFor,
 } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
@@ -82,15 +83,15 @@ describe("ClientView", () => {
     );
   });
 
-  it("Escape here or inside her page, or « Fermer », closes it, once", () => {
+  it("Escape here or inside her page, or « Fermer », closes it, once", async () => {
     let view = renderView();
     fireEvent.keyDown(document, { key: "Escape" });
     fireEvent.click(screen.getByRole("button", { name: "Fermer" }));
-    expect(view.onClose).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(view.onClose).toHaveBeenCalledTimes(1));
     cleanup();
     view = renderView();
     fireEvent.click(screen.getByRole("button", { name: "Fermer" }));
-    expect(view.onClose).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(view.onClose).toHaveBeenCalledTimes(1));
     cleanup();
     view = renderView();
     const { frame, onClose } = view;
@@ -114,13 +115,14 @@ describe("ClientView", () => {
         }),
       );
     });
-    expect(onClose).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
   });
 
-  it("the phone's Back closes it; closed here, its history entry goes too", () => {
-    const before = window.history.length;
+  it("the phone's Back closes it; closed here, its history entry goes too", async () => {
+    const push = vi.spyOn(window.history, "pushState");
     let view = renderView();
-    expect(window.history.length).toBe(before + 1);
+    expect(push).toHaveBeenCalledTimes(1);
+    push.mockRestore();
     expect(window.history.state?.higaniSimulation).toBeTruthy();
     act(() => {
       window.history.replaceState(null, "");
@@ -128,11 +130,27 @@ describe("ClientView", () => {
     });
     expect(view.onClose).toHaveBeenCalledTimes(1);
     cleanup();
-    const back = vi.spyOn(window.history, "back");
+    const go = vi.spyOn(window.history, "go");
     view = renderView();
     fireEvent.click(screen.getByRole("button", { name: "Fermer" }));
-    expect(back).toHaveBeenCalledTimes(1);
-    expect(view.onClose).toHaveBeenCalledTimes(1);
-    back.mockRestore();
+    expect(go).toHaveBeenCalledWith(-1);
+    await waitFor(() => expect(view.onClose).toHaveBeenCalledTimes(1));
+    go.mockRestore();
+  });
+
+  it("closed after her booking inside added its own entry, Back goes over both (point 75)", async () => {
+    const view = renderView();
+    const inner = view.frame.contentWindow!;
+    inner.history.replaceState({ higaniBooking: "b" }, "");
+    const stepBack = vi.fn();
+    inner.addEventListener("popstate", stepBack);
+    const go = vi.spyOn(window.history, "go");
+    fireEvent.click(screen.getByRole("button", { name: "Fermer" }));
+    expect(go).toHaveBeenCalledWith(-2);
+    inner.dispatchEvent(new PopStateEvent("popstate"));
+    // Her page inside does not answer it with a step back.
+    expect(stepBack).not.toHaveBeenCalled();
+    await waitFor(() => expect(view.onClose).toHaveBeenCalledTimes(1));
+    go.mockRestore();
   });
 });
