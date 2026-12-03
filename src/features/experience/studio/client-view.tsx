@@ -120,6 +120,39 @@ export function ClientView({
     return () => behind.forEach((node) => node.removeAttribute("inert"));
   }, []);
 
+  // The phone's Back (Android's button, the iPhone's swipe, the browser
+  // arrow) closes it too, as her booking does: one same-page entry while
+  // it is open. shortcut: closed with « Fermer » while her booking inside
+  // has its own entries, one Back press later does nothing; upgrade if seen.
+  const [entry] = useState(() => `sim-${Math.random().toString(36).slice(2)}`);
+  const leaving = useRef(false);
+  const closeRef = useRef(onClose);
+  useEffect(() => {
+    closeRef.current = onClose;
+  }, [onClose]);
+  const dismiss = useCallback(() => {
+    if (leaving.current) return;
+    leaving.current = true;
+    if (window.history.state?.higaniSimulation === entry) window.history.back();
+    closeRef.current();
+  }, [entry]);
+  useEffect(() => {
+    if (window.history.state?.higaniSimulation !== entry)
+      window.history.pushState(
+        { ...window.history.state, higaniSimulation: entry },
+        "",
+        window.location.href,
+      );
+    const back = () => {
+      if (leaving.current || window.history.state?.higaniSimulation === entry)
+        return;
+      leaving.current = true;
+      closeRef.current();
+    };
+    window.addEventListener("popstate", back);
+    return () => window.removeEventListener("popstate", back);
+  }, [entry]);
+
   // Escape closes it, here or from inside her page (which says so).
   useEffect(() => {
     close.current?.focus();
@@ -127,11 +160,11 @@ export function ClientView({
       // First here, and only here: over a form, its own keys wait.
       if (event.key === "Escape" || event.key === "Tab")
         event.stopImmediatePropagation();
-      if (event.key === "Escape") onClose();
+      if (event.key === "Escape") dismiss();
     };
     const onMessage = (event: MessageEvent) => {
       if (fromOwnWindow(event, frame.current?.contentWindow, FRAME_ESCAPE))
-        onClose();
+        dismiss();
     };
     window.addEventListener("keydown", onKey, true);
     window.addEventListener("message", onMessage);
@@ -139,7 +172,7 @@ export function ClientView({
       window.removeEventListener("keydown", onKey, true);
       window.removeEventListener("message", onMessage);
     };
-  }, [onClose]);
+  }, [dismiss]);
 
   useEffect(() => {
     const element = box.current;
@@ -202,7 +235,7 @@ export function ClientView({
         <button
           ref={close}
           type="button"
-          onClick={onClose}
+          onClick={dismiss}
           className="h-11 cursor-pointer rounded-full px-4 text-[14px] font-semibold ring-1 ring-white/30 hover:bg-white/10"
         >
           Fermer
