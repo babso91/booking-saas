@@ -42,8 +42,9 @@ export function hubErrorCopy(error: HubError) {
   );
 }
 
+// The invisible margin makes a 44px target of a one-line link (Higani 75).
 export const linkButton =
-  "cursor-pointer text-[14px] font-semibold text-ink underline decoration-line-strong underline-offset-4 hover:decoration-ink disabled:cursor-not-allowed disabled:opacity-50";
+  "relative cursor-pointer after:absolute after:-inset-x-1 after:-inset-y-3 after:content-[''] text-[14px] font-semibold text-ink underline decoration-line-strong underline-offset-4 hover:decoration-ink disabled:cursor-not-allowed disabled:opacity-50";
 
 /** A read that failed: plain words and a retry. */
 export function HubErrorNotice({
