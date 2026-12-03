@@ -2,7 +2,7 @@
 import { bookingLabel, sectionTitle } from "@/features/sites/presentation";
 
 import { AnimatePresence, motion } from "motion/react";
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 
 import { longDescription } from "@/features/catalog/description";
 import {
@@ -153,7 +153,126 @@ function shownGroups<G extends ShowcaseGroup>(
   );
 }
 
-function CategoryNav({ groups }: { groups: ShowcaseGroup[] }) {
+/**
+ * Her categories folded, when she chose it (Higani point 24): each opens
+ * from its heading, so eighty services stay a short list. A search shows
+ * all it finds; in the studio, the service she edits stays in sight.
+ */
+function useFolds(catalog: ShowcaseGroup[], searching: boolean) {
+  const { config, edit } = useEngine();
+  const [open, setOpen] = useState<ReadonlySet<string>>(() => new Set());
+  const on =
+    Boolean(config.foldCategories) &&
+    !searching &&
+    catalog.some((group) => group.category);
+  return {
+    on,
+    isOpen: (group: ShowcaseGroup) =>
+      !on ||
+      open.has(group.category?.id ?? "") ||
+      group.services.some((service) => service.id === edit?.selectedService),
+    toggle: (id: string) =>
+      setOpen((current) => {
+        const next = new Set(current);
+        if (!next.delete(id)) next.add(id);
+        return next;
+      }),
+    show: (id: string) => setOpen((current) => new Set(current).add(id)),
+  };
+}
+
+type Folds = ReturnType<typeof useFolds>;
+
+/** A folded category's heading: its name, its count, and which way it goes. */
+function FoldHead({
+  id,
+  open,
+  folds,
+  className,
+  name,
+  count,
+}: {
+  id: string;
+  open: boolean;
+  folds: Folds;
+  className?: string;
+  name: ReactNode;
+  count: ReactNode;
+}) {
+  return (
+    <h3 className={className}>
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-controls={`liste-${id}`}
+        onClick={() => folds.toggle(id)}
+        className="flex min-h-11 w-full cursor-pointer items-center gap-4 text-left"
+      >
+        <span className="min-w-0 flex-1">{name}</span>
+        <span className="flex shrink-0 items-center gap-2">
+          {count}
+          <svg
+            aria-hidden
+            viewBox="0 0 12 12"
+            className={`size-3 transition-transform duration-300 ${open ? "rotate-180" : ""}`}
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.5"
+          >
+            <path d="m2 4 4 4 4-4" strokeLinecap="round" />
+          </svg>
+        </span>
+      </button>
+    </h3>
+  );
+}
+
+/**
+ * A folded category's services: they grow from its heading, and go back
+ * into it. Clipped only while moving, so a focus ring is never cut.
+ */
+function FoldBody({
+  id,
+  open,
+  on,
+  children,
+}: {
+  id: string;
+  open: boolean;
+  on: boolean;
+  children: ReactNode;
+}) {
+  const { motion: language } = useEngine();
+  const [settled, setSettled] = useState(true);
+  if (!on) return children;
+  return (
+    <div id={`liste-${id}`}>
+      <AnimatePresence initial={false}>
+        {open ? (
+          <motion.div
+            initial={{ height: 0 }}
+            animate={{ height: "auto" }}
+            exit={{ height: 0 }}
+            transition={{ duration: 0.4, ease: language.ease }}
+            onAnimationStart={() => setSettled(false)}
+            onAnimationComplete={() => setSettled(true)}
+            style={{ overflow: settled ? "visible" : "hidden" }}
+          >
+            {children}
+          </motion.div>
+        ) : null}
+      </AnimatePresence>
+    </div>
+  );
+}
+
+function CategoryNav({
+  groups,
+  folds,
+}: {
+  groups: ShowcaseGroup[];
+  folds: Folds;
+}) {
   const named = groups.filter((group) => group.category);
   // Shortcuts once her catalogue is long enough to need them on a phone.
   if (named.length < 4 && (named.length < 2 || countServices(groups) < 6))
@@ -173,6 +292,8 @@ function CategoryNav({ groups }: { groups: ShowcaseGroup[] }) {
                 );
                 if (!target) return;
                 event.preventDefault();
+                // Folded: it opens, then she is taken to it.
+                folds.show(group.category!.id);
                 const still = matchMedia(
                   "(prefers-reduced-motion: reduce)",
                 ).matches;
@@ -267,6 +388,7 @@ function PriceIndex({ index }: { index: number }) {
     });
   const numbers = numbersOf(catalog);
   const search = useSearch(catalog);
+  const folds = useFolds(catalog, search.active);
   return (
     <section
       data-booking-scene
@@ -284,7 +406,7 @@ function PriceIndex({ index }: { index: number }) {
         </div>
         <SceneSearch search={search} />
         {search.active ? null : (
-          <CategoryNav groups={shownGroups(catalog, catalog)} />
+          <CategoryNav groups={shownGroups(catalog, catalog)} folds={folds} />
         )}
         {shownGroups(search.groups, catalog).map((group) => (
           <div
@@ -292,7 +414,20 @@ function PriceIndex({ index }: { index: number }) {
             id={group.category ? `categorie-${group.category.id}` : undefined}
             className="mt-10 scroll-mt-20 first-of-type:mt-6"
           >
-            {group.category ? (
+            {group.category && folds.on ? (
+              <FoldHead
+                id={group.category.id}
+                open={folds.isOpen(group)}
+                folds={folds}
+                className="text-[var(--u-soft-paper)]"
+                name={
+                  <Detail className="[overflow-wrap:anywhere]">
+                    {group.category.name}
+                  </Detail>
+                }
+                count={<Detail>{group.services.length}</Detail>}
+              />
+            ) : group.category ? (
               <h3 className="flex items-baseline justify-between gap-4 pb-1 text-[var(--u-soft-paper)]">
                 <Detail className="[overflow-wrap:anywhere]">
                   {group.category.name}
@@ -300,86 +435,92 @@ function PriceIndex({ index }: { index: number }) {
                 <Detail>{group.services.length}</Detail>
               </h3>
             ) : null}
-            <ol>
-              {group.services.map((service) => {
-                const number = numbers.get(service.id)!;
-                const expanded = open.has(service.id);
-                return (
-                  <li
-                    key={service.id}
-                    {...editMark(
-                      edit,
-                      service,
-                      "scroll-mt-24 border-b border-current/80",
-                    )}
-                  >
-                    <button
-                      type="button"
-                      onClick={() =>
-                        edit ? edit.service(service.id) : toggle(service.id)
-                      }
-                      aria-expanded={edit ? undefined : expanded}
-                      className="grid w-full cursor-pointer grid-cols-[2.2rem_1fr_auto] items-baseline gap-x-2 py-5 text-left"
+            <FoldBody
+              id={group.category?.id ?? "sans-categorie"}
+              open={folds.isOpen(group)}
+              on={folds.on}
+            >
+              <ol>
+                {group.services.map((service) => {
+                  const number = numbers.get(service.id)!;
+                  const expanded = open.has(service.id);
+                  return (
+                    <li
+                      key={service.id}
+                      {...editMark(
+                        edit,
+                        service,
+                        "scroll-mt-24 border-b border-current/80",
+                      )}
                     >
-                      <Detail>{String(number).padStart(2, "0")}</Detail>
-                      <Display
-                        className={`hyphens-auto [overflow-wrap:anywhere] ${long(service.name) ? "text-[22px] leading-[1.1] md:text-[30px]" : "text-[30px] leading-[1.02] md:text-[44px]"}`}
+                      <button
+                        type="button"
+                        onClick={() =>
+                          edit ? edit.service(service.id) : toggle(service.id)
+                        }
+                        aria-expanded={edit ? undefined : expanded}
+                        className="grid w-full cursor-pointer grid-cols-[2.2rem_1fr_auto] items-baseline gap-x-2 py-5 text-left"
                       >
-                        {service.name}
-                      </Display>
-                      {/* Price and duration at first sight (point 34):
-                          the row says what she commits to before it opens. */}
-                      <span className="flex flex-col items-end gap-1 text-right">
-                        <Detail>{priceOf(service)}</Detail>
-                        <span className="text-[var(--u-soft-paper)]">
-                          <Detail>{minutesOf(service)}</Detail>
-                        </span>
-                      </span>
-                    </button>
-                    <AnimatePresence initial={false}>
-                      {expanded ? (
-                        <motion.div
-                          initial={{ height: 0 }}
-                          animate={{ height: "auto" }}
-                          exit={{ height: 0 }}
-                          transition={{ duration: 0.45, ease: language.ease }}
-                          className="overflow-hidden"
+                        <Detail>{String(number).padStart(2, "0")}</Detail>
+                        <Display
+                          className={`hyphens-auto [overflow-wrap:anywhere] ${long(service.name) ? "text-[22px] leading-[1.1] md:text-[30px]" : "text-[30px] leading-[1.02] md:text-[44px]"}`}
                         >
-                          <div className="grid grid-cols-[2.2rem_1fr] gap-x-2 pb-6">
-                            <span />
-                            <div className="flex flex-col gap-4">
-                              {service.description ? (
-                                <p className="max-w-[40ch] text-[16px] leading-relaxed whitespace-pre-line">
-                                  {service.description}
-                                </p>
-                              ) : null}
-                              <OptionsNote service={service} />
-                              <NextSlotNote service={service} />
-                              <div className="flex flex-wrap items-center justify-end gap-3">
-                                <button
-                                  type="button"
-                                  onClick={() => book(service)}
-                                  className="cursor-pointer bg-[var(--u-ink-on-paper)] px-4 py-3 text-[var(--u-paper)]"
-                                  style={{ borderRadius: "var(--s-control)" }}
-                                >
-                                  <Detail>
-                                    {bookingLabel(
-                                      config.presentation,
-                                      "Réserver ce soin",
-                                    )}{" "}
-                                    →
-                                  </Detail>
-                                </button>
+                          {service.name}
+                        </Display>
+                        {/* Price and duration at first sight (point 34):
+                          the row says what she commits to before it opens. */}
+                        <span className="flex flex-col items-end gap-1 text-right">
+                          <Detail>{priceOf(service)}</Detail>
+                          <span className="text-[var(--u-soft-paper)]">
+                            <Detail>{minutesOf(service)}</Detail>
+                          </span>
+                        </span>
+                      </button>
+                      <AnimatePresence initial={false}>
+                        {expanded ? (
+                          <motion.div
+                            initial={{ height: 0 }}
+                            animate={{ height: "auto" }}
+                            exit={{ height: 0 }}
+                            transition={{ duration: 0.45, ease: language.ease }}
+                            className="overflow-hidden"
+                          >
+                            <div className="grid grid-cols-[2.2rem_1fr] gap-x-2 pb-6">
+                              <span />
+                              <div className="flex flex-col gap-4">
+                                {service.description ? (
+                                  <p className="max-w-[40ch] text-[16px] leading-relaxed whitespace-pre-line">
+                                    {service.description}
+                                  </p>
+                                ) : null}
+                                <OptionsNote service={service} />
+                                <NextSlotNote service={service} />
+                                <div className="flex flex-wrap items-center justify-end gap-3">
+                                  <button
+                                    type="button"
+                                    onClick={() => book(service)}
+                                    className="cursor-pointer bg-[var(--u-ink-on-paper)] px-4 py-3 text-[var(--u-paper)]"
+                                    style={{ borderRadius: "var(--s-control)" }}
+                                  >
+                                    <Detail>
+                                      {bookingLabel(
+                                        config.presentation,
+                                        "Réserver ce soin",
+                                      )}{" "}
+                                      →
+                                    </Detail>
+                                  </button>
+                                </div>
                               </div>
                             </div>
-                          </div>
-                        </motion.div>
-                      ) : null}
-                    </AnimatePresence>
-                  </li>
-                );
-              })}
-            </ol>
+                          </motion.div>
+                        ) : null}
+                      </AnimatePresence>
+                    </li>
+                  );
+                })}
+              </ol>
+            </FoldBody>
           </div>
         ))}
       </div>
@@ -391,6 +532,7 @@ function Shelf() {
   const { config, catalog, book, edit } = useEngine();
   const reveal = useReveal();
   const search = useSearch(catalog);
+  const folds = useFolds(catalog, search.active);
   return (
     <section
       data-booking-scene
@@ -412,7 +554,7 @@ function Shelf() {
         </p>
         <SceneSearch search={search} />
         {search.active ? null : (
-          <CategoryNav groups={shownGroups(catalog, catalog)} />
+          <CategoryNav groups={shownGroups(catalog, catalog)} folds={folds} />
         )}
       </div>
       {shownGroups(search.groups, catalog).map((group) => (
@@ -421,7 +563,26 @@ function Shelf() {
           id={group.category ? `categorie-${group.category.id}` : undefined}
           className="mt-12 scroll-mt-16"
         >
-          {group.category ? (
+          {group.category && folds.on ? (
+            <FoldHead
+              id={group.category.id}
+              open={folds.isOpen(group)}
+              folds={folds}
+              className="mx-auto max-w-[1100px] px-6"
+              name={
+                <Display className="block text-[28px] leading-[1.05] [overflow-wrap:anywhere] md:text-[36px]">
+                  {group.category.name}
+                </Display>
+              }
+              count={
+                <Note className="text-[var(--u-soft-paper)]">
+                  {group.services.length > 1
+                    ? `${group.services.length} rituels`
+                    : "1 rituel"}
+                </Note>
+              }
+            />
+          ) : group.category ? (
             <div className="mx-auto flex max-w-[1100px] items-baseline justify-between gap-4 px-6">
               <Display
                 as="h3"
@@ -436,65 +597,71 @@ function Shelf() {
               </Note>
             </div>
           ) : null}
-          <ul className="mt-5 flex snap-x snap-mandatory gap-4 overflow-x-auto px-6 pb-4 [scrollbar-width:none] md:mx-auto md:max-w-[1100px]">
-            {group.services.map((service, position) => (
-              <motion.li
-                key={service.id}
-                {...editMark(
-                  edit,
-                  service,
-                  "w-[78vw] max-w-[340px] shrink-0 snap-center scroll-mt-24",
-                )}
-                {...reveal(position)}
-              >
-                <article
-                  className="flex h-full flex-col justify-between gap-10 bg-[var(--u-card)] p-6 text-[var(--u-ink-card)]"
-                  style={{ borderRadius: "var(--s-radius)" }}
+          <FoldBody
+            id={group.category?.id ?? "sans-categorie"}
+            open={folds.isOpen(group)}
+            on={folds.on}
+          >
+            <ul className="mt-5 flex snap-x snap-mandatory gap-4 overflow-x-auto px-6 pb-4 [scrollbar-width:none] md:mx-auto md:max-w-[1100px]">
+              {group.services.map((service, position) => (
+                <motion.li
+                  key={service.id}
+                  {...editMark(
+                    edit,
+                    service,
+                    "w-[78vw] max-w-[340px] shrink-0 snap-center scroll-mt-24",
+                  )}
+                  {...reveal(position)}
                 >
-                  <div>
-                    <span className="text-[var(--u-soft-card)]">
-                      <Note>{minutesOf(service)} pour vous</Note>
-                    </span>
-                    <Display
-                      as="h4"
-                      className={`mt-3 block hyphens-auto [overflow-wrap:anywhere] ${long(service.name) ? "text-[24px] leading-[1.1]" : "text-[32px] leading-[1.05]"}`}
-                    >
-                      {service.name}
-                    </Display>
-                    {service.description ? (
-                      <FoldedText
-                        text={service.description}
-                        lines={5}
-                        long={longDescription(service.description)}
-                        className="mt-4 text-[15px] leading-relaxed text-[var(--u-soft-card)]"
-                      />
-                    ) : null}
-                    {service.options.length ? (
-                      <p className="mt-3">
-                        <OptionsNote service={service} />
-                      </p>
-                    ) : null}
-                    <NextSlotNote service={service} className="mt-3" />
-                  </div>
-                  <div className="flex items-center justify-between gap-3">
-                    <span className="text-[17px] tabular-nums">
-                      {priceOf(service)}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        edit ? edit.service(service.id) : book(service)
-                      }
-                      className="cursor-pointer bg-[var(--u-ink-on-paper)] px-5 py-3 text-[14.5px] text-[var(--u-paper)]"
-                      style={{ borderRadius: "var(--s-control)" }}
-                    >
-                      {edit ? "Modifier" : bookingLabel(config.presentation)}
-                    </button>
-                  </div>
-                </article>
-              </motion.li>
-            ))}
-          </ul>
+                  <article
+                    className="flex h-full flex-col justify-between gap-10 bg-[var(--u-card)] p-6 text-[var(--u-ink-card)]"
+                    style={{ borderRadius: "var(--s-radius)" }}
+                  >
+                    <div>
+                      <span className="text-[var(--u-soft-card)]">
+                        <Note>{minutesOf(service)} pour vous</Note>
+                      </span>
+                      <Display
+                        as="h4"
+                        className={`mt-3 block hyphens-auto [overflow-wrap:anywhere] ${long(service.name) ? "text-[24px] leading-[1.1]" : "text-[32px] leading-[1.05]"}`}
+                      >
+                        {service.name}
+                      </Display>
+                      {service.description ? (
+                        <FoldedText
+                          text={service.description}
+                          lines={5}
+                          long={longDescription(service.description)}
+                          className="mt-4 text-[15px] leading-relaxed text-[var(--u-soft-card)]"
+                        />
+                      ) : null}
+                      {service.options.length ? (
+                        <p className="mt-3">
+                          <OptionsNote service={service} />
+                        </p>
+                      ) : null}
+                      <NextSlotNote service={service} className="mt-3" />
+                    </div>
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="text-[17px] tabular-nums">
+                        {priceOf(service)}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          edit ? edit.service(service.id) : book(service)
+                        }
+                        className="cursor-pointer bg-[var(--u-ink-on-paper)] px-5 py-3 text-[14.5px] text-[var(--u-paper)]"
+                        style={{ borderRadius: "var(--s-control)" }}
+                      >
+                        {edit ? "Modifier" : bookingLabel(config.presentation)}
+                      </button>
+                    </div>
+                  </article>
+                </motion.li>
+              ))}
+            </ul>
+          </FoldBody>
         </div>
       ))}
     </section>
@@ -514,6 +681,7 @@ function Tiles() {
   const dense = countServices(catalog) > 10;
   const numbers = numbersOf(catalog);
   const search = useSearch(catalog);
+  const folds = useFolds(catalog, search.active);
   return (
     <section
       data-booking-scene
@@ -532,7 +700,7 @@ function Tiles() {
         )}
         <SceneSearch search={search} />
         {search.active ? null : (
-          <CategoryNav groups={shownGroups(catalog, catalog)} />
+          <CategoryNav groups={shownGroups(catalog, catalog)} folds={folds} />
         )}
       </div>
       {shownGroups(search.groups, catalog).map((group) => (
@@ -541,7 +709,24 @@ function Tiles() {
           id={group.category ? `categorie-${group.category.id}` : undefined}
           className="mx-auto mt-10 max-w-[1100px] scroll-mt-16"
         >
-          {group.category ? (
+          {group.category && folds.on ? (
+            <FoldHead
+              id={group.category.id}
+              open={folds.isOpen(group)}
+              folds={folds}
+              className="px-2 pb-1"
+              name={
+                <Display className="block text-[30px] leading-[0.95] [overflow-wrap:anywhere] md:text-[44px]">
+                  {group.category.name}
+                </Display>
+              }
+              count={
+                <Detail>
+                  {String(group.services.length).padStart(2, "0")}
+                </Detail>
+              }
+            />
+          ) : group.category ? (
             <div className="flex items-end justify-between gap-4 px-2 pb-3">
               <Display
                 as="h3"
@@ -552,65 +737,71 @@ function Tiles() {
               <Detail>{String(group.services.length).padStart(2, "0")}</Detail>
             </div>
           ) : null}
-          <ul className="grid gap-3 md:grid-cols-2">
-            {group.services.map((service, position) => {
-              const className =
-                tones[(numbers.get(service.id)! - 1) % tones.length];
-              return (
-                <motion.li
-                  key={service.id}
-                  {...editMark(edit, service, "scroll-mt-24")}
-                  {...reveal(position)}
-                >
-                  <button
-                    type="button"
-                    onClick={() =>
-                      edit ? edit.service(service.id) : book(service)
-                    }
-                    className={`group relative flex w-full cursor-pointer flex-col justify-between gap-6 overflow-hidden p-6 text-left ${dense ? "min-h-[168px]" : "min-h-[220px]"} ${className}`}
-                    style={{ borderRadius: "var(--s-radius)" }}
+          <FoldBody
+            id={group.category?.id ?? "sans-categorie"}
+            open={folds.isOpen(group)}
+            on={folds.on}
+          >
+            <ul className="grid gap-3 md:grid-cols-2">
+              {group.services.map((service, position) => {
+                const className =
+                  tones[(numbers.get(service.id)! - 1) % tones.length];
+                return (
+                  <motion.li
+                    key={service.id}
+                    {...editMark(edit, service, "scroll-mt-24")}
+                    {...reveal(position)}
                   >
-                    <span className="flex items-start justify-between gap-4">
-                      <Detail>{minutesOf(service)}</Detail>
-                      <span className="flex size-16 shrink-0 items-center justify-center rounded-full border-2 border-current text-[14px] font-semibold tabular-nums transition-transform duration-300 group-hover:rotate-12">
-                        {priceOf(service)}
+                    <button
+                      type="button"
+                      onClick={() =>
+                        edit ? edit.service(service.id) : book(service)
+                      }
+                      className={`group relative flex w-full cursor-pointer flex-col justify-between gap-6 overflow-hidden p-6 text-left ${dense ? "min-h-[168px]" : "min-h-[220px]"} ${className}`}
+                      style={{ borderRadius: "var(--s-radius)" }}
+                    >
+                      <span className="flex items-start justify-between gap-4">
+                        <Detail>{minutesOf(service)}</Detail>
+                        <span className="flex size-16 shrink-0 items-center justify-center rounded-full border-2 border-current text-[14px] font-semibold tabular-nums transition-transform duration-300 group-hover:rotate-12">
+                          {priceOf(service)}
+                        </span>
                       </span>
-                    </span>
-                    <span>
-                      <Display
-                        className={`block hyphens-auto [overflow-wrap:anywhere] ${long(service.name) ? "text-[26px] leading-[0.95]" : dense ? "text-[34px] leading-[0.9]" : "text-[40px] leading-[0.9]"}`}
-                      >
-                        {service.name}
-                      </Display>
-                      {service.description ? (
-                        // In a tile (a button), a few lines: read in full
-                        // in her booking (Higani point 35).
-                        <span
-                          className={`mt-3 block max-w-[34ch] text-[15px] leading-snug whitespace-pre-line ${longDescription(service.description) ? "line-clamp-4" : ""}`}
+                      <span>
+                        <Display
+                          className={`block hyphens-auto [overflow-wrap:anywhere] ${long(service.name) ? "text-[26px] leading-[0.95]" : dense ? "text-[34px] leading-[0.9]" : "text-[40px] leading-[0.9]"}`}
                         >
-                          {service.description}
+                          {service.name}
+                        </Display>
+                        {service.description ? (
+                          // In a tile (a button), a few lines: read in full
+                          // in her booking (Higani point 35).
+                          <span
+                            className={`mt-3 block max-w-[34ch] text-[15px] leading-snug whitespace-pre-line ${longDescription(service.description) ? "line-clamp-4" : ""}`}
+                          >
+                            {service.description}
+                          </span>
+                        ) : null}
+                        {service.options.length ? (
+                          <span className="mt-2 block">
+                            <OptionsNote service={service} />
+                          </span>
+                        ) : null}
+                        <NextSlotNote service={service} className="mt-2" />
+                        <span className="mt-5 inline-block">
+                          <Detail>
+                            {edit
+                              ? "Modifier"
+                              : bookingLabel(config.presentation)}{" "}
+                            →
+                          </Detail>
                         </span>
-                      ) : null}
-                      {service.options.length ? (
-                        <span className="mt-2 block">
-                          <OptionsNote service={service} />
-                        </span>
-                      ) : null}
-                      <NextSlotNote service={service} className="mt-2" />
-                      <span className="mt-5 inline-block">
-                        <Detail>
-                          {edit
-                            ? "Modifier"
-                            : bookingLabel(config.presentation)}{" "}
-                          →
-                        </Detail>
                       </span>
-                    </span>
-                  </button>
-                </motion.li>
-              );
-            })}
-          </ul>
+                    </button>
+                  </motion.li>
+                );
+              })}
+            </ul>
+          </FoldBody>
         </div>
       ))}
     </section>

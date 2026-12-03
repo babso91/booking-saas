@@ -819,7 +819,17 @@ export function Studio({
                 ) : current === "history" ? (
                   history
                 ) : current === "catalog" ? (
-                  <CatalogPanel catalog={catalog} onLeave={onLeave} />
+                  <CatalogPanel
+                    catalog={catalog}
+                    folded={Boolean(config.foldCategories)}
+                    onFold={(on) =>
+                      set(
+                        { foldCategories: on ? true : undefined },
+                        "foldCategories",
+                      )
+                    }
+                    onLeave={onLeave}
+                  />
                 ) : (
                   <div className="flex flex-col gap-4">
                     {!creative && dormant(config) ? (
@@ -1755,9 +1765,14 @@ export function Studio({
  */
 function CatalogPanel({
   catalog,
+  folded,
+  onFold,
   onLeave,
 }: {
   catalog: ShowcaseGroup[];
+  /** Her categories folded on her page (point 24): her design, published. */
+  folded: boolean;
+  onFold: (on: boolean) => void;
   onLeave: (event: MouseEvent<HTMLAnchorElement>) => void;
 }) {
   const count = catalog.reduce((sum, group) => sum + group.services.length, 0);
@@ -1768,6 +1783,18 @@ function CatalogPanel({
         dans tous les univers et se modifient dans Prestations : un changement y
         est en ligne tout de suite, sans publier ton site.
       </p>
+      {catalog.some((group) => group.category) ? (
+        <Toggle
+          on={folded}
+          label="Replier les catégories"
+          note={
+            folded
+              ? "Sur ta page, chaque catégorie s’ouvre d’un geste : une longue liste reste courte. Publie pour l’appliquer."
+              : "Toutes tes prestations s’affichent d’un coup. Utile quand tu en as beaucoup : publie pour l’appliquer."
+          }
+          onChange={onFold}
+        />
+      ) : null}
       {count === 0 ? (
         <p className="rounded-xl bg-black/5 p-3 text-[13.5px]">
           Aucune prestation réservable en ligne pour l’instant : ton site dira «
