@@ -2,7 +2,8 @@
   "git": {
     "deploymentEnabled": {
       "feat/navigation-aujourdhui-agenda": false,
-      "fix/dashboard-booking-membership": false
+      "fix/dashboard-booking-membership": false,
+      "claude-cloud/problem-report": false
     }
   }
 }

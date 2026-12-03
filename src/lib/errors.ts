@@ -200,6 +200,8 @@ export const appErrorMessages = {
     "Choisissez votre mot de passe pour rejoindre l’équipe.",
   invitation_email_unavailable:
     "L’e-mail d’invitation n’a pas pu partir. Réessayez plus tard.",
+  report_unavailable:
+    "Votre signalement n’a pas pu partir. Réessayez dans quelques minutes.",
   unsubscribe_link_invalid: "Ce lien de désinscription n’est pas valide.",
   consent_link_invalid: "Ce lien de confirmation n’est pas valide ou a expiré.",
   consent_direct_only:
@@ -415,6 +417,7 @@ export const httpStatusByErrorCode: Record<AppErrorCode, number> = {
   series_stale: 409,
   invitation_password_required: 403,
   invitation_email_unavailable: 503,
+  report_unavailable: 503,
   unsubscribe_link_invalid: 404,
   consent_link_invalid: 404,
   consent_direct_only: 403,
