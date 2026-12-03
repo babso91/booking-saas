@@ -3,7 +3,8 @@
     "deploymentEnabled": {
       "feat/navigation-aujourdhui-agenda": false,
       "fix/dashboard-booking-membership": false,
-      "claude-cloud/problem-report": false
+      "claude-cloud/problem-report": false,
+      "ui/higani-p24-213": false
     }
   }
 }
