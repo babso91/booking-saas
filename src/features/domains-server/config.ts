@@ -1,5 +1,6 @@
 import "server-only";
 
+import { canonicalHost } from "@/features/domains-server/route-cache";
 import { getPublicEnv } from "@/lib/env/public";
 import { AppException } from "@/lib/errors";
 
@@ -17,4 +18,12 @@ export function domainConfig(slug?: string) {
 /** Custom-domain routing is on only when asked (SITE_DOMAINS_ENABLED=true). */
 export function domainRoutingEnabled() {
   return process.env.SITE_DOMAINS_ENABLED === "true";
+}
+
+/** Our hosts: the app's, plus SITE_PLATFORM_HOSTS (comma-separated). */
+export function isPlatformHost(host: string) {
+  return [
+    new URL(getPublicEnv().NEXT_PUBLIC_APP_URL).host,
+    ...(process.env.SITE_PLATFORM_HOSTS ?? "").split(","),
+  ].some((ours) => ours.trim() && canonicalHost(ours) === canonicalHost(host));
 }

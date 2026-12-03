@@ -162,6 +162,7 @@ export function PhotoEditor({
         id ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img
+            crossOrigin="anonymous"
             src={photo(id, 480)}
             alt="Aperçu du logo"
             className="mx-auto h-24 max-w-full object-contain"
@@ -213,6 +214,7 @@ export function PhotoEditor({
           >
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
+              crossOrigin="anonymous"
               src={photo(id, 828)}
               alt=""
               draggable={false}
@@ -262,6 +264,7 @@ export function PhotoEditor({
                 >
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
+                    crossOrigin="anonymous"
                     src={photo(id, 480)}
                     alt=""
                     className="absolute inset-0 h-full w-full object-cover transition-[object-position] duration-150"
@@ -360,6 +363,7 @@ export function PhotoEditor({
               >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
+                  crossOrigin="anonymous"
                   src={photo(item, 480)}
                   alt=""
                   className="h-full w-full object-cover"

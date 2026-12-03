@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { createPortal } from "react-dom";
 import {
   useEffect,
   useRef,
@@ -30,23 +31,35 @@ import {
   categoriesAfterMove,
   orderAfterMove,
   sectionsOf,
+  showcase,
   type CatalogCategory,
 } from "@/features/catalog/client/catalog-view";
 import type { ServiceOption } from "@/features/catalog/model";
+import { serviceLinkPath } from "@/features/catalog/service-link";
 import {
   deleteServiceAction,
+  duplicateServiceAction,
   reorderServicesAction,
   setServiceActiveAction,
 } from "@/features/services/actions/services";
+import { showcaseOf } from "@/features/experience/catalog/model";
+import type { SiteConfig } from "@/features/experience/engine/config";
+import type { UsualHours } from "@/features/experience/practical";
+import { ClientView } from "@/features/experience/studio/client-view";
 import { cn } from "@/lib/cn";
 
 import { creationKey, pendingCreationSnapshot } from "../client/service-drafts";
-import { durationLabel, type ServiceView } from "../client/service-form";
+import {
+  durationLabel,
+  type ServiceCommand,
+  type ServiceView,
+} from "../client/service-form";
 import {
   CategorySheet,
   type CategorySheetTarget,
   type CurrentCategory,
 } from "./category-sheet";
+import { QuickEdit } from "./quick-edit";
 import {
   ServiceSheet,
   type CurrentService,
@@ -93,7 +106,11 @@ async function readCatalog() {
 }
 
 /** A row action in progress or refused. */
-type RowState = { id: string; kind: "active" | "delete"; error?: UiError };
+type RowState = {
+  id: string;
+  kind: "active" | "delete" | "duplicate";
+  error?: UiError;
+};
 
 const linkAction =
   "cursor-pointer text-[14px] font-semibold text-ink underline decoration-line-strong underline-offset-4";
@@ -112,7 +129,17 @@ const linkAction =
  * make it a no-op (the state is already the requested one), never undo a
  * change made elsewhere; the returned service replaces the row.
  */
-export function ServicesManager({ scope }: { scope: DraftScope }) {
+export function ServicesManager({
+  scope,
+  slug,
+  site = null,
+}: {
+  scope: DraftScope;
+  /** Her public page, for each service's direct link (point 29). */
+  slug: string;
+  /** Her page as her clients see it, to preview a service on it (point 43). */
+  site?: SitePreview | null;
+}) {
   // One screen per identity (signed-in user and business). The page can be
   // rendered again for another identity without being unmounted (sign-in
   // as someone else, another business): the key replaces the whole screen
@@ -120,10 +147,37 @@ export function ServicesManager({ scope }: { scope: DraftScope }) {
   // previous identity is ever shown, kept or sent under the new one. Late
   // answers of the previous screen land on an unmounted tree and are
   // dropped.
-  return <ServicesScreen key={scopeId(scope)} scope={scope} />;
+  return (
+    <ServicesScreen
+      key={scopeId(scope)}
+      scope={scope}
+      slug={slug}
+      site={site}
+    />
+  );
 }
 
-function ServicesScreen({ scope }: { scope: DraftScope }) {
+export type SitePreview = {
+  config: SiteConfig;
+  hours: UsualHours[] | null;
+  /** Her site has a draft of hers; otherwise an example of one. */
+  started: boolean;
+};
+
+function ServicesScreen({
+  scope,
+  slug,
+  site,
+}: {
+  scope: DraftScope;
+  slug: string;
+  site: SitePreview | null;
+}) {
+  const [previewed, setPreviewed] = useState<
+    | { service: string }
+    | { command: ServiceCommand; serviceId: string | null }
+    | null
+  >(null);
   const [load, setLoad] = useState<Load>({ status: "loading" });
   const [run, setRun] = useState(0);
   const [sheet, setSheet] = useState<ServiceSheetTarget | null>(null);
@@ -134,6 +188,9 @@ function ServicesScreen({ scope }: { scope: DraftScope }) {
   const [deleting, setDeleting] = useState<ServiceView | null>(null);
   const [announcement, setAnnouncement] = useState("");
   const reads = useRef(0);
+  // One copy per click on « Dupliquer »: kept until answered, so that a
+  // retry after a lost answer is the same request (point 41).
+  const copies = useRef(new Map<string, string>());
   // An unconfirmed creation kept from earlier (closed form, other page).
   const pendingRaw = useSyncExternalStore(
     noSubscription,
@@ -290,6 +347,47 @@ function ServicesScreen({ scope }: { scope: DraftScope }) {
       return;
     }
     setRow({ id: service.id, kind: "delete", error: result.error });
+  }
+
+  /** A copy of the service, deactivated, opened for her changes (point 41). */
+  async function duplicate(service: ServiceView) {
+    if ((row && !row.error) || ordering === "saving") return;
+    const requestId = copies.current.get(service.id) ?? crypto.randomUUID();
+    copies.current.set(service.id, requestId);
+    setRow({ id: service.id, kind: "duplicate" });
+    const result = await callAction(() =>
+      duplicateServiceAction({ serviceId: service.id, requestId }),
+    );
+    if (result.ok) {
+      copies.current.delete(service.id);
+      const copy = result.data;
+      setLoad((value) =>
+        value.status === "ready"
+          ? {
+              ...value,
+              services: value.services.some((item) => item.id === copy.id)
+                ? value.services
+                : [...value.services, copy],
+            }
+          : value,
+      );
+      setRow(null);
+      setAnnouncement(
+        `${copy.name} a été créée, désactivée. Modifie ce qui change puis active-la.`,
+      );
+      setSheet({ mode: "edit", service: copy });
+      // Its options and its place come from the server.
+      reload();
+      return;
+    }
+    // Answered (a refusal): the next click is a new request.
+    if (result.error.code !== "network") copies.current.delete(service.id);
+    setRow({ id: service.id, kind: "duplicate", error: result.error });
+    if (
+      result.error.code === "not_found" ||
+      result.error.code === "service_not_found"
+    )
+      reload();
   }
 
   async function moveCategory(category: CatalogCategory, delta: -1 | 1) {
@@ -470,10 +568,33 @@ function ServicesScreen({ scope }: { scope: DraftScope }) {
                     index={index}
                     count={section.services.length}
                     headingLevel={load.categories.length > 0 ? 3 : 2}
+                    // Booked online: active, in a category shown online.
+                    link={
+                      service.active && section.category?.visible !== false
+                        ? serviceLinkPath(slug, service)
+                        : null
+                    }
                     row={row?.id === service.id ? row : null}
                     locked={pending || ordering === "saving"}
                     onEdit={() => setSheet({ mode: "edit", service })}
+                    onSimulate={
+                      site
+                        ? () => setPreviewed({ service: service.id })
+                        : undefined
+                    }
+                    readCurrent={() => readCurrent(service.id)}
+                    onQuickSaved={(saved) => {
+                      replace(saved);
+                      setAnnouncement(`${saved.name} est enregistrée.`);
+                    }}
+                    onGone={() => {
+                      setAnnouncement(
+                        "Cette prestation n’existe plus : la liste a été rechargée.",
+                      );
+                      reload();
+                    }}
                     onToggle={() => void toggleActive(service)}
+                    onDuplicate={() => void duplicate(service)}
                     onMove={(delta) => void move(service, delta)}
                     onDelete={() => {
                       setRow(null);
@@ -563,8 +684,39 @@ function ServicesScreen({ scope }: { scope: DraftScope }) {
           onGone={reload}
           onReload={reload}
           readCurrent={readCurrent}
+          onPreview={
+            site
+              ? (command, serviceId) => setPreviewed({ command, serviceId })
+              : undefined
+          }
         />
       ) : null}
+      {/* Over the form, which stays as she left it. */}
+      {site && previewed && load.status === "ready"
+        ? createPortal(
+            <ClientView
+              config={site.config}
+              hours={site.hours}
+              catalog={showcaseOf(
+                previewCatalog(load, "command" in previewed ? previewed : null),
+              )}
+              reviews={null}
+              {...("command" in previewed
+                ? {
+                    what: site.started
+                      ? "Ta prestation, pas encore enregistrée"
+                      : `${EXAMPLE}, avec ta prestation`,
+                    unsaved: true,
+                  }
+                : {
+                    what: site.started ? "Ta page" : EXAMPLE,
+                    openService: previewed.service,
+                  })}
+              onClose={() => setPreviewed(null)}
+            />,
+            document.body,
+          )
+        : null}
 
       <CategorySheet
         target={categorySheet}
@@ -652,6 +804,42 @@ function ServicesScreen({ scope }: { scope: DraftScope }) {
   );
 }
 
+const EXAMPLE = "Exemple de page (ton site n’est pas encore commencé)";
+
+/**
+ * Her catalogue as her clients see it; with a draft, as they would see it
+ * with these values: proposed, its category shown. Nothing is saved.
+ */
+function previewCatalog(
+  load: Extract<Load, { status: "ready" }>,
+  draft: { command: ServiceCommand; serviceId: string | null } | null,
+) {
+  const entries = load.services.map((service) => ({
+    ...service,
+    options: load.options[service.id] ?? [],
+  }));
+  if (!draft) return showcase(load.categories, entries, load.currency);
+  const { command, serviceId } = draft;
+  const before = entries.find((service) => service.id === serviceId);
+  const shown = {
+    id: "preview",
+    displayOrder: Number.MAX_SAFE_INTEGER,
+    options: [],
+    ...before,
+    ...command,
+    active: true,
+  };
+  return showcase(
+    load.categories.map((category) =>
+      category.id === command.categoryId
+        ? { ...category, visible: true }
+        : category,
+    ),
+    [...entries.filter((service) => service !== before), shown],
+    load.currency,
+  );
+}
+
 function ServiceRow({
   service,
   options,
@@ -659,10 +847,16 @@ function ServiceRow({
   index,
   count,
   headingLevel,
+  link,
   row,
   locked,
   onEdit,
+  onSimulate,
+  readCurrent,
+  onQuickSaved,
+  onGone,
   onToggle,
+  onDuplicate,
   onMove,
   onDelete,
 }: {
@@ -674,14 +868,29 @@ function ServiceRow({
   count: number;
   /** Under a category heading (3), or directly under the page's (2). */
   headingLevel: 2 | 3;
+  /** Its direct link, while clients can book it online. */
+  link: string | null;
   row: RowState | null;
   locked: boolean;
   onEdit: () => void;
+  /** Its booking walked as a client, nothing booked (point 43). */
+  onSimulate?: () => void;
+  /** Her duration and price, changed on the row (point 42). */
+  readCurrent: () => Promise<CurrentService>;
+  onQuickSaved: (service: ServiceView) => void;
+  onGone: () => void;
   onToggle: () => void;
+  onDuplicate: () => void;
   onMove: (delta: -1 | 1) => void;
   onDelete: () => void;
 }) {
   const switchId = `active-${service.id}`;
+  const [quick, setQuick] = useState(false);
+  const opener = useRef<HTMLButtonElement>(null);
+  const closeQuick = () => {
+    setQuick(false);
+    opener.current?.focus();
+  };
   const base =
     "flex h-10 min-w-10 cursor-pointer items-center justify-center rounded-xl px-2.5 text-[13.5px] font-medium disabled:cursor-not-allowed disabled:opacity-40";
   const small = cn(base, "text-ink-soft hover:bg-sand hover:text-ink");
@@ -704,8 +913,19 @@ function ServiceRow({
             ) : null}
           </Heading>
           <p className="text-[14px] text-ink-soft tabular-nums">
-            {durationLabel(service.durationMinutes)} ·{" "}
-            {formatPrice(service.priceCents, currency)}
+            <button
+              ref={opener}
+              type="button"
+              onClick={() => setQuick(!quick)}
+              disabled={locked}
+              aria-expanded={quick}
+              // What is written first (voice control), then what it does.
+              aria-label={`${durationLabel(service.durationMinutes)} · ${formatPrice(service.priceCents, currency)}, changer la durée et le prix de ${service.name}`}
+              className="min-h-11 cursor-pointer underline decoration-line-strong underline-offset-4 hover:text-ink disabled:cursor-default disabled:no-underline"
+            >
+              {durationLabel(service.durationMinutes)} ·{" "}
+              {formatPrice(service.priceCents, currency)}
+            </button>
             {options.length > 0
               ? ` · ${options.length} ${options.length > 1 ? "options" : "option"}`
               : ""}
@@ -733,11 +953,34 @@ function ServiceRow({
         </label>
       </div>
 
+      {quick ? (
+        <QuickEdit
+          service={service}
+          currency={currency}
+          readCurrent={readCurrent}
+          onSaved={(saved) => {
+            closeQuick();
+            onQuickSaved(saved);
+          }}
+          onGone={onGone}
+          onClose={closeQuick}
+        />
+      ) : null}
+
       {row?.kind === "active" && row.error ? (
         <p role="alert" className="text-[13.5px] text-danger">
           {row.error.code === "not_found"
             ? "Cette prestation n’existe plus : la liste a été rechargée."
             : "Le changement n’a pas pu être enregistré. Réessaie."}
+        </p>
+      ) : null}
+
+      {row?.kind === "duplicate" && row.error ? (
+        <p role="alert" className="text-[13.5px] text-danger">
+          {row.error.code === "not_found" ||
+          row.error.code === "service_not_found"
+            ? "Cette prestation n’existe plus : la liste a été rechargée."
+            : "La copie n’a pas pu être créée. Réessaie."}
         </p>
       ) : null}
 
@@ -751,9 +994,33 @@ function ServiceRow({
         >
           Modifier
         </button>
+        <button
+          type="button"
+          onClick={onDuplicate}
+          disabled={locked}
+          aria-label={`Dupliquer ${service.name}`}
+          className={small}
+        >
+          {row?.kind === "duplicate" && !row.error ? "Copie…" : "Dupliquer"}
+        </button>
+        {link ? (
+          <>
+            {onSimulate ? (
+              <button
+                type="button"
+                onClick={onSimulate}
+                aria-label={`Simuler la réservation de ${service.name}`}
+                className={small}
+              >
+                Simuler
+              </button>
+            ) : null}
+            <CopyLink path={link} name={service.name} className={small} />
+          </>
+        ) : null}
         {/* Alone in its section: nowhere to go, no arrows to read. */}
         {count > 1 ? (
-          <>
+          <span className="flex">
             <button
               type="button"
               onClick={() => onMove(-1)}
@@ -772,7 +1039,7 @@ function ServiceRow({
             >
               ↓
             </button>
-          </>
+          </span>
         ) : null}
         <button
           type="button"
@@ -785,6 +1052,60 @@ function ServiceRow({
         </button>
       </div>
     </li>
+  );
+}
+
+/**
+ * Copies the direct link of a service (point 29), to post or send: it opens
+ * her page on that service's booking. Refused, the link is shown to copy.
+ */
+function CopyLink({
+  path,
+  name,
+  className,
+}: {
+  path: string;
+  name: string;
+  className: string;
+}) {
+  // "yes", or the address to copy by hand when the copy is refused.
+  const [copied, setCopied] = useState<string | null>(null);
+  const timer = useRef<number | undefined>(undefined);
+
+  async function copy() {
+    // The origin she is on is the one her clients reach.
+    const url = `${window.location.origin}${path}`;
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopied("yes");
+    } catch {
+      setCopied(url);
+    }
+    window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(() => setCopied(null), 4000);
+  }
+
+  return (
+    <>
+      <button
+        type="button"
+        onClick={copy}
+        aria-label={`Copier le lien de ${name}`}
+        className={className}
+      >
+        Copier le lien
+      </button>
+      <span
+        role="status"
+        className="min-w-0 text-[12.5px] wrap-anywhere text-ink-muted"
+      >
+        {copied === "yes"
+          ? "Lien copié"
+          : copied
+            ? `Copie refusée, copie-le : ${copied}`
+            : ""}
+      </span>
+    </>
   );
 }
 
