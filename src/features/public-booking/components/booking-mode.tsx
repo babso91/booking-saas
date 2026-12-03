@@ -58,25 +58,18 @@ export function OwnVisitNotice() {
         Ton site publié : une réservation faite ici est réelle. Pour essayer,
         passe par « Simuler le parcours cliente ».
       </p>
-      <button
-        type="button"
-        onClick={backToStudio}
-        className="h-11 shrink-0 cursor-pointer rounded-full bg-white px-4 text-[14px] font-semibold text-[#141414]"
+      {/* Her page opened from the Studio in a new tab (no way back on a
+          phone): the tab closes when the browser lets it, and her Studio is
+          there as she left it; otherwise her Studio opens here. */}
+      <a
+        href="/app/site"
+        onClick={() => window.close()}
+        className="flex h-11 shrink-0 items-center rounded-full bg-white px-4 text-[14px] font-semibold text-[#141414]"
       >
         Revenir au Studio
-      </button>
+      </a>
     </div>
   );
-}
-
-/**
- * Her page opened from the Studio in a new tab (no way back there): this
- * tab closes when the browser lets it, and she is back in her Studio as
- * she left it; otherwise her Studio opens here.
- */
-function backToStudio() {
-  window.close();
-  window.setTimeout(() => window.location.assign("/app/site"), 300);
 }
 
 /** At the top of the booking, whatever the step and the scroll. */
