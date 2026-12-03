@@ -354,6 +354,10 @@ export const siteConfigSchema = z
     unlisted: z.boolean().optional(),
     /** Her categories folded on her page (Higani point 24). */
     foldCategories: z.boolean().optional(),
+    /** Long contents folded or whole, as she chose (Higani point 21). */
+    foldTexts: z.boolean().optional(),
+    foldReviews: z.boolean().optional(),
+    foldQuestions: z.boolean().optional(),
   })
   .strict();
 

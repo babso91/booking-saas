@@ -19,6 +19,7 @@ import {
   type ShowcaseGroup,
 } from "../catalog/model";
 import type { ServicesVariant } from "../engine/config";
+import { FOLD_BACK_AFTER, FoldBack } from "../engine/fold-back";
 import { FoldedText } from "../engine/folded-text";
 import { nextLabel } from "../next-slot";
 import {
@@ -204,6 +205,7 @@ function FoldHead({
       <button
         type="button"
         aria-expanded={open}
+        id={`tete-${id}`}
         aria-controls={`liste-${id}`}
         onClick={() => folds.toggle(id)}
         className="flex min-h-11 w-full cursor-pointer items-center gap-4 text-left"
@@ -235,11 +237,16 @@ function FoldBody({
   id,
   open,
   on,
+  long,
+  onFold,
   children,
 }: {
   id: string;
   open: boolean;
   on: boolean;
+  /** A long list, read down the page: « Replier » follows her (point 21). */
+  long?: boolean;
+  onFold?: () => void;
   children: ReactNode;
 }) {
   const { motion: language } = useEngine();
@@ -259,6 +266,13 @@ function FoldBody({
             style={{ overflow: settled ? "visible" : "hidden" }}
           >
             {children}
+            {long && onFold ? (
+              <FoldBack
+                label="Replier la catégorie"
+                onFold={onFold}
+                start={() => document.getElementById(`tete-${id}`)}
+              />
+            ) : null}
           </motion.div>
         ) : null}
       </AnimatePresence>
@@ -439,6 +453,8 @@ function PriceIndex({ index }: { index: number }) {
               id={group.category?.id ?? "sans-categorie"}
               open={folds.isOpen(group)}
               on={folds.on}
+              long={group.services.length > FOLD_BACK_AFTER}
+              onFold={() => folds.toggle(group.category?.id ?? "")}
             >
               <ol>
                 {group.services.map((service) => {
@@ -741,6 +757,8 @@ function Tiles() {
             id={group.category?.id ?? "sans-categorie"}
             open={folds.isOpen(group)}
             on={folds.on}
+            long={group.services.length > FOLD_BACK_AFTER}
+            onFold={() => folds.toggle(group.category?.id ?? "")}
           >
             <ul className="grid gap-3 md:grid-cols-2">
               {group.services.map((service, position) => {
