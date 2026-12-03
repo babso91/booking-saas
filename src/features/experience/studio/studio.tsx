@@ -28,6 +28,7 @@ import {
 } from "@/features/sites/presentation";
 import { siteLimits } from "@/features/sites/config";
 import { durationLabel } from "@/features/services/client/service-form";
+import { ReportProblem } from "@/features/support/components/report-problem";
 
 import { startingAt, type ShowcaseGroup } from "../catalog/model";
 import type {
@@ -1745,6 +1746,9 @@ export function Studio({
                   </div>
                 )}
               </div>
+              <ReportProblem
+                where={`Studio · ${tabs.find((item) => item.id === place)?.label ?? (place === "photo" ? "Photo" : "En ligne")}`}
+              />
             </div>
           </motion.aside>
         ) : null}
