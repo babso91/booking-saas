@@ -550,7 +550,8 @@ export const errorCopy: Record<
   },
   report_unavailable: {
     title: "Signalement non envoyé",
-    message: "Ton signalement n’a pas pu partir. Réessaie dans quelques minutes.",
+    message:
+      "Ton signalement n’a pas pu partir. Réessaie dans quelques minutes.",
   },
   consent_text_conflict: {
     title: "Version déjà prise",
