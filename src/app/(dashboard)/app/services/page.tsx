@@ -1,18 +1,59 @@
 import type { Metadata } from "next";
 
 import { requireReadyBusiness } from "@/features/auth/data/guards";
+import { getPublicBusinessHours } from "@/features/businesses/data/public-business";
 import { areaIdentityOf } from "@/features/dashboard/area-identity";
 import { AppShell } from "@/features/agenda/components/app-shell";
-import { ServicesManager } from "@/features/services/components/services-manager";
+import { renderConfigOf } from "@/features/experience/engine/from-site";
+import { ensureReadable } from "@/features/experience/engine/harmony";
+import { sampleSite } from "@/features/experience/fixtures/sample-sites";
+import { effective } from "@/features/experience/studio/plans";
+import {
+  ServicesManager,
+  type SitePreview,
+} from "@/features/services/components/services-manager";
+import { getSite } from "@/features/sites/data/sites";
+import { createServerSupabaseClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = {
   title: "Prestations",
 };
 
+/** Her page, to preview a service on it (Higani 43). Never blocks her list. */
+async function sitePreview(business: {
+  id: string;
+  slug: string;
+  name: string;
+}): Promise<SitePreview | null> {
+  try {
+    const client = await createServerSupabaseClient();
+    const [site, hours] = await Promise.all([
+      getSite(client, business.id),
+      getPublicBusinessHours(client, business.slug),
+    ]);
+    // No draft yet: an example in her name, said as such.
+    const example = sampleSite("mila");
+    const config = renderConfigOf(
+      site?.config ?? {
+        ...example,
+        brand: { ...example.brand, name: business.name },
+      },
+    );
+    return {
+      config: ensureReadable(effective(config, site?.plan ?? "core")),
+      hours,
+      started: Boolean(site?.config),
+    };
+  } catch {
+    return null;
+  }
+}
+
 export default async function ServicesPage() {
   // Also checked here: the layout guard does not stop the page from being
   // rendered into the payload of its redirect response.
   const { user, business } = await requireReadyBusiness();
+  const site = await sitePreview(business);
 
   return (
     <AppShell
@@ -21,7 +62,11 @@ export default async function ServicesPage() {
       current="services"
     >
       {/* Drafts belong to this identity, from the server session only. */}
-      <ServicesManager scope={{ userId: user.id, businessId: business.id }} />
+      <ServicesManager
+        scope={{ userId: user.id, businessId: business.id }}
+        slug={business.slug}
+        site={site}
+      />
     </AppShell>
   );
 }

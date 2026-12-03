@@ -9,6 +9,9 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { renderConfigOf } from "@/features/experience/engine/from-site";
+import { sampleSite } from "@/features/experience/fixtures/sample-sites";
+
 import type { ServiceView } from "../client/service-form";
 import { ServicesManager } from "./services-manager";
 
@@ -137,7 +140,7 @@ const B = { userId: "user-b", businessId: "business-b" };
 async function renderManager(services: ServiceView[], scope = A) {
   actions.listServicesAction.mockResolvedValue(ok(services));
   actions.getBookingSettingsAction.mockResolvedValue(settings);
-  const view = render(<ServicesManager scope={scope} />);
+  const view = render(<ServicesManager scope={scope} slug="studio-test" />);
   await flush();
   return view;
 }
@@ -225,7 +228,7 @@ describe("services list", () => {
   it("a failed read says so and retries", async () => {
     actions.listServicesAction.mockResolvedValueOnce(fail("network"));
     actions.getBookingSettingsAction.mockResolvedValue(settings);
-    render(<ServicesManager scope={A} />);
+    render(<ServicesManager scope={A} slug="studio-test" />);
     await flush();
     expect(
       screen.getByText("Tes prestations n’ont pas pu être chargées."),
@@ -549,6 +552,148 @@ describe("editing and deactivating", () => {
       changes: { priceCents: 7000 },
     });
     expect(list().getByText(/70,00\s€/)).toBeTruthy();
+  });
+
+  describe("on its row (Higani 42)", () => {
+    const open = () =>
+      fireEvent.click(
+        list().getByRole("button", { name: /changer la durée et le prix/ }),
+      );
+    const form = () =>
+      within(
+        list().getByRole("form", { name: "Durée et prix de Rehaussement" }),
+      );
+    const write = (name: RegExp, value: string) =>
+      fireEvent.change(form().getByLabelText(name), { target: { value } });
+    const submit = async () => {
+      fireEvent.click(form().getByRole("button", { name: /^Enregistrer/ }));
+      await flush();
+    };
+
+    it("sends only what changed, on the version she read; a wrong value is never sent", async () => {
+      const existing = service({ name: "Rehaussement", priceCents: 6500 });
+      await renderManager([existing]);
+      open();
+      write(/^Prix/, "abc");
+      await submit();
+      expect(actions.updateServiceAction).not.toHaveBeenCalled();
+      expect(form().getByText(/Indique un prix/)).toBeTruthy();
+      write(/^Prix/, "70");
+      actions.updateServiceAction.mockResolvedValueOnce(
+        ok({ ...existing, priceCents: 7000, version: 2 }),
+      );
+      await submit();
+      expect(actions.updateServiceAction).toHaveBeenCalledWith({
+        serviceId: existing.id,
+        expectedVersion: existing.version,
+        changes: { priceCents: 7000 },
+      });
+      expect(list().getByText(/70,00\s€/)).toBeTruthy();
+      expect(list().queryByRole("form")).toBeNull();
+    });
+
+    it("changed elsewhere: said, then hers alone on the new version", async () => {
+      const existing = service({ name: "Rehaussement", priceCents: 6500 });
+      await renderManager([existing]);
+      open();
+      write(/^Prix/, "70");
+      actions.updateServiceAction.mockResolvedValueOnce(fail("stale_service"));
+      actions.listServicesAction.mockResolvedValue(
+        ok([
+          { ...existing, durationMinutes: 90, priceCents: 6800, version: 2 },
+        ]),
+      );
+      await submit();
+      expect(
+        form().getByText(/a changé ailleurs : 1 h 30 · 68,00\s€/),
+      ).toBeTruthy();
+      actions.updateServiceAction.mockResolvedValueOnce(
+        ok({ ...existing, durationMinutes: 90, priceCents: 7000, version: 3 }),
+      );
+      await submit();
+      expect(actions.updateServiceAction).toHaveBeenLastCalledWith({
+        serviceId: existing.id,
+        expectedVersion: 2,
+        changes: { priceCents: 7000 },
+      });
+    });
+
+    it("refused: her values stay; gone: the list is read again", async () => {
+      const existing = service({ name: "Rehaussement", priceCents: 6500 });
+      await renderManager([existing]);
+      open();
+      write(/^Durée/, "80");
+      actions.updateServiceAction.mockResolvedValueOnce(fail("internal"));
+      await submit();
+      expect(form().getByText(/Tes valeurs sont gardées/)).toBeTruthy();
+      expect((form().getByLabelText(/^Durée/) as HTMLInputElement).value).toBe(
+        "80",
+      );
+      actions.updateServiceAction.mockResolvedValueOnce(fail("not_found"));
+      actions.listServicesAction.mockResolvedValue(ok([]));
+      await submit();
+      expect(screen.queryByText("Rehaussement")).toBeNull();
+    });
+  });
+
+  it("seen on her page before it is saved; a wrong value is said first (Higani 43)", async () => {
+    globalThis.ResizeObserver = class {
+      observe() {}
+      disconnect() {}
+    } as unknown as typeof ResizeObserver;
+    window.matchMedia = vi.fn().mockReturnValue({ matches: true });
+    const existing = service({ name: "Rehaussement", priceCents: 6500 });
+    actions.listServicesAction.mockResolvedValue(ok([existing]));
+    actions.getBookingSettingsAction.mockResolvedValue(settings);
+    render(
+      <ServicesManager
+        scope={A}
+        slug="studio-test"
+        site={{
+          config: renderConfigOf(sampleSite("mila")),
+          hours: null,
+          started: false,
+        }}
+      />,
+    );
+    await flush();
+    fireEvent.click(
+      list().getByRole("button", { name: "Modifier Rehaussement" }),
+    );
+    await flush();
+    const see = () =>
+      fireEvent.click(
+        screen.getByRole("button", { name: "Prévisualiser sans enregistrer" }),
+      );
+    type(/^Prix/, "abc");
+    see();
+    expect(screen.queryByTitle(/Ta page, sur/)).toBeNull();
+    type(/^Prix/, "70");
+    see();
+    // Without a site of hers yet, said to be an example.
+    expect(screen.getByText(/Exemple de page/)).toBeTruthy();
+    const frame = screen.getByTitle(/Ta page, sur/) as HTMLIFrameElement;
+    const post = vi.spyOn(frame.contentWindow!, "postMessage");
+    fireEvent.load(frame);
+    const sent = post.mock.calls.at(-1)![0] as {
+      unsaved: boolean;
+      catalog: { services: { name: string; priceCents: number }[] }[];
+    };
+    expect(sent.unsaved).toBe(true);
+    expect(sent.catalog[0]!.services).toMatchObject([
+      { name: "Rehaussement", priceCents: 7000 },
+    ]);
+    expect(actions.updateServiceAction).not.toHaveBeenCalled();
+    // Closed, her form is as she left it.
+    fireEvent.click(
+      within(
+        screen.getByRole("dialog", { name: "Prévisualisation" }),
+      ).getByRole("button", { name: "Fermer" }),
+    );
+    expect(screen.queryByTitle(/Ta page, sur/)).toBeNull();
+    expect((dialog().getByLabelText(/^Prix/) as HTMLInputElement).value).toBe(
+      "70",
+    );
   });
 
   it("F. changed elsewhere: nothing is saved, the current version is shown field by field, the draft is kept", async () => {
@@ -1099,7 +1244,7 @@ describe("another identity on the same mounted page", () => {
     actions.listServicesAction.mockResolvedValue(
       ok([service({ name: "Chez B" })]),
     );
-    view.rerender(<ServicesManager scope={B} />);
+    view.rerender(<ServicesManager scope={B} slug="studio-test" />);
     await flush();
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(list().getByRole("heading", { name: "Chez B" })).toBeTruthy();
@@ -1130,7 +1275,7 @@ describe("another identity on the same mounted page", () => {
     type(/^Prix/, "99");
 
     actions.listServicesAction.mockResolvedValue(ok([shared]));
-    view.rerender(<ServicesManager scope={B} />);
+    view.rerender(<ServicesManager scope={B} slug="studio-test" />);
     await flush();
     expect(screen.queryByRole("dialog")).toBeNull();
     fireEvent.click(list().getByRole("button", { name: "Modifier Pose" }));
@@ -1161,7 +1306,7 @@ describe("another identity on the same mounted page", () => {
     await flush();
     expect(screen.getByText("Une création n’a pas été confirmée")).toBeTruthy();
 
-    view.rerender(<ServicesManager scope={B} />);
+    view.rerender(<ServicesManager scope={B} slug="studio-test" />);
     await flush();
     expect(screen.queryByText("Une création n’a pas été confirmée")).toBeNull();
     openCreate();
@@ -1186,13 +1331,13 @@ describe("another identity on the same mounted page", () => {
     const pendingA = deferred();
     actions.listServicesAction.mockReturnValueOnce(pendingA.promise);
     actions.getBookingSettingsAction.mockResolvedValue(settings);
-    const view = render(<ServicesManager scope={A} />);
+    const view = render(<ServicesManager scope={A} slug="studio-test" />);
     await flush();
 
     actions.listServicesAction.mockResolvedValue(
       ok([service({ name: "Chez B" })]),
     );
-    view.rerender(<ServicesManager scope={B} />);
+    view.rerender(<ServicesManager scope={B} slug="studio-test" />);
     await flush();
     pendingA.resolve(ok([service({ name: "Chez A" })]));
     await flush();
@@ -1213,7 +1358,7 @@ describe("another identity on the same mounted page", () => {
     actions.listServicesAction.mockResolvedValue(
       ok([service({ name: "Chez B" })]),
     );
-    view.rerender(<ServicesManager scope={B} />);
+    view.rerender(<ServicesManager scope={B} slug="studio-test" />);
     await flush();
     pendingCreate.resolve(ok(service({ name: "Soin" })));
     await flush();
@@ -1273,6 +1418,50 @@ describe("her categories", () => {
     expect(section("Vide").getByText("Aucune prestation")).toBeTruthy();
     expect(
       section("Sans catégorie").getByRole("heading", { name: "Libre" }),
+    ).toBeTruthy();
+  });
+
+  it("copies the direct link of each service booked online (Higani 29)", async () => {
+    const regard = category({ name: "Regard" });
+    const mains = category({ name: "Mains", visible: false });
+    catalogCategories = [regard, mains];
+    const cils = service({
+      name: "Rehaussement de cils",
+      categoryId: regard.id,
+    });
+    await renderManager([
+      cils,
+      service({ name: "Teinture", categoryId: regard.id, active: false }),
+      service({ name: "Ongles", categoryId: mains.id }),
+    ]);
+    // Deactivated, or in a hidden category: no link, nothing to book.
+    expect(
+      screen.getAllByRole("button", { name: /^Copier le lien de / }),
+    ).toHaveLength(1);
+    // Never a link to her real page from here (Higani 43).
+    expect(screen.queryByRole("link", { name: /^Voir / })).toBeNull();
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.assign(navigator, { clipboard: { writeText } });
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "Copier le lien de Rehaussement de cils",
+      }),
+    );
+    await flush();
+    expect(writeText).toHaveBeenCalledWith(
+      `${window.location.origin}/b/studio-test?prestation=rehaussement-de-cils-${cils.id.slice(0, 8)}`,
+    );
+    expect(section("Regard").getByText("Lien copié")).toBeTruthy();
+    // Refused: the address is shown, to copy by hand.
+    writeText.mockRejectedValueOnce(new Error("denied"));
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "Copier le lien de Rehaussement de cils",
+      }),
+    );
+    await flush();
+    expect(
+      section("Regard").getByText(/Copie refusée, copie-le : http/),
     ).toBeTruthy();
   });
 
@@ -1611,7 +1800,7 @@ describe("her categories", () => {
         })),
       });
     });
-    render(<ServicesManager scope={A} />);
+    render(<ServicesManager scope={A} slug="studio-test" />);
     await flush();
     expect(list().getByText(/· 1 option$/)).toBeTruthy();
     fireEvent.click(list().getByRole("button", { name: "Modifier Henné" }));

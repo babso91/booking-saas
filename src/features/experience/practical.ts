@@ -27,6 +27,9 @@ export const emptyPractical: Practical = {
   phone: "",
   email: "",
   showHours: true,
+  lateness: "",
+  noShow: "",
+  companions: "",
 };
 
 export type PracticalItem =
@@ -38,6 +41,8 @@ export type PracticalItem =
       label: string;
       phone: string | null;
       email: string | null;
+      /** Shown only when it reads as an international number. */
+      whatsapp: string | null;
     };
 
 const WEEK = [1, 2, 3, 4, 5, 6, 0];
@@ -78,8 +83,9 @@ export function usualWeek(
 
 /**
  * What her "Infos pratiques" shows, in the order a client needs it:
- * where, when, how to get in, what to bring, how to pay, access, the
- * cancellation terms, how to reach her. Empty when there is nothing.
+ * where, when, how to get in, what to bring, how to pay, access, her
+ * conditions (cancellation, lateness, a missed visit, companions), how to
+ * reach her. Empty when there is nothing.
  */
 export function practicalItems({
   practical,
@@ -110,21 +116,37 @@ export function practicalItems({
       label: "Horaires habituels",
       days: usualWeek(hours),
     });
+  // Higani point 18: what a client needs first (where, when, how to reach
+  // her), then how to come, then her conditions, each still on the page.
+  const phone = practical?.phone.trim() || null;
+  const email = practical?.email.trim() || null;
+  const whatsapp = whatsappHref(practical?.whatsapp)
+    ? practical!.whatsapp!.trim()
+    : null;
+  if (phone || email || whatsapp)
+    items.push({ kind: "contact", label: "Contact", phone, email, whatsapp });
   text("Accès", practical?.access);
   text("Avant de venir", practical?.instructions);
   text("Paiement", practical?.payment);
   text("Accessibilité", practical?.accessibility);
   text("Annulation", cancellationPolicy);
-  const phone = practical?.phone.trim() || null;
-  const email = practical?.email.trim() || null;
-  if (phone || email)
-    items.push({ kind: "contact", label: "Contact", phone, email });
+  text("Retard", practical?.lateness);
+  text("Rendez-vous manqué", practical?.noShow);
+  text("Accompagnants", practical?.companions);
   return items;
 }
 
 /** A phone number as a tel: link (digits and a leading +). */
 export function telHref(phone: string): string {
   return `tel:${phone.replace(/[^\d+]/g, "")}`;
+}
+
+/** A WhatsApp link for an international number (+33 6 …), else null. */
+export function whatsappHref(number: string | undefined) {
+  const digits = number?.replace(/[^\d+]/g, "") ?? "";
+  return /^\+\d{8,15}$/.test(digits)
+    ? `https://wa.me/${digits.slice(1)}`
+    : null;
 }
 
 /** Directions to her address, opened only when a client asks for them. */

@@ -195,6 +195,15 @@ type OptionChoice = { id; label; priceDeltaCents; durationDeltaMinutes };
   - Ne figurent que les catégories visibles qui ont au moins une prestation réservable, dans son ordre ; une catégorie vide ou masquée n'apparaît jamais.
   - Sans catégorie : en dernier, sans titre.
   - Catalogue vide : `groups: []`.
+  - Recherche (Higani point 37) : à partir de 8 prestations réservables (`SEARCH_FROM`), le mini-site et l'étape « Choisissez une prestation » proposent un champ.
+    - Le filtre s'applique dans le navigateur, sur ce `catalog` déjà reçu (`src/features/catalog/search.ts`). Rien n'est relu, aucune route n'est ajoutée.
+    - Une prestation est trouvée par son nom, sa catégorie, un mot de sa description ou de ses questions et réponses d'options.
+    - Chaque mot tapé doit commencer un de ses mots, sans tenir compte des majuscules ni des accents : « cils » ne trouve pas « sourcils ».
+    - L'ordre et les groupes restent les siens.
+  - Comparaison (point 36) : dans la liste « Prix TTC » du mini-site, plusieurs prestations peuvent rester ouvertes ensemble. Ailleurs, description, prix et durée sont déjà visibles dans la liste.
+  - Catégories (point 33) : ses catégories libres, dans son ordre. Dès qu'une autre catégorie porte un nom, les prestations sans catégorie sont regroupées sous « Autres prestations » : elles ne passent plus pour la fin de la dernière catégorie (site et réservation). Des raccourcis apparaissent dès 2 catégories et 6 prestations (ou 4 catégories) : liens sur le site, boutons collés en haut de l'étape « prestation » de la réservation. Ils mettent le focus sur le titre de la catégorie et s'effacent pendant une recherche ou dans le format guidé, qui a son propre choix de catégorie.
+  - Description (point 35) : facultative, jusqu'à 1000 caractères. L'éditeur suggère ce qu'elle peut contenir : ce qui est inclus, le résultat attendu, ce qu'il faut prévoir. Les retours à la ligne sont gardés partout. Une description longue (plus de 160 caractères ou plus de 3 lignes) s'affiche en quelques lignes avec « Lire la suite » / « Réduire » (réservation, étagère). Dans une tuile, qui est un bouton, elle est seulement coupée ; elle se lit en entier dans la réservation. La liste « Prix TTC » l'affiche en entier une fois la prestation ouverte.
+  - Options (point 55) : chaque réponse affiche ce qu'elle ajoute (« +15,00 € · +30 min », « Inclus »). Sous les options, le devis du serveur est détaillé ligne par ligne : la prestation seule, chaque réponse qui ajoute quelque chose, puis le total. Le prix de base est déduit du devis, rien n'est calculé à part. Le créneau, le récapitulatif et la confirmation redisent ce que chaque réponse ajoute.
 
 - **`GET /api/public/businesses/[slug]/availability?serviceId=…&date=YYYY-MM-DD&optionChoiceIds=a,b`** renvoie `{ date, timezone, slots, quote }`.
   - Les créneaux sont calculés pour la durée totale.

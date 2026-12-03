@@ -14,6 +14,9 @@ vi.mock("@/features/catalog/data/catalog", () => catalog);
 vi.mock("@/features/reviews/data", () => ({
   publicReviews: async () => ({ average: null, count: 0, reviews: [] }),
 }));
+vi.mock("@/features/availability/data/slots", () => ({
+  getNextSlots: vi.fn().mockResolvedValue([]),
+}));
 // next/font runs at build time only.
 vi.mock("@/features/experience/fonts", () => ({ siteFontClasses: "fonts" }));
 vi.mock("@/lib/supabase/public", () => ({
@@ -27,12 +30,16 @@ vi.mock("next/navigation", () => ({
 
 import PublicBookingPage, { generateMetadata } from "./page";
 
-const params = (slug: string) => ({ params: Promise.resolve({ slug }) });
+const params = (slug: string, search: Record<string, string> = {}) => ({
+  params: Promise.resolve({ slug }),
+  searchParams: Promise.resolve(search),
+});
 const notPublished = () =>
   Promise.reject(new AppException("site_not_published"));
 const emptyCatalog = { currency: "EUR", groups: [] };
 
 beforeEach(() => {
+  vi.unstubAllEnvs();
   data.getPublicBusiness.mockReset();
   data.getPublicBusinessHours.mockReset();
   data.getPublicBusinessHours.mockResolvedValue([]);
@@ -66,9 +73,21 @@ describe("/b/[slug]", () => {
 
   it("without a published site: the booking page with her catalogue, as before", async () => {
     const metadata = await generateMetadata(params("studio-mila") as never);
-    expect(metadata.title).toBe("Réserver chez Studio Mila");
+    // Her name, not the product's; never indexed without a site she published,
+    // even where indexing is on (Higani 26, 27).
+    expect(metadata).toMatchObject({
+      title: { absolute: "Réserver chez Studio Mila" },
+      description: "Réservez en ligne chez Studio Mila.",
+      alternates: { canonical: "/b/studio-mila" },
+      openGraph: { url: "/b/studio-mila", locale: "fr_FR" },
+      robots: { index: false },
+    });
+    vi.stubEnv("PUBLIC_SITES_INDEXABLE", "true");
+    expect(
+      (await generateMetadata(params("studio-mila") as never)).robots,
+    ).toEqual({ index: false });
     const page = await PublicBookingPage(params("studio-mila") as never);
-    const [booking, reviews] = page.props.children;
+    const [, booking, reviews] = page.props.children;
     expect(reviews.props).toMatchObject({
       slug: "studio-mila",
       initial: { count: 0, reviews: [] },
@@ -111,11 +130,55 @@ describe("/b/[slug]", () => {
     // Her usual hours, for her practical infos (read with her site only).
     const hours = [{ weekday: 1, startsAt: "09:00", endsAt: "19:00" }];
     data.getPublicBusinessHours.mockResolvedValue(hours);
-    expect((await generateMetadata(params("studio-mila") as never)).title).toBe(
-      "Studio Mila",
-    );
+    const metadata = await generateMetadata(params("studio-mila") as never);
+    expect(metadata).toMatchObject({
+      title: { absolute: "Studio Mila" },
+      openGraph: {
+        type: "website",
+        url: "/b/studio-mila",
+        title: "Studio Mila",
+      },
+      twitter: { card: "summary_large_image" },
+      // Published, but indexing stays off unless turned on (Higani Stage).
+      robots: { index: false },
+    });
+    vi.stubEnv("PUBLIC_SITES_INDEXABLE", "true");
+    expect(
+      (await generateMetadata(params("studio-mila") as never)).robots,
+    ).toEqual({ index: true });
+    // She asked not to be listed: her page still opens, with its address.
+    sites.getPublishedSite.mockResolvedValueOnce({
+      versionId: "v",
+      number: 4,
+      publishedAt: "2026-11-05T10:00:00.000Z",
+      plan: "core",
+      schemaVersion: 1,
+      config: { ...config, unlisted: true },
+      unavailableAssets: [],
+    });
+    expect(
+      await generateMetadata(params("studio-mila") as never),
+    ).toMatchObject({
+      alternates: { canonical: "/b/studio-mila" },
+      robots: { index: false },
+    });
     const page = await PublicBookingPage(params("studio-mila") as never);
-    expect(page.props).toMatchObject({
+    const [script, , site] = page.props.children;
+    // Her page for search engines: schema.org data, closed safely.
+    expect(script.props.type).toBe("application/ld+json");
+    expect(
+      JSON.parse(script.props.dangerouslySetInnerHTML.__html),
+    ).toMatchObject({
+      "@type": "LocalBusiness",
+      name: "Studio Mila",
+      // Her cover as her public photos serve it.
+      image: expect.stringMatching(
+        /\/api\/public\/businesses\/studio-mila\/site\/photos\/11111111-1111-4111-8111-111111111111\/1200$/,
+      ),
+    });
+    // No review yet: none of her sections (Higani 23).
+    expect(site.props.reviews).toBeUndefined();
+    expect(site.props).toMatchObject({
       catalog: groups,
       // Her booking: the catalogue as the server projects it, options
       // included, never a list of services of its own.
@@ -132,6 +195,45 @@ describe("/b/[slug]", () => {
         },
       },
     });
+  });
+
+  it("a direct link to a service opens its booking, on her site or her booking page (Higani 29)", async () => {
+    const lash = {
+      id: "3c9f2a1e-8b7d-4c3a-9f1e-2d4b6a8c0e1f",
+      name: "Rehaussement de cils",
+      description: null,
+      durationMinutes: 60,
+      priceCents: 6500,
+      options: [],
+    };
+    catalog.getPublicCatalog.mockResolvedValue({
+      currency: "EUR",
+      groups: [{ category: null, services: [lash] }],
+    });
+    const linked = { prestation: "rehaussement-de-cils-3c9f2a1e" };
+    const page = await PublicBookingPage(
+      params("studio-mila", linked) as never,
+    );
+    expect(page.props.children[1].props.initialServiceId).toBe(lash.id);
+
+    sites.getPublishedSite.mockResolvedValue({
+      versionId: "v",
+      number: 1,
+      publishedAt: "2026-11-05T10:00:00.000Z",
+      plan: "core",
+      schemaVersion: 1,
+      config: sampleSiteConfig(),
+      unavailableAssets: [],
+    });
+    const site = await PublicBookingPage(
+      params("studio-mila", linked) as never,
+    );
+    expect(site.props.children[2].props.openService).toBe(lash.id);
+    // Gone, hidden or unknown: her page as it always opens.
+    const plain = await PublicBookingPage(
+      params("studio-mila", { prestation: "manucure-0badc0de" }) as never,
+    );
+    expect(plain.props.children[2].props.openService).toBeUndefined();
   });
 
   it("any other failure reading the site is not swallowed", async () => {
