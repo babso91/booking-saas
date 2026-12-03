@@ -360,6 +360,7 @@ export function SiteStudio({
               slug={slug}
               initial={reviews}
               readOnly
+              folded={Boolean(preview.foldReviews)}
               title={sectionTitle(
                 preview.presentation,
                 "reviews",
@@ -440,6 +441,7 @@ export function SiteStudio({
           draft={history}
           catalog={catalog}
           plan={plan}
+          reviewCount={reviews?.count ?? null}
           onDesign={(next) => {
             // Another universe: all of her content follows (her name,
             // texts, photos, infos, links…: universe-switch.ts); her
