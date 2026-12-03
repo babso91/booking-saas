@@ -26,6 +26,9 @@ vi.mock("next/navigation", () => ({
   notFound: () => {
     throw new Error("NEXT_NOT_FOUND");
   },
+  redirect: (url: string) => {
+    throw new Error(`NEXT_REDIRECT ${url}`);
+  },
 }));
 
 import PublicBookingPage, { generateMetadata } from "./page";
@@ -62,6 +65,20 @@ describe("/b/[slug]", () => {
     expect(catalog.getPublicCatalog).not.toHaveBeenCalled();
     expect(sites.getPublishedSite).not.toHaveBeenCalled();
     expect(data.getPublicBusinessHours).not.toHaveBeenCalled();
+  });
+
+  it("a former address leads to the current one, its query kept", async () => {
+    await expect(
+      PublicBookingPage({
+        ...params("Ancien-Studio"),
+        searchParams: Promise.resolve({ prestation: "a&b", x: ["1", "2"] }),
+      } as never),
+    ).rejects.toThrow("NEXT_REDIRECT /b/studio-mila?prestation=a%26b&x=1&x=2");
+    await expect(PublicBookingPage(params("ancien") as never)).rejects.toThrow(
+      "NEXT_REDIRECT /b/studio-mila",
+    );
+    // The same address in another case is not a former one.
+    await PublicBookingPage(params("STUDIO-MILA") as never);
   });
 
   it("an invalid address is a 404 page, nothing read", async () => {

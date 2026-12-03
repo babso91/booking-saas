@@ -113,6 +113,7 @@ describe("migrated schema", () => {
       // The SaaS offers on sale, for the pricing page (platform_billing).
       "platform_list_offers",
       "quote_public_service",
+      "resolve_public_code",
     ]);
   });
 
