@@ -47,10 +47,12 @@ export function OwnVisitNotice() {
     window.dispatchEvent(new Event(CHANGED));
   }, []);
   if (!own) return null;
+  // Below her fixed head, never under it: her name, drawn in difference
+  // over what is behind, would turn cyan on this red.
   return (
     <p
       role="note"
-      className="bg-[#B3261E] px-5 pt-20 pb-4 text-[15px] font-semibold text-white"
+      className="mt-20 bg-[#B3261E] px-5 py-4 text-[15px] font-semibold text-white"
     >
       Ton site publié : une réservation faite ici est réelle. Pour essayer,
       passe par « Simuler le parcours cliente ».

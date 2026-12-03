@@ -1,5 +1,11 @@
 // @vitest-environment jsdom
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+} from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import { showcaseOf } from "../catalog/model";
@@ -76,18 +82,19 @@ describe("ClientView", () => {
     );
   });
 
-  it("Escape here or inside her page, or « Fermer », closes it", () => {
-    const { frame, onClose } = renderView();
+  it("Escape here or inside her page, or « Fermer », closes it, once", () => {
+    let view = renderView();
     fireEvent.keyDown(document, { key: "Escape" });
     fireEvent.click(screen.getByRole("button", { name: "Fermer" }));
+    expect(view.onClose).toHaveBeenCalledTimes(1);
+    cleanup();
+    view = renderView();
+    fireEvent.click(screen.getByRole("button", { name: "Fermer" }));
+    expect(view.onClose).toHaveBeenCalledTimes(1);
+    cleanup();
+    view = renderView();
+    const { frame, onClose } = view;
     act(() => {
-      window.dispatchEvent(
-        new MessageEvent("message", {
-          data: { type: FRAME_ESCAPE },
-          origin: window.location.origin,
-          source: frame.contentWindow,
-        }),
-      );
       // Not from her page: ignored.
       window.dispatchEvent(
         new MessageEvent("message", {
@@ -97,6 +104,35 @@ describe("ClientView", () => {
         }),
       );
     });
-    expect(onClose).toHaveBeenCalledTimes(3);
+    expect(onClose).not.toHaveBeenCalled();
+    act(() => {
+      window.dispatchEvent(
+        new MessageEvent("message", {
+          data: { type: FRAME_ESCAPE },
+          origin: window.location.origin,
+          source: frame.contentWindow,
+        }),
+      );
+    });
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("the phone's Back closes it; closed here, its history entry goes too", () => {
+    const before = window.history.length;
+    let view = renderView();
+    expect(window.history.length).toBe(before + 1);
+    expect(window.history.state?.higaniSimulation).toBeTruthy();
+    act(() => {
+      window.history.replaceState(null, "");
+      window.dispatchEvent(new PopStateEvent("popstate"));
+    });
+    expect(view.onClose).toHaveBeenCalledTimes(1);
+    cleanup();
+    const back = vi.spyOn(window.history, "back");
+    view = renderView();
+    fireEvent.click(screen.getByRole("button", { name: "Fermer" }));
+    expect(back).toHaveBeenCalledTimes(1);
+    expect(view.onClose).toHaveBeenCalledTimes(1);
+    back.mockRestore();
   });
 });
