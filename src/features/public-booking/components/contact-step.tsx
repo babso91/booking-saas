@@ -98,6 +98,22 @@ export function ContactStep({
           event.preventDefault();
           next();
         }}
+        // Higani point 75: a phone's « Suivant » goes to the next field,
+        // instead of sending the form and flagging fields not reached yet.
+        onKeyDown={(event) => {
+          const input = event.target;
+          if (
+            event.key !== "Enter" ||
+            event.nativeEvent.isComposing ||
+            !(input instanceof HTMLInputElement)
+          )
+            return;
+          const inputs = [...event.currentTarget.querySelectorAll("input")];
+          const after = inputs[inputs.indexOf(input) + 1];
+          if (!after) return;
+          event.preventDefault();
+          after.focus();
+        }}
         // Each field's edge and focus seen on any theme (Higani point 130).
         className="flex flex-col gap-4 [--line-strong:var(--ink-soft)] [--line:var(--ink-muted)] [&_div:has(>input):focus-within]:shadow-[0_0_0_2px_var(--ink)]"
       >
@@ -108,6 +124,7 @@ export function ContactStep({
         <TextField
           label="Prénom"
           autoComplete="given-name"
+          enterKeyHint="next"
           maxLength={CONTACT_LIMITS.firstName}
           {...field("firstName")}
         />
@@ -118,6 +135,7 @@ export function ContactStep({
           autoComplete="email"
           autoCapitalize="none"
           spellCheck={false}
+          enterKeyHint={optionalShown ? "next" : "go"}
           maxLength={CONTACT_LIMITS.email}
           {...field("email")}
         />
@@ -131,6 +149,7 @@ export function ContactStep({
                 label="Nom"
                 optional
                 autoComplete="family-name"
+                enterKeyHint="next"
                 maxLength={CONTACT_LIMITS.lastName}
                 {...field("lastName")}
               />
@@ -140,6 +159,7 @@ export function ContactStep({
                 type="tel"
                 inputMode="tel"
                 autoComplete="tel"
+                enterKeyHint="go"
                 maxLength={CONTACT_LIMITS.phone}
                 hint="Pour que l’établissement puisse vous joindre si besoin."
                 {...field("phone")}
