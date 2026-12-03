@@ -30,6 +30,7 @@ import {
 import { Sheet } from "@/components/ui/sheet";
 import { useDashboardStyle } from "@/features/appearance/components/appearance-provider";
 import { SignOutButton } from "@/features/auth/components/sign-out-button";
+import { ReportProblem } from "@/features/support/components/report-problem";
 import { StudioShell } from "@/features/dashboard/components/studio-shell";
 import {
   areaIdentityKey,
@@ -249,6 +250,7 @@ function AreaFrame({ business, current = "agenda", children }: ShellProps) {
             {business.name}
           </p>
           <PublicLink slug={business.slug} />
+          <ReportProblem tone="app" where="Espace pro · menu" />
           <SignOutButton />
         </div>
       </aside>
@@ -390,6 +392,7 @@ function AreaFrame({ business, current = "agenda", children }: ShellProps) {
             <ChevronRightIcon size={18} className="text-ink-muted" />
           </Link>
           <PublicLink slug={business.slug} />
+          <ReportProblem tone="app" where="Espace pro · menu" />
           <SignOutButton />
         </div>
       </Sheet>
