@@ -313,13 +313,13 @@ isOneToOne: false
                   ]
                 },"clients": {
                   Row: {
-                    "business_id": string,"created_at": string,"creation_request_fingerprint": string | null,"creation_request_id": string | null,"email": string | null,"first_name": string,"id": string,"internal_notes": string | null,"last_name": string | null,"loyalty_token_hash": string | null,"phone": string | null,"updated_at": string,"version": number
+                    "business_id": string,"created_at": string,"creation_request_fingerprint": string | null,"creation_request_id": string | null,"email": string | null,"erased_at": string | null,"first_name": string,"id": string,"internal_notes": string | null,"last_name": string | null,"loyalty_token_hash": string | null,"phone": string | null,"updated_at": string,"version": number
                   }
                   Insert: {
-                    "business_id": string,"created_at"?: string,"creation_request_fingerprint"?: string | null,"creation_request_id"?: string | null,"email"?: string | null,"first_name": string,"id"?: string,"internal_notes"?: string | null,"last_name"?: string | null,"loyalty_token_hash"?: string | null,"phone"?: string | null,"updated_at"?: string,"version"?: number
+                    "business_id": string,"created_at"?: string,"creation_request_fingerprint"?: string | null,"creation_request_id"?: string | null,"email"?: string | null,"erased_at"?: string | null,"first_name": string,"id"?: string,"internal_notes"?: string | null,"last_name"?: string | null,"loyalty_token_hash"?: string | null,"phone"?: string | null,"updated_at"?: string,"version"?: number
                   }
                   Update: {
-                    "business_id"?: string,"created_at"?: string,"creation_request_fingerprint"?: string | null,"creation_request_id"?: string | null,"email"?: string | null,"first_name"?: string,"id"?: string,"internal_notes"?: string | null,"last_name"?: string | null,"loyalty_token_hash"?: string | null,"phone"?: string | null,"updated_at"?: string,"version"?: number
+                    "business_id"?: string,"created_at"?: string,"creation_request_fingerprint"?: string | null,"creation_request_id"?: string | null,"email"?: string | null,"erased_at"?: string | null,"first_name"?: string,"id"?: string,"internal_notes"?: string | null,"last_name"?: string | null,"loyalty_token_hash"?: string | null,"phone"?: string | null,"updated_at"?: string,"version"?: number
                   }
                   Relationships: [
                     {
@@ -327,6 +327,31 @@ isOneToOne: false
       columns: ["business_id"]
 isOneToOne: false
       referencedRelation: "businesses"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"crm_export_jobs": {
+                  Row: {
+                    "business_id": string,"download_count": number,"expires_at": string | null,"id": string,"last_downloaded_at": string | null,"request_id": string,"requested_at": string,"requested_by": string | null,"revoked_at": string | null,"row_count": number | null,"scope": string,"status": string
+                  }
+                  Insert: {
+                    "business_id": string,"download_count"?: number,"expires_at"?: string | null,"id"?: string,"last_downloaded_at"?: string | null,"request_id": string,"requested_at"?: string,"requested_by"?: string | null,"revoked_at"?: string | null,"row_count"?: number | null,"scope": string,"status"?: string
+                  }
+                  Update: {
+                    "business_id"?: string,"download_count"?: number,"expires_at"?: string | null,"id"?: string,"last_downloaded_at"?: string | null,"request_id"?: string,"requested_at"?: string,"requested_by"?: string | null,"revoked_at"?: string | null,"row_count"?: number | null,"scope"?: string,"status"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "crm_export_jobs_business_id_fkey"
+      columns: ["business_id"]
+isOneToOne: false
+      referencedRelation: "businesses"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "crm_export_jobs_requested_by_fkey"
+      columns: ["requested_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
       referencedColumns: ["id"]
     }
                   ]
@@ -1376,6 +1401,27 @@ isOneToOne: false
 "crm_duplicate_candidates":
 { Args: { "p_business_id": string }; Returns: Json
                            },
+"crm_export_assert_owner":
+{ Args: { "p_business_id": string }; Returns: undefined
+                           },
+"crm_export_count":
+{ Args: { "p_business_id": string,"p_scope": string }; Returns: number
+                           },
+"crm_export_job_json":
+{ Args: { "p_job": Database["public"]['Tables']["crm_export_jobs"]['Row'],"p_now": string }; Returns: Json
+                           },
+"crm_export_list":
+{ Args: { "p_business_id": string }; Returns: Json
+                           },
+"crm_export_request":
+{ Args: { "p_business_id": string,"p_request_id": string,"p_scope": string }; Returns: Json
+                           },
+"crm_export_revoke":
+{ Args: { "p_business_id": string,"p_job_id": string }; Returns: Json
+                           },
+"crm_export_rows":
+{ Args: { "p_business_id": string,"p_job_id": string }; Returns: Json
+                           },
 "crm_list_client_notes":
 { Args: { "p_before_at"?: string,"p_before_id"?: string,"p_business_id": string,"p_client_id": string,"p_limit"?: number }; Returns: Json
                            },
@@ -1638,6 +1684,12 @@ isOneToOne: false
                            },
 "preview_appointment_series":
 { Args: { "p_business_id": string,"p_client_id": string,"p_count": number,"p_first_local_start": string,"p_option_choice_ids": (string)[],"p_repeat_every_weeks": number,"p_service_id": string,"p_until_local_date": string }; Returns: Json
+                           },
+"privacy_erase_client":
+{ Args: { "p_business_id": string,"p_client_id": string,"p_expected_version": number }; Returns: Json
+                           },
+"privacy_export_client":
+{ Args: { "p_business_id": string,"p_client_id": string }; Returns: Json
                            },
 "pro_booking_notification_feed":
 { Args: { "p_membership_id": string }; Returns: {
