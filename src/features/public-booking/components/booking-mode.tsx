@@ -50,14 +50,33 @@ export function OwnVisitNotice() {
   // Below her fixed head, never under it: her name, drawn in difference
   // over what is behind, would turn cyan on this red.
   return (
-    <p
+    <div
       role="note"
-      className="mt-20 bg-[#B3261E] px-5 py-4 text-[15px] font-semibold text-white"
+      className="mt-20 flex flex-wrap items-center gap-x-4 gap-y-2 bg-[#B3261E] px-5 py-3 text-[15px] font-semibold text-white"
     >
-      Ton site publié : une réservation faite ici est réelle. Pour essayer,
-      passe par « Simuler le parcours cliente ».
-    </p>
+      <p className="min-w-0 flex-1 basis-64">
+        Ton site publié : une réservation faite ici est réelle. Pour essayer,
+        passe par « Simuler le parcours cliente ».
+      </p>
+      <button
+        type="button"
+        onClick={backToStudio}
+        className="h-11 shrink-0 cursor-pointer rounded-full bg-white px-4 text-[14px] font-semibold text-[#141414]"
+      >
+        Revenir au Studio
+      </button>
+    </div>
   );
+}
+
+/**
+ * Her page opened from the Studio in a new tab (no way back there): this
+ * tab closes when the browser lets it, and she is back in her Studio as
+ * she left it; otherwise her Studio opens here.
+ */
+function backToStudio() {
+  window.close();
+  window.setTimeout(() => window.location.assign("/app/site"), 300);
 }
 
 /** At the top of the booking, whatever the step and the scroll. */
