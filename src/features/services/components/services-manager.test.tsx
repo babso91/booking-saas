@@ -690,6 +690,10 @@ describe("editing and deactivating", () => {
         screen.getByRole("dialog", { name: "Prévisualisation" }),
       ).getByRole("button", { name: "Fermer" }),
     );
+    // Closed once the Back it makes has landed (or after its wait).
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(700);
+    });
     expect(screen.queryByTitle(/Ta page, sur/)).toBeNull();
     expect((dialog().getByLabelText(/^Prix/) as HTMLInputElement).value).toBe(
       "70",
