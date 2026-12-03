@@ -25,6 +25,7 @@ import { useDashboardStyle } from "@/features/appearance/components/appearance-p
 import { useFinish } from "@/features/appearance/components/finish-provider";
 import type { Finish } from "@/features/appearance/finish";
 import { SignOutButton } from "@/features/auth/components/sign-out-button";
+import { ReportProblem } from "@/features/support/components/report-problem";
 import { sectionHref, type DashboardSection } from "../sections";
 
 const main = [
@@ -268,6 +269,7 @@ export function NavigationTabs({
             </Link>
           ))}
           <PublicLink slug={business.slug} />
+          <ReportProblem tone="app" where="Espace pro · menu" />
           <SignOutButton />
         </div>
       </Sheet>
