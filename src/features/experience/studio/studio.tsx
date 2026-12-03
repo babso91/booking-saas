@@ -634,7 +634,7 @@ export function Studio({
                         onView(id);
                         onPhotoSlot(null);
                       }}
-                      className={`h-9 flex-1 cursor-pointer rounded-full px-2 text-[13px] font-semibold whitespace-nowrap ${view === id ? "bg-white shadow-sm" : "text-black/55"}`}
+                      className={`${REACH} h-9 flex-1 cursor-pointer rounded-full px-2 text-[13px] font-semibold whitespace-nowrap ${view === id ? "bg-white shadow-sm" : "text-black/55"}`}
                     >
                       {label}
                       {id === "draft" && changed ? (
@@ -661,12 +661,12 @@ export function Studio({
               </div>
               {/* Where her draft stands: saved, saving, a conflict… */}
               <div className="px-4 pb-2">{status}</div>
-              <div className="flex flex-wrap items-center gap-x-1 gap-y-1 px-3 pb-2">
+              <div className="flex flex-wrap items-center gap-x-1 gap-y-2 px-3 pb-2">
                 {onClientView ? (
                   <button
                     type="button"
                     onClick={onClientView}
-                    className="h-9 shrink-0 cursor-pointer rounded-full bg-[#141414] px-3.5 text-[13px] font-semibold text-white"
+                    className={`${REACH} h-9 shrink-0 cursor-pointer rounded-full bg-[#141414] px-3.5 text-[13px] font-semibold text-white`}
                   >
                     Simuler le parcours cliente
                   </button>
@@ -675,7 +675,7 @@ export function Studio({
                 <button
                   type="button"
                   onClick={onShare}
-                  className="h-9 shrink-0 cursor-pointer rounded-full bg-black/5 px-3.5 text-[13px] font-semibold hover:bg-black/10"
+                  className={`${REACH} h-9 shrink-0 cursor-pointer rounded-full bg-black/5 px-3.5 text-[13px] font-semibold hover:bg-black/10`}
                 >
                   Partager
                 </button>
@@ -2380,6 +2380,10 @@ function Choice<T extends string>({
   );
 }
 
+// A compact 36px control still answers a 44px fingertip (Higani 75).
+const REACH =
+  "relative after:absolute after:inset-x-0 after:-inset-y-1 after:content-['']";
+
 /** Her site online, as her clients open it. */
 function LiveLink({ path }: { path: string }) {
   return (
@@ -2388,7 +2392,7 @@ function LiveLink({ path }: { path: string }) {
       href={`${path}${OWN_VISIT_HASH}`}
       target="_blank"
       rel="noopener"
-      className="flex h-9 min-w-0 items-center gap-1.5 rounded-full px-2 text-[13px] font-semibold text-[#2B3BFF] underline-offset-4 hover:underline"
+      className={`${REACH} flex h-9 min-w-0 items-center gap-1.5 rounded-full px-2 text-[13px] font-semibold text-[#2B3BFF] underline-offset-4 hover:underline`}
     >
       <span className="truncate">Voir le site publié</span>
       <span aria-hidden="true">↗</span>

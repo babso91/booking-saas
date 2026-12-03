@@ -549,7 +549,7 @@ function DraftState({
     <div className="flex flex-col gap-2">
       <div className="flex flex-wrap items-center justify-between gap-2 text-[12.5px] text-black/60">
         <span role="status">{said}</span>
-        <label className="flex cursor-pointer items-center gap-2">
+        <label className="relative flex cursor-pointer items-center gap-2 after:absolute after:inset-x-0 after:-inset-y-2 after:content-['']">
           <input
             type="checkbox"
             checked={dressed}
