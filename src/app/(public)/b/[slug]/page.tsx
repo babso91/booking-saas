@@ -1,5 +1,5 @@
-import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import type { Metadata, Route } from "next";
+import { notFound, redirect } from "next/navigation";
 import { cache } from "react";
 
 import {
@@ -65,9 +65,21 @@ export async function generateMetadata({
 
 export default async function PublicBookingPage({
   params,
+  searchParams,
 }: PageProps<"/b/[slug]">) {
-  const page = await readPublicPage((await params).slug);
+  const { slug } = await params;
+  const page = await readPublicPage(slug);
   if (!page) notFound();
+  // One of her former addresses: to the current one, the link's query kept.
+  if (businessSlugSchema.parse(slug) !== page.business.slug) {
+    const query = new URLSearchParams();
+    for (const [key, value] of Object.entries((await searchParams) ?? {})) {
+      for (const item of [value ?? []].flat()) query.append(key, item);
+    }
+    redirect(
+      `/b/${page.business.slug}${query.size ? `?${query}` : ""}` as Route,
+    );
+  }
   const reviewPage = await publicReviews(
     createPublicSupabaseClient(),
     page.business.slug,
