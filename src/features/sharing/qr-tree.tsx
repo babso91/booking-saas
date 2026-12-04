@@ -130,7 +130,7 @@ export function QrTree({
           groundMaterial.color.set(look.ground);
           const bloomIn = span(B, 0.86, 1);
           cells.forEach((k, i) => {
-            const t = ease(clamp((T - k.delay) / (1 - 0.35)));
+            const t = clamp((T - k.delay) / (1 - 0.35));
             const g = backOut(span(B, k.birth[0], k.birth[1]));
             const bottom = lerp(k.bottom[0], k.bottom[1], t);
             const top = lerp(k.top[0], k.top[1], t);
@@ -190,7 +190,7 @@ export function QrTree({
             trunks.instanceColor!.needsUpdate = true;
 
           // Isometric → straight above, turning so the code stands upright.
-          const t = ease(T);
+          const t = T;
           const e = THREE.MathUtils.degToRad(lerp(35.264, 90, t));
           const az = THREE.MathUtils.degToRad(lerp(45, 0, t));
           const needH = lerp(
@@ -247,7 +247,9 @@ export function QrTree({
           const from = T;
           // A birth cut short: the tree stands whole before it turns.
           B = 1;
-          animate(DURATION, (p) => (T = lerp(from, code ? 1 : 0, p)));
+          // Moves on the very next frame, fast first, then settles: no
+          // slow start between her tap and the tree.
+          animate(DURATION, (p) => (T = lerp(from, code ? 1 : 0, out(p))));
         };
         repaint.current = draw;
 
@@ -341,4 +343,5 @@ const lerp = (x: number, y: number, t: number) => x + (y - x) * t;
 const span = (x: number, from: number, to: number) =>
   clamp((x - from) / (to - from));
 const ease = (t: number) => (t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2);
+const out = (t: number) => 1 - (1 - t) ** 3;
 const backOut = (t: number) => 1 + 2.2 * (t - 1) ** 3 + 1.2 * (t - 1) ** 2;
