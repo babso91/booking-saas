@@ -158,7 +158,13 @@ export function SiteStudio({
     service?: string;
   }>(null);
   const [sharing, setSharing] = useState(openShare);
-  const [born, setBorn] = useState(false);
+  // Client only: « Partager » itself only opens once in the browser.
+  const [born, setBorn] = useState(
+    () =>
+      openShare &&
+      typeof window !== "undefined" &&
+      new URLSearchParams(window.location.search).get("ouvrir") === "naissance",
+  );
   // Her tree's 3D is fetched while she edits, not once she taps Partager.
   useEffect(() => {
     const later = setTimeout(preloadTree, 2500);
