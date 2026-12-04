@@ -137,10 +137,12 @@ const variants: {
   ],
 };
 
-const universeMoods: Record<UniverseId, string> = {
-  mila: "Éditorial · noir et blanc, grandes lettres",
-  alma: "Sensoriel · lent, doux, chaleureux",
-  "nail-lab": "Expressif · couleur franche, mouvement vif",
+// Named by their style, never by a person: the pros are women and men.
+// Their demo salons are only the example content she replaces.
+const universeLabels: Record<UniverseId, { name: string; mood: string }> = {
+  mila: { name: "Éditorial", mood: "Noir et blanc, grandes lettres" },
+  alma: { name: "Sensoriel", mood: "Lent, doux, chaleureux" },
+  "nail-lab": { name: "Expressif", mood: "Couleur franche, mouvement vif" },
 };
 
 /** Where each section of her page is edited (Higani point 120). */
@@ -927,10 +929,10 @@ export function Studio({
                             />
                             <span className="min-w-0 flex-1">
                               <span className="block text-[15px] font-semibold">
-                                {universes[id].config.brand.name}
+                                {universeLabels[id].name}
                               </span>
                               <span className="block text-[13px] text-black/55">
-                                {universeMoods[id]}
+                                {universeLabels[id].mood}
                               </span>
                             </span>
                             {design === id ? (
