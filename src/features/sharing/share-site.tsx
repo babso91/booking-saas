@@ -19,6 +19,7 @@ import {
   shareChannels,
   siteAddress,
 } from "./share";
+import { useClientWords } from "@/features/experience/studio/wording";
 
 const row =
   "flex min-h-12 w-full cursor-pointer items-center justify-between gap-3 border-b border-black/10 text-left text-[16px] font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current";
@@ -46,6 +47,7 @@ export function ShareSite({
   fontClasses: string;
   onClose: () => void;
 }) {
+  const { clients } = useClientWords();
   const name = config.brand.name.trim() || "mon établissement";
   const url = siteAddress(slug, window.location.origin);
   const [message, setMessage] = useState(() => defaultMessage(name));
@@ -164,7 +166,7 @@ export function ShareSite({
             </h2>
             <p className="text-[15px] text-black/65">
               {published
-                ? "Tes clientes arrivent sur ton site et réservent sans compte."
+                ? `Tes ${clients} arrivent sur ton site et réservent sans compte.`
                 : "Ton site n’est pas encore publié : ce lien montre ta page de réservation en attendant."}
             </p>
           </div>

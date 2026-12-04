@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { renderConfigOf } from "@/features/experience/engine/from-site";
 import { sampleSite } from "@/features/experience/fixtures/sample-sites";
+import { ClientTermProvider } from "@/features/experience/studio/wording";
 
 import { ShareSite } from "./share-site";
 
@@ -108,6 +109,23 @@ describe("« Partager mon site » (Higani 179)", () => {
       screen.queryByRole("button", { name: "Autres applications" }),
     ).toBeNull();
     expect(screen.getByText(/pas encore publié/)).toBeTruthy();
+  });
+
+  it("names her clients as she chose: « clientes » or « clients »", () => {
+    open();
+    expect(screen.getByText(/Tes clientes arrivent/)).toBeTruthy();
+    render(
+      <ClientTermProvider term="client">
+        <ShareSite
+          slug="studio-mila"
+          config={config}
+          published
+          fontClasses=""
+          onClose={vi.fn()}
+        />
+      </ClientTermProvider>,
+    );
+    expect(screen.getByText(/Tes clients arrivent/)).toBeTruthy();
   });
 
   it("closes by its button and by Escape", () => {

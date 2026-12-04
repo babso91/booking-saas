@@ -74,6 +74,7 @@ import { PhotoEditor, type UploadOutcome } from "./photo-editor";
 import { useStudioPhoto } from "./photos";
 import { can, dormant, plans, type Plan } from "./plans";
 import { universes, type Universe, type UniverseId } from "./universes";
+import { useClientWords } from "./wording";
 
 /** Her draft, with undo and redo (history.ts). */
 type Part<T> = {
@@ -253,6 +254,7 @@ export function Studio({
   /** On her links out of the studio: her draft is saved first. */
   onLeave: (event: MouseEvent<HTMLAnchorElement>) => void;
 }) {
+  const { client, clients } = useClientWords();
   const photo = useStudioPhoto();
   const [tab, setTab] = useState<Tab>("universe");
   // A section's « Modifier » on her page: its tab, each time it is asked.
@@ -602,7 +604,7 @@ export function Studio({
                 >
                   Mode {plans[plan].mode}
                 </span>{" "}
-                · tes clientes ne voient pas ce panneau
+                · tes {clients} ne voient pas ce panneau
               </p>
 
               {/* Wraps on the narrowest phones (320 px): publish goes below. */}
@@ -674,7 +676,7 @@ export function Studio({
                     onClick={onClientView}
                     className={`${REACH} h-9 shrink-0 cursor-pointer rounded-full bg-[#141414] px-3.5 text-[13px] font-semibold text-white`}
                   >
-                    Simuler le parcours cliente
+                    Simuler le parcours {client}
                   </button>
                 ) : null}
                 {published ? <LiveLink path={publicPath} /> : null}
@@ -754,7 +756,7 @@ export function Studio({
                       {published ? (
                         <>
                           Tu vois ton site{" "}
-                          <strong>tel que tes clientes le voient</strong> :
+                          <strong>tel que tes {clients} le voient</strong> :
                           version {published.number}, publiée le{" "}
                           {new Date(published.publishedAt).toLocaleString(
                             "fr-FR",
@@ -771,7 +773,7 @@ export function Studio({
                             : ""}
                         </>
                       ) : (
-                        "Ton site n’est pas encore publié : tes clientes voient ta page de réservation. Publie ton brouillon quand il te plaît."
+                        `Ton site n’est pas encore publié : tes ${clients} voient ta page de réservation. Publie ton brouillon quand il te plaît.`
                       )}
                     </p>
                     <SmallButton onClick={() => onView("draft")}>
@@ -851,7 +853,7 @@ export function Studio({
                         items={problems}
                         tone="problem"
                         title="Lisibilité"
-                        note="Corrigé automatiquement à la publication : tes clientes doivent pouvoir lire et réserver."
+                        note={`Corrigé automatiquement à la publication : tes ${clients} doivent pouvoir lire et réserver.`}
                         onFix={(fix) => draft.set(fix(config))}
                       />
                     ) : null}
@@ -1792,11 +1794,12 @@ function CatalogPanel({
   onFold: (on: boolean) => void;
   onLeave: (event: MouseEvent<HTMLAnchorElement>) => void;
 }) {
+  const { clients } = useClientWords();
   const count = catalog.reduce((sum, group) => sum + group.services.length, 0);
   return (
     <div className="flex flex-col gap-3">
       <p className="text-[13.5px] text-black/60">
-        Tes prestations, comme tes clientes les voient. Elles sont les mêmes
+        Tes prestations, comme tes {clients} les voient. Elles sont les mêmes
         dans tous les univers et se modifient dans Prestations : un changement y
         est en ligne tout de suite, sans publier ton site.
       </p>
@@ -2103,6 +2106,7 @@ function PracticalFields({
   value: Practical;
   onChange: (value: Practical, key: keyof Practical) => void;
 }) {
+  const { clients } = useClientWords();
   const field = (key: Exclude<keyof Practical, "showHours">) => ({
     value: value[key] ?? "",
     onChange: (text: string) => onChange({ ...value, [key]: text }, key),
@@ -2110,7 +2114,7 @@ function PracticalFields({
   return (
     <>
       <p className="text-[13.5px] text-black/60">
-        Ce que tes clientes doivent savoir avant de réserver ou de venir. Tout
+        Ce que tes {clients} doivent savoir avant de réserver ou de venir. Tout
         est facultatif : un champ vide n’apparaît pas sur ton site.
       </p>
       <Text
@@ -2156,7 +2160,7 @@ function PracticalFields({
         Conditions
       </p>
       <p className="text-[12.5px] leading-snug text-black/55">
-        Lues par tes clientes avant de confirmer. Tes conditions d’annulation,
+        Lues par tes {clients} avant de confirmer. Tes conditions d’annulation,
         saisies à ton inscription, s’affichent aussi.
       </p>
       <Text

@@ -12,7 +12,7 @@ import type { SiteConfig } from "../engine/config";
 /** Starts on a question instead of a text (point 11). */
 export const FAQ_IDEA = "Questions fréquentes";
 export const INFO_HINT =
-  "Ce que tes clientes doivent savoir, avec tes mots. Tes retours à la ligne sont gardés.";
+  "Ce qu’il faut savoir, avec tes mots. Tes retours à la ligne sont gardés.";
 
 type Ideas = Readonly<Record<string, string>>;
 
@@ -30,10 +30,9 @@ export const COMMON_IDEAS: Ideas = {
     "Ton assurance professionnelle, tes garanties. Seulement ce que tu peux justifier.",
   "À domicile":
     "Zone, frais de déplacement, ce que tu apportes, la place qu’il te faut.",
-  "À distance":
-    "Outil utilisé, connexion nécessaire, comment la cliente te rejoint.",
+  "À distance": "Outil utilisé, connexion nécessaire, comment te rejoindre.",
   "Matériel et préparation":
-    "Ce que tu fournis, ce qu’elle apporte, le temps à prévoir.",
+    "Ce que tu fournis, ce qui est à apporter, le temps à prévoir.",
 };
 
 /** How its words start, without accents; what is asked in that trade. */
@@ -44,7 +43,7 @@ const TRADES: readonly Trade[] = [
     starts: ["cil", "sourcil", "regard", "rehaussement", "lash", "brow"],
     ideas: {
       "Avant de poser des cils":
-        "Maquillage, lentilles, allergies, irritations : ce qu’elle doit te dire avant de venir.",
+        "Maquillage, lentilles, allergies, irritations : ce qu’il faut te dire avant de venir.",
       "Entretien après la pose":
         "Les premières 24 heures, le nettoyage, quand prévoir le remplissage.",
     },
@@ -74,8 +73,8 @@ const TRADES: readonly Trade[] = [
     starts: ["massage", "masseu", "relax", "reflexo", "sophro", "spa"],
     ideas: {
       "À signaler avant la séance":
-        "Grossesse, douleurs, traitement : ce qu’elle doit te dire, et quand demander un avis médical.",
-      "Après la séance": "Repos, hydratation, ce qu’elle peut ressentir.",
+        "Grossesse, douleurs, traitement : ce qu’il faut te dire, et quand demander un avis médical.",
+      "Après la séance": "Repos, hydratation, ce qui peut se ressentir.",
     },
   },
   {
