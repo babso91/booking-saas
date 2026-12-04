@@ -13,6 +13,7 @@ import {
   type MouseEvent,
 } from "react";
 
+import { preloadTree } from "@/features/sharing/qr-tree";
 import { ShareSite } from "@/features/sharing/share-site";
 import type { SiteConfig as SavedConfig } from "@/features/sites/config";
 import type {
@@ -157,6 +158,11 @@ export function SiteStudio({
     service?: string;
   }>(null);
   const [sharing, setSharing] = useState(openShare);
+  // Her tree's 3D is fetched while she edits, not once she taps Partager.
+  useEffect(() => {
+    const later = setTimeout(preloadTree, 2500);
+    return () => clearTimeout(later);
+  }, []);
   // A modal dialog exists in a browser only: none in the server's page.
   const running = useSyncExternalStore(
     unsubscribed,

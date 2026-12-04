@@ -30,6 +30,7 @@ export function QrTree({
   const canvas = useRef<HTMLCanvasElement>(null);
   const [asCode, setAsCode] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [shown, setShown] = useState(false);
   const scene = useMemo(() => treeScene(address), [address]);
   const flat = failed || !scene;
   const { paper, ink, accent } = colors;
@@ -263,6 +264,7 @@ export function QrTree({
         const observer = new ResizeObserver(resize);
         observer.observe(box.current!);
         resize();
+        setShown(true);
         if (B < 1) animate(BIRTH, (p) => (B = p));
 
         dispose = () => {
@@ -321,7 +323,7 @@ export function QrTree({
             setAsCode(!asCode);
             turn.current(!asCode);
           }}
-          className="absolute inset-0 size-full cursor-pointer touch-manipulation"
+          className={`absolute inset-0 size-full cursor-pointer touch-manipulation transition-opacity duration-300 motion-reduce:transition-none ${shown ? "opacity-100" : "opacity-0"}`}
         />
       </div>
       <button
@@ -336,6 +338,11 @@ export function QrTree({
       </button>
     </div>
   );
+}
+
+/** Fetches three.js ahead, so the tree shows at once when asked for. */
+export function preloadTree() {
+  import("three").catch(() => {});
 }
 
 const clamp = (x: number) => Math.min(1, Math.max(0, x));
