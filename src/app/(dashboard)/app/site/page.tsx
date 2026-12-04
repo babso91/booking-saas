@@ -76,8 +76,11 @@ export default async function SiteStudioPage({
       fontClasses={siteFontClasses}
       hours={hours}
       reviews={reviews}
-      // Her space links straight to « Partager » here.
-      openShare={(await searchParams).ouvrir === "partager"}
+      // Her space links straight to « Partager » here; « naissance » shows
+      // her tree being born again, as at her first publication.
+      openShare={["partager", "naissance"].includes(
+        String((await searchParams).ouvrir),
+      )}
       bookingRules={
         settings?.data
           ? {
