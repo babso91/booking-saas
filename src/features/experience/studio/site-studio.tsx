@@ -360,6 +360,7 @@ export function SiteStudio({
               slug={slug}
               initial={reviews}
               readOnly
+              folded={Boolean(preview.foldReviews)}
               title={sectionTitle(
                 preview.presentation,
                 "reviews",
@@ -440,6 +441,7 @@ export function SiteStudio({
           draft={history}
           catalog={catalog}
           plan={plan}
+          reviewCount={reviews?.count ?? null}
           onDesign={(next) => {
             // Another universe: all of her content follows (her name,
             // texts, photos, infos, links…: universe-switch.ts); her
@@ -549,7 +551,7 @@ function DraftState({
     <div className="flex flex-col gap-2">
       <div className="flex flex-wrap items-center justify-between gap-2 text-[12.5px] text-black/60">
         <span role="status">{said}</span>
-        <label className="flex cursor-pointer items-center gap-2">
+        <label className="relative flex cursor-pointer items-center gap-2 after:absolute after:inset-x-0 after:-inset-y-2 after:content-['']">
           <input
             type="checkbox"
             checked={dressed}

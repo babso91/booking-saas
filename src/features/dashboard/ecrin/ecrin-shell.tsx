@@ -21,6 +21,7 @@ import {
 } from "@/components/ui/icons";
 import { Sheet } from "@/components/ui/sheet";
 import { SignOutButton } from "@/features/auth/components/sign-out-button";
+import { ReportProblem } from "@/features/support/components/report-problem";
 import { cn } from "@/lib/cn";
 
 import type { DashboardSection } from "../sections";
@@ -208,6 +209,7 @@ export function EcrinShell({
             </Link>
           ))}
           <PublicLink slug={business.slug} className="mt-2" />
+          <ReportProblem tone="app" where="Espace pro · menu" />
           <SignOutButton />
         </div>
       </Sheet>

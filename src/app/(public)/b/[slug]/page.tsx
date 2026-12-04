@@ -154,6 +154,7 @@ export default async function PublicBookingPage({
       slug={page.business.slug}
       title={sectionTitle(config?.presentation, "reviews", "Avis des clientes")}
       initial={reviewPage}
+      folded={Boolean(config?.foldReviews)}
     />
   );
 

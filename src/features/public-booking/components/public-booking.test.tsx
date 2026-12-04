@@ -973,6 +973,18 @@ describe("contact details", () => {
     ).toBeTruthy();
     expect(api.booking).not.toHaveBeenCalled();
   });
+
+  it("a phone's « Suivant » goes to the next field, no error flagged ahead (point 75)", async () => {
+    renderPage();
+    await chooseService();
+    fireEvent.click(await slotButton("09:30"));
+    await screen.findByRole("heading", { name: "Vos coordonnées" });
+    type(/^Prénom/, "Inès");
+    fireEvent.keyDown(field(/^Prénom/), { key: "Enter" });
+    expect(document.activeElement).toBe(field(/^Email/));
+    expect(field(/^Email/).getAttribute("aria-invalid")).toBeNull();
+    expect(field(/^Email/).getAttribute("enterkeyhint")).toBe("go");
+  });
 });
 
 // Higani 56, 69, 77: where she receives and how to reach her, before

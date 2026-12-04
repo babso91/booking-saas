@@ -127,7 +127,7 @@ describe.each(VARIANTS)(
       await capture(page, `studio ${name}`);
 
       // A change, saved a moment later on the next revision.
-      await chooseUniverse(page, /Maison Alma/);
+      await chooseUniverse(page, /^Sensoriel/);
       await saved(page);
       let draft = await draftOf(pro.businessId);
       expect(draft.revision).toBe(2);
@@ -190,7 +190,7 @@ describe.each(VARIANTS)(
           }),
         ],
       );
-      await chooseUniverse(page, /Nail Lab/);
+      await chooseUniverse(page, /^Expressif/);
       await page
         .getByRole("alert")
         .filter({ hasText: "modifié ailleurs" })
@@ -436,7 +436,7 @@ describe("her studio — her photos and her plan", () => {
     // No wait for the autosave: she leaves at once, by the studio's link.
     await page.getByRole("button", { name: "Textes", exact: true }).click();
     await page.getByLabel("Ville", { exact: true }).fill("Nantes");
-    await page.getByRole("link", { name: "Revenir à mon espace" }).click();
+    await page.getByRole("link", { name: "Tableau de bord" }).click();
     await page.waitForURL(`${APP}/app`);
     expect(await location()).toBe("Nantes");
 
@@ -717,7 +717,7 @@ describe("Studio: find, keep, check (points 120 to 124)", () => {
       "@studio.test",
     );
 
-    await chooseUniverse(page, /Maison Alma/);
+    await chooseUniverse(page, /^Sensoriel/);
     await saved(page);
     expect((await draftOf(pro.businessId)).config).toMatchObject({
       universe: "alma",

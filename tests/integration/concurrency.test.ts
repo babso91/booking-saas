@@ -20,7 +20,11 @@ import {
   bookingRequest,
   randomIp,
 } from "./support/fixtures";
-import { openTransaction, waitUntilBlocked } from "./support/transactions";
+import {
+  openTransaction,
+  outcome,
+  waitUntilBlocked,
+} from "./support/transactions";
 
 // Double booking must be impossible under concurrency. Bookings of one
 // business are serialised by the schedule lock (a second booking waits, then
@@ -77,6 +81,64 @@ beforeEach(async () => {
 });
 
 describe("concurrent public bookings", () => {
+  it.each(["commit", "rollback"] as const)(
+    "never waits for a recipient being removed (%s), whose staff profile it books",
+    async (resolution) => {
+      const member = await createProfessional("notification-recipient");
+      await db.query(
+        "insert into public.business_members (business_id, user_id, role) values ($1, $2, 'practitioner')",
+        [business.id, member.userId],
+      );
+      // Hers is the only profile to book.
+      await db.query(
+        "update public.staff_members set bookable = (user_id = $2) where business_id = $1",
+        [business.id, member.userId],
+      );
+      const removing = await openTransaction();
+      const booking = await openBookingTransaction();
+      try {
+        // Her account's deletion: the membership first…
+        await removing.connection.query(
+          "delete from public.business_members where business_id = $1 and user_id = $2",
+          [business.id, member.userId],
+        );
+        await booking.connection.query("set local lock_timeout = '2s'");
+        expect(
+          await outcome(
+            book(booking.connection, local("10:00"), "notifications@x.test"),
+          ),
+        ).toBe("ok");
+        // …then her staff profile, which the booking holds until it commits.
+        const profile = outcome(
+          removing.connection.query(
+            "update public.staff_members set user_id = null where business_id = $1 and user_id = $2",
+            [business.id, member.userId],
+          ),
+        );
+        await waitUntilBlocked(removing.pid);
+        await booking.connection.query("commit");
+        expect(await profile).toBe("ok");
+        await removing.connection.query(resolution);
+      } finally {
+        await removing.connection.query("rollback");
+        removing.connection.release();
+        await booking.connection.query("rollback");
+        booking.connection.release();
+      }
+
+      expect(await countAppointments()).toBe(1);
+      const { rows } = await db.query<{ user_id: string }>(
+        `select m.user_id
+           from public.pro_booking_notifications n
+           join public.business_members m on m.id = n.membership_id
+           join public.appointments a on a.id = n.appointment_id
+          where a.business_id = $1`,
+        [business.id],
+      );
+      expect(rows).toEqual([{ user_id: owner.userId }]);
+    },
+  );
+
   it("lets only one of two interleaved overlapping bookings commit", async () => {
     const first = await openBookingTransaction();
     const second = await openBookingTransaction();

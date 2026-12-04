@@ -542,6 +542,18 @@ function QuickBook({ waiting }: { waiting: string | null }) {
       root.style.scrollPaddingBottom = before;
     };
   }, [hidden, edit]);
+  // « Replier » on a long content she unfolded stays above it (point 21).
+  useEffect(() => {
+    if (hidden) return;
+    const root = document.documentElement;
+    root.style.setProperty(
+      "--quick-book",
+      "calc(5rem + env(safe-area-inset-bottom))",
+    );
+    return () => {
+      root.style.removeProperty("--quick-book");
+    };
+  }, [hidden]);
 
   return (
     <motion.div

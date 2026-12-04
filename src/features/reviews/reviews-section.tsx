@@ -2,10 +2,13 @@
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { hubSignInHref } from "@/features/client-hub/links";
+import { FoldBack } from "@/features/experience/engine/fold-back";
 import type { OwnReview, ReviewPage } from "./model";
 
 const action =
   "inline-flex min-h-11 items-center justify-center rounded-full border border-current px-5 text-sm font-semibold";
+// Folded, her reviews show this many first.
+const FIRST_REVIEWS = 3;
 const starsText = (value: number) => "★".repeat(value) + "☆".repeat(5 - value);
 
 const onHash = (changed: () => void) => {
@@ -21,11 +24,14 @@ export function ReviewsSection({
   slug,
   title = "Avis des clientes",
   readOnly = false,
+  folded = false,
   initial,
 }: {
   slug: string;
   title?: string;
   readOnly?: boolean;
+  /** Her choice (Higani 21): her first reviews, the others one tap away. */
+  folded?: boolean;
   initial: ReviewPage | null;
 }) {
   const [list, setList] = useState(initial);
@@ -41,6 +47,11 @@ export function ReviewsSection({
     if (asked && initial?.count === 0) root.current?.scrollIntoView?.();
   }, [asked, initial]);
   const [offset, setOffset] = useState(0);
+  const [unfolded, setUnfolded] = useState(false);
+  const more = useRef<HTMLButtonElement>(null);
+  const listRef = useRef<HTMLUListElement>(null);
+  const folds = folded && (list?.count ?? 0) > FIRST_REVIEWS + 1;
+  const closed = folds && !unfolded;
   const [stage, setStage] = useState<
     "idle" | "form" | "signin" | "ineligible" | "saved"
   >("idle");
@@ -251,33 +262,49 @@ export function ReviewsSection({
           </form>
         )}
         {list?.reviews.length ? (
-          <ul className="mt-8 grid gap-x-10 sm:grid-cols-2">
-            {list.reviews.map((review, i) => (
-              <li key={offset + i} className="border-t border-current/20 py-5">
-                <div className="flex items-center justify-between gap-2">
-                  <span aria-label={review.stars + " sur 5"}>
-                    {starsText(review.stars)}
-                  </span>
-                  <time dateTime={review.date} className="text-sm">
-                    {new Date(review.date + "T12:00:00Z").toLocaleDateString(
-                      "fr-FR",
-                      {
-                        day: "numeric",
-                        month: "long",
-                        year: "numeric",
-                        timeZone: "UTC",
-                      },
-                    )}
-                  </time>
-                </div>
-                {review.comment && (
-                  <p className="mt-3 whitespace-pre-line break-words">
-                    {review.comment}
-                  </p>
-                )}
-              </li>
-            ))}
+          <ul ref={listRef} className="mt-8 grid gap-x-10 sm:grid-cols-2">
+            {(closed ? list.reviews.slice(0, FIRST_REVIEWS) : list.reviews).map(
+              (review, i) => (
+                <li
+                  key={offset + i}
+                  className={`border-t border-current/20 py-5 ${i >= FIRST_REVIEWS && folds ? "motion-safe:animate-rise" : ""}`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span aria-label={review.stars + " sur 5"}>
+                      {starsText(review.stars)}
+                    </span>
+                    <time dateTime={review.date} className="text-sm">
+                      {new Date(review.date + "T12:00:00Z").toLocaleDateString(
+                        "fr-FR",
+                        {
+                          day: "numeric",
+                          month: "long",
+                          year: "numeric",
+                          timeZone: "UTC",
+                        },
+                      )}
+                    </time>
+                  </div>
+                  {review.comment && (
+                    <p className="mt-3 whitespace-pre-line break-words">
+                      {review.comment}
+                    </p>
+                  )}
+                </li>
+              ),
+            )}
           </ul>
+        ) : null}
+        {list && closed ? (
+          <button
+            ref={more}
+            type="button"
+            aria-expanded={false}
+            className={`${action} mt-4`}
+            onClick={() => setUnfolded(true)}
+          >
+            Voir les {list.count} avis
+          </button>
         ) : null}
         {!list && (
           <div className="mt-4 flex flex-col items-start gap-3">
@@ -292,7 +319,7 @@ export function ReviewsSection({
             </button>
           </div>
         )}
-        {list && list.count > 12 && (
+        {list && !closed && list.count > 12 && (
           <div className="mt-4 flex gap-3">
             {offset > 0 && (
               <button
@@ -314,6 +341,17 @@ export function ReviewsSection({
             )}
           </div>
         )}
+        {folds && unfolded ? (
+          <FoldBack
+            label="Replier les avis"
+            onFold={() => {
+              setUnfolded(false);
+              if (offset) void run(() => loadPage(0));
+            }}
+            start={() => listRef.current}
+            focus={() => more.current}
+          />
+        ) : null}
       </div>
     </section>
   );

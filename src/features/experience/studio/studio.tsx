@@ -28,6 +28,7 @@ import {
 } from "@/features/sites/presentation";
 import { siteLimits } from "@/features/sites/config";
 import { durationLabel } from "@/features/services/client/service-form";
+import { ReportProblem } from "@/features/support/components/report-problem";
 
 import { startingAt, type ShowcaseGroup } from "../catalog/model";
 import type {
@@ -55,7 +56,8 @@ import { advise, ensureReadable } from "../engine/harmony";
 import { emptyPractical, whatsappHref } from "../practical";
 import { LinksFields } from "./links-fields";
 import { OWN_VISIT_HASH } from "@/features/public-booking/components/booking-mode";
-import { isInfoComplete } from "../sections";
+import { foldsAt } from "../engine/folded-text";
+import { isAnswered, isInfoComplete } from "../sections";
 import { newQuestion, QuestionsFields } from "./questions-fields";
 import { FAQ_IDEA, ideaHint, sectionIdeas } from "./section-ideas";
 import { suggestionsFor } from "./suggestions";
@@ -135,10 +137,12 @@ const variants: {
   ],
 };
 
-const universeMoods: Record<UniverseId, string> = {
-  mila: "Éditorial · noir et blanc, grandes lettres",
-  alma: "Sensoriel · lent, doux, chaleureux",
-  "nail-lab": "Expressif · couleur franche, mouvement vif",
+// Named by their style, never by a person: the pros are women and men.
+// Their demo salons are only the example content she replaces.
+const universeLabels: Record<UniverseId, { name: string; mood: string }> = {
+  mila: { name: "Éditorial", mood: "Noir et blanc, grandes lettres" },
+  alma: { name: "Sensoriel", mood: "Lent, doux, chaleureux" },
+  "nail-lab": { name: "Expressif", mood: "Couleur franche, mouvement vif" },
 };
 
 /** Where each section of her page is edited (Higani point 120). */
@@ -196,7 +200,10 @@ export function Studio({
   bookingRules = null,
   tabRequest = null,
   onClientView,
+  reviewCount = null,
 }: {
+  /** Her published reviews (null: not known here), for « Contenus longs ». */
+  reviewCount?: number | null;
   /** Her booking rules, summed up in the advanced settings (null: not hers to change, or not known here). */
   bookingRules?: BookingRules | null;
   /** Opens « Comme mes clientes » (points 122, 123). */
@@ -563,27 +570,17 @@ export function Studio({
                 aria-hidden="true"
               />
               <div className="flex items-center gap-2 px-4 pt-2 md:pt-[max(env(safe-area-inset-top),14px)]">
+                {/* Her way back, said in words: a lone arrow beside the
+                    close cross read as the same thing (boss, 04/12). */}
                 <Link
                   href="/app"
                   onClick={onLeave}
-                  aria-label="Revenir à mon espace"
-                  className="-ml-2 flex size-11 shrink-0 items-center justify-center rounded-full text-[18px] hover:bg-black/5"
+                  className="-ml-1 flex h-11 shrink-0 items-center gap-1.5 rounded-full bg-[#141414] pr-4 pl-3 text-[14px] font-semibold whitespace-nowrap text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#141414] active:scale-[0.97]"
                 >
-                  ←
+                  <span aria-hidden="true">←</span>
+                  Tableau de bord
                 </Link>
-                <div className="min-w-0 flex-1">
-                  <p className="text-[15px] font-semibold">Studio</p>
-                  <p className="truncate text-[12px] text-black/55">
-                    Mode édition · tes clientes ne voient pas ce panneau
-                  </p>
-                </div>
-                {/* Her plan, as the server keeps it: never switched from here. */}
-                <span
-                  className="shrink-0 rounded-full bg-black/5 px-3 py-2 text-[13px] font-semibold"
-                  title={plans[plan].promise}
-                >
-                  Mode {plans[plan].mode}
-                </span>
+                <span className="flex-1" />
                 <button
                   type="button"
                   onClick={() => {
@@ -597,6 +594,16 @@ export function Studio({
                   ✕
                 </button>
               </div>
+              <p className="truncate px-4 pt-1 text-[12px] text-black/55">
+                {/* Her plan, as the server keeps it: never switched from here. */}
+                <span
+                  className="font-semibold text-black/75"
+                  title={plans[plan].promise}
+                >
+                  Mode {plans[plan].mode}
+                </span>{" "}
+                · tes clientes ne voient pas ce panneau
+              </p>
 
               {/* Wraps on the narrowest phones (320 px): publish goes below. */}
               <div className="flex flex-wrap items-center gap-2 px-4 py-2">
@@ -633,7 +640,7 @@ export function Studio({
                         onView(id);
                         onPhotoSlot(null);
                       }}
-                      className={`h-9 flex-1 cursor-pointer rounded-full px-2 text-[13px] font-semibold whitespace-nowrap ${view === id ? "bg-white shadow-sm" : "text-black/55"}`}
+                      className={`${REACH} h-9 flex-1 cursor-pointer rounded-full px-2 text-[13px] font-semibold whitespace-nowrap ${view === id ? "bg-white shadow-sm" : "text-black/55"}`}
                     >
                       {label}
                       {id === "draft" && changed ? (
@@ -660,12 +667,12 @@ export function Studio({
               </div>
               {/* Where her draft stands: saved, saving, a conflict… */}
               <div className="px-4 pb-2">{status}</div>
-              <div className="flex flex-wrap items-center gap-x-1 gap-y-1 px-3 pb-2">
+              <div className="flex flex-wrap items-center gap-x-1 gap-y-2 px-3 pb-2">
                 {onClientView ? (
                   <button
                     type="button"
                     onClick={onClientView}
-                    className="h-9 shrink-0 cursor-pointer rounded-full bg-[#141414] px-3.5 text-[13px] font-semibold text-white"
+                    className={`${REACH} h-9 shrink-0 cursor-pointer rounded-full bg-[#141414] px-3.5 text-[13px] font-semibold text-white`}
                   >
                     Simuler le parcours cliente
                   </button>
@@ -674,7 +681,7 @@ export function Studio({
                 <button
                   type="button"
                   onClick={onShare}
-                  className="h-9 shrink-0 cursor-pointer rounded-full bg-black/5 px-3.5 text-[13px] font-semibold hover:bg-black/10"
+                  className={`${REACH} h-9 shrink-0 cursor-pointer rounded-full bg-black/5 px-3.5 text-[13px] font-semibold hover:bg-black/10`}
                 >
                   Partager
                 </button>
@@ -819,7 +826,17 @@ export function Studio({
                 ) : current === "history" ? (
                   history
                 ) : current === "catalog" ? (
-                  <CatalogPanel catalog={catalog} onLeave={onLeave} />
+                  <CatalogPanel
+                    catalog={catalog}
+                    folded={Boolean(config.foldCategories)}
+                    onFold={(on) =>
+                      set(
+                        { foldCategories: on ? true : undefined },
+                        "foldCategories",
+                      )
+                    }
+                    onLeave={onLeave}
+                  />
                 ) : (
                   <div className="flex flex-col gap-4">
                     {!creative && dormant(config) ? (
@@ -912,10 +929,10 @@ export function Studio({
                             />
                             <span className="min-w-0 flex-1">
                               <span className="block text-[15px] font-semibold">
-                                {universes[id].config.brand.name}
+                                {universeLabels[id].name}
                               </span>
                               <span className="block text-[13px] text-black/55">
-                                {universeMoods[id]}
+                                {universeLabels[id].mood}
                               </span>
                             </span>
                             {design === id ? (
@@ -937,6 +954,13 @@ export function Studio({
                             sommaire.
                           </p>
                         )}
+                        <LongContents
+                          config={config}
+                          reviewCount={reviewCount}
+                          onChange={(patch) =>
+                            set(patch, Object.keys(patch)[0])
+                          }
+                        />
                         {sectionOrder.map((kind, index) => {
                           const arrows = (name: string) =>
                             creative && (
@@ -1735,6 +1759,9 @@ export function Studio({
                   </div>
                 )}
               </div>
+              <ReportProblem
+                where={`Studio · ${tabs.find((item) => item.id === place)?.label ?? (place === "photo" ? "Photo" : "En ligne")}`}
+              />
             </div>
           </motion.aside>
         ) : null}
@@ -1755,9 +1782,14 @@ export function Studio({
  */
 function CatalogPanel({
   catalog,
+  folded,
+  onFold,
   onLeave,
 }: {
   catalog: ShowcaseGroup[];
+  /** Her categories folded on her page (point 24): her design, published. */
+  folded: boolean;
+  onFold: (on: boolean) => void;
   onLeave: (event: MouseEvent<HTMLAnchorElement>) => void;
 }) {
   const count = catalog.reduce((sum, group) => sum + group.services.length, 0);
@@ -1768,6 +1800,18 @@ function CatalogPanel({
         dans tous les univers et se modifient dans Prestations : un changement y
         est en ligne tout de suite, sans publier ton site.
       </p>
+      {catalog.some((group) => group.category) ? (
+        <Toggle
+          on={folded}
+          label="Replier les catégories"
+          note={
+            folded
+              ? "Sur ta page, chaque catégorie s’ouvre d’un geste : une longue liste reste courte. Publie pour l’appliquer."
+              : "Toutes tes prestations s’affichent d’un coup. Utile quand tu en as beaucoup : publie pour l’appliquer."
+          }
+          onChange={onFold}
+        />
+      ) : null}
       {count === 0 ? (
         <p className="rounded-xl bg-black/5 p-3 text-[13.5px]">
           Aucune prestation réservable en ligne pour l’instant : ton site dira «
@@ -1922,6 +1966,91 @@ function Advice({
       ))}
       <p className="text-[12px] opacity-75">{note}</p>
     </section>
+  );
+}
+
+/**
+ * Higani point 21: what can grow long on her page, folded or whole as she
+ * chooses; recommended once it is long (her 30 reviews, a long portrait).
+ */
+function LongContents({
+  config,
+  reviewCount,
+  onChange,
+}: {
+  config: SiteConfig;
+  reviewCount: number | null;
+  onChange: (patch: Partial<SiteConfig>) => void;
+}) {
+  const longText = [
+    ["« Quelques mots sur toi »", config.content.portrait.text, 32] as const,
+    ...(config.infoSections ?? []).map(
+      (info) =>
+        [`« ${info.title.trim() || "Section"} »`, info.text, 40] as const,
+    ),
+  ].find(([, text, perLine]) => foldsAt(text ?? "", 6, perLine))?.[0];
+  const questions = Math.max(
+    0,
+    ...(config.infoSections ?? []).map(
+      (info) => (info.questions ?? []).filter(isAnswered).length,
+    ),
+  );
+  const texts = config.foldTexts !== false;
+  const many = (count: number | null) => (count ?? 0) > 6;
+  return (
+    <div
+      role="group"
+      aria-labelledby="long-contents"
+      className="mb-2 flex flex-col gap-2"
+    >
+      <p id="long-contents" className="text-[15px] font-semibold">
+        Contenus longs
+      </p>
+      <Toggle
+        on={texts}
+        label="Replier les textes longs"
+        note={
+          texts
+            ? "Un long texte montre ses premières lignes, puis « Lire la suite »."
+            : longText
+              ? `Recommandé : ${longText} est long. Replié, il ne noie pas ta page.`
+              : "Tes textes s’affichent en entier."
+        }
+        onChange={(on) => onChange({ foldTexts: on ? undefined : false })}
+      />
+      {reviewCount ? (
+        <Toggle
+          on={Boolean(config.foldReviews)}
+          label="Replier les avis"
+          note={
+            config.foldReviews
+              ? "Tes 3 premiers avis, puis « Voir les avis » qui déplie le reste."
+              : many(reviewCount)
+                ? `Recommandé : tu as ${reviewCount} avis. Repliés, ils ne noient pas ta page.`
+                : "Tous tes avis s’affichent."
+          }
+          onChange={(on) => onChange({ foldReviews: on ? true : undefined })}
+        />
+      ) : null}
+      {questions ? (
+        <Toggle
+          on={Boolean(config.foldQuestions)}
+          label="Replier les questions"
+          note={
+            config.foldQuestions
+              ? "Tes 4 premières questions, puis « Voir les questions » qui déplie le reste."
+              : many(questions)
+                ? `Recommandé : une section a ${questions} questions. Repliées, elles ne noient pas ta page.`
+                : "Toutes tes questions s’affichent."
+          }
+          onChange={(on) => onChange({ foldQuestions: on ? true : undefined })}
+        />
+      ) : null}
+      <p className="text-[12.5px] leading-snug text-black/55">
+        Déplié et long, « Replier » reste en bas de l’écran jusqu’à la fin.
+        Publie pour l’appliquer.
+      </p>
+    </div>
   );
 }
 
@@ -2349,6 +2478,10 @@ function Choice<T extends string>({
   );
 }
 
+// A compact 36px control still answers a 44px fingertip (Higani 75).
+const REACH =
+  "relative after:absolute after:inset-x-0 after:-inset-y-1 after:content-['']";
+
 /** Her site online, as her clients open it. */
 function LiveLink({ path }: { path: string }) {
   return (
@@ -2357,7 +2490,7 @@ function LiveLink({ path }: { path: string }) {
       href={`${path}${OWN_VISIT_HASH}`}
       target="_blank"
       rel="noopener"
-      className="flex h-9 min-w-0 items-center gap-1.5 rounded-full px-2 text-[13px] font-semibold text-[#2B3BFF] underline-offset-4 hover:underline"
+      className={`${REACH} flex h-9 min-w-0 items-center gap-1.5 rounded-full px-2 text-[13px] font-semibold text-[#2B3BFF] underline-offset-4 hover:underline`}
     >
       <span className="truncate">Voir le site publié</span>
       <span aria-hidden="true">↗</span>

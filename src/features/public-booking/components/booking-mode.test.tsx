@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-import { render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { BookingMode, OWN_VISIT_HASH, OwnVisitNotice } from "./booking-mode";
 
@@ -41,6 +41,17 @@ describe("simulated or real, never mistaken (Higani 43)", () => {
     render(<BookingMode simulated />);
     expect(screen.getByText("Simulation · Rien n’est réservé")).toBeTruthy();
     expect(screen.queryByText(/réelle/)).toBeNull();
+  });
+
+  it("from that tab, « Revenir au Studio » closes it when it can, else opens her Studio", () => {
+    const close = vi.spyOn(window, "close").mockImplementation(() => {});
+    window.sessionStorage.setItem("higani:own-visit", "1");
+    render(<OwnVisitNotice />);
+    const back = screen.getByRole("link", { name: "Revenir au Studio" });
+    expect(back.getAttribute("href")).toBe("/app/site");
+    fireEvent.click(back);
+    expect(close).toHaveBeenCalled();
+    close.mockRestore();
   });
 
   it("without the mark, nothing: her clients never see it", () => {

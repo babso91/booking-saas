@@ -66,12 +66,13 @@ const link =
   "inline-flex min-h-11 items-center underline decoration-1 underline-offset-4";
 
 function ItemBody({ item }: { item: PracticalItem }) {
+  const fold = useEngine().config.foldTexts !== false;
   switch (item.kind) {
     case "text":
       // A long detail shows its first lines, the rest at hand (point 18).
       return (
         <div className="flex flex-col">
-          <FoldedText text={item.text} lines={4} perLine={40} />
+          <FoldedText text={item.text} lines={4} perLine={40} fold={fold} />
         </div>
       );
     case "address":

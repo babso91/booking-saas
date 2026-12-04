@@ -548,6 +548,11 @@ export const errorCopy: Record<
     title: "Invitation non envoyée",
     message: "L’e-mail d’invitation n’a pas pu partir. Réessaie plus tard.",
   },
+  report_unavailable: {
+    title: "Signalement non envoyé",
+    message:
+      "Ton signalement n’a pas pu partir. Réessaie dans quelques minutes.",
+  },
   consent_text_conflict: {
     title: "Version déjà prise",
     message: "Cette version de texte existe déjà avec un autre contenu.",
