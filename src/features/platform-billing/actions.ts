@@ -221,10 +221,43 @@ export async function openBillingPortalAction() {
         {
           customer: customerId,
           locale: "fr",
-          return_url: `${getPublicEnv().NEXT_PUBLIC_APP_URL}/app`,
+          return_url: `${getPublicEnv().NEXT_PUBLIC_APP_URL}/app/abonnement`,
         },
       );
       return { url: session.url };
+    },
+  );
+}
+
+/**
+ * Her saved card for the receipt, read live from Stripe (never stored here):
+ * `{ brand, last4 }`, or null without Stripe, payment or card. The owner only.
+ */
+export async function getPaymentCardAction() {
+  return runBusinessAction(
+    z.undefined(),
+    undefined,
+    async ({ client, businessId }) => {
+      const env = getStripeEnv();
+      if (!env) return null;
+      const customerId = (await rpc(client, "platform_stripe_customer", {
+        p_business_id: businessId,
+      })) as unknown as string | null;
+      if (!customerId) return null;
+      const customer = await stripe<{
+        id: string;
+        invoice_settings?: {
+          default_payment_method?: {
+            card?: { brand?: string; last4?: string };
+          } | null;
+        };
+      }>(env, "GET", `customers/${customerId}`, {
+        "expand[]": "invoice_settings.default_payment_method",
+      });
+      const card = customer.invoice_settings?.default_payment_method?.card;
+      return card?.brand && card.last4
+        ? { brand: card.brand, last4: card.last4 }
+        : null;
     },
   );
 }

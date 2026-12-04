@@ -203,8 +203,8 @@ export async function createCheckout(
       "metadata[commandId]": metadata.commandId,
       "metadata[businessId]": metadata.businessId,
       expires_at: Math.floor(new Date(target.expiresAt).getTime() / 1000) - 60,
-      success_url: `${appUrl}/app?paiement=ok`,
-      cancel_url: `${appUrl}/app?paiement=annule`,
+      success_url: `${appUrl}/app/abonnement?paiement=ok`,
+      cancel_url: `${appUrl}/app/abonnement?paiement=annule`,
     },
     `checkout:${target.commandId}`,
   );

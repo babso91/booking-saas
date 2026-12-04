@@ -161,12 +161,15 @@ sinon tout reste simulé comme ci-dessus.
   minute avant l'expiration du changement : un paiement n'arrive jamais pour
   un changement expiré. Si le changement expire dans moins de 31 minutes :
   `billing_state_changed` (refaire un devis). Un second clic rouvre la même
-  page. Retour sur `/app?paiement=ok` ou `/app?paiement=annule`. Les droits
+  page. Retour sur `/app/abonnement?paiement=ok` ou `/app/abonnement?paiement=annule`. Les droits
   bougent à la réception de l'événement, pas au retour.
 - **Sa carte** est gardée par Stripe (jamais chez nous) et devient celle de
   ses renouvellements. `openBillingPortalAction()` ouvre la page Stripe pour
   la changer (propriétaire seulement, après un premier paiement ; sinon
-  `billing_unavailable`).
+  `billing_unavailable`), retour sur `/app/abonnement`.
+  `getPaymentCardAction()` répond `{ brand, last4 }` pour le reçu, lu chez
+  Stripe, ou `null` (sans Stripe, sans paiement ou sans carte). Non nul =
+  elle a déjà payé une fois.
 - **Renouvellements** : l'horloge horaire (`/api/cron/platform`) débite les
   abonnements payants arrivés à échéance (`platform_due_renewals`), au prix
   attendu par le moteur. Au plus une tentative par jour, jamais deux débits
