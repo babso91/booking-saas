@@ -158,6 +158,7 @@ export function SiteStudio({
     service?: string;
   }>(null);
   const [sharing, setSharing] = useState(openShare);
+  const [born, setBorn] = useState(false);
   // Her tree's 3D is fetched while she edits, not once she taps Partager.
   useEffect(() => {
     const later = setTimeout(preloadTree, 2500);
@@ -279,6 +280,7 @@ export function SiteStudio({
   }
 
   async function publish(config: SiteConfig, corrections: number) {
+    const first = online === null;
     setPublishing(true);
     setProblem(null);
     // Her draft, saved exactly as published (readability fixed).
@@ -308,6 +310,11 @@ export function SiteStudio({
       number: result.data.number,
       publishedAt: result.data.publishedAt,
     });
+    // Her very first publication: her site is born, her tree with it.
+    if (first) {
+      setBorn(true);
+      setSharing(true);
+    }
     say(
       `En ligne · version ${result.data.number}${corrections ? ` · ${corrections} correction${corrections > 1 ? "s" : ""} de lisibilité appliquée${corrections > 1 ? "s" : ""}` : ""}`,
     );
@@ -426,9 +433,11 @@ export function SiteStudio({
           // As her clients see it, or her draft until then.
           config={ensureReadable(effective(online?.config ?? draft, plan))}
           published={online !== null}
+          born={born}
           fontClasses={fontClasses}
           onClose={() => {
             setSharing(false);
+            setBorn(false);
             // Reloaded, her studio opens, not « Partager » again.
             const here = new URL(window.location.href);
             if (here.searchParams.has("ouvrir")) {

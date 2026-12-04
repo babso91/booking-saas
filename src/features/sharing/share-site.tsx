@@ -33,6 +33,7 @@ export function ShareSite({
   slug,
   config,
   published,
+  born = false,
   fontClasses,
   onClose,
 }: {
@@ -40,6 +41,8 @@ export function ShareSite({
   config: SiteConfig;
   /** Not yet: her address shows her booking page. */
   published: boolean;
+  /** Just published for the first time: her tree is born here. */
+  born?: boolean;
   fontClasses: string;
   onClose: () => void;
 }) {
@@ -123,6 +126,7 @@ export function ShareSite({
                 lot 1) reaches this branch; switch before leaving draft. */}
             <QrTree
               address={url}
+              born={born}
               colors={{
                 paper: palette.paper,
                 ink: palette.inkOnPaper,
