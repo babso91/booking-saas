@@ -436,7 +436,7 @@ describe("her studio — her photos and her plan", () => {
     // No wait for the autosave: she leaves at once, by the studio's link.
     await page.getByRole("button", { name: "Textes", exact: true }).click();
     await page.getByLabel("Ville", { exact: true }).fill("Nantes");
-    await page.getByRole("link", { name: "Revenir à mon espace" }).click();
+    await page.getByRole("link", { name: "Tableau de bord" }).click();
     await page.waitForURL(`${APP}/app`);
     expect(await location()).toBe("Nantes");
 

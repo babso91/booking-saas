@@ -570,20 +570,17 @@ export function Studio({
                 aria-hidden="true"
               />
               <div className="flex items-center gap-2 px-4 pt-2 md:pt-[max(env(safe-area-inset-top),14px)]">
+                {/* Her way back, said in words: a lone arrow beside the
+                    close cross read as the same thing (boss, 04/12). */}
                 <Link
                   href="/app"
                   onClick={onLeave}
-                  aria-label="Revenir à mon espace"
-                  className="-ml-2 flex size-11 shrink-0 items-center justify-center rounded-full text-[18px] hover:bg-black/5"
+                  className="-ml-1 flex h-11 shrink-0 items-center gap-1.5 rounded-full bg-[#141414] pr-4 pl-3 text-[14px] font-semibold whitespace-nowrap text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#141414] active:scale-[0.97]"
                 >
-                  ←
+                  <span aria-hidden="true">←</span>
+                  Tableau de bord
                 </Link>
-                <div className="min-w-0 flex-1">
-                  <p className="text-[15px] font-semibold">Studio</p>
-                  <p className="truncate text-[12px] text-black/55">
-                    Mode édition · tes clientes ne voient pas ce panneau
-                  </p>
-                </div>
+                <span className="flex-1" />
                 {/* Her plan, as the server keeps it: never switched from here. */}
                 <span
                   className="shrink-0 rounded-full bg-black/5 px-3 py-2 text-[13px] font-semibold"
@@ -604,6 +601,9 @@ export function Studio({
                   ✕
                 </button>
               </div>
+              <p className="truncate px-4 pt-1 text-[12px] text-black/55">
+                Studio · mode édition : tes clientes ne voient pas ce panneau
+              </p>
 
               {/* Wraps on the narrowest phones (320 px): publish goes below. */}
               <div className="flex flex-wrap items-center gap-2 px-4 py-2">
