@@ -581,13 +581,6 @@ export function Studio({
                   Tableau de bord
                 </Link>
                 <span className="flex-1" />
-                {/* Her plan, as the server keeps it: never switched from here. */}
-                <span
-                  className="shrink-0 rounded-full bg-black/5 px-3 py-2 text-[13px] font-semibold"
-                  title={plans[plan].promise}
-                >
-                  Mode {plans[plan].mode}
-                </span>
                 <button
                   type="button"
                   onClick={() => {
@@ -602,7 +595,14 @@ export function Studio({
                 </button>
               </div>
               <p className="truncate px-4 pt-1 text-[12px] text-black/55">
-                Studio · mode édition : tes clientes ne voient pas ce panneau
+                {/* Her plan, as the server keeps it: never switched from here. */}
+                <span
+                  className="font-semibold text-black/75"
+                  title={plans[plan].promise}
+                >
+                  Mode {plans[plan].mode}
+                </span>{" "}
+                · tes clientes ne voient pas ce panneau
               </p>
 
               {/* Wraps on the narrowest phones (320 px): publish goes below. */}
