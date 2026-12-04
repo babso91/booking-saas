@@ -42,6 +42,7 @@ const business: PublicBusiness = {
   today: businessToday(TZ),
   maximumBookingAdvanceDays: 30,
   waitlistEnabled: false,
+  clientTerm: "client",
 };
 const services: PublicService[] = [
   {
