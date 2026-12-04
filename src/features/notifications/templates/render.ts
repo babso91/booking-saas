@@ -3,11 +3,13 @@ import { hubAppointmentPath, hubSignInHref } from "@/features/client-hub/links";
 import { weekdayOfLocalDate } from "@/lib/time/local-date";
 
 import type { ClaimedEmail, EmailType } from "../schemas/claimed-email";
+import type { EmailPractical } from "./practical";
 
 // Customer emails, in French, addressed with "vous" like the booking page.
 // Every value comes from the claimed email (the business's own data and
 // this appointment's snapshots): no CRM field (notes, other appointments,
-// loyalty) is ever read. Plain text is the reference; the HTML version
+// loyalty) is ever read. An unexpected closure adds its reason and the
+// professional's own words to her customers. Plain text is the reference; the HTML version
 // escapes every interpolated value. The management link resumes this exact
 // appointment after email-code verification. It never grants access by itself.
 
@@ -95,16 +97,49 @@ const HEADLINES: Record<EmailType, { subject: string; lead: string }> = {
   },
 };
 
+// An unexpected closure (closure_commit): the same email, saying why.
+const CLOSURE_HEADLINES: Partial<
+  Record<EmailType, (business: string) => { subject: string; lead: string }>
+> = {
+  appointment_changed: (business) => ({
+    subject: "Fermeture exceptionnelle : rendez-vous déplacé",
+    lead: `${business} est exceptionnellement fermé à la date prévue : votre rendez-vous a été déplacé. Voici ses nouvelles informations.`,
+  }),
+  appointment_cancelled: (business) => ({
+    subject: "Fermeture exceptionnelle : rendez-vous annulé",
+    lead: `${business} est exceptionnellement fermé à la date prévue : votre rendez-vous a été annulé.`,
+  }),
+};
+
+/** The professional's words, line by line, without control characters. */
+function messageLines(message: string) {
+  return message
+    .split(/\r\n|\r|\n/)
+    .map(singleLine)
+    .filter(Boolean)
+    .slice(0, 12);
+}
+
 export function renderEmail(
   email: ClaimedEmail,
-  options: { appUrl: string },
+  options: {
+    appUrl: string;
+    /** Her published "Infos pratiques" (point 153), never in a cancellation. */
+    practical?: EmailPractical | null;
+  },
 ): RenderedEmail {
   const business = singleLine(email.business.name);
   const service = singleLine(email.appointment.serviceName);
   const firstName = email.appointment.clientFirstName
     ? singleLine(email.appointment.clientFirstName)
     : null;
-  const headline = HEADLINES[email.type];
+  const closure =
+    email.notice?.kind === "closure"
+      ? CLOSURE_HEADLINES[email.type]?.(business)
+      : undefined;
+  const headline = closure ?? HEADLINES[email.type];
+  const words =
+    closure && email.notice?.message ? messageLines(email.notice.message) : [];
   const when = `${formatLocalDate(email.appointment.localStartsAt)} à ${formatLocalTime(email.appointment.localStartsAt)}`;
   const publicUrl = new URL(
     `/b/${encodeURIComponent(email.business.slug)}`,
@@ -128,9 +163,34 @@ export function renderEmail(
       formatPrice(email.appointment.priceCents, email.appointment.currency),
     ]);
   }
-  if (email.business.location && !cancelled) {
-    details.push(["Adresse", singleLine(email.business.location)]);
+  const practical = cancelled ? null : (options.practical ?? null);
+  const address = practical?.address ?? email.business.location;
+  if (address && !cancelled) {
+    details.push(["Adresse", singleLine(address)]);
   }
+  const practicalText = practical?.items.length
+    ? [
+        "",
+        "Infos pratiques",
+        ...practical.items.flatMap(({ label, lines }) =>
+          lines.length === 1
+            ? [`${label} : ${lines[0]}`]
+            : [`${label} :`, ...lines],
+        ),
+      ]
+    : [];
+  const practicalHtml = practical?.items.length
+    ? `<p style="margin-bottom:4px"><strong>Infos pratiques</strong></p>
+<table role="presentation" cellpadding="4" cellspacing="0">
+${practical.items
+  .map(
+    ({ label, lines }) =>
+      `<tr><td style="color:#666;vertical-align:top">${escapeHtml(label)}</td><td>${lines.map(escapeHtml).join("<br>")}</td></tr>`,
+  )
+  .join("\n")}
+</table>
+`
+    : "";
 
   const contact = [
     email.business.phone
@@ -153,7 +213,9 @@ export function renderEmail(
     "",
     headline.lead,
     "",
+    ...(words.length ? [`Message de ${business} :`, ...words, ""] : []),
     ...details.map(([label, value]) => `${label} : ${value}`),
+    ...practicalText,
     "",
     timezoneNote,
     "",
@@ -175,7 +237,7 @@ export function renderEmail(
 <body style="font-family:Arial,Helvetica,sans-serif;color:#1f1f1f;line-height:1.5">
 <p>${escapeHtml(greeting)}</p>
 <p>${escapeHtml(headline.lead)}</p>
-<table role="presentation" cellpadding="4" cellspacing="0">
+${words.length ? `<p>${escapeHtml(`Message de ${business} :`)}<br>${words.map(escapeHtml).join("<br>")}</p>\n` : ""}<table role="presentation" cellpadding="4" cellspacing="0">
 ${details
   .map(
     ([label, value]) =>
@@ -183,7 +245,7 @@ ${details
   )
   .join("\n")}
 </table>
-<p style="color:#666;font-size:13px">${escapeHtml(timezoneNote)}</p>
+${practicalHtml}<p style="color:#666;font-size:13px">${escapeHtml(timezoneNote)}</p>
 ${cancelled ? "" : `<p><a href="${escapeHtml(managementUrl)}" style="display:inline-block;padding:12px 18px;background:#97493a;color:#ffffff;border-radius:8px;text-decoration:none;font-weight:bold">Gérer ou annuler mon rendez-vous</a></p><p style="color:#666;font-size:13px">Utilisez l’adresse e-mail de votre réservation. Un code pourra vous être demandé. L’annulation dépend des conditions du rendez-vous.</p>`}
 <p>${escapeHtml(cancelled ? "Pour reprendre rendez-vous :" : closing)}${
     cancelled

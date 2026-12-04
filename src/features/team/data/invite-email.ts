@@ -29,10 +29,14 @@ export type TeamInviteEmail = {
 };
 
 export function renderTeamInviteEmail(input: TeamInviteEmail) {
+  // Sans accord : on ne sait rien de la personne invitée (formulations, 03/12).
   const who = input.inviterName
-    ? `${input.inviterName} vous invite`
-    : "Vous êtes invitée";
-  const role = input.role === "admin" ? "administratrice" : "praticienne";
+    ? `${input.inviterName} vous invite à rejoindre`
+    : "Une invitation vous est adressée pour rejoindre";
+  const role =
+    input.role === "admin"
+      ? "avec un accès complet à l’établissement"
+      : "pour suivre vos rendez-vous et votre agenda";
   const until = new Intl.DateTimeFormat("fr-FR", {
     dateStyle: "long",
     timeZone: "Europe/Paris",
@@ -41,7 +45,7 @@ export function renderTeamInviteEmail(input: TeamInviteEmail) {
   const text = [
     "Bonjour,",
     "",
-    `${who} à rejoindre l’équipe de ${input.businessName} en tant que ${role}.`,
+    `${who} l’équipe de ${input.businessName}, ${role}.`,
     "",
     `Pour accepter, ouvrez ce lien (valable jusqu’au ${until}) :`,
     input.link,
@@ -49,7 +53,7 @@ export function renderTeamInviteEmail(input: TeamInviteEmail) {
     "Utilisez cette adresse e-mail pour créer votre compte ou vous connecter.",
     "Si vous ne vous attendiez pas à cette invitation, ignorez cet e-mail.",
   ].join("\n");
-  const html = `<p>Bonjour,</p><p>${escapeHtml(who)} à rejoindre l’équipe de <strong>${escapeHtml(input.businessName)}</strong> en tant que ${role}.</p><p><a href="${escapeHtml(input.link)}">Accepter l’invitation</a> (valable jusqu’au ${escapeHtml(until)}).</p><p>Utilisez cette adresse e-mail pour créer votre compte ou vous connecter. Si vous ne vous attendiez pas à cette invitation, ignorez cet e-mail.</p>`;
+  const html = `<p>Bonjour,</p><p>${escapeHtml(who)} l’équipe de <strong>${escapeHtml(input.businessName)}</strong>, ${role}.</p><p><a href="${escapeHtml(input.link)}">Accepter l’invitation</a> (valable jusqu’au ${escapeHtml(until)}).</p><p>Utilisez cette adresse e-mail pour créer votre compte ou vous connecter. Si vous ne vous attendiez pas à cette invitation, ignorez cet e-mail.</p>`;
   return { subject, text, html };
 }
 

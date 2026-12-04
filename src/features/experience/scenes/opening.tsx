@@ -3,7 +3,13 @@
 import { bookingLabel, sectionTitle } from "@/features/sites/presentation";
 
 import { motion, useScroll, useTransform } from "motion/react";
-import { useRef, type CSSProperties } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type RefObject,
+} from "react";
 
 import {
   Detail,
@@ -13,8 +19,10 @@ import {
   useEngine,
   useLessMotion,
 } from "../engine/engine";
-import type { OpeningVariant } from "../engine/config";
-import { typePairs } from "../engine/tokens";
+import type { OpeningVariant, SiteConfig } from "../engine/config";
+import { usePhotoVeil } from "../engine/photo-veil";
+import { typePairs, veilStrength } from "../engine/tokens";
+import { Veil } from "../engine/veil";
 import { displayWidthEm } from "./fit";
 import styles from "./opening.module.css";
 
@@ -89,7 +97,7 @@ function longestWord(text: string): string {
 }
 
 function DidoneCutOpening() {
-  const { config, motion: language } = useEngine();
+  const { config, grade, motion: language } = useEngine();
   const entrance = useCoverEntrance();
   const section = useRef<HTMLElement>(null);
   const { scrollYProgress } = useScroll({
@@ -100,11 +108,25 @@ function DidoneCutOpening() {
     useTransform(scrollYProgress, [0, 1], [1, 0.82]),
     1,
   );
-  const titleY = useParallax(
-    useTransform(scrollYProgress, [0, 1], ["0%", "-60%"]),
-    "0%",
-  );
   const wait = language.entrance === "bloom" ? 1.2 : 0.7;
+  const title = useRef<HTMLDivElement>(null);
+  const titleHeight = useHeight(title);
+  const titleY = useParallax(
+    useTransform(scrollYProgress, [0, 1], [0, -0.6 * (titleHeight ?? 0)]),
+    0,
+  );
+  const frame = useRef<HTMLDivElement>(null);
+  const strength = usePhotoVeil({
+    root: frame,
+    box: frame,
+    photo: photoKey(config),
+    text: "#FFFFFF",
+    veil: "#000000",
+    full: config.content.cover ? FULL_BLACK : 0,
+    filter: grade.filter,
+    under: shaded,
+    rise: 0.3,
+  });
   const name = sectionTitle(config.presentation, "opening", config.brand.name);
   const uppercase = typePairs[config.tokens.type].displayCase === "uppercase";
   const fitOf = (text: string) =>
@@ -123,6 +145,7 @@ function DidoneCutOpening() {
   return (
     <section ref={section} className="relative h-[115svh] bg-[var(--u-bg)]">
       <motion.div
+        ref={frame}
         className="sticky top-0 h-svh overflow-hidden"
         style={{ scale }}
       >
@@ -140,18 +163,38 @@ function DidoneCutOpening() {
         </div>
         <div className="grain pointer-events-none absolute inset-0" />
         <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[55%] bg-[linear-gradient(0deg,rgba(0,0,0,.85),transparent)]" />
+        {/* Beside the name, not in it: inside, its inversion would be of the
+            veil instead of the photo. Moves with it. */}
         <motion.div
-          style={{ y: titleY }}
-          className="absolute inset-x-0 bottom-0 px-4 pb-[calc(max(env(safe-area-inset-bottom),14px)+76px)] text-white mix-blend-difference"
+          aria-hidden="true"
+          style={{ y: titleY, height: titleHeight ?? "45svh" }}
+          className="pointer-events-none absolute inset-x-0 bottom-0 isolate"
         >
-          <p
-            className={`flex justify-between ${kindLine.className}`}
-            style={kindLine.style}
+          <Veil color="#000" strength={strength} />
+        </motion.div>
+        {/* Not moved itself: a moved box would keep the name's inversion
+            from seeing the photo. */}
+        <div
+          ref={title}
+          className="absolute inset-x-0 bottom-0 px-4 pb-[calc(max(env(safe-area-inset-bottom),14px)+76px)] text-white"
+        >
+          <motion.div style={{ y: titleY }}>
+            <p
+              data-on-photo="4.5"
+              className={`flex justify-between ${kindLine.className}`}
+              style={kindLine.style}
+            >
+              <Detail>Nº 01 — {config.brand.kind}</Detail>
+              <Detail>{config.brand.location}</Detail>
+            </p>
+          </motion.div>
+          <motion.h1
+            style={{ y: titleY }}
+            {...(name ? { "data-on-photo": "3", "data-invert": "" } : {})}
+            className={
+              name ? "mt-3 overflow-hidden mix-blend-difference" : "sr-only"
+            }
           >
-            <Detail>Nº 01 — {config.brand.kind}</Detail>
-            <Detail>{config.brand.location}</Detail>
-          </p>
-          <h1 className={name ? "mt-3 overflow-hidden" : "sr-only"}>
             {!name && config.brand.name}
             <span
               className={`block ${nameLine.className}`}
@@ -171,16 +214,54 @@ function DidoneCutOpening() {
                 {name}
               </Display>
             </span>
-          </h1>
-        </motion.div>
+          </motion.h1>
+        </div>
       </motion.div>
     </section>
   );
 }
 
+/** Enough black for any photo: a large inverted name, a small white line. */
+const FULL_BLACK = 0.7;
+/** The cover's own shade, under everything (the gradient below). */
+const SHADE = 0.55;
+const shaded = (y: number) => ({
+  color: "#000000",
+  amount: Math.max(0, 0.85 * (1 - (1 - y) / SHADE)),
+});
+
+const photoKey = ({ content }: SiteConfig) =>
+  `${content.cover}:${JSON.stringify(content.focals[content.cover ?? ""] ?? null)}`;
+
+/** Its height as laid out, or null before that. */
+function useHeight(ref: RefObject<HTMLElement | null>) {
+  const [height, setHeight] = useState<number | null>(null);
+  useEffect(() => {
+    if (!ref.current) return;
+    const observer = new ResizeObserver(([entry]) =>
+      setHeight(entry!.borderBoxSize[0]!.blockSize),
+    );
+    observer.observe(ref.current);
+    return () => observer.disconnect();
+  }, [ref]);
+  return height;
+}
+
 /** Sensory cover: light blooms, the name surfaces word by word. */
 function BloomOpening() {
-  const { config, motion: language } = useEngine();
+  const { config, grade, motion: language } = useEngine();
+  const { palette } = config.tokens;
+  const frame = useRef<HTMLDivElement>(null);
+  const strength = usePhotoVeil({
+    root: frame,
+    box: frame,
+    photo: photoKey(config),
+    text: palette.ink,
+    veil: palette.bg,
+    full: config.content.cover ? veilStrength(palette.ink, palette.bg) : 0,
+    filter: grade.filter,
+    under: () => ({ color: palette.bg, amount: 0.15 }),
+  });
   const entrance = useCoverEntrance();
   const section = useRef<HTMLElement>(null);
   const { scrollYProgress } = useScroll({
@@ -198,15 +279,19 @@ function BloomOpening() {
   // The photo blooms first, then her name surfaces: soon enough that her
   // name is read within the first seconds, even on a slow phone.
   const wait = language.entrance === "bloom" ? 0.6 : 0.45;
-  const words = sectionTitle(
-    config.presentation,
-    "opening",
-    config.brand.name,
-  ).split(" ");
+  const name = sectionTitle(config.presentation, "opening", config.brand.name);
+  const words = name.split(" ");
+  // Newsreader sets narrower than the widest face displayWidthEm covers
+  // (measured: 0.74 to 0.9 of it).
+  const widest =
+    displayWidthEm(
+      longestWord(name),
+      typePairs[config.tokens.type].displayCase === "uppercase",
+    ) * (config.tokens.type === "soft-serif" ? 0.9 : 1);
   const kindLine = enter(
     "rise",
     { duration: 1.4, delay: wait + 0.8, ease: language.ease },
-    { "--rise": "0px", "--to-opacity": "0.8" },
+    { "--rise": "0px" },
   );
 
   return (
@@ -214,7 +299,7 @@ function BloomOpening() {
       ref={section}
       className="relative h-[120svh] bg-[var(--u-bg)] text-[var(--u-ink)]"
     >
-      <div className="sticky top-0 h-svh overflow-hidden">
+      <div ref={frame} className="sticky top-0 h-svh overflow-hidden">
         <div
           className={`absolute inset-0 overflow-hidden ${entrance.frame.className}`}
           style={entrance.frame.style}
@@ -241,13 +326,22 @@ function BloomOpening() {
         />
         <motion.div
           style={{ y: titleY }}
-          className="absolute inset-x-0 bottom-[14svh] px-6 text-center"
+          className="absolute inset-x-0 bottom-[14svh] isolate px-6 text-center"
         >
+          <Veil color="var(--u-bg)" strength={strength} />
           <h1
+            data-on-photo="3"
+            // Whole: its longest word never cut; on a phone held sideways,
+            // small enough to stay under the header.
             className={
               words[0]
-                ? "text-[clamp(52px,16vw,120px)] leading-[0.95]"
+                ? "text-[length:min(clamp(52px,16vw,120px),18svh,var(--fit))] leading-[0.95]"
                 : "sr-only"
+            }
+            style={
+              {
+                "--fit": `calc((100vw - 3rem) / ${widest.toFixed(2)})`,
+              } as CSSProperties
             }
           >
             {!words[0] && config.brand.name}
@@ -274,7 +368,8 @@ function BloomOpening() {
             })}
           </h1>
           <p
-            className={`mt-4 opacity-80 ${kindLine.className}`}
+            data-on-photo="4.5"
+            className={`mt-4 ${kindLine.className}`}
             style={kindLine.style}
           >
             <Detail>
@@ -371,6 +466,8 @@ function KineticOpening() {
           className={`absolute -right-10 -bottom-12 size-28 md:-right-16 md:-bottom-14 md:size-36 ${seal.className}`}
           style={seal.style}
           whileTap={{ scale: 0.92 }}
+          // Its button is what the keyboard reaches, not its frame.
+          tabIndex={-1}
         >
           <button
             type="button"

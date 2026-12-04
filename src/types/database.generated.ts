@@ -157,13 +157,13 @@ isOneToOne: true
                   ]
                 },"business_settings": {
                   Row: {
-                    "automatic_reactivation_enabled": boolean,"buffer_minutes": number,"business_id": string,"cancellation_lead_minutes": number | null,"created_at": string,"currency": string,"maximum_booking_advance_days": number,"minimum_booking_notice_minutes": number,"reactivation_after_days": number,"reschedule_lead_minutes": number | null,"slot_interval_minutes": number,"updated_at": string,"waitlist_enabled": boolean
+                    "automatic_reactivation_enabled": boolean,"buffer_minutes": number,"business_id": string,"cancellation_lead_minutes": number | null,"client_term": string,"created_at": string,"currency": string,"maximum_booking_advance_days": number,"minimum_booking_notice_minutes": number,"reactivation_after_days": number,"reschedule_lead_minutes": number | null,"slot_interval_minutes": number,"updated_at": string,"waitlist_enabled": boolean
                   }
                   Insert: {
-                    "automatic_reactivation_enabled"?: boolean,"buffer_minutes"?: number,"business_id": string,"cancellation_lead_minutes"?: number | null,"created_at"?: string,"currency"?: string,"maximum_booking_advance_days"?: number,"minimum_booking_notice_minutes"?: number,"reactivation_after_days"?: number,"reschedule_lead_minutes"?: number | null,"slot_interval_minutes"?: number,"updated_at"?: string,"waitlist_enabled"?: boolean
+                    "automatic_reactivation_enabled"?: boolean,"buffer_minutes"?: number,"business_id": string,"cancellation_lead_minutes"?: number | null,"client_term"?: string,"created_at"?: string,"currency"?: string,"maximum_booking_advance_days"?: number,"minimum_booking_notice_minutes"?: number,"reactivation_after_days"?: number,"reschedule_lead_minutes"?: number | null,"slot_interval_minutes"?: number,"updated_at"?: string,"waitlist_enabled"?: boolean
                   }
                   Update: {
-                    "automatic_reactivation_enabled"?: boolean,"buffer_minutes"?: number,"business_id"?: string,"cancellation_lead_minutes"?: number | null,"created_at"?: string,"currency"?: string,"maximum_booking_advance_days"?: number,"minimum_booking_notice_minutes"?: number,"reactivation_after_days"?: number,"reschedule_lead_minutes"?: number | null,"slot_interval_minutes"?: number,"updated_at"?: string,"waitlist_enabled"?: boolean
+                    "automatic_reactivation_enabled"?: boolean,"buffer_minutes"?: number,"business_id"?: string,"cancellation_lead_minutes"?: number | null,"client_term"?: string,"created_at"?: string,"currency"?: string,"maximum_booking_advance_days"?: number,"minimum_booking_notice_minutes"?: number,"reactivation_after_days"?: number,"reschedule_lead_minutes"?: number | null,"slot_interval_minutes"?: number,"updated_at"?: string,"waitlist_enabled"?: boolean
                   }
                   Relationships: [
                     {
@@ -210,6 +210,31 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "businesses"
       referencedColumns: ["id"]
+    }
+                  ]
+                },"client_duplicate_dismissals": {
+                  Row: {
+                    "business_id": string,"client_a": string,"client_b": string,"dismissed_at": string,"dismissed_by": string | null
+                  }
+                  Insert: {
+                    "business_id": string,"client_a": string,"client_b": string,"dismissed_at"?: string,"dismissed_by"?: string | null
+                  }
+                  Update: {
+                    "business_id"?: string,"client_a"?: string,"client_b"?: string,"dismissed_at"?: string,"dismissed_by"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "client_duplicate_dismissals_client_a_business_id_fkey"
+      columns: ["client_a","business_id"]
+isOneToOne: false
+      referencedRelation: "clients"
+      referencedColumns: ["id","business_id"]
+    },{
+      foreignKeyName: "client_duplicate_dismissals_client_b_business_id_fkey"
+      columns: ["client_b","business_id"]
+isOneToOne: false
+      referencedRelation: "clients"
+      referencedColumns: ["id","business_id"]
     }
                   ]
                 },"client_hub_access": {
@@ -288,13 +313,13 @@ isOneToOne: false
                   ]
                 },"clients": {
                   Row: {
-                    "business_id": string,"created_at": string,"creation_request_fingerprint": string | null,"creation_request_id": string | null,"email": string | null,"first_name": string,"id": string,"internal_notes": string | null,"last_name": string | null,"loyalty_token_hash": string | null,"phone": string | null,"updated_at": string,"version": number
+                    "business_id": string,"created_at": string,"creation_request_fingerprint": string | null,"creation_request_id": string | null,"email": string | null,"erased_at": string | null,"first_name": string,"id": string,"internal_notes": string | null,"last_name": string | null,"loyalty_token_hash": string | null,"phone": string | null,"updated_at": string,"version": number
                   }
                   Insert: {
-                    "business_id": string,"created_at"?: string,"creation_request_fingerprint"?: string | null,"creation_request_id"?: string | null,"email"?: string | null,"first_name": string,"id"?: string,"internal_notes"?: string | null,"last_name"?: string | null,"loyalty_token_hash"?: string | null,"phone"?: string | null,"updated_at"?: string,"version"?: number
+                    "business_id": string,"created_at"?: string,"creation_request_fingerprint"?: string | null,"creation_request_id"?: string | null,"email"?: string | null,"erased_at"?: string | null,"first_name": string,"id"?: string,"internal_notes"?: string | null,"last_name"?: string | null,"loyalty_token_hash"?: string | null,"phone"?: string | null,"updated_at"?: string,"version"?: number
                   }
                   Update: {
-                    "business_id"?: string,"created_at"?: string,"creation_request_fingerprint"?: string | null,"creation_request_id"?: string | null,"email"?: string | null,"first_name"?: string,"id"?: string,"internal_notes"?: string | null,"last_name"?: string | null,"loyalty_token_hash"?: string | null,"phone"?: string | null,"updated_at"?: string,"version"?: number
+                    "business_id"?: string,"created_at"?: string,"creation_request_fingerprint"?: string | null,"creation_request_id"?: string | null,"email"?: string | null,"erased_at"?: string | null,"first_name"?: string,"id"?: string,"internal_notes"?: string | null,"last_name"?: string | null,"loyalty_token_hash"?: string | null,"phone"?: string | null,"updated_at"?: string,"version"?: number
                   }
                   Relationships: [
                     {
@@ -302,6 +327,31 @@ isOneToOne: false
       columns: ["business_id"]
 isOneToOne: false
       referencedRelation: "businesses"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"crm_export_jobs": {
+                  Row: {
+                    "business_id": string,"download_count": number,"expires_at": string | null,"id": string,"last_downloaded_at": string | null,"request_id": string,"requested_at": string,"requested_by": string | null,"revoked_at": string | null,"row_count": number | null,"scope": string,"status": string
+                  }
+                  Insert: {
+                    "business_id": string,"download_count"?: number,"expires_at"?: string | null,"id"?: string,"last_downloaded_at"?: string | null,"request_id": string,"requested_at"?: string,"requested_by"?: string | null,"revoked_at"?: string | null,"row_count"?: number | null,"scope": string,"status"?: string
+                  }
+                  Update: {
+                    "business_id"?: string,"download_count"?: number,"expires_at"?: string | null,"id"?: string,"last_downloaded_at"?: string | null,"request_id"?: string,"requested_at"?: string,"requested_by"?: string | null,"revoked_at"?: string | null,"row_count"?: number | null,"scope"?: string,"status"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "crm_export_jobs_business_id_fkey"
+      columns: ["business_id"]
+isOneToOne: false
+      referencedRelation: "businesses"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "crm_export_jobs_requested_by_fkey"
+      columns: ["requested_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
       referencedColumns: ["id"]
     }
                   ]
@@ -532,13 +582,13 @@ isOneToOne: false
                   ]
                 },"profiles": {
                   Row: {
-                    "created_at": string,"first_name": string | null,"id": string,"last_name": string | null,"updated_at": string
+                    "address_form": string | null,"created_at": string,"first_name": string | null,"id": string,"last_name": string | null,"updated_at": string
                   }
                   Insert: {
-                    "created_at"?: string,"first_name"?: string | null,"id": string,"last_name"?: string | null,"updated_at"?: string
+                    "address_form"?: string | null,"created_at"?: string,"first_name"?: string | null,"id": string,"last_name"?: string | null,"updated_at"?: string
                   }
                   Update: {
-                    "created_at"?: string,"first_name"?: string | null,"id"?: string,"last_name"?: string | null,"updated_at"?: string
+                    "address_form"?: string | null,"created_at"?: string,"first_name"?: string | null,"id"?: string,"last_name"?: string | null,"updated_at"?: string
                   }
                   Relationships: [
                     
@@ -945,6 +995,9 @@ isOneToOne: false
 "agenda_update_appointment":
 { Args: { "p_appointment_id": string,"p_business_id": string,"p_client_id": string,"p_expected_version": number,"p_internal_notes"?: string,"p_option_choice_ids"?: (string)[],"p_service_id": string,"p_starts_at"?: string }; Returns: string
                            },
+"appointment_history":
+{ Args: { "p_appointment_id": string,"p_business_id": string }; Returns: Json
+                           },
 "assign_visit_form":
 { Args: { "p_appointment_id": string,"p_business_id": string,"p_request_id": string,"p_template_version_id": string }; Returns: Json
                            },
@@ -978,6 +1031,9 @@ isOneToOne: false
             }[]
                            },
 "business_legal_profile":
+{ Args: { "p_business_id": string }; Returns: Json
+                           },
+"business_public_address":
 { Args: { "p_business_id": string }; Returns: Json
                            },
 "business_time":
@@ -1228,6 +1284,12 @@ isOneToOne: false
               "account_id": string,"email": string,"expires_at": string,"session_token": string,"status": string
             }[]
                            },
+"closure_commit":
+{ Args: { "p_business_id": string,"p_decisions": Json,"p_end_date": string,"p_message": string,"p_reason": string,"p_request_id": string,"p_start_date": string }; Returns: Json
+                           },
+"closure_preview":
+{ Args: { "p_business_id": string,"p_end_date": string,"p_start_date": string }; Returns: Json
+                           },
 "commit_appointment_series":
 { Args: { "p_business_id": string,"p_preview_version": string,"p_request_id": string,"p_selected": Json }; Returns: Json
                            },
@@ -1336,11 +1398,44 @@ isOneToOne: false
               "note_id": string,"status": string
             }[]
                            },
+"crm_duplicate_candidates":
+{ Args: { "p_business_id": string }; Returns: Json
+                           },
+"crm_export_assert_owner":
+{ Args: { "p_business_id": string }; Returns: undefined
+                           },
+"crm_export_count":
+{ Args: { "p_business_id": string,"p_scope": string }; Returns: number
+                           },
+"crm_export_job_json":
+{ Args: { "p_job": Database["public"]['Tables']["crm_export_jobs"]['Row'],"p_now": string }; Returns: Json
+                           },
+"crm_export_list":
+{ Args: { "p_business_id": string }; Returns: Json
+                           },
+"crm_export_request":
+{ Args: { "p_business_id": string,"p_request_id": string,"p_scope": string }; Returns: Json
+                           },
+"crm_export_revoke":
+{ Args: { "p_business_id": string,"p_job_id": string }; Returns: Json
+                           },
+"crm_export_rows":
+{ Args: { "p_business_id": string,"p_job_id": string }; Returns: Json
+                           },
 "crm_list_client_notes":
 { Args: { "p_before_at"?: string,"p_before_id"?: string,"p_business_id": string,"p_client_id": string,"p_limit"?: number }; Returns: Json
                            },
 "crm_list_clients":
 { Args: { "p_after_at"?: string,"p_after_count"?: number,"p_after_id"?: string,"p_after_text"?: string,"p_as_of"?: string,"p_business_id": string,"p_filter"?: string,"p_limit"?: number,"p_query"?: string,"p_sort"?: string }; Returns: Json
+                           },
+"crm_name_key":
+{ Args: { "p_first_name": string,"p_last_name": string }; Returns: string
+                           },
+"crm_phone_key":
+{ Args: { "p_phone": string }; Returns: string
+                           },
+"crm_set_duplicate_dismissed":
+{ Args: { "p_business_id": string,"p_client_id": string,"p_dismissed": boolean,"p_other_id": string }; Returns: Json
                            },
 "crm_update_client":
 { Args: { "p_business_id": string,"p_client_id": string,"p_email"?: string,"p_expected_version": number,"p_first_name": string,"p_last_name"?: string,"p_phone"?: string }; Returns: {
@@ -1363,6 +1458,11 @@ isOneToOne: false
                            },
 "discard_site_asset":
 { Args: { "p_actor": string,"p_asset_id": string,"p_business_id": string }; Returns: undefined
+                           },
+"duplicate_service":
+{ Args: { "p_business_id": string,"p_name"?: string,"p_request_id": string,"p_service_id": string }; Returns: {
+              "service_id": string,"status": string
+            }[]
                            },
 "email_outbox_claim":
 { Args: { "p_business_id"?: string,"p_limit"?: number,"p_per_business"?: number }; Returns: Json
@@ -1414,6 +1514,11 @@ isOneToOne: false
                            },
 "get_public_catalog":
 { Args: { "p_slug": string }; Returns: Json
+                           },
+"get_public_next_slots":
+{ Args: { "p_slug": string }; Returns: {
+              "ends_at": string,"local_ends_at": string,"local_starts_at": string,"service_id": string,"starts_at": string
+            }[]
                            },
 "get_public_services":
 { Args: { "p_slug": string }; Returns: {
@@ -1580,6 +1685,12 @@ isOneToOne: false
 "preview_appointment_series":
 { Args: { "p_business_id": string,"p_client_id": string,"p_count": number,"p_first_local_start": string,"p_option_choice_ids": (string)[],"p_repeat_every_weeks": number,"p_service_id": string,"p_until_local_date": string }; Returns: Json
                            },
+"privacy_erase_client":
+{ Args: { "p_business_id": string,"p_client_id": string,"p_expected_version": number }; Returns: Json
+                           },
+"privacy_export_client":
+{ Args: { "p_business_id": string,"p_client_id": string }; Returns: Json
+                           },
 "pro_booking_notification_feed":
 { Args: { "p_membership_id": string }; Returns: {
               "appointment_id": string,"created_at": string,"is_read": boolean,"service": string,"starts_at": string
@@ -1633,6 +1744,9 @@ isOneToOne: false
 "release_site_photo_reconciliation":
 { Args: { "p_run": string }; Returns: undefined
                            },
+"rename_business_slug":
+{ Args: { "p_business_id": string,"p_expected_slug": string,"p_slug": string }; Returns: string
+                           },
 "reorder_service_categories":
 { Args: { "p_business_id": string,"p_category_ids": (string)[] }; Returns: undefined
                            },
@@ -1655,6 +1769,11 @@ isOneToOne: false
         isOneToOne: false
         isSetofReturn: true
       } },
+"resolve_public_code":
+{ Args: { "p_code": string }; Returns: {
+              "hostname": string,"slug": string
+            }[]
+                           },
 "restore_site_version":
 { Args: { "p_actor": string,"p_business_id": string,"p_expected_revision": number,"p_version_id": string }; Returns: number
                            },
@@ -1751,6 +1870,11 @@ isOneToOne: false
                            },
 "site_domain_tls_allowed":
 { Args: { "p_hostname": string }; Returns: boolean
+                           },
+"site_domains_claim":
+{ Args: { "p_every_seconds": number,"p_limit": number }; Returns: {
+              "challenge": string,"domain_id": string,"generation": number,"hostname": string,"state": string
+            }[]
                            },
 "site_domains_due":
 { Args: { "p_limit": number }; Returns: {

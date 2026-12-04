@@ -44,6 +44,7 @@ import {
   serviceChangedElsewhere,
   serviceFieldErrors,
   serviceFieldLabels,
+  type ServiceCommand,
   type ServiceDraft,
   type ServiceField,
   type ServiceView,
@@ -109,6 +110,7 @@ export function ServiceSheet({
   onGone,
   onReload,
   readCurrent,
+  onPreview,
 }: {
   target: ServiceSheetTarget | null;
   /** Her categories, in her order (from the same reading as the list). */
@@ -124,6 +126,8 @@ export function ServiceSheet({
   onReload: () => void;
   /** The service as it is now (after a refused edit). */
   readCurrent: (serviceId: string) => Promise<CurrentService>;
+  /** Her page with these values, before they are saved (Higani point 43). */
+  onPreview?: (command: ServiceCommand, serviceId: string | null) => void;
 }) {
   // The creation in progress and the edits kept for later are kept for the
   // session, for this identity only (service-drafts.ts).
@@ -159,6 +163,7 @@ export function ServiceSheet({
           onClose={onClose}
           onSaved={(service) => onSaved(service, true)}
           onReload={onReload}
+          onPreview={onPreview && ((command) => onPreview(command, null))}
         />
       ) : target?.mode === "edit" ? (
         <EditForm
@@ -172,6 +177,9 @@ export function ServiceSheet({
           onSaved={(service) => onSaved(service, false)}
           onGone={onGone}
           readCurrent={readCurrent}
+          onPreview={
+            onPreview && ((command) => onPreview(command, target.service.id))
+          }
         />
       ) : null}
     </Sheet>
@@ -191,6 +199,7 @@ function CreateForm({
   onClose,
   onSaved,
   onReload,
+  onPreview,
 }: {
   storeKey: string;
   /** An empty form, or one preselecting her category. */
@@ -201,6 +210,7 @@ function CreateForm({
   onClose: () => void;
   onSaved: (service: ServiceView) => void;
   onReload: () => void;
+  onPreview?: (command: ServiceCommand) => void;
 }) {
   const [kept] = useState(() => readPendingCreation(storeKey));
   const [draft, setDraft] = useState<ServiceDraft>(
@@ -261,6 +271,13 @@ function CreateForm({
   }
 
   /** `fresh`: a new request id, by the professional's explicit choice. */
+  function preview() {
+    const found = checkService(draft);
+    if (found.ok) return onPreview?.(found.command);
+    setErrors(found.errors);
+    focusFirstError(formRef.current, found.errors);
+  }
+
   async function save(fresh = false) {
     if (busy) return;
     const found = checkService(draft);
@@ -363,6 +380,7 @@ function CreateForm({
         state={state}
         pending={pending}
         onClose={onClose}
+        onPreview={onPreview && preview}
         onDiscard={discard}
         discardLabel="Abandonner cette prestation"
       />
@@ -447,6 +465,7 @@ function EditForm({
   onSaved,
   onGone,
   readCurrent,
+  onPreview,
 }: {
   service: ServiceView;
   /** Where this edit is kept for later (this identity, this service). */
@@ -458,6 +477,7 @@ function EditForm({
   onSaved: (service: ServiceView) => void;
   onGone: () => void;
   readCurrent: (serviceId: string) => Promise<CurrentService>;
+  onPreview?: (command: ServiceCommand) => void;
 }) {
   const [kept] = useState(() => readEditDraft(storeKey, service.id));
   // A kept draft started from an older version: compare before saving.
@@ -514,6 +534,13 @@ function EditForm({
       setCurrent(found);
       if (found.status === "gone") onGone();
     });
+  }
+
+  function preview() {
+    const found = checkService(draft);
+    if (found.ok) return onPreview?.(found.command);
+    setErrors(found.errors);
+    focusFirstError(formRef.current, found.errors);
   }
 
   async function save() {
@@ -637,6 +664,7 @@ function EditForm({
         pending={pending}
         saveDisabled={stale}
         onClose={onClose}
+        onPreview={onPreview && preview}
         onDiscard={discard}
         discardLabel="Abandonner mes modifications"
       />
@@ -821,6 +849,8 @@ function ServiceFields({
       <TextAreaField
         label="Description"
         optional
+        // Higani point 35: what helps a client choose, never required.
+        hint="Ce qui est inclus, le résultat attendu, ce qu’il faut prévoir. Tes retours à la ligne sont gardés."
         value={draft.description}
         onChange={(event) => onChange("description", event.target.value)}
         error={errors.description}
@@ -888,6 +918,7 @@ function Footer({
   pending,
   saveDisabled = false,
   onClose,
+  onPreview,
   onDiscard,
   discardLabel,
 }: {
@@ -895,12 +926,23 @@ function Footer({
   pending: boolean;
   saveDisabled?: boolean;
   onClose: () => void;
+  onPreview?: () => void;
   onDiscard: () => void;
   discardLabel: string;
 }) {
   const busy = state !== "idle";
   return (
     <div className="sticky -bottom-6 -mx-5 -mb-6 flex flex-col gap-2 border-t border-line bg-paper-raised px-5 pt-3 pb-[max(env(safe-area-inset-bottom),1.25rem)] sm:-mx-6 sm:px-6">
+      {onPreview ? (
+        <Button
+          variant="secondary"
+          size="md"
+          onClick={onPreview}
+          disabled={busy}
+        >
+          Prévisualiser sans enregistrer
+        </Button>
+      ) : null}
       <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
         <Button variant="ghost" size="md" onClick={onClose} disabled={busy}>
           {pending ? "Garder pour plus tard" : "Annuler"}

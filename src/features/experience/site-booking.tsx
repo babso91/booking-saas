@@ -11,10 +11,11 @@ import {
 } from "@/features/public-booking/client/api";
 import { PublicBooking } from "@/features/public-booking/components/public-booking";
 
-import { ctaColors } from "./engine/tokens";
+import { blendsIn, ctaColors } from "./engine/tokens";
 import styles from "./site-booking.module.css";
 import { Detail, Display, GradedPhoto, useEngine } from "./engine/engine";
 import { SitePortal, useModal } from "./engine/modal";
+import { FULL_INSET, insetOf } from "./engine/origin";
 
 /**
  * Booking from her mini-site: the real public booking (useBookingFlow, the
@@ -25,12 +26,18 @@ import { SitePortal, useModal } from "./engine/modal";
 export function SiteBooking({
   booking,
   initialServiceId,
+  initialDate,
   previewSlug,
   onClose,
+  from = null,
 }: {
+  /** What it was opened from: as a page, it grows out of it and back. */
+  from?: HTMLElement | null;
   /** null: a design preview, where no booking is ever taken. */
   booking: { business: PublicBusiness; catalog: PublicCatalog } | null;
   initialServiceId?: string;
+  /** The day of that service's next slot, when her site showed one. */
+  initialDate?: string;
   previewSlug?: string;
   onClose: () => void;
 }) {
@@ -42,6 +49,9 @@ export function SiteBooking({
   const leaving = useRef(false);
   const [session] = useState(() => crypto.randomUUID());
   const reduced = useReducedMotion();
+  const [origin] = useState(() =>
+    from?.isConnected ? from.getBoundingClientRect() : null,
+  );
   useEffect(() => {
     close.current = onClose;
   }, [onClose]);
@@ -85,8 +95,8 @@ export function SiteBooking({
 
   useModal({ root, panel: dialog, onClose: dismiss });
   const sheet = config.booking === "sheet";
+  const enter = reduced ? 0 : origin && !sheet ? 0.42 : 0.28;
   const format = config.bookingFormat ?? "classic";
-  const themed = format !== "classic";
   const cta = ctaColors(config.tokens, config.tokens.palette.accent);
   const [attempt, setAttempt] = useState(0);
   const [sample, setSample] = useState<{
@@ -130,11 +140,15 @@ export function SiteBooking({
         role="dialog"
         aria-modal="true"
         aria-label={`${bookingLabel(config.presentation)} chez ${config.brand.name}`}
+        data-booking-entry={sheet ? "sheet" : "page"}
+        data-cta-edge={
+          blendsIn(cta.fill, config.tokens.palette.paper) || undefined
+        }
         className={
-          (themed ? styles.universe + " " : "") +
+          styles.universe +
           (sheet
-            ? "fixed inset-x-0 bottom-0 z-50 flex max-h-[92dvh] flex-col overflow-hidden bg-paper text-ink shadow-[0_-30px_80px_-20px_rgba(0,0,0,.5)] outline-none"
-            : "fixed inset-0 z-50 flex flex-col bg-paper text-ink outline-none")
+            ? " fixed inset-x-0 bottom-0 z-50 flex max-h-[92dvh] flex-col overflow-hidden bg-paper text-ink shadow-[0_-30px_80px_-20px_rgba(0,0,0,.5)] outline-none"
+            : " fixed inset-0 z-50 flex flex-col bg-paper text-ink outline-none")
         }
         style={
           {
@@ -151,10 +165,30 @@ export function SiteBooking({
               : {}),
           } as CSSProperties
         }
-        initial={sheet ? { y: "100%" } : { opacity: 0 }}
-        animate={sheet ? { y: 0 } : { opacity: 1 }}
-        exit={sheet ? { y: "100%" } : { opacity: 0 }}
-        transition={{ duration: reduced ? 0 : 0.28, ease: language.ease }}
+        initial={
+          sheet
+            ? { y: "100%" }
+            : origin && !reduced
+              ? { clipPath: insetOf(origin) }
+              : { opacity: 0 }
+        }
+        animate={
+          sheet
+            ? { y: 0 }
+            : origin && !reduced
+              ? { clipPath: FULL_INSET }
+              : { opacity: 1 }
+        }
+        exit={{
+          ...(sheet
+            ? { y: "100%" }
+            : origin && !reduced
+              ? { clipPath: insetOf(origin) }
+              : { opacity: 0 }),
+          // Closing is quicker than opening: it answers the tap.
+          transition: { duration: enter * 0.65, ease: language.ease },
+        }}
+        transition={{ duration: enter, ease: language.ease }}
       >
         {/* Her site's colours on the sheet's head: still her place. */}
         <div className="flex shrink-0 items-center justify-between gap-3 bg-[var(--u-paper)] px-5 pt-[max(env(safe-area-inset-top),16px)] pb-3 text-[var(--u-ink-on-paper)]">
@@ -173,19 +207,16 @@ export function SiteBooking({
             onClick={dismiss}
             className="-mr-2 min-h-11 shrink-0 cursor-pointer px-2"
           >
-            <Detail>{previewSlug ? "Fermer l’aperçu" : "Fermer"} ✕</Detail>
+            <Detail>{previewSlug ? "Fermer la simulation" : "Fermer"} ✕</Detail>
           </button>
         </div>
         <div
           data-booking-scroll=""
-          className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pt-5 pb-[max(env(safe-area-inset-bottom),24px)] sm:px-6"
+          // The notice that stays on top (simulation) sits flush under the head,
+          // and never over what the keyboard reaches.
+          className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-[max(env(safe-area-inset-bottom),24px)] has-[[role=note]]:scroll-pt-16 sm:px-6"
         >
-          <div className="mx-auto w-full max-w-xl">
-            {previewSlug ? (
-              <p className="mb-4 text-sm text-ink-muted">
-                Aperçu du parcours · Réservation désactivée
-              </p>
-            ) : null}
+          <div className="mx-auto w-full max-w-xl pt-5">
             {source ? (
               <PublicBooking
                 business={source.business}
@@ -198,6 +229,8 @@ export function SiteBooking({
                 backRef={backRef}
                 embedded
                 initialServiceId={initialServiceId}
+                initialDate={initialDate}
+                place={config.practical}
               />
             ) : previewSlug ? (
               loaded ? (
