@@ -7,8 +7,8 @@ alter table public.business_settings
   add column client_term text not null default 'client'
     check (client_term in ('client', 'cliente'));
 
--- Les établissements déjà là lisaient tout au féminin : rien ne change pour eux.
-update public.business_settings set client_term = 'cliente';
+-- Tous les établissements, déjà là ou nouveaux, partent de « client » ;
+-- chacune choisit « cliente » si elle le veut (décision du 04/12).
 
 -- Comment l'app s'adresse à elle ou à lui ; null : tournures sans accord.
 -- Donnée personnelle, lue et écrite par son seul titulaire (règles de profiles).
