@@ -25,6 +25,7 @@ import { useDashboardStyle } from "@/features/appearance/components/appearance-p
 import { useFinish } from "@/features/appearance/components/finish-provider";
 import type { Finish } from "@/features/appearance/finish";
 import { SignOutButton } from "@/features/auth/components/sign-out-button";
+import { RoomNavigationLink } from "../room-navigation";
 import { sectionHref, type DashboardSection } from "../sections";
 
 const main = [
@@ -221,7 +222,7 @@ export function NavigationTabs({
           marker
         )}
         {main.map(({ section, label, Icon }, i) => (
-          <Link
+          <RoomNavigationLink
             key={section}
             href={
               section === "today" && style === "classique"
@@ -233,7 +234,7 @@ export function NavigationTabs({
           >
             <Icon size={19} />
             <span>{label}</span>
-          </Link>
+          </RoomNavigationLink>
         ))}
         <button
           type="button"
