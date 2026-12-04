@@ -13,6 +13,7 @@ import {
   type MouseEvent,
 } from "react";
 
+import { preloadTree } from "@/features/sharing/qr-tree";
 import { ShareSite } from "@/features/sharing/share-site";
 import type { SiteConfig as SavedConfig } from "@/features/sites/config";
 import type {
@@ -157,6 +158,18 @@ export function SiteStudio({
     service?: string;
   }>(null);
   const [sharing, setSharing] = useState(openShare);
+  // Client only: « Partager » itself only opens once in the browser.
+  const [born, setBorn] = useState(
+    () =>
+      openShare &&
+      typeof window !== "undefined" &&
+      new URLSearchParams(window.location.search).get("ouvrir") === "naissance",
+  );
+  // Her tree's 3D is fetched while she edits, not once she taps Partager.
+  useEffect(() => {
+    const later = setTimeout(preloadTree, 2500);
+    return () => clearTimeout(later);
+  }, []);
   // A modal dialog exists in a browser only: none in the server's page.
   const running = useSyncExternalStore(
     unsubscribed,
@@ -273,6 +286,7 @@ export function SiteStudio({
   }
 
   async function publish(config: SiteConfig, corrections: number) {
+    const first = online === null;
     setPublishing(true);
     setProblem(null);
     // Her draft, saved exactly as published (readability fixed).
@@ -302,6 +316,11 @@ export function SiteStudio({
       number: result.data.number,
       publishedAt: result.data.publishedAt,
     });
+    // Her very first publication: her site is born, her tree with it.
+    if (first) {
+      setBorn(true);
+      setSharing(true);
+    }
     say(
       `En ligne · version ${result.data.number}${corrections ? ` · ${corrections} correction${corrections > 1 ? "s" : ""} de lisibilité appliquée${corrections > 1 ? "s" : ""}` : ""}`,
     );
@@ -420,9 +439,11 @@ export function SiteStudio({
           // As her clients see it, or her draft until then.
           config={ensureReadable(effective(online?.config ?? draft, plan))}
           published={online !== null}
+          born={born}
           fontClasses={fontClasses}
           onClose={() => {
             setSharing(false);
+            setBorn(false);
             // Reloaded, her studio opens, not « Partager » again.
             const here = new URL(window.location.href);
             if (here.searchParams.has("ouvrir")) {
