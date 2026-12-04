@@ -49,6 +49,7 @@ import {
 import { ClientView } from "./client-view";
 import { inUniverse } from "./universe-switch";
 import { universes, type UniverseId } from "./universes";
+import { useClientWords } from "./wording";
 
 // Her studio, on her real site (docs/SITE_PUBLISHING_CONTRACT.md): her
 // draft (saved by itself, on its revision), her site as the preview, her
@@ -107,6 +108,7 @@ export function SiteStudio({
   hours?: UsualHours[] | null;
   reviews?: ReviewPage | null;
 }) {
+  const { clients } = useClientWords();
   const actions = useMemo(
     () => given ?? studioActionsFor(businessId),
     [given, businessId],
@@ -303,7 +305,7 @@ export function SiteStudio({
     if (!result.ok) {
       setProblem(
         result.error.code === "site_unreadable"
-          ? "Certaines couleurs ne seraient pas lisibles pour tes clientes : rien n’a été publié. Corrige-les dans Couleurs."
+          ? `Certaines couleurs ne seraient pas lisibles pour tes ${clients} : rien n’a été publié. Corrige-les dans Couleurs.`
           : result.error.code === "stale_site_draft"
             ? "Ton brouillon a changé ailleurs pendant la publication : rien n’a été publié. Regarde ci-dessus."
             : "La publication n’a pas abouti : rien n’a changé en ligne. Réessaie.",
@@ -416,7 +418,7 @@ export function SiteStudio({
       ) : (
         <div className="flex min-h-dvh items-center justify-center bg-[#141414] p-8 text-center text-white">
           <p className="max-w-sm text-[15px] leading-relaxed text-white/80">
-            Ton site n’est pas encore publié. Tes clientes voient ta page de
+            Ton site n’est pas encore publié. Tes {clients} voient ta page de
             réservation en attendant.
           </p>
         </div>
