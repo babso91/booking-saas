@@ -1,9 +1,9 @@
 {
   "git": {
     "deploymentEnabled": {
+      "codex/dashboard-tap-feedback": false,
       "feat/navigation-aujourdhui-agenda": false,
-      "fix/dashboard-booking-membership": false,
-      "codex/dashboard-tap-feedback": false
+      "fix/dashboard-booking-membership": false
     }
   }
 }

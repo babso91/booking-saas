@@ -9,6 +9,7 @@ import {
   type CSSProperties,
 } from "react";
 import { PublicLink } from "@/components/shared/public-link";
+import { RoomNavigationLink } from "../room-navigation";
 import {
   CalendarIcon,
   ClockIcon,
@@ -25,7 +26,6 @@ import { useDashboardStyle } from "@/features/appearance/components/appearance-p
 import { useFinish } from "@/features/appearance/components/finish-provider";
 import type { Finish } from "@/features/appearance/finish";
 import { SignOutButton } from "@/features/auth/components/sign-out-button";
-import { RoomNavigationLink } from "../room-navigation";
 import { sectionHref, type DashboardSection } from "../sections";
 
 const main = [
