@@ -1,12 +1,14 @@
 // A small QR code encoder (ISO/IEC 18004), so sharing her site needs no
 // service and no dependency: the code is drawn in the browser, nothing is
 // sent anywhere. Byte mode (UTF-8), error correction level M (about 15 %
-// of the code can be damaged or covered and it still reads), versions 1
-// to 10: up to 213 bytes, far more than a link needs. The structure
+// of the code can be damaged or covered and it still reads) or H (about
+// 30 %, for a code drawn as an object), versions 1 to 10: up to 213 bytes
+// at M, 119 at H, far more than a link needs. The structure
 // follows the standard step by step: data bits, Reed–Solomon blocks,
 // function patterns, zigzag placement, the best of the eight masks.
 
 type Block = { count: number; data: number };
+export type QrLevel = "M" | "H";
 
 // Level M: error-correction codewords per block, and the data blocks.
 const levelM: { ec: number; blocks: Block[] }[] = [
@@ -40,6 +42,54 @@ const levelM: { ec: number; blocks: Block[] }[] = [
   },
 ];
 
+// Level H: same layout, twice the error correction.
+const levelH: { ec: number; blocks: Block[] }[] = [
+  { ec: 17, blocks: [{ count: 1, data: 9 }] },
+  { ec: 28, blocks: [{ count: 1, data: 16 }] },
+  { ec: 22, blocks: [{ count: 2, data: 13 }] },
+  { ec: 16, blocks: [{ count: 4, data: 9 }] },
+  {
+    ec: 22,
+    blocks: [
+      { count: 2, data: 11 },
+      { count: 2, data: 12 },
+    ],
+  },
+  { ec: 28, blocks: [{ count: 4, data: 15 }] },
+  {
+    ec: 26,
+    blocks: [
+      { count: 4, data: 13 },
+      { count: 1, data: 14 },
+    ],
+  },
+  {
+    ec: 26,
+    blocks: [
+      { count: 4, data: 14 },
+      { count: 2, data: 15 },
+    ],
+  },
+  {
+    ec: 24,
+    blocks: [
+      { count: 4, data: 12 },
+      { count: 4, data: 13 },
+    ],
+  },
+  {
+    ec: 28,
+    blocks: [
+      { count: 6, data: 15 },
+      { count: 2, data: 16 },
+    ],
+  },
+];
+
+const tables = { M: levelM, H: levelH };
+// Format bits of each level (ISO/IEC 18004 table 12).
+const levelBits = { M: 0b00, H: 0b10 };
+
 const alignments: number[][] = [
   [],
   [6, 18],
@@ -53,8 +103,8 @@ const alignments: number[][] = [
   [6, 28, 50],
 ];
 
-const dataCapacity = (version: number) =>
-  levelM[version - 1]!.blocks.reduce(
+const dataCapacity = (version: number, level: QrLevel) =>
+  tables[level][version - 1]!.blocks.reduce(
     (sum, block) => sum + block.count * block.data,
     0,
   );
@@ -98,7 +148,7 @@ function remainder(data: number[], generator: number[]) {
 
 // --- Data codewords --------------------------------------------------------------
 
-function codewords(bytes: Uint8Array, version: number) {
+function codewords(bytes: Uint8Array, version: number, level: QrLevel) {
   const bits: number[] = [];
   const push = (value: number, length: number) => {
     for (let bit = length - 1; bit >= 0; bit -= 1)
@@ -107,7 +157,7 @@ function codewords(bytes: Uint8Array, version: number) {
   push(0b0100, 4); // byte mode
   push(bytes.length, version < 10 ? 8 : 16);
   bytes.forEach((byte) => push(byte, 8));
-  const capacity = dataCapacity(version) * 8;
+  const capacity = dataCapacity(version, level) * 8;
   push(0, Math.min(4, capacity - bits.length)); // terminator
   while (bits.length % 8) bits.push(0);
   const data: number[] = [];
@@ -118,7 +168,7 @@ function codewords(bytes: Uint8Array, version: number) {
     data.push(pad);
 
   // Split into blocks, add each block's error correction, interleave.
-  const { ec, blocks } = levelM[version - 1]!;
+  const { ec, blocks } = tables[level][version - 1]!;
   const generator = divisor(ec);
   const split: { data: number[]; ec: number[] }[] = [];
   let offset = 0;
@@ -152,7 +202,7 @@ const masks: ((x: number, y: number) => boolean)[] = [
   (x, y) => (((x + y) % 2) + ((x * y) % 3)) % 2 === 0,
 ];
 
-function build(version: number, data: number[], mask: number) {
+function build(version: number, data: number[], mask: number, level: QrLevel) {
   const size = version * 4 + 17;
   const modules = Array.from({ length: size }, () =>
     new Array<boolean>(size).fill(false),
@@ -199,8 +249,8 @@ function build(version: number, data: number[], mask: number) {
     }),
   );
 
-  // Format: level M (00) and the mask, BCH-protected, in both copies.
-  const format = mask; // (0b00 << 3) | mask
+  // Format: the level and the mask, BCH-protected, in both copies.
+  const format = (levelBits[level] << 3) | mask;
   let rem = format;
   for (let i = 0; i < 10; i += 1) rem = (rem << 1) ^ ((rem >>> 9) * 0x537);
   const formatBits = ((format << 10) | rem) ^ 0x5412;
@@ -294,21 +344,25 @@ function penalty(modules: boolean[][]) {
 }
 
 /** The modules of the QR code for `text` (true: dark), or null if too long. */
-export function qrModules(text: string): boolean[][] | null {
+export function qrModules(
+  text: string,
+  level: QrLevel = "M",
+): boolean[][] | null {
   const bytes = new TextEncoder().encode(text);
   let version = 1;
   // Mode (4 bits) + count (8 or 16) + data must fit.
   while (
     version <= 10 &&
-    4 + (version < 10 ? 8 : 16) + bytes.length * 8 > dataCapacity(version) * 8
+    4 + (version < 10 ? 8 : 16) + bytes.length * 8 >
+      dataCapacity(version, level) * 8
   )
     version += 1;
   if (version > 10) return null;
-  const data = codewords(bytes, version);
+  const data = codewords(bytes, version, level);
   let best: boolean[][] | null = null;
   let bestScore = Infinity;
   for (let mask = 0; mask < 8; mask += 1) {
-    const modules = build(version, data, mask);
+    const modules = build(version, data, mask, level);
     const score = penalty(modules);
     if (score < bestScore) {
       best = modules;
@@ -321,9 +375,13 @@ export function qrModules(text: string): boolean[][] | null {
 /** An SVG of the code with its quiet zone (4 modules), in two colours. */
 export function qrSvg(
   text: string,
-  { dark = "#000000", light = "#FFFFFF" } = {},
+  {
+    dark = "#000000",
+    light = "#FFFFFF",
+    level = "M",
+  }: { dark?: string; light?: string; level?: QrLevel } = {},
 ): string | null {
-  const modules = qrModules(text);
+  const modules = qrModules(text, level);
   if (!modules) return null;
   const size = modules.length + 8;
   let path = "";
