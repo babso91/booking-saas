@@ -5,6 +5,7 @@ import {
   verifyStripeSignature,
   type StripeEvent,
 } from "@/features/platform-billing/stripe";
+import { sendWelcome } from "@/features/platform-billing/welcome";
 import { getStripeEnv } from "@/lib/env/server";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import type { AppSupabaseClient } from "@/lib/supabase/types";
@@ -14,8 +15,11 @@ import type { AppSupabaseClient } from "@/lib/supabase/types";
 // the engine's billing event, recorded once by its id. After her first
 // payment her card becomes the one of her renewals. 200 acknowledged (also
 // for the events we do not use); 400 invalid; 401 bad signature; 503 not
-// configured or not stored (Stripe retries).
+// configured, not stored or her welcome not yet
+// sent (Stripe retries).
 export const dynamic = "force-dynamic";
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export async function POST(request: Request) {
   const env = getStripeEnv();
@@ -72,6 +76,23 @@ export async function POST(request: Request) {
   if (error) {
     console.error("Billing event not stored.");
     return Response.json({ error: "unavailable" }, { status: 503 });
+  }
+
+  // Her first payment applied: « Bienvenue dans Higani », once (a replay of
+  // this event finds her already welcomed).
+  const businessId = event.data.object.metadata?.businessId;
+  if (
+    parsed.data.kind === "payment_succeeded" &&
+    data === "applied" &&
+    businessId &&
+    UUID.test(businessId)
+  ) {
+    try {
+      await sendWelcome(service, businessId);
+    } catch {
+      console.error("Welcome email not sent.");
+      return Response.json({ error: "unavailable" }, { status: 503 });
+    }
   }
   return Response.json({ outcome: data });
 }

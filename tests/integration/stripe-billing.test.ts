@@ -244,12 +244,24 @@ describe("Stripe payment rail", () => {
     expect(await dueFor(business.id)).toEqual([]);
   });
 
-  it("applies her change from Stripe's signed checkout event, once; refuses an unsigned one", async () => {
+  it("applies her change from Stripe's signed checkout event, once, and welcomes her once; refuses an unsigned one", async () => {
+    const mailpit = process.env.MAILPIT_URL ?? "http://127.0.0.1:55324";
+    process.env.EMAIL_TRANSPORT = "mailpit";
+    process.env.EMAIL_FROM = "Higani <bonjour@higani.test>";
+    process.env.MAILPIT_URL = mailpit;
+    const welcomes = async () =>
+      (
+        (await (
+          await fetch(
+            `${mailpit}/api/v1/search?query=${encodeURIComponent(`to:"${owner.email}" subject:"Bienvenue dans Higani"`)}`,
+          )
+        ).json()) as { messages_count: number }
+      ).messages_count;
     const webhookSecret = "whsec_integration0123456789";
     process.env.STRIPE_SECRET_KEY = "sk_test_integration0123456789";
     process.env.STRIPE_WEBHOOK_SECRET = webhookSecret;
     await db.query(
-      "update private.platform_subscriptions set source = 'legacy', state = 'active', cancel_at = null, current_period_end = now() + interval '1 month' where business_id = $1",
+      "update private.platform_subscriptions set source = 'legacy', state = 'active', cancel_at = null, welcomed_at = null, current_period_end = now() + interval '1 month' where business_id = $1",
       [business.id],
     );
     await db.query(
@@ -298,6 +310,23 @@ describe("Stripe payment rail", () => {
       source: "billing",
       status: "applied",
     });
+    expect(await welcomes()).toBe(1);
+
+    // Welcomed: a later payment of hers is not a welcome.
+    expect(
+      await ok(
+        call(service, "platform_welcome_due", { p_business_id: business.id }),
+      ),
+    ).toBeNull();
+    expect(
+      await refused(
+        call(owner.client, "platform_welcome_due", {
+          p_business_id: business.id,
+        }),
+      ),
+    ).toBeTruthy();
+    delete process.env.EMAIL_TRANSPORT;
+    delete process.env.EMAIL_FROM;
     delete process.env.STRIPE_SECRET_KEY;
     delete process.env.STRIPE_WEBHOOK_SECRET;
   });

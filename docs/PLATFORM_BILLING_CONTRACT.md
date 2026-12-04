@@ -170,6 +170,11 @@ sinon tout reste simulé comme ci-dessus.
   `getPaymentCardAction()` répond `{ brand, last4 }` pour le reçu, lu chez
   Stripe, ou `null` (sans Stripe, sans paiement ou sans carte). Non nul =
   elle a déjà payé une fois.
+- **« Bienvenue dans Higani »** : au premier `payment_succeeded` appliqué, le
+  webhook l'envoie une seule fois par établissement à la propriétaire (le même
+  pour toutes les offres, `welcome-email.ts`). `welcomed_at` l'enregistre :
+  un rejeu ou un paiement suivant ne le renvoie jamais. Sans transport mail
+  configuré, rien n'est envoyé.
 - **Renouvellements** : l'horloge horaire (`/api/cron/platform`) débite les
   abonnements payants arrivés à échéance (`platform_due_renewals`), au prix
   attendu par le moteur. Au plus une tentative par jour, jamais deux débits
