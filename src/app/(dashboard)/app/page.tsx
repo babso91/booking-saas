@@ -6,6 +6,7 @@ import { areaIdentityOf } from "@/features/dashboard/area-identity";
 import {
   requestedAppointment,
   requestedDay,
+  requestedTime,
 } from "@/features/agenda/client/requested-day";
 import { hasSignatureAgenda } from "@/features/agenda/data/format-access";
 import { AgendaView } from "@/features/agenda/components/agenda-view";
@@ -26,7 +27,7 @@ export default async function AgendaPage({ searchParams }: PageProps<"/app">) {
   // Also checked here: the layout guard does not stop the page from being
   // rendered into the payload of its redirect response.
   const { user, business } = await requireReadyBusiness();
-  const { date, rdv, noter, focus } = await searchParams;
+  const { date, rdv, noter, focus, heure } = await searchParams;
   const appointmentId = requestedAppointment(rdv);
   const todayRoom =
     focus === "jour" && (await loadRenderedAppearance()).style === "classique";
@@ -69,6 +70,7 @@ export default async function AgendaPage({ searchParams }: PageProps<"/app">) {
         initialDate={requestedDay(date)}
         initialAppointmentId={appointmentId}
         initialCreate={noter === "1"}
+        initialCreateTime={noter === "1" ? requestedTime(heure) : undefined}
       />
     </AppShell>
   );

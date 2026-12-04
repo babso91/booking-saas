@@ -559,7 +559,8 @@ it("shows the next attainable loyalty reward using her real balance and active r
   await db.query(
     `insert into public.rewards (business_id, name, points_required, reward_type, reward_value, currency, active)
      values ($1, 'Petite remise en pause', 15, 'fixed_discount', 300, 'EUR', false),
-            ($1, 'Remise de 5 €', 50, 'fixed_discount', 500, 'EUR', true)`,
+            ($1, 'Remise de 5 €', 50, 'fixed_discount', 500, 'EUR', true),
+            ($1, 'Remise de 10 €', 100, 'fixed_discount', 1000, 'EUR', true)`,
     [pro.businessId],
   );
   const visit = await db.query<{ client_id: string }>(
@@ -609,6 +610,113 @@ it("shows the next attainable loyalty reward using her real balance and active r
       ),
     ).toContain("#hg-liquid-panel");
     await capture(page, "pro fidelite prochaine recompense mobile");
+
+    const credit = await pro.browser.supabase().rpc("loyalty_adjust_points", {
+      p_business_id: pro.businessId,
+      p_client_id: clientId,
+      p_request_id: crypto.randomUUID(),
+      p_points_delta: 90,
+      p_reason: "Geste fidélité complémentaire",
+    });
+    expect(credit.error).toBeNull();
+    await page.reload();
+    await page.getByRole("tab", { name: "Dossier" }).click();
+    await page.getByText("2 récompenses accessibles avec ce solde.").waitFor();
+    await page
+      .getByRole("button", { name: /Préparer l’attribution de Remise de 10 €/ })
+      .click();
+    const review = page.getByRole("dialog", {
+      name: "Confirmer l’attribution",
+    });
+    await review
+      .getByRole("button", { name: "Attribuer (−100 points)" })
+      .waitFor();
+    expect(await review.getByText("0 point", { exact: true }).count()).toBe(1);
+    await capture(page, "pro fidelite confirmation accessible mobile");
+    await page.keyboard.press("Escape");
+    await review.waitFor({ state: "hidden" });
+    expect(await page.getByText("100 points", { exact: true }).count()).toBe(1);
+
+    await db.query(
+      "update public.rewards set active = false where business_id = $1",
+      [pro.businessId],
+    );
+    await page.reload();
+    await page.getByRole("tab", { name: "Dossier" }).click();
+    await page.getByRole("link", { name: "Gérer les récompenses" }).waitFor();
+    expect(
+      await page
+        .getByRole("button", { name: "Attribuer une récompense" })
+        .isDisabled(),
+    ).toBe(true);
+    expect(
+      await page
+        .getByRole("button", { name: /Préparer l’attribution de/ })
+        .count(),
+    ).toBe(0);
+  } finally {
+    await context.close();
+  }
+}, 30000);
+
+it("prepares a manual visit from the available time without booking it", async () => {
+  const pro = await professionalWithVisit("Anaïs", "Camille");
+  await db.query(
+    `update public.businesses
+     set timezone = case
+       when extract(hour from now() at time zone 'Europe/Paris') >= 21
+       then 'America/Los_Angeles'
+       else 'Europe/Paris'
+     end
+     where id = $1`,
+    [pro.businessId],
+  );
+  await db.query(
+    `insert into public.business_hours (business_id, weekday, starts_at, ends_at)
+     select $1, day, '00:00', '23:59' from generate_series(0, 6) day`,
+    [pro.businessId],
+  );
+  await wear(pro.browser, "atelier.glass.standard.-.studio");
+  const context = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    isMobile: true,
+    hasTouch: true,
+    reducedMotion: "reduce",
+  });
+  try {
+    await context.addCookies(
+      [...pro.browser.cookies].map(([name, value]) => ({
+        name,
+        value,
+        url: APP,
+      })),
+    );
+    const page = await context.newPage();
+    await page.goto(APP + "/app/today");
+    const action = page.getByRole("link", { name: /^Noter à [0-9:]+$/ });
+    const requested = new URL((await action.getAttribute("href"))!, APP);
+    const date = requested.searchParams.get("date");
+    const time = requested.searchParams.get("heure");
+    expect(date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect(time).toMatch(/^\d{2}:\d{2}$/);
+    await action.click();
+    const form = page.getByRole("dialog", { name: "Nouveau rendez-vous" });
+    await form.getByLabel("Heure", { exact: true }).waitFor();
+    expect(await form.getByLabel("Date", { exact: true }).inputValue()).toBe(
+      date,
+    );
+    expect(await form.getByLabel("Heure", { exact: true }).inputValue()).toBe(
+      time,
+    );
+    await capture(page, "pro agenda depuis le temps libre mobile");
+    await page.keyboard.press("Escape");
+    await form.waitFor({ state: "hidden" });
+    expect(new URL(page.url()).searchParams.get("date")).toBe(date);
+    const { rows } = await db.query<{ count: number }>(
+      "select count(*)::int as count from public.appointments where business_id = $1",
+      [pro.businessId],
+    );
+    expect(rows[0]!.count).toBe(1);
   } finally {
     await context.close();
   }

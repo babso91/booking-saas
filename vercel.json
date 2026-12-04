@@ -3,6 +3,7 @@
     "deploymentEnabled": {
       "feat/navigation-aujourdhui-agenda": false,
       "codex/pro-quotidien-fidelite": false,
+      "codex/pro-journee-recompenses": false,
       "fix/dashboard-booking-membership": false
     }
   }
