@@ -672,12 +672,12 @@ describe("Studio: find, keep, check (points 120 to 124)", () => {
     // « Comme mes clientes » on a phone: its title on its own line, and
     // Escape from inside her page closes it.
     await page
-      .getByRole("button", { name: "Simuler le parcours cliente" })
+      .getByRole("button", { name: "Simuler le parcours client" })
       .click();
     const view = page.getByRole("dialog", {
-      name: "Simulation du parcours cliente",
+      name: "Simulation du parcours client",
     });
-    const title = view.getByText("Simulation du parcours cliente", {
+    const title = view.getByText("Simulation du parcours client", {
       exact: true,
     });
     expect((await title.boundingBox())!.width).toBeGreaterThan(300);
@@ -750,10 +750,10 @@ describe("Studio: find, keep, check (points 120 to 124)", () => {
     await page.goto(`${APP}/app/site`);
     await saved(page);
     await page
-      .getByRole("button", { name: "Simuler le parcours cliente" })
+      .getByRole("button", { name: "Simuler le parcours client" })
       .click();
     const dialog = page.getByRole("dialog", {
-      name: "Simulation du parcours cliente",
+      name: "Simulation du parcours client",
     });
     await dialog.waitFor();
     const iframe = page.locator('iframe[title^="Ta page"]');
@@ -848,7 +848,7 @@ describe("the simulation's document cannot write, whatever its code does (point 
         sent.push(new URL(response.url()).pathname);
     });
     await page
-      .getByRole("button", { name: "Simuler le parcours cliente" })
+      .getByRole("button", { name: "Simuler le parcours client" })
       .click();
     const box = page.locator('iframe[title^="Ta page"]');
     await page

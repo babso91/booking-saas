@@ -5,8 +5,8 @@ import { createContext, useContext } from "react";
 import { clientWord, type ClientTerm } from "@/features/wording/model";
 
 // How she names her clients (« clientes » or « clients », her choice),
-// everywhere her studio speaks of them.
-const Term = createContext<ClientTerm>("cliente");
+// everywhere her studio speaks of them. « clients » until she chooses.
+const Term = createContext<ClientTerm>("client");
 
 export function ClientTermProvider({
   term,

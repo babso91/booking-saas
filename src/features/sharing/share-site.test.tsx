@@ -113,9 +113,9 @@ describe("« Partager mon site » (Higani 179)", () => {
 
   it("names her clients as she chose: « clientes » or « clients »", () => {
     open();
-    expect(screen.getByText(/Tes clientes arrivent/)).toBeTruthy();
+    expect(screen.getByText(/Tes clients arrivent/)).toBeTruthy();
     render(
-      <ClientTermProvider term="client">
+      <ClientTermProvider term="cliente">
         <ShareSite
           slug="studio-mila"
           config={config}
@@ -125,7 +125,7 @@ describe("« Partager mon site » (Higani 179)", () => {
         />
       </ClientTermProvider>,
     );
-    expect(screen.getByText(/Tes clients arrivent/)).toBeTruthy();
+    expect(screen.getByText(/Tes clientes arrivent/)).toBeTruthy();
   });
 
   it("closes by its button and by Escape", () => {

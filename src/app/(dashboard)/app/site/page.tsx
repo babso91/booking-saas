@@ -53,9 +53,9 @@ export default async function SiteStudioPage({
     : null;
 
   return (
-    // shortcut: « clientes » for all until her choice (#177, getWordingAction)
+    // shortcut: « clients » for all until her choice (#177, getWordingAction)
     // reaches this branch; then read it here.
-    <ClientTermProvider term="cliente">
+    <ClientTermProvider term="client">
       <SiteStudio
         // One studio per identity: nothing typed or read for one business
         // is ever shown, kept or saved under another.
