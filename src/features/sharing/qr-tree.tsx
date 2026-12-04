@@ -31,6 +31,8 @@ export function QrTree({
   const [asCode, setAsCode] = useState(false);
   const [failed, setFailed] = useState(false);
   const [shown, setShown] = useState(false);
+  // Her first publication: the tree grows, then becomes her code, said.
+  const [said, setSaid] = useState<"" | "live" | "code">("");
   const scene = useMemo(() => treeScene(address), [address]);
   const flat = failed || !scene;
   const { paper, ink, accent } = colors;
@@ -52,6 +54,7 @@ export function QrTree({
     let stopped = false;
     let frame = 0;
     let dispose = () => {};
+    let later = 0;
     const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
     import("three")
@@ -241,6 +244,8 @@ export function QrTree({
         };
 
         turn.current = (code) => {
+          // Her own tap wins over the birth's own turn.
+          clearTimeout(later);
           if (calm) {
             T = code ? 1 : 0;
             return draw();
@@ -263,11 +268,29 @@ export function QrTree({
         };
         const observer = new ResizeObserver(resize);
         observer.observe(box.current!);
+        if (born && calm) {
+          T = 1;
+          setAsCode(true);
+          setSaid("code");
+        }
         resize();
         setShown(true);
-        if (B < 1) animate(BIRTH, (p) => (B = p));
+        if (B < 1)
+          animate(
+            BIRTH,
+            (p) => (B = p),
+            () => {
+              setSaid("live");
+              later = window.setTimeout(() => {
+                setAsCode(true);
+                setSaid("code");
+                turn.current(true);
+              }, 900);
+            },
+          );
 
         dispose = () => {
+          clearTimeout(later);
           observer.disconnect();
           voxels.geometry.dispose();
           trunks.geometry.dispose();
@@ -295,12 +318,15 @@ export function QrTree({
       level: "H",
     });
     return svg ? (
-      <div
-        role="img"
-        aria-label="Le QR code de ton site"
-        className="aspect-square w-full"
-        dangerouslySetInnerHTML={{ __html: svg }}
-      />
+      <div className="flex w-full flex-col items-center gap-3">
+        <div
+          role="img"
+          aria-label="Le QR code de ton site"
+          className="aspect-square w-full"
+          dangerouslySetInnerHTML={{ __html: svg }}
+        />
+        {born ? <p className="text-center text-[16px]">{bornSaid}</p> : null}
+      </div>
     ) : null;
   }
 
@@ -336,6 +362,15 @@ export function QrTree({
       >
         {asCode ? "Revoir l’arbre" : "Voir le QR code"}
       </button>
+      {born ? (
+        <p role="status" className="min-h-6 text-center text-[16px]">
+          {said === "live"
+            ? "Ton site est en ligne."
+            : said === "code"
+              ? bornSaid
+              : ""}
+        </p>
+      ) : null}
     </div>
   );
 }
@@ -344,6 +379,9 @@ export function QrTree({
 export function preloadTree() {
   import("three").catch(() => {});
 }
+
+const bornSaid =
+  "Ton site est en ligne. Voici ton QR code : tes clientes le scannent et réservent.";
 
 const clamp = (x: number) => Math.min(1, Math.max(0, x));
 const lerp = (x: number, y: number, t: number) => x + (y - x) * t;

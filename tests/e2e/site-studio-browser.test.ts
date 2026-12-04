@@ -140,9 +140,11 @@ describe.each(VARIANTS)(
       await page.getByText("En ligne · version 1").waitFor();
       await page.getByRole("button", { name: "Publié ✓" }).waitFor();
 
-      // « Partager » (point 179), from the Studio and by its own address.
-      await page.getByRole("button", { name: "Partager", exact: true }).click();
+      // Her first publication: « Partager » opens by itself, her tree is
+      // born and becomes her QR code, said (point 30); then by its own
+      // address (point 179).
       const sharing = page.getByRole("dialog", { name: "Partager mon site" });
+      await sharing.getByText(/Voici ton QR code/).waitFor();
       await sharing.getByText("réservent sans compte").waitFor();
       expect(await noSideScroll(page)).toBe(true);
       await expectAccessible(page, "share");
@@ -505,6 +507,11 @@ describe("her studio — her photos and her plan", () => {
     await saved(page);
     await tab("Publier");
     await studio.getByText("En ligne · version 1").waitFor();
+    // Her first publication opens « Partager », her tree born: closed.
+    await page.keyboard.press("Escape");
+    await page
+      .getByRole("dialog", { name: "Partager mon site" })
+      .waitFor({ state: "detached" });
     const visitor = await page
       .context()
       .browser()!
