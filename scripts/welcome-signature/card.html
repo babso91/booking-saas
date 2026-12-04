@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&display=block" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  html, body { background: #0A0A0C; }
+  #card {
+    position: relative; width: 600px; height: 240px; overflow: hidden;
+    /* The bottom edge is plain #0A0A0C: the email's card continues it. */
+    background:
+      linear-gradient(to bottom, transparent 70%, #0A0A0C 100%),
+      radial-gradient(90% 110% at 86% 62%, rgba(210, 20, 40, 0.18), transparent 58%),
+      radial-gradient(80% 120% at 0% 0%, rgba(255,255,255,0.05), transparent 60%),
+      #0A0A0C;
+    font-family: Inter, system-ui, sans-serif; color: #fff;
+  }
+  .rail {
+    position: absolute; left: 24px; top: 24px; width: 46px; height: 192px;
+    border-radius: 15px; border: 1px solid rgba(255,255,255,0.13);
+    background: rgba(255,255,255,0.035);
+    display: flex; flex-direction: column; align-items: center; padding-top: 10px; gap: 17px;
+  }
+  .rail .logo { width: 28px; height: 28px; border-radius: 9px; background: #151518;
+    display: grid; place-items: center; }
+  .rail .logo img { width: 24px; }
+  .rail svg { width: 16px; height: 16px; stroke: rgba(255,255,255,0.55); fill: none;
+    stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  .word { position: absolute; left: 92px; top: 30px; display: flex; gap: 0;
+    font-weight: 300; font-size: 30px; letter-spacing: 0.34em; }
+  .word span { display: inline-block; }
+  .name { position: absolute; left: 92px; top: 86px; display: flex; align-items: center; gap: 7px;
+    font-size: 18px; font-weight: 600; letter-spacing: -0.01em; }
+  .badge { width: 16px; height: 16px; border-radius: 50%; background: #E0182D;
+    display: grid; place-items: center; }
+  .badge svg { width: 9px; height: 9px; stroke: #fff; stroke-width: 3; fill: none;
+    stroke-linecap: round; stroke-linejoin: round; }
+  .role { position: absolute; left: 92px; top: 111px; font-size: 13.5px; color: rgba(255,255,255,0.55); }
+  .lines { position: absolute; left: 92px; top: 150px; font-size: 13px; line-height: 1.6; color: rgba(255,255,255,0.72); }
+  .lines b { display: block; font-weight: 600; letter-spacing: 0.14em; font-size: 11px; color: rgba(255,255,255,0.9); }
+  .flower { position: absolute; left: 362px; top: 0; width: 238px; height: 240px; }
+  .slice { position: absolute; inset: 0; }
+  .slice img { position: absolute; left: -6px; top: 10px; width: 246px; }
+  .cut { position: absolute; top: -20px; width: 1.5px; height: 300px; background: linear-gradient(to bottom, rgba(255,255,255,0.55) 55%, transparent 92%);
+    transform-origin: top; }
+</style>
+</head>
+<body>
+<div id="card">
+  <div class="rail" id="rail">
+    <div class="logo"><img src="fleur-mini.png" alt=""></div>
+    <svg viewBox="0 0 16 16"><rect x="2.5" y="3.5" width="11" height="10" rx="2"/><path d="M2.5 7h11M5.5 2v3M10.5 2v3"/></svg>
+    <svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.5"/><path d="M2.5 8h11M8 2.5c1.8 1.6 1.8 9.4 0 11M8 2.5c-1.8 1.6-1.8 9.4 0 11"/></svg>
+    <svg viewBox="0 0 16 16"><path d="M8 13.2s-5-3-5-6.6A2.8 2.8 0 0 1 8 5a2.8 2.8 0 0 1 5 1.6c0 3.6-5 6.6-5 6.6z"/></svg>
+    <svg viewBox="0 0 16 16"><path d="M8 2.5l1.4 3.6 3.6 1.4-3.6 1.4L8 12.5 6.6 8.9 3 7.5l3.6-1.4z"/></svg>
+  </div>
+  <div class="word" id="word"><span>H</span><span>I</span><span>G</span><span>A</span><span>N</span><span>I</span></div>
+  <div class="name" id="name">L’équipe Higani <span class="badge" id="badge"><svg viewBox="0 0 10 10"><path d="M2 5.2l2 2 4-4.4"/></svg></span></div>
+  <div class="role" id="role">Ton studio de réservation</div>
+  <div class="lines" id="lines"><b>BIENVENUE</b>higani.com</div>
+  <div class="flower" id="flower"></div>
+</div>
+<script>
+  // Four slanted slices of the flower, like a portrait cut in strips.
+  const cuts = [0, 62, 118, 176, 260]; // top x of each slice edge, before slant
+  const slant = 58;
+  // Where each slice rests: shifted a little, the cut stays visible.
+  const rest = [-8, 6, -5, 9];
+  const flower = document.getElementById('flower');
+  const slices = [];
+  for (let i = 0; i < 4; i++) {
+    const s = document.createElement('div');
+    s.className = 'slice';
+    const a = cuts[i], b = cuts[i + 1];
+    s.style.clipPath = `polygon(${a + slant}px 0, ${b + slant}px 0, ${b - slant}px 240px, ${a - slant}px 240px)`;
+    s.innerHTML = '<img src="fleur.png" alt="">';
+    flower.appendChild(s);
+    slices.push(s);
+  }
+  const lines = [];
+  for (let i = 1; i < 4; i++) {
+    const l = document.createElement('div');
+    l.className = 'cut';
+    l.style.left = `${cuts[i] + slant}px`;
+    l.style.transform = `rotate(${Math.atan2(2 * slant, 240) * 180 / Math.PI}deg)`;
+    flower.appendChild(l);
+    lines.push(l);
+  }
+
+  const clamp = (x) => Math.min(1, Math.max(0, x));
+  const outCubic = (x) => 1 - Math.pow(1 - x, 3);
+  const outBack = (x) => { const c = 1.5; return 1 + (c + 1) * Math.pow(x - 1, 3) + c * Math.pow(x - 1, 2); };
+  // p(t, start, dur): 0..1 progress of a step.
+  const p = (t, s, d) => clamp((t - s) / d);
+
+  // Loop of 4.4 s, whole at 0 (Outlook shows only the first frame):
+  // hold, leave, rebuild, hold.
+  window.render = (t) => {
+    // Visibility v: 1 = in place. Leaving between 1.2 and 1.55.
+    const leave = outCubic(p(t, 1.2, 0.35));
+    const back = (s, d) => (t < 1.55 ? 1 - leave : p(t, s, d));
+    const rail = document.getElementById('rail');
+    const r = back(1.6, 0.45);
+    rail.style.opacity = r;
+    rail.style.transform = `translateX(${(1 - outCubic(r)) * -26}px)`;
+    [...document.getElementById('word').children].forEach((el, i) => {
+      const v = back(1.85 + i * 0.11, 0.22);
+      el.style.opacity = v;
+      el.style.transform = `translateY(${(1 - outCubic(v)) * 10}px)`;
+      el.style.filter = `blur(${(1 - v) * 4}px)`;
+    });
+    for (const [id, s] of [['name', 2.5], ['role', 2.6], ['lines', 2.7]]) {
+      const v = back(s, 0.35);
+      const el = document.getElementById(id);
+      el.style.opacity = v;
+      el.style.transform = `translateY(${(1 - outCubic(v)) * 8}px)`;
+    }
+    const badge = document.getElementById('badge');
+    const bv = back(3.05, 0.3);
+    badge.style.transform = `scale(${t < 1.55 ? bv : outBack(bv)})`;
+    slices.forEach((s, i) => {
+      const v = back(2.15 + i * 0.12, 0.6);
+      const dir = i % 2 ? 1 : -1;
+      s.style.opacity = Math.min(1, v * 1.6);
+      s.style.transform = `translate(${(1 - outCubic(v)) * 30}px, ${rest[i] + dir * (1 - outCubic(v)) * 90}px)`;
+    });
+    lines.forEach((l, i) => {
+      const v = back(2.6 + i * 0.08, 0.4);
+      l.style.opacity = 0.9 * v;
+      l.style.transform = l.style.transform.replace(/ scaleY\([^)]*\)/, '') + ` scaleY(${outCubic(v)})`;
+    });
+  };
+  window.render(0);
+</script>
+</body>
+</html>
