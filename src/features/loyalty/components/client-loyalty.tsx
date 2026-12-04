@@ -235,7 +235,22 @@ export function ClientLoyalty({
   const issued = redemptions.filter((item) => item.status === "issued");
   const past = redemptions.filter((item) => item.status !== "issued");
   const shownPast = showAll ? past : past.slice(0, SHOWN_PAST);
-  const eligible = summary.rewards.filter((reward) => reward.eligible).length;
+  const rewardsById = new Map(rewards.map((reward) => [reward.id, reward]));
+  const options = summary.rewards.flatMap((eligibility) => {
+    const reward = rewardsById.get(eligibility.rewardId);
+    return reward && !eligibility.unavailableReason
+      ? [{ reward, eligibility }]
+      : [];
+  });
+  const eligible = options.filter(({ eligibility }) => eligibility.eligible);
+  const [firstEligible] = eligible;
+  const closest = options.reduce<(typeof options)[number] | null>(
+    (best, option) =>
+      !best || option.eligibility.missingPoints < best.eligibility.missingPoints
+        ? option
+        : best,
+    null,
+  );
   const negative = summary.balance < 0;
   const nothingYet =
     summary.pointsCredited === 0 &&
@@ -331,11 +346,32 @@ export function ClientLoyalty({
             En créer une
           </Link>
         </p>
-      ) : summary.programActive && eligible > 0 ? (
+      ) : summary.programActive && firstEligible ? (
+        <div className="flex flex-col gap-1">
+          <p className="text-[13.5px] text-ink-muted">
+            {eligible.length === 1
+              ? "1 récompense accessible avec ce solde."
+              : `${eligible.length} récompenses accessibles avec ce solde.`}
+          </p>
+          <p className="text-[14px] font-medium wrap-anywhere text-ink">
+            {firstEligible.reward.name} ·{" "}
+            {points(firstEligible.eligibility.pointsRequired)}
+          </p>
+        </div>
+      ) : summary.programActive && closest ? (
+        <p className="text-[13.5px] wrap-anywhere text-ink-muted">
+          Il manque{" "}
+          <strong className="text-ink">
+            {points(closest.eligibility.missingPoints)}
+          </strong>{" "}
+          pour « {closest.reward.name} ».
+        </p>
+      ) : summary.programActive ? (
         <p className="text-[13.5px] text-ink-muted">
-          {eligible === 1
-            ? "1 récompense accessible avec ce solde."
-            : `${eligible} récompenses accessibles avec ce solde.`}
+          Aucune récompense disponible pour le moment.{" "}
+          <Link href="/app/loyalty" className="font-medium underline">
+            Gérer les récompenses
+          </Link>
         </p>
       ) : null}
 

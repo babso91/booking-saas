@@ -764,6 +764,7 @@ export function AgendaView({
             model={todayModel(data, anchor, clock * 30_000)}
             firstName={firstName}
             showNext
+            linkToAgenda
           />
         ) : null}
         <div className="flex flex-wrap items-center justify-between gap-3">

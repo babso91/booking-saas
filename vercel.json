@@ -2,6 +2,7 @@
   "git": {
     "deploymentEnabled": {
       "feat/navigation-aujourdhui-agenda": false,
+      "codex/pro-quotidien-fidelite": false,
       "fix/dashboard-booking-membership": false
     }
   }

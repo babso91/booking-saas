@@ -129,6 +129,7 @@ export function EcrinToday({
       <DayBrief
         model={model}
         firstName={firstName}
+        linkToAgenda={frozenNow === undefined}
         className="mx-auto max-w-[1400px] px-4 py-3 md:px-8"
       />
       <div className="mx-auto grid w-full max-w-[1400px] gap-8 px-4 pt-2 pb-10 md:px-8 xl:grid-cols-[minmax(0,1fr)_minmax(0,520px)_minmax(0,1fr)] xl:items-start">

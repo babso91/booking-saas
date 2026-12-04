@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, expect, it } from "vitest";
 import type { Browser, Page } from "playwright";
-import { APP, professionalWithVisit, wear } from "./support/studio";
+import { APP, db, professionalWithVisit, wear } from "./support/studio";
+import { capture } from "./support/capture";
 import { launchBrowser } from "./support/browser";
 
 let browser: Browser;
@@ -119,9 +120,9 @@ it.skipIf(process.env.DASHBOARD_PREVIEW !== "1")(
         await select(page, "style", style);
         const nav = page.locator(".format-tabs");
         await nav.getByRole("link", { name: "Aujourd’hui" }).click();
-        await page
-          .getByRole("region", { name: "Ta journée en bref" })
-          .waitFor();
+        const brief = page.getByRole("region", { name: "Ta journée en bref" });
+        await brief.getByText("Temps libre à 14:45 · 15 min").waitFor();
+        await capture(page, `pro aujourd-hui ${style} mobile`);
         if (style === "studio") {
           await page
             .getByRole("link", { name: "Voir le rendez-vous", exact: true })
@@ -548,3 +549,67 @@ it.skipIf(process.env.DASHBOARD_PREVIEW !== "1")(
     }
   },
 );
+
+it("shows the next attainable loyalty reward using her real balance and active rewards", async () => {
+  const pro = await professionalWithVisit("Anaïs", "Camille");
+  await db.query(
+    "update public.loyalty_programs set active = true where business_id = $1",
+    [pro.businessId],
+  );
+  await db.query(
+    `insert into public.rewards (business_id, name, points_required, reward_type, reward_value, currency, active)
+     values ($1, 'Petite remise en pause', 15, 'fixed_discount', 300, 'EUR', false),
+            ($1, 'Remise de 5 €', 50, 'fixed_discount', 500, 'EUR', true)`,
+    [pro.businessId],
+  );
+  const visit = await db.query<{ client_id: string }>(
+    "select client_id from public.appointments where business_id = $1 and id = $2",
+    [pro.businessId, pro.appointmentId],
+  );
+  const clientId = visit.rows[0]!.client_id;
+  const adjustment = await pro.browser.supabase().rpc("loyalty_adjust_points", {
+    p_business_id: pro.businessId,
+    p_client_id: clientId,
+    p_request_id: crypto.randomUUID(),
+    p_points_delta: 10,
+    p_reason: "Geste fidélité",
+  });
+  expect(adjustment.error).toBeNull();
+
+  const context = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    isMobile: true,
+    hasTouch: true,
+    reducedMotion: "reduce",
+  });
+  try {
+    await wear(pro.browser, "lin.glass.standard.-.carnet");
+    await context.addCookies(
+      [...pro.browser.cookies].map(([name, value]) => ({
+        name,
+        value,
+        url: APP,
+      })),
+    );
+    const page = await context.newPage();
+    await page.goto(APP + "/app/clients/" + clientId);
+    await page.getByRole("tab", { name: "Dossier" }).click();
+    const target = page.getByText(/Il manque 40 points pour « Remise de 5 € »/);
+    await target.scrollIntoViewIfNeeded({ timeout: 10000 });
+    const fidelity = page.getByRole("region", { name: "Fidélité" });
+    const gift = fidelity
+      .getByRole("button", { name: "Attribuer une récompense" })
+      .locator("svg[width='17']");
+    expect(
+      await gift.evaluate((icon) => getComputedStyle(icon).backgroundColor),
+    ).toBe("rgba(0, 0, 0, 0)");
+    expect(
+      await fidelity.evaluate(
+        (card) => getComputedStyle(card, "::before").filter,
+      ),
+    ).toContain("#hg-liquid-panel");
+    await capture(page, "pro fidelite prochaine recompense mobile");
+  } finally {
+    await context.close();
+  }
+}, 30000);

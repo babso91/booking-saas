@@ -1,4 +1,9 @@
+import Link from "next/link";
 import type { ReactNode } from "react";
+
+import { formatDuration } from "@/features/agenda/client/dates";
+
+import { sectionHref } from "../sections";
 import type { TodayModel } from "../client/today-model";
 
 export function DayBrief({
@@ -6,12 +11,14 @@ export function DayBrief({
   firstName,
   children,
   showNext = false,
+  linkToAgenda = false,
   className = "",
 }: {
   model: TodayModel;
   firstName?: string;
   children?: ReactNode;
   showNext?: boolean;
+  linkToAgenda?: boolean;
   className?: string;
 }) {
   if (!model.nowTime) return null;
@@ -50,6 +57,22 @@ export function DayBrief({
           Prochain rendez-vous à{" "}
           {model.next.appointment.localStartsAt.slice(11, 16)} avec{" "}
           {model.next.appointment.client.displayName}.
+        </p>
+      )}
+      {model.nextFreeTime && (
+        <p className="mt-1 flex flex-wrap items-baseline gap-x-2 gap-y-1 text-sm text-ink">
+          <span>
+            Temps libre à {model.nextFreeTime.from} ·{" "}
+            {formatDuration(model.nextFreeTime.minutes)}
+          </span>
+          {linkToAgenda && (
+            <Link
+              href={`${sectionHref.agenda}?date=${model.date}`}
+              className="text-ink-soft underline underline-offset-4"
+            >
+              Voir dans l’agenda
+            </Link>
+          )}
         </p>
       )}
       {fill !== null && (
