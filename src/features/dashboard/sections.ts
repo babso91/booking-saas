@@ -12,7 +12,8 @@ export type DashboardSection =
   | "hours"
   | "calendar"
   | "site"
-  | "appearance";
+  | "appearance"
+  | "subscription";
 
 export const sectionHref: Record<DashboardSection, Route> = {
   today: "/app/today",
@@ -24,6 +25,8 @@ export const sectionHref: Record<DashboardSection, Route> = {
   calendar: "/app/settings/calendar",
   site: "/app/site",
   appearance: "/app/settings/appearance",
+  // A focused checkout, outside the frame: never the current room.
+  subscription: "/app/abonnement",
 };
 
 /** Two letters for her monogram: initials of the business's name. */

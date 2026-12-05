@@ -255,6 +255,13 @@ export const PaletteIcon = (props: IconProps) => (
   </Icon>
 );
 
+export const CardIcon = (props: IconProps) => (
+  <Icon {...props}>
+    <rect x="3.5" y="6" width="17" height="12" rx="2.5" />
+    <path d="M3.5 10h17M7 14.5h3" />
+  </Icon>
+);
+
 export const SearchIcon = (props: IconProps) => (
   <Icon {...props}>
     <circle cx="11" cy="11" r="6.5" />
