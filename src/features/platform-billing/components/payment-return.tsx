@@ -182,16 +182,16 @@ export function PaymentReturn({
               Résiliable quand tu veux.
             </p>
             <Link
-              href="/app/settings/appearance"
+              href="/app/today"
               className="mt-6 flex h-[52px] w-full items-center justify-center rounded-full bg-[#141414] text-[16px] font-semibold text-white transition-transform active:scale-[0.98]"
             >
-              Personnaliser ton tableau de bord
+              Découvrir ton espace
             </Link>
             <Link
-              href="/app"
+              href="/app/settings/appearance"
               className="mt-2 flex h-12 w-full items-center justify-center text-[15px] font-semibold text-black/60"
             >
-              Plus tard
+              Personnaliser ton tableau de bord
             </Link>
           </motion.section>
         ) : stage === "failed" ? (
