@@ -11,6 +11,7 @@ import {
 import { PublicLink } from "@/components/shared/public-link";
 import {
   CalendarIcon,
+  CardIcon,
   ClockIcon,
   UsersIcon,
   SparkIcon,
@@ -40,6 +41,7 @@ const more = [
   { section: "loyalty", label: "Fidélité", Icon: GiftIcon },
   { section: "calendar", label: "Google Calendar", Icon: CalendarSyncIcon },
   { section: "site", label: "Mon site", Icon: GlobeIcon },
+  { section: "subscription", label: "Abonnement", Icon: CardIcon },
 ] as const;
 
 export function TabShape({ kind }: { kind: Finish["tabs"] }) {

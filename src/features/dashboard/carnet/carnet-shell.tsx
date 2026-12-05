@@ -37,6 +37,7 @@ const settings: { section: DashboardSection; label: string }[] = [
   { section: "calendar", label: "Google Calendar" },
   { section: "site", label: "Mon site" },
   { section: "appearance", label: "Apparence" },
+  { section: "subscription", label: "Abonnement" },
 ];
 
 /** A new appointment, from anywhere: the agenda's own form opens there. */
