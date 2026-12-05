@@ -18,6 +18,7 @@ import { BrandMark } from "@/components/shared/brand-mark";
 import {
   CalendarIcon,
   CalendarSyncIcon,
+  CardIcon,
   ChevronRightIcon,
   ClockIcon,
   GiftIcon,
@@ -244,6 +245,15 @@ function AreaFrame({ business, current = "agenda", children }: ShellProps) {
           >
             <PaletteIcon size={18} /> Apparence
           </RoomLink>
+          <RoomLink
+            section="subscription"
+            current={current}
+            lane="classique-rail"
+            href="/app/abonnement"
+            className={item("subscription")}
+          >
+            <CardIcon size={18} /> Abonnement
+          </RoomLink>
         </nav>
         <div className="mt-auto flex flex-col gap-3 rounded-2xl border border-line bg-paper p-4">
           <p className="truncate font-display text-[20px] leading-tight text-ink">
@@ -389,6 +399,15 @@ function AreaFrame({ business, current = "agenda", children }: ShellProps) {
           >
             <PaletteIcon size={20} className="text-ink-soft" />
             <span className="flex-1">Apparence</span>
+            <ChevronRightIcon size={18} className="text-ink-muted" />
+          </Link>
+          <Link
+            href="/app/abonnement"
+            onClick={() => setAccountOpen(false)}
+            className="flex min-h-14 items-center gap-3 rounded-2xl border border-line bg-paper px-4 text-[15px] font-medium text-ink transition-colors hover:border-line-strong"
+          >
+            <CardIcon size={20} className="text-ink-soft" />
+            <span className="flex-1">Abonnement</span>
             <ChevronRightIcon size={18} className="text-ink-muted" />
           </Link>
           <PublicLink slug={business.slug} />
