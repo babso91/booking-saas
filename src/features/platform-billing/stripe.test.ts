@@ -67,7 +67,7 @@ describe("toBillingEvent", () => {
         }),
       ),
     ).toEqual({
-      eventId: "evt_1",
+      eventId: "checkout.session.completed:x",
       sourceVersion: 1_800_000_000,
       kind: "payment_succeeded",
       commandId,
@@ -93,8 +93,10 @@ describe("toBillingEvent", () => {
         }),
       ),
     ).toMatchObject({
+      eventId: "payment_intent.succeeded:x",
       kind: "renewal_succeeded",
       businessId,
+      renewalOf: "2027-01-01T00:00:00+00:00",
       amountMinor: 2900,
       currency: "EUR",
     });
@@ -156,13 +158,26 @@ describe("chargeRenewal", () => {
   }
   afterEach(() => vi.unstubAllGlobals());
 
-  it("notes the amount right before charging, and only then", async () => {
-    const noted = vi.fn(async () => {});
+  it("charges only under the attempt it reserved, never with one in flight", async () => {
+    const reserved = vi.fn(async () => "2027-01-01T01:00:00+00:00");
     stripeSays([], reply(200, { id: "pi_1", status: "succeeded" }));
-    expect(await chargeRenewal(env, renewal, noted)).toBe("charged");
-    expect(noted).toHaveBeenCalledOnce();
+    expect(await chargeRenewal(env, renewal, reserved)).toBe("charged");
+    expect(reserved).toHaveBeenCalledOnce();
+    const charge = vi.mocked(fetch).mock.calls[2]!;
+    expect(
+      (charge[1]!.headers as Record<string, string>)["Idempotency-Key"],
+    ).toBe(
+      `renewal:${renewal.businessId}:${renewal.periodEnd}:2027-01-01T01:00:00+00:00`,
+    );
 
-    const notAgain = vi.fn(async () => {});
+    // Another run holds this period's attempt: no charge.
+    stripeSays([], reply(200, { id: "pi_2", status: "succeeded" }));
+    expect(await chargeRenewal(env, renewal, async () => null)).toBe(
+      "tried_today",
+    );
+    expect(vi.mocked(fetch)).toHaveBeenCalledTimes(2);
+
+    const notAgain = vi.fn(async () => "x");
     stripeSays(
       [
         {
@@ -182,7 +197,7 @@ describe("chargeRenewal", () => {
   });
 
   it("a declined card waits for Stripe's event; any other refusal throws, definitive or not", async () => {
-    const noted = async () => {};
+    const noted = async () => "2027-01-01T01:00:00+00:00";
     stripeSays([], reply(402, { error: { code: "card_declined" } }));
     expect(await chargeRenewal(env, renewal, noted)).toBe("declined");
 

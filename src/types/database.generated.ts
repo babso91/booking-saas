@@ -1501,7 +1501,7 @@ isOneToOne: false
                            },
 "get_public_business":
 { Args: { "p_slug": string }; Returns: {
-              "cancellation_policy": string,"currency": string,"description": string,"location": string,"logo_path": string,"maximum_booking_advance_days": number,"minimum_booking_notice_minutes": number,"name": string,"slot_interval_minutes": number,"slug": string,"timezone": string,"today": string,"waitlist_enabled": boolean,"client_term": string
+              "cancellation_policy": string,"client_term": string,"currency": string,"description": string,"location": string,"logo_path": string,"maximum_booking_advance_days": number,"minimum_booking_notice_minutes": number,"name": string,"slot_interval_minutes": number,"slug": string,"timezone": string,"today": string,"waitlist_enabled": boolean
             }[]
                            },
 "get_public_business_hours":
@@ -1649,11 +1649,25 @@ isOneToOne: false
 "platform_cancel_scheduled":
 { Args: { "p_business_id": string,"p_command_id": string,"p_operation_id": string }; Returns: Json
                            },
+"platform_checkout_target":
+{ Args: { "p_business_id": string,"p_command_id": string }; Returns: Json
+                           },
+"platform_claim_welcome":
+{ Args: { "p_business_id": string }; Returns: {
+              "business_id": string,"email": string
+            }[]
+                           },
 "platform_confirm_change":
 { Args: { "p_business_id": string,"p_expected_revision": number,"p_operation_id": string,"p_quote_id": string }; Returns: Json
                            },
+"platform_due_renewals":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
 "platform_ingest_event":
 { Args: { "p_event": Json }; Returns: string
+                           },
+"platform_link_stripe_customer":
+{ Args: { "p_business_id": string,"p_customer_id": string }; Returns: string
                            },
 "platform_list_invoices":
 { Args: { "p_business_id": string }; Returns: Json
@@ -1664,14 +1678,23 @@ isOneToOne: false
 "platform_quote_change":
 { Args: { "p_business_id": string,"p_expected_revision": number,"p_promo_code": string,"p_target_cadence": string,"p_target_plan": string }; Returns: Json
                            },
+"platform_release_welcome":
+{ Args: { "p_business_id": string }; Returns: undefined
+                           },
 "platform_request_cancellation":
 { Args: { "p_business_id": string,"p_expected_revision": number,"p_operation_id": string }; Returns: Json
+                           },
+"platform_reserve_renewal_charge":
+{ Args: { "p_amount_minor": number,"p_business_id": string,"p_period_end": string }; Returns: string
                            },
 "platform_run_due":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
 "platform_set_flag":
 { Args: { "p_enabled": boolean,"p_key": string,"p_note": string }; Returns: Json
+                           },
+"platform_stripe_customer":
+{ Args: { "p_business_id": string }; Returns: string
                            },
 "platform_undo_cancellation":
 { Args: { "p_business_id": string,"p_expected_revision": number,"p_operation_id": string }; Returns: Json

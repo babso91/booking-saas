@@ -245,7 +245,7 @@ describe("Stripe payment rail", () => {
   });
 
   it("applies her change from Stripe's signed checkout event, once, and welcomes her once; refuses an unsigned one", async () => {
-    const mailpit = process.env.MAILPIT_URL ?? "http://127.0.0.1:55324";
+    const mailpit = process.env.MAILPIT_URL ?? "http://127.0.0.1:54324";
     process.env.EMAIL_TRANSPORT = "mailpit";
     process.env.EMAIL_FROM = "Higani <bonjour@higani.test>";
     process.env.MAILPIT_URL = mailpit;
@@ -312,19 +312,44 @@ describe("Stripe payment rail", () => {
     });
     expect(await welcomes()).toBe(1);
 
-    // Welcomed: a later payment of hers is not a welcome.
+    // Welcomed: nothing left to claim, also for the clock; never the owner.
     expect(
       await ok(
-        call(service, "platform_welcome_due", { p_business_id: business.id }),
+        call(service, "platform_claim_welcome", { p_business_id: business.id }),
       ),
-    ).toBeNull();
+    ).toEqual([]);
     expect(
       await refused(
-        call(owner.client, "platform_welcome_due", {
+        call(owner.client, "platform_claim_welcome", {
           p_business_id: business.id,
         }),
       ),
     ).toBeTruthy();
+
+    // Two deliveries at once: one claim only. Released: the clock takes it.
+    await db.query(
+      "update private.platform_subscriptions set welcomed_at = null where business_id = $1",
+      [business.id],
+    );
+    const both = await Promise.all([
+      ok<unknown[]>(
+        call(service, "platform_claim_welcome", { p_business_id: business.id }),
+      ),
+      ok<unknown[]>(
+        call(service, "platform_claim_welcome", { p_business_id: business.id }),
+      ),
+    ]);
+    expect(both.map((rows) => rows.length).sort()).toEqual([0, 1]);
+    await ok(
+      call(service, "platform_release_welcome", { p_business_id: business.id }),
+    );
+    expect(
+      (
+        await ok<{ business_id: string; email: string }[]>(
+          call(service, "platform_claim_welcome", { p_business_id: null }),
+        )
+      ).find((row) => row.business_id === business.id),
+    ).toEqual({ business_id: business.id, email: owner.email });
     delete process.env.EMAIL_TRANSPORT;
     delete process.env.EMAIL_FROM;
     delete process.env.STRIPE_SECRET_KEY;
@@ -352,53 +377,57 @@ describe("Stripe payment rail", () => {
     );
     const periodEnd = rows[0].current_period_end as Date;
     const pe = rows[0].pe as string;
-    const renewal = (id: string, amountMinor: number) =>
+    const renewal = (id: string, amountMinor: number, renewalOf = pe) =>
       call(service, "platform_ingest_event", {
         p_event: {
-          eventId: `evt_${id}${run}`,
+          eventId: `payment_intent.succeeded:pi_${id}${run}`,
           kind: "renewal_succeeded",
           businessId: business.id,
           sourceVersion: Math.floor(Date.now() / 1000) + 10_000,
           amountMinor,
           currency: "EUR",
+          renewalOf,
         },
       });
+    const reserve = (client: AppSupabaseClient, periodEnd: string) =>
+      call(client, "platform_reserve_renewal_charge", {
+        p_business_id: business.id,
+        p_period_end: periodEnd,
+        p_amount_minor: 1234,
+      });
 
-    // Not noted: the price now decides; another amount grants nothing.
-    expect(await ok(renewal("unnoted", 1234))).toBe("rejected");
+    // Not reserved: the price now decides; another amount grants nothing.
+    expect(await ok(renewal("unreserved", 1234))).toBe("rejected");
 
-    expect(
-      await refused(
-        call(owner.client, "platform_note_renewal_charge", {
-          p_business_id: business.id,
-          p_period_end: periodEnd.toISOString(),
-          p_amount_minor: 1234,
-        }),
-      ),
-    ).toBeTruthy();
+    expect(await refused(reserve(owner.client, pe))).toBeTruthy();
     expect(
       await ok(
-        call(service, "platform_note_renewal_charge", {
-          p_business_id: business.id,
-          p_period_end: new Date(
-            periodEnd.getTime() - 86_400_000,
-          ).toISOString(),
-          p_amount_minor: 1234,
-        }),
+        reserve(
+          service,
+          new Date(periodEnd.getTime() - 86_400_000).toISOString(),
+        ),
       ),
-    ).toBe(false);
+    ).toBeNull();
+    // Two overlapping runs: one attempt only.
+    const runs = await Promise.all([
+      reserve(service, pe),
+      reserve(service, pe),
+    ]);
+    expect(runs.filter((r) => r.data !== null)).toHaveLength(1);
+
+    // Another period's payment grants nothing.
     expect(
       await ok(
-        call(service, "platform_note_renewal_charge", {
-          p_business_id: business.id,
-          p_period_end: pe,
-          p_amount_minor: 1234,
-        }),
+        renewal(
+          "other",
+          1234,
+          new Date(periodEnd.getTime() - 86_400_000).toISOString(),
+        ),
       ),
-    ).toBe(true);
+    ).toBe("staged");
 
-    // Her team changed since the charge: the noted amount is what she paid.
-    expect(await ok(renewal("noted", 1234))).toBe("applied");
+    // Her team changed since the charge: the reserved amount is what she paid.
+    expect(await ok(renewal("paid", 1234))).toBe("applied");
     const after = await db.query(
       "select current_period_start, state from private.platform_subscriptions where business_id = $1",
       [business.id],
@@ -407,5 +436,18 @@ describe("Stripe payment rail", () => {
       current_period_start: periodEnd,
       state: "active",
     });
+
+    // The same payment delivered again (another Stripe event, same intent):
+    // one period, one invoice.
+    const invoices = async () =>
+      (
+        await db.query(
+          "select count(*)::int n from private.platform_invoices where business_id = $1",
+          [business.id],
+        )
+      ).rows[0].n as number;
+    const before = await invoices();
+    expect(await ok(renewal("paid", 1234))).toBe("applied");
+    expect(await invoices()).toBe(before);
   });
 });

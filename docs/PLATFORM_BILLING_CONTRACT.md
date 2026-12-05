@@ -173,16 +173,22 @@ sinon tout reste simulé comme ci-dessus.
 - **« Bienvenue dans Higani »** : au premier `payment_succeeded` appliqué, le
   webhook l'envoie une seule fois par établissement à la propriétaire (le même
   pour toutes les offres, `welcome-email.ts`). `welcomed_at` l'enregistre :
-  un rejeu ou un paiement suivant ne le renvoie jamais. Sans transport mail
-  configuré, rien n'est envoyé.
+  il est réservé avant l'envoi (un seul envoi, même pour deux livraisons
+  simultanées) ; un échec temporaire le libère et l'horloge horaire le
+  renvoie. Sans transport mail configuré, rien n'est envoyé.
 - **Renouvellements** : l'horloge horaire (`/api/cron/platform`) débite les
   abonnements payants arrivés à échéance (`platform_due_renewals`), au prix
   attendu par le moteur. Au plus une tentative par jour, jamais deux débits
   pour la même période. Une carte refusée donne `renewal_failed` (droits
   gardés pendant la grâce de 7 jours, nouvelle tentative le lendemain) ;
-  sans carte enregistrée, même chose. Le montant débité est noté juste avant le débit
-  (`platform_note_renewal_charge`) : l'événement du renouvellement est vérifié
-  contre lui, même si son équipe ou un changement prévu a bougé entre-temps.
+  sans carte enregistrée, même chose. Chaque tentative est réservée juste avant le débit
+  (`platform_reserve_renewal_charge`) : une seule par période toutes les 20
+  heures, même si deux passages se chevauchent, et son montant est gardé.
+  L'événement du renouvellement est vérifié contre ce montant, même si son
+  équipe ou un changement prévu a bougé entre-temps, et contre la période
+  qu'il paie (`renewalOf`) : un paiement d'une autre période n'accorde rien.
+  Un événement de facturation par objet Stripe (`<type>:<id>`) : deux
+  événements Stripe pour le même paiement n'en font qu'un.
   Un refus définitif de Stripe (client supprimé, requête refusée), sans
   événement à attendre, donne aussi `renewal_failed`.
 - **À rapprocher à la main** : un paiement qui n'accorde rien (`staged`,

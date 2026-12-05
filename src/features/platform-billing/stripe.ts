@@ -122,14 +122,19 @@ export type StripeEvent = {
 
 /**
  * A Stripe event as the engine's billing event, or null when it is not one
- * of ours. `sourceVersion` is the event's time: a later event of the same
+ * of ours. A renewal names the period it pays (renewalOf). `sourceVersion` is the event's time: a later event of the same
  * object wins (shortcut: seconds fit the integer column until 2038, move to
  * bigint before).
  */
 export function toBillingEvent(event: StripeEvent): BillingEvent | null {
   const object = event.data?.object ?? ({} as StripeObject);
   const metadata = object.metadata ?? {};
-  const base = { eventId: event.id, sourceVersion: event.created };
+  // One billing event per Stripe object and type: two Stripe events for the
+  // same payment are one payment.
+  const base = {
+    eventId: `${event.type}:${object.id}`,
+    sourceVersion: event.created,
+  };
   const currency =
     typeof object.currency === "string"
       ? object.currency.toUpperCase()
@@ -154,6 +159,7 @@ export function toBillingEvent(event: StripeEvent): BillingEvent | null {
             ...base,
             kind: "renewal_succeeded",
             businessId: metadata.businessId,
+            renewalOf: metadata.renewalOf,
             amountMinor: object.amount_received as number,
             currency,
           }
@@ -164,6 +170,7 @@ export function toBillingEvent(event: StripeEvent): BillingEvent | null {
             ...base,
             kind: "renewal_failed",
             businessId: metadata.businessId,
+            renewalOf: metadata.renewalOf,
             graceDays: 7,
           }
         : null;
@@ -242,18 +249,17 @@ export type DueRenewal = {
 };
 
 /**
- * Charges one renewal with her saved card: at most one attempt a day, and
- * never again once a charge for this period succeeded or is in flight (its
- * event may still be on its way). `beforeCharge` runs right before the
- * charge (the amount is noted). Answers what happened; a declined card
+ * Charges one renewal with her saved card: never again once a charge for
+ * this period succeeded or is in flight (its event may still be on its
+ * way), and only under the attempt `reserve` gets (at most one per period
+ * every 20 hours, even across overlapping runs; its amount is kept). Answers what happened; a declined card
  * comes back as Stripe's payment_failed event (renewal_failed); any other
  * refusal throws.
  */
 export async function chargeRenewal(
   env: StripeEnv,
   renewal: DueRenewal,
-  beforeCharge: () => Promise<void>,
-  now = new Date(),
+  reserve: () => Promise<string | null>,
 ) {
   const customer = await stripe<
     StripeObject & {
@@ -269,7 +275,6 @@ export async function chargeRenewal(
     customer: renewal.customerId,
     limit: 100,
   });
-  const today = now.toISOString().slice(0, 10);
   const forPeriod = attempts.filter(
     (attempt) =>
       attempt.metadata?.renewalOf === renewal.periodEnd &&
@@ -284,15 +289,8 @@ export async function chargeRenewal(
   ) {
     return "in_flight" as const;
   }
-  if (
-    forPeriod.some(
-      (attempt) =>
-        new Date(attempt.created * 1000).toISOString().slice(0, 10) === today,
-    )
-  ) {
-    return "tried_today" as const;
-  }
-  await beforeCharge();
+  const attempt = await reserve();
+  if (!attempt) return "tried_today" as const;
   try {
     await stripe(
       env,
@@ -309,7 +307,7 @@ export async function chargeRenewal(
         "metadata[businessId]": renewal.businessId,
         "metadata[renewalOf]": renewal.periodEnd,
       },
-      `renewal:${renewal.businessId}:${renewal.periodEnd}:${today}`,
+      `renewal:${renewal.businessId}:${renewal.periodEnd}:${attempt}`,
     );
     return "charged" as const;
   } catch (error) {

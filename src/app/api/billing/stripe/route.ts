@@ -96,9 +96,8 @@ export async function POST(request: Request) {
     try {
       await sendWelcome(service, businessId);
     } catch {
-      // shortcut: a failed welcome is not retried (the payment is applied;
-      // a 503 here would hold back every other event), add a retry from the
-      // clock if it happens.
+      // The payment is applied; the hourly clock sends a welcome left
+      // unsent (a 503 here would hold back every other event).
       console.error("Welcome email not sent.");
     }
   }

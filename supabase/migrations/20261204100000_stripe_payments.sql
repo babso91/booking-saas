@@ -107,35 +107,55 @@ grant execute on function public.platform_link_stripe_customer(uuid, text) to se
 revoke all on function public.platform_due_renewals() from public, anon, authenticated;
 grant execute on function public.platform_due_renewals() to service_role;
 
--- The amount the clock charges for a renewal, noted right before the charge
--- (the service only). Her renewal event is checked against it: a pro added
--- or a downgrade changed between the charge and Stripe's event never leaves
--- a paid renewal unapplied.
+-- Her renewal charge, reserved by the clock right before it charges (the
+-- service only): at most one attempt for a period every 20 hours, even when
+-- two runs overlap, and its amount. Her renewal event is checked against
+-- that amount: a pro added or a scheduled change moved between the charge
+-- and Stripe's event never leaves a paid renewal unapplied.
 alter table private.platform_subscriptions
   add column renewal_charged_minor integer check (renewal_charged_minor > 0),
-  add column renewal_charged_for timestamptz;
+  add column renewal_charged_for timestamptz,
+  add column renewal_attempt_at timestamptz;
 
-create function public.platform_note_renewal_charge(
+-- The attempt's time (its idempotency key), or null: an attempt for this
+-- period less than 20 hours old, or the period moved.
+create function public.platform_reserve_renewal_charge(
   p_business_id uuid, p_period_end timestamptz, p_amount_minor integer)
-returns boolean
+returns timestamptz
 language sql
 security definer
 set search_path = ''
 as $$
-  with noted as (
-    update private.platform_subscriptions s
-    set renewal_charged_minor = p_amount_minor, renewal_charged_for = p_period_end
-    where s.business_id = p_business_id and s.current_period_end = p_period_end
-    returning 1
-  )
-  select exists (select 1 from noted);
+  update private.platform_subscriptions s
+  set renewal_charged_minor = p_amount_minor, renewal_charged_for = p_period_end,
+      renewal_attempt_at = pg_catalog.now()
+  where s.business_id = p_business_id and s.current_period_end = p_period_end
+    and (s.renewal_charged_for is distinct from p_period_end
+         or s.renewal_attempt_at <= pg_catalog.now() - interval '20 hours')
+  returning s.renewal_attempt_at;
 $$;
 
-revoke all on function public.platform_note_renewal_charge(uuid, timestamptz, integer) from public, anon, authenticated;
-grant execute on function public.platform_note_renewal_charge(uuid, timestamptz, integer) to service_role;
+revoke all on function public.platform_reserve_renewal_charge(uuid, timestamptz, integer) from public, anon, authenticated;
+grant execute on function public.platform_reserve_renewal_charge(uuid, timestamptz, integer) to service_role;
 
--- platform_ingest_event (20261116120000), unchanged but for the renewal
--- amount above.
+-- The period a renewal event pays, or null when unreadable.
+create function private.platform_renewal_of(p_event jsonb)
+returns timestamptz
+language plpgsql
+stable
+set search_path = ''
+as $$
+begin
+  return (p_event ->> 'renewalOf')::timestamptz;
+exception when others then
+  return null;
+end;
+$$;
+revoke all on function private.platform_renewal_of(jsonb) from public;
+
+-- platform_ingest_event (20261116120000), unchanged but for the renewal:
+-- its event names the period it pays (renewalOf), another period grants
+-- nothing; and it is checked against the amount reserved above.
 create or replace function public.platform_ingest_event(p_event jsonb)
 returns text
 language plpgsql
@@ -229,6 +249,10 @@ begin
       v_outcome := 'staged';
     elsif v_version <= v_subscription.source_version then
       v_outcome := 'ignored_stale';
+    elsif p_event ? 'renewalOf' and private.platform_renewal_of(p_event)
+          is distinct from v_subscription.current_period_end then
+      -- Another period's payment or failure (a late or second delivery).
+      v_outcome := case when v_kind = 'renewal_succeeded' then 'staged' else 'ignored_stale' end;
     elsif v_kind = 'renewal_failed' then
       update private.platform_subscriptions s
       set state = 'past_due', source_version = v_version,

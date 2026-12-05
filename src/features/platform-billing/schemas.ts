@@ -46,4 +46,6 @@ export const billingEventSchema = z.object({
     .regex(/^[A-Z]{3}$/)
     .optional(),
   graceDays: z.number().int().min(0).max(30).optional(),
+  // The period a renewal pays (its current_period_end when charged).
+  renewalOf: z.string().min(1).max(64).optional(),
 });
