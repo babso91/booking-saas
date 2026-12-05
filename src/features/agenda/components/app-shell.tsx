@@ -32,6 +32,7 @@ import { Sheet } from "@/components/ui/sheet";
 import { useDashboardStyle } from "@/features/appearance/components/appearance-provider";
 import { SignOutButton } from "@/features/auth/components/sign-out-button";
 import { ReportProblem } from "@/features/support/components/report-problem";
+import { SectionTip } from "@/features/dashboard/section-tip";
 import { StudioShell } from "@/features/dashboard/components/studio-shell";
 import {
   areaIdentityKey,
@@ -100,6 +101,7 @@ export function AppShell({
         owner={owner}
         instant={props.instantRoom}
       />
+      <SectionTip section={props.current ?? "agenda"} />
     </NavigationOwner>
   );
 }
