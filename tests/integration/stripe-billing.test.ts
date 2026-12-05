@@ -332,41 +332,52 @@ describe("Stripe payment rail", () => {
       "update private.platform_subscriptions set welcomed_at = null, welcome_claimed_at = null where business_id = $1",
       [business.id],
     );
+    type Claim = { business_id: string; claimed_at: string; email: string };
     const claim = (id: string | null) =>
-      ok<{ business_id: string; email: string }[]>(
+      ok<Claim[]>(
         call(service, "platform_claim_welcome", { p_business_id: id }),
+      );
+    const settle = (claimedAt: string, sent: boolean) =>
+      ok(
+        call(service, "platform_settle_welcome", {
+          p_business_id: business.id,
+          p_claimed_at: claimedAt,
+          p_sent: sent,
+        }),
       );
     const both = await Promise.all([claim(business.id), claim(business.id)]);
     expect(both.map((rows) => rows.length).sort()).toEqual([0, 1]);
-    await ok(
-      call(service, "platform_settle_welcome", {
-        p_business_id: business.id,
-        p_sent: false,
-      }),
+    const winner = both.flat()[0]!;
+    expect(await settle(winner.claimed_at, false)).toBe(true);
+    const retried = (await claim(null)).find(
+      (r) => r.business_id === business.id,
     );
-    expect(
-      (await claim(null)).find((r) => r.business_id === business.id),
-    ).toEqual({
+    expect(retried).toMatchObject({
       business_id: business.id,
       email: owner.email,
     });
     expect(await claim(business.id)).toEqual([]);
+
+    // A claim left by a stopped process expires and is taken again; its late
+    // settlement then changes nothing.
     await db.query(
       "update private.platform_subscriptions set welcome_claimed_at = now() - interval '16 minutes' where business_id = $1",
       [business.id],
     );
-    expect(await claim(business.id)).toHaveLength(1);
-    await ok(
-      call(service, "platform_settle_welcome", {
-        p_business_id: business.id,
-        p_sent: true,
-      }),
+    const stale = (
+      await db.query(
+        "select to_jsonb(welcome_claimed_at) #>> '{}' t from private.platform_subscriptions where business_id = $1",
+        [business.id],
+      )
+    ).rows[0].t as string;
+    const taken = await claim(business.id);
+    expect(taken).toHaveLength(1);
+    expect(await settle(stale, false)).toBe(false);
+    expect(await claim(business.id)).toEqual([]);
+    expect(await settle(taken[0]!.claimed_at, true)).toBe(true);
+    expect((await claim(null)).some((r) => r.business_id === business.id)).toBe(
+      false,
     );
-    expect(
-      await claim(null).then((rows) =>
-        rows.some((r) => r.business_id === business.id),
-      ),
-    ).toBe(false);
     delete process.env.EMAIL_TRANSPORT;
     delete process.env.EMAIL_FROM;
     delete process.env.STRIPE_SECRET_KEY;

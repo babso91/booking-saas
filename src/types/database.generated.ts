@@ -1654,7 +1654,7 @@ isOneToOne: false
                            },
 "platform_claim_welcome":
 { Args: { "p_business_id": string }; Returns: {
-              "business_id": string,"email": string
+              "business_id": string,"claimed_at": string,"email": string
             }[]
                            },
 "platform_confirm_change":
@@ -1691,7 +1691,7 @@ isOneToOne: false
 { Args: { "p_enabled": boolean,"p_key": string,"p_note": string }; Returns: Json
                            },
 "platform_settle_welcome":
-{ Args: { "p_business_id": string,"p_sent": boolean }; Returns: undefined
+{ Args: { "p_business_id": string,"p_claimed_at": string,"p_sent": boolean }; Returns: boolean
                            },
 "platform_stripe_customer":
 { Args: { "p_business_id": string }; Returns: string

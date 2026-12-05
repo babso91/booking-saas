@@ -36,6 +36,7 @@ export async function sendWelcome(
   let sent = 0;
   for (const row of claimed.data as {
     business_id: string;
+    claimed_at: string;
     email: string | null;
   }[]) {
     let delivered = true;
@@ -60,10 +61,15 @@ export async function sendWelcome(
         if (!delivered) console.error("Welcome email to retry.");
       }
     }
-    await rpc("platform_settle_welcome", {
+    const settled = await rpc("platform_settle_welcome", {
       p_business_id: row.business_id,
+      p_claimed_at: row.claimed_at,
       p_sent: delivered,
     });
+    // Late: its claim expired and another sender holds it (same key).
+    if (settled.error || settled.data !== true) {
+      console.error("Welcome settled late.");
+    }
   }
   return sent;
 }

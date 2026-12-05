@@ -19,7 +19,7 @@ where source = 'billing';
 -- business waiting (the clock's retry), 20 at most. Answers her address,
 -- null when there is none.
 create function public.platform_claim_welcome(p_business_id uuid)
-returns table (business_id uuid, email text)
+returns table (business_id uuid, claimed_at timestamptz, email text)
 language sql
 security definer
 set search_path = ''
@@ -36,9 +36,9 @@ as $$
   ), claimed as (
     update private.platform_subscriptions s set welcome_claimed_at = pg_catalog.now()
     from due where s.business_id = due.business_id
-    returning s.business_id
+    returning s.business_id, s.welcome_claimed_at
   )
-  select c.business_id,
+  select c.business_id, c.welcome_claimed_at,
     (select u.email::text from public.business_members m
      join auth.users u on u.id = m.user_id
      where m.business_id = c.business_id and m.role = 'owner' and u.email is not null
@@ -46,21 +46,28 @@ as $$
   from claimed c;
 $$;
 
--- Its outcome: sent (or refused for good: never again), or to retry (the
--- clock takes it at its next run).
-create function public.platform_settle_welcome(p_business_id uuid, p_sent boolean)
-returns void
+-- Its outcome, under the claim that sent it (claimed_at): sent (or refused
+-- for good: never again), or to retry (the clock takes it at its next run).
+-- False: that claim expired and another holds it now; nothing changes.
+create function public.platform_settle_welcome(
+  p_business_id uuid, p_claimed_at timestamptz, p_sent boolean)
+returns boolean
 language sql
 security definer
 set search_path = ''
 as $$
-  update private.platform_subscriptions s
-  set welcomed_at = case when p_sent then pg_catalog.now() end,
-      welcome_claimed_at = null
-  where s.business_id = p_business_id and s.welcomed_at is null;
+  with settled as (
+    update private.platform_subscriptions s
+    set welcomed_at = case when p_sent then pg_catalog.now() end,
+        welcome_claimed_at = null
+    where s.business_id = p_business_id and s.welcomed_at is null
+      and s.welcome_claimed_at = p_claimed_at
+    returning 1
+  )
+  select exists (select 1 from settled);
 $$;
 
 revoke all on function public.platform_claim_welcome(uuid) from public, anon, authenticated;
 grant execute on function public.platform_claim_welcome(uuid) to service_role;
-revoke all on function public.platform_settle_welcome(uuid, boolean) from public, anon, authenticated;
-grant execute on function public.platform_settle_welcome(uuid, boolean) to service_role;
+revoke all on function public.platform_settle_welcome(uuid, timestamptz, boolean) from public, anon, authenticated;
+grant execute on function public.platform_settle_welcome(uuid, timestamptz, boolean) to service_role;
