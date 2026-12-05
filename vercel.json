@@ -5,7 +5,8 @@
       "fix/dashboard-booking-membership": false,
       "ui/higani-lot-127-142-160": false,
       "claude-cloud/lot-2": false,
-      "claude-cloud/wording": false
+      "claude-cloud/wording": false,
+      "claude-cloud/stripe": false
     }
   }
 }

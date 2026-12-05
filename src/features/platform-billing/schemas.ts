@@ -40,5 +40,12 @@ export const billingEventSchema = z.object({
   commandId: z.uuid().optional(),
   businessId: z.uuid().optional(),
   amountMinor: z.number().int().min(0).optional(),
+  // Kept, not stripped: a payment in another currency is never taken for EUR.
+  currency: z
+    .string()
+    .regex(/^[A-Z]{3}$/)
+    .optional(),
   graceDays: z.number().int().min(0).max(30).optional(),
+  // The period a renewal pays (its current_period_end when charged).
+  renewalOf: z.string().min(1).max(64).optional(),
 });
