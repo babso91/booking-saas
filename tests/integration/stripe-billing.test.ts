@@ -326,30 +326,47 @@ describe("Stripe payment rail", () => {
       ),
     ).toBeTruthy();
 
-    // Two deliveries at once: one claim only. Released: the clock takes it.
+    // Two deliveries at once: one claim only. Settled to retry: the clock
+    // takes it; a claim left by a stopped process expires and is taken again.
     await db.query(
-      "update private.platform_subscriptions set welcomed_at = null where business_id = $1",
+      "update private.platform_subscriptions set welcomed_at = null, welcome_claimed_at = null where business_id = $1",
       [business.id],
     );
-    const both = await Promise.all([
-      ok<unknown[]>(
-        call(service, "platform_claim_welcome", { p_business_id: business.id }),
-      ),
-      ok<unknown[]>(
-        call(service, "platform_claim_welcome", { p_business_id: business.id }),
-      ),
-    ]);
+    const claim = (id: string | null) =>
+      ok<{ business_id: string; email: string }[]>(
+        call(service, "platform_claim_welcome", { p_business_id: id }),
+      );
+    const both = await Promise.all([claim(business.id), claim(business.id)]);
     expect(both.map((rows) => rows.length).sort()).toEqual([0, 1]);
     await ok(
-      call(service, "platform_release_welcome", { p_business_id: business.id }),
+      call(service, "platform_settle_welcome", {
+        p_business_id: business.id,
+        p_sent: false,
+      }),
     );
     expect(
-      (
-        await ok<{ business_id: string; email: string }[]>(
-          call(service, "platform_claim_welcome", { p_business_id: null }),
-        )
-      ).find((row) => row.business_id === business.id),
-    ).toEqual({ business_id: business.id, email: owner.email });
+      (await claim(null)).find((r) => r.business_id === business.id),
+    ).toEqual({
+      business_id: business.id,
+      email: owner.email,
+    });
+    expect(await claim(business.id)).toEqual([]);
+    await db.query(
+      "update private.platform_subscriptions set welcome_claimed_at = now() - interval '16 minutes' where business_id = $1",
+      [business.id],
+    );
+    expect(await claim(business.id)).toHaveLength(1);
+    await ok(
+      call(service, "platform_settle_welcome", {
+        p_business_id: business.id,
+        p_sent: true,
+      }),
+    );
+    expect(
+      await claim(null).then((rows) =>
+        rows.some((r) => r.business_id === business.id),
+      ),
+    ).toBe(false);
     delete process.env.EMAIL_TRANSPORT;
     delete process.env.EMAIL_FROM;
     delete process.env.STRIPE_SECRET_KEY;

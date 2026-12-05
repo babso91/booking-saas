@@ -11,9 +11,10 @@ type Rpc = (f: string, a: object) => Promise<{ data: unknown; error: unknown }>;
 /**
  * « Bienvenue dans Higani », once per business, after her first payment was
  * applied: for this business (the webhook), or every one waiting (null, the
- * clock). Each is claimed before sending, so one sender only; a delivery
- * that may succeed later is released for the clock, a refused or
- * unconfirmed one is never resent. Answers how many were sent.
+ * clock). Each is claimed before sending (one sender at a time; a claim
+ * left by a stopped process expires), then settled: sent, refused or
+ * unconfirmed is never resent, a delivery that may succeed later is
+ * retried by the clock. Answers how many were sent.
  */
 export async function sendWelcome(
   service: AppSupabaseClient,
@@ -37,31 +38,32 @@ export async function sendWelcome(
     business_id: string;
     email: string | null;
   }[]) {
-    if (!row.email) continue;
-    try {
-      await email.transport.send(
-        {
-          to: row.email,
-          from: email.from,
-          subject: welcomeEmail.subject,
-          text: fill(welcomeEmail.text),
-          html: fill(welcomeEmail.html),
-          idempotencyKey: `welcome:${row.business_id}`,
-        },
-        AbortSignal.timeout(10_000),
-      );
-      sent += 1;
-    } catch (error) {
-      if (
-        !(error instanceof EmailTransportError) ||
-        error.outcome === "retry"
-      ) {
-        await rpc("platform_release_welcome", {
-          p_business_id: row.business_id,
-        });
-        console.error("Welcome email to retry.");
+    let delivered = true;
+    if (row.email) {
+      try {
+        await email.transport.send(
+          {
+            to: row.email,
+            from: email.from,
+            subject: welcomeEmail.subject,
+            text: fill(welcomeEmail.text),
+            html: fill(welcomeEmail.html),
+            idempotencyKey: `welcome:${row.business_id}`,
+          },
+          AbortSignal.timeout(10_000),
+        );
+        sent += 1;
+      } catch (error) {
+        // Refused or unconfirmed: never resent. Otherwise: the clock retries.
+        delivered =
+          error instanceof EmailTransportError && error.outcome !== "retry";
+        if (!delivered) console.error("Welcome email to retry.");
       }
     }
+    await rpc("platform_settle_welcome", {
+      p_business_id: row.business_id,
+      p_sent: delivered,
+    });
   }
   return sent;
 }

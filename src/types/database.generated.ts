@@ -1678,9 +1678,6 @@ isOneToOne: false
 "platform_quote_change":
 { Args: { "p_business_id": string,"p_expected_revision": number,"p_promo_code": string,"p_target_cadence": string,"p_target_plan": string }; Returns: Json
                            },
-"platform_release_welcome":
-{ Args: { "p_business_id": string }; Returns: undefined
-                           },
 "platform_request_cancellation":
 { Args: { "p_business_id": string,"p_expected_revision": number,"p_operation_id": string }; Returns: Json
                            },
@@ -1692,6 +1689,9 @@ isOneToOne: false
                            },
 "platform_set_flag":
 { Args: { "p_enabled": boolean,"p_key": string,"p_note": string }; Returns: Json
+                           },
+"platform_settle_welcome":
+{ Args: { "p_business_id": string,"p_sent": boolean }; Returns: undefined
                            },
 "platform_stripe_customer":
 { Args: { "p_business_id": string }; Returns: string

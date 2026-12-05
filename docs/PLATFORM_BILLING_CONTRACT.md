@@ -173,9 +173,7 @@ sinon tout reste simulé comme ci-dessus.
 - **« Bienvenue dans Higani »** : au premier `payment_succeeded` appliqué, le
   webhook l'envoie une seule fois par établissement à la propriétaire (le même
   pour toutes les offres, `welcome-email.ts`). `welcomed_at` l'enregistre :
-  il est réservé avant l'envoi (un seul envoi, même pour deux livraisons
-  simultanées) ; un échec temporaire le libère et l'horloge horaire le
-  renvoie. Sans transport mail configuré, rien n'est envoyé.
+  il est réservé avant l'envoi (un seul expéditeur à la fois, même pour deux livraisons simultanées) ; un échec temporaire, ou une réservation laissée par un processus arrêté (expirée après 15 minutes), est repris par l'horloge horaire avec la même clé d'idempotence. Sans transport mail configuré, rien n'est envoyé.
 - **Renouvellements** : l'horloge horaire (`/api/cron/platform`) débite les
   abonnements payants arrivés à échéance (`platform_due_renewals`), au prix
   attendu par le moteur. Au plus une tentative par jour, jamais deux débits
