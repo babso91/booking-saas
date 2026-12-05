@@ -1,9 +1,12 @@
 import { createHmac } from "node:crypto";
 
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { billingEventSchema } from "@/features/platform-billing/schemas";
 import {
+  chargeRenewal,
+  isDefinitiveRefusal,
+  StripeError,
   toBillingEvent,
   verifyStripeSignature,
   type StripeEvent,
@@ -119,5 +122,77 @@ describe("toBillingEvent", () => {
       ),
     ).toBeNull();
     expect(toBillingEvent(event("customer.created", {}))).toBeNull();
+  });
+});
+
+describe("chargeRenewal", () => {
+  const env = {
+    STRIPE_SECRET_KEY: "sk_test_unit0123456789abcdef",
+    STRIPE_WEBHOOK_SECRET: "whsec_unit0123456789abcdef",
+  };
+  const renewal = {
+    businessId: "1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f",
+    customerId: "cus_Unit",
+    periodEnd: "2027-01-01T00:00:00+00:00",
+    amountMinor: 2900,
+  };
+  const reply = (status: number, body: object) =>
+    new Response(JSON.stringify(body), { status });
+  /** Stripe answers: her customer with a card, her intents, then the charge. */
+  function stripeSays(intents: object[], charge: Response) {
+    vi.stubGlobal(
+      "fetch",
+      vi
+        .fn()
+        .mockResolvedValueOnce(
+          reply(200, {
+            id: "cus_Unit",
+            invoice_settings: { default_payment_method: "pm_1" },
+          }),
+        )
+        .mockResolvedValueOnce(reply(200, { data: intents }))
+        .mockResolvedValueOnce(charge),
+    );
+  }
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("notes the amount right before charging, and only then", async () => {
+    const noted = vi.fn(async () => {});
+    stripeSays([], reply(200, { id: "pi_1", status: "succeeded" }));
+    expect(await chargeRenewal(env, renewal, noted)).toBe("charged");
+    expect(noted).toHaveBeenCalledOnce();
+
+    const notAgain = vi.fn(async () => {});
+    stripeSays(
+      [
+        {
+          id: "pi_1",
+          status: "succeeded",
+          created: 1,
+          metadata: {
+            businessId: renewal.businessId,
+            renewalOf: renewal.periodEnd,
+          },
+        },
+      ],
+      reply(500, {}),
+    );
+    expect(await chargeRenewal(env, renewal, notAgain)).toBe("in_flight");
+    expect(notAgain).not.toHaveBeenCalled();
+  });
+
+  it("a declined card waits for Stripe's event; any other refusal throws, definitive or not", async () => {
+    const noted = async () => {};
+    stripeSays([], reply(402, { error: { code: "card_declined" } }));
+    expect(await chargeRenewal(env, renewal, noted)).toBe("declined");
+
+    stripeSays([], reply(400, { error: { code: "amount_too_small" } }));
+    const refused = await chargeRenewal(env, renewal, noted).catch((e) => e);
+    expect(isDefinitiveRefusal(refused)).toBe(true);
+
+    stripeSays([], reply(503, {}));
+    const later = await chargeRenewal(env, renewal, noted).catch((e) => e);
+    expect(later).toBeInstanceOf(StripeError);
+    expect(isDefinitiveRefusal(later)).toBe(false);
   });
 });

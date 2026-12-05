@@ -23,6 +23,7 @@ as $$
   join auth.users u on u.id = m.user_id
   where s.business_id = p_business_id and s.source = 'billing' and s.welcomed_at is null
     and u.email is not null
+  order by m.created_at, m.user_id
   limit 1;
 $$;
 

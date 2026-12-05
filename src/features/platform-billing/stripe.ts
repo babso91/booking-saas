@@ -21,6 +21,28 @@ type BillingEvent = z.input<typeof billingEventSchema>;
 
 const API_VERSION = "2024-06-20";
 
+/** A refusal from Stripe, with its HTTP status (402: a declined card). */
+export class StripeError extends Error {
+  constructor(
+    readonly status: number,
+    message: string,
+  ) {
+    super(message);
+    this.name = "StripeError";
+  }
+}
+
+/**
+ * Stripe refused for good (a deleted customer, a bad request): no event
+ * will come and a retry cannot succeed. Network errors, 429 and 5xx are not.
+ */
+export const isDefinitiveRefusal = (error: unknown) =>
+  error instanceof StripeError &&
+  error.status >= 400 &&
+  error.status < 500 &&
+  error.status !== 402 &&
+  error.status !== 429;
+
 /** One Stripe API call. Throws on a refusal, without the key or the body. */
 export async function stripe<T = StripeObject>(
   env: StripeEnv,
@@ -52,7 +74,8 @@ export async function stripe<T = StripeObject>(
     error?: { type?: string; code?: string };
   };
   if (!response.ok) {
-    throw new Error(
+    throw new StripeError(
+      response.status,
       `Stripe ${response.status} ${body.error?.code ?? body.error?.type ?? ""}`.trim(),
     );
   }
@@ -221,12 +244,15 @@ export type DueRenewal = {
 /**
  * Charges one renewal with her saved card: at most one attempt a day, and
  * never again once a charge for this period succeeded or is in flight (its
- * event may still be on its way). Answers what happened; a declined card
- * comes back as Stripe's payment_failed event (renewal_failed).
+ * event may still be on its way). `beforeCharge` runs right before the
+ * charge (the amount is noted). Answers what happened; a declined card
+ * comes back as Stripe's payment_failed event (renewal_failed); any other
+ * refusal throws.
  */
 export async function chargeRenewal(
   env: StripeEnv,
   renewal: DueRenewal,
+  beforeCharge: () => Promise<void>,
   now = new Date(),
 ) {
   const customer = await stripe<
@@ -266,6 +292,7 @@ export async function chargeRenewal(
   ) {
     return "tried_today" as const;
   }
+  await beforeCharge();
   try {
     await stripe(
       env,
@@ -285,8 +312,11 @@ export async function chargeRenewal(
       `renewal:${renewal.businessId}:${renewal.periodEnd}:${today}`,
     );
     return "charged" as const;
-  } catch {
-    // A declined card: Stripe sends payment_intent.payment_failed.
-    return "declined" as const;
+  } catch (error) {
+    // A declined card (402): Stripe sends payment_intent.payment_failed.
+    if (error instanceof StripeError && error.status === 402) {
+      return "declined" as const;
+    }
+    throw error;
   }
 }

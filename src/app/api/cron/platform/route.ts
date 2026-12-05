@@ -1,5 +1,6 @@
 import {
   chargeRenewal,
+  isDefinitiveRefusal,
   type DueRenewal,
 } from "@/features/platform-billing/stripe";
 import { isAuthorizedCronRequest } from "@/lib/cron-auth";
@@ -34,15 +35,30 @@ async function handle(request: Request) {
     for (const renewal of (due.data ?? []) as unknown as DueRenewal[]) {
       let outcome: string;
       try {
-        outcome = await chargeRenewal(env, renewal);
-      } catch {
-        outcome = "unavailable";
+        outcome = await chargeRenewal(env, renewal, async () => {
+          const noted = await service.rpc(
+            "platform_note_renewal_charge" as never,
+            {
+              p_business_id: renewal.businessId,
+              p_period_end: renewal.periodEnd,
+              p_amount_minor: renewal.amountMinor,
+            } as never,
+          );
+          if (noted.error || noted.data !== true) {
+            throw new Error("renewal_not_noted");
+          }
+        });
+      } catch (error) {
+        // Refused for good (deleted customer, bad request): no Stripe event
+        // will come, so it fails here. Otherwise: retried next hour.
+        outcome = isDefinitiveRefusal(error) ? "refused" : "unavailable";
       }
-      if (outcome === "no_card") {
-        // Nothing to charge: her renewal fails, rights kept during the grace.
+      if (outcome === "no_card" || outcome === "refused") {
+        // Nothing charged: her renewal fails, rights kept during the grace
+        // (once per period; the clock retries her card daily meanwhile).
         await service.rpc("platform_ingest_event", {
           p_event: {
-            eventId: `renewal_no_card:${renewal.businessId}:${renewal.periodEnd}`,
+            eventId: `renewal_${outcome}:${renewal.businessId}:${renewal.periodEnd}`,
             kind: "renewal_failed",
             businessId: renewal.businessId,
             sourceVersion: Math.floor(Date.now() / 1000),

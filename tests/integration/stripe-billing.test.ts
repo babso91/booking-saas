@@ -330,4 +330,82 @@ describe("Stripe payment rail", () => {
     delete process.env.STRIPE_SECRET_KEY;
     delete process.env.STRIPE_WEBHOOK_SECRET;
   });
+
+  it("checks her renewal against the amount the clock noted when charging, not the price at the event", async () => {
+    await db.query(
+      `update private.platform_subscriptions
+       set source = 'billing', state = 'active', plan = 'signature', cadence = 'monthly',
+           price_version_id = 'sig_m_v1', cancel_at = null,
+           current_period_start = now() - interval '1 month',
+           current_period_end = now() - interval '1 minute'
+       where business_id = $1`,
+      [business.id],
+    );
+    await db.query(
+      "update private.platform_change_commands set status = 'cancelled' where business_id = $1 and status in ('requested', 'scheduled')",
+      [business.id],
+    );
+    const { rows } = await db.query(
+      // As platform_due_renewals gives it (microseconds included).
+      "select to_jsonb(current_period_end) #>> '{}' pe, current_period_end from private.platform_subscriptions where business_id = $1",
+      [business.id],
+    );
+    const periodEnd = rows[0].current_period_end as Date;
+    const pe = rows[0].pe as string;
+    const renewal = (id: string, amountMinor: number) =>
+      call(service, "platform_ingest_event", {
+        p_event: {
+          eventId: `evt_${id}${run}`,
+          kind: "renewal_succeeded",
+          businessId: business.id,
+          sourceVersion: Math.floor(Date.now() / 1000) + 10_000,
+          amountMinor,
+          currency: "EUR",
+        },
+      });
+
+    // Not noted: the price now decides; another amount grants nothing.
+    expect(await ok(renewal("unnoted", 1234))).toBe("rejected");
+
+    expect(
+      await refused(
+        call(owner.client, "platform_note_renewal_charge", {
+          p_business_id: business.id,
+          p_period_end: periodEnd.toISOString(),
+          p_amount_minor: 1234,
+        }),
+      ),
+    ).toBeTruthy();
+    expect(
+      await ok(
+        call(service, "platform_note_renewal_charge", {
+          p_business_id: business.id,
+          p_period_end: new Date(
+            periodEnd.getTime() - 86_400_000,
+          ).toISOString(),
+          p_amount_minor: 1234,
+        }),
+      ),
+    ).toBe(false);
+    expect(
+      await ok(
+        call(service, "platform_note_renewal_charge", {
+          p_business_id: business.id,
+          p_period_end: pe,
+          p_amount_minor: 1234,
+        }),
+      ),
+    ).toBe(true);
+
+    // Her team changed since the charge: the noted amount is what she paid.
+    expect(await ok(renewal("noted", 1234))).toBe("applied");
+    const after = await db.query(
+      "select current_period_start, state from private.platform_subscriptions where business_id = $1",
+      [business.id],
+    );
+    expect(after.rows[0]).toEqual({
+      current_period_start: periodEnd,
+      state: "active",
+    });
+  });
 });

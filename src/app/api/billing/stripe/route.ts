@@ -15,8 +15,7 @@ import type { AppSupabaseClient } from "@/lib/supabase/types";
 // the engine's billing event, recorded once by its id. After her first
 // payment her card becomes the one of her renewals. 200 acknowledged (also
 // for the events we do not use); 400 invalid; 401 bad signature; 503 not
-// configured, not stored or her welcome not yet
-// sent (Stripe retries).
+// configured, not stored or her card not saved (Stripe retries).
 export const dynamic = "force-dynamic";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -47,6 +46,22 @@ export async function POST(request: Request) {
   if (!parsed.success)
     return Response.json({ error: "invalid" }, { status: 400 });
 
+  const service = createAdminSupabaseClient() as AppSupabaseClient;
+  const { data, error } = await service.rpc("platform_ingest_event", {
+    p_event: parsed.data,
+  });
+  if (error) {
+    console.error("Billing event not stored.");
+    return Response.json({ error: "unavailable" }, { status: 503 });
+  }
+  if (data === "staged" || data === "rejected") {
+    // Money that granted nothing (a lapsed change, a period moved): to
+    // reconcile by hand in Stripe. No personal data in the log.
+    console.error(`Billing event ${parsed.data.kind} ${data}: to reconcile.`);
+  }
+
+  // Her card for the renewals, after the event is stored: a retry finds it
+  // recorded and only tries the card again.
   try {
     const session = event.data.object;
     if (
@@ -69,15 +84,6 @@ export async function POST(request: Request) {
     return Response.json({ error: "unavailable" }, { status: 503 });
   }
 
-  const service = createAdminSupabaseClient() as AppSupabaseClient;
-  const { data, error } = await service.rpc("platform_ingest_event", {
-    p_event: parsed.data,
-  });
-  if (error) {
-    console.error("Billing event not stored.");
-    return Response.json({ error: "unavailable" }, { status: 503 });
-  }
-
   // Her first payment applied: « Bienvenue dans Higani », once (a replay of
   // this event finds her already welcomed).
   const businessId = event.data.object.metadata?.businessId;
@@ -90,8 +96,10 @@ export async function POST(request: Request) {
     try {
       await sendWelcome(service, businessId);
     } catch {
+      // shortcut: a failed welcome is not retried (the payment is applied;
+      // a 503 here would hold back every other event), add a retry from the
+      // clock if it happens.
       console.error("Welcome email not sent.");
-      return Response.json({ error: "unavailable" }, { status: 503 });
     }
   }
   return Response.json({ outcome: data });

@@ -180,7 +180,14 @@ sinon tout reste simulé comme ci-dessus.
   attendu par le moteur. Au plus une tentative par jour, jamais deux débits
   pour la même période. Une carte refusée donne `renewal_failed` (droits
   gardés pendant la grâce de 7 jours, nouvelle tentative le lendemain) ;
-  sans carte enregistrée, même chose.
+  sans carte enregistrée, même chose. Le montant débité est noté juste avant le débit
+  (`platform_note_renewal_charge`) : l'événement du renouvellement est vérifié
+  contre lui, même si son équipe ou un changement prévu a bougé entre-temps.
+  Un refus définitif de Stripe (client supprimé, requête refusée), sans
+  événement à attendre, donne aussi `renewal_failed`.
+- **À rapprocher à la main** : un paiement qui n'accorde rien (`staged`,
+  `rejected` : changement expiré, période déplacée) est journalisé « to
+  reconcile » ; le rembourser dans Stripe si besoin.
 - **Webhook** : `POST /api/billing/stripe`, événements
   `checkout.session.completed`, `checkout.session.expired`,
   `payment_intent.succeeded`, `payment_intent.payment_failed`. Signature

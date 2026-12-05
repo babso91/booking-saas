@@ -106,3 +106,177 @@ revoke all on function public.platform_link_stripe_customer(uuid, text) from pub
 grant execute on function public.platform_link_stripe_customer(uuid, text) to service_role;
 revoke all on function public.platform_due_renewals() from public, anon, authenticated;
 grant execute on function public.platform_due_renewals() to service_role;
+
+-- The amount the clock charges for a renewal, noted right before the charge
+-- (the service only). Her renewal event is checked against it: a pro added
+-- or a downgrade changed between the charge and Stripe's event never leaves
+-- a paid renewal unapplied.
+alter table private.platform_subscriptions
+  add column renewal_charged_minor integer check (renewal_charged_minor > 0),
+  add column renewal_charged_for timestamptz;
+
+create function public.platform_note_renewal_charge(
+  p_business_id uuid, p_period_end timestamptz, p_amount_minor integer)
+returns boolean
+language sql
+security definer
+set search_path = ''
+as $$
+  with noted as (
+    update private.platform_subscriptions s
+    set renewal_charged_minor = p_amount_minor, renewal_charged_for = p_period_end
+    where s.business_id = p_business_id and s.current_period_end = p_period_end
+    returning 1
+  )
+  select exists (select 1 from noted);
+$$;
+
+revoke all on function public.platform_note_renewal_charge(uuid, timestamptz, integer) from public, anon, authenticated;
+grant execute on function public.platform_note_renewal_charge(uuid, timestamptz, integer) to service_role;
+
+-- platform_ingest_event (20261116120000), unchanged but for the renewal
+-- amount above.
+create or replace function public.platform_ingest_event(p_event jsonb)
+returns text
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_event_id text := p_event ->> 'eventId';
+  v_kind text := p_event ->> 'kind';
+  v_currency text := coalesce(p_event ->> 'currency', 'EUR');
+  v_version integer;
+  v_command private.platform_change_commands;
+  v_subscription private.platform_subscriptions;
+  v_business uuid;
+  v_outcome text;
+  v_amount integer;
+  v_price integer;
+begin
+  if v_event_id is null or v_kind is null
+     or v_kind not in ('payment_succeeded', 'payment_failed', 'renewal_succeeded', 'renewal_failed') then
+    raise exception using errcode = '22023', message = 'invalid_input', hint = 'event';
+  end if;
+  begin
+    v_version := coalesce((p_event ->> 'sourceVersion')::integer, 0);
+    v_amount := (p_event ->> 'amountMinor')::integer;
+  exception when others then
+    raise exception using errcode = '22023', message = 'invalid_input', hint = 'event';
+  end;
+  perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('billing_event:' || v_event_id, 0));
+  if exists (select 1 from private.platform_billing_events e where e.event_id = v_event_id) then
+    return (select e.outcome from private.platform_billing_events e where e.event_id = v_event_id);
+  end if;
+
+  if v_kind in ('payment_succeeded', 'payment_failed') then
+    begin
+      select * into v_command from private.platform_change_commands c
+      where c.id = (p_event ->> 'commandId')::uuid;
+    exception when invalid_text_representation then
+      v_command := null;
+    end;
+    if v_command.id is not null then
+      -- Lock order: the subscription, then the command (as the owner's
+      -- actions).
+      select * into v_subscription from private.platform_subscriptions s
+      where s.business_id = v_command.business_id for update;
+      select * into v_command from private.platform_change_commands c
+      where c.id = v_command.id for update;
+    end if;
+    if v_command.id is null then
+      v_outcome := 'staged';
+    elsif v_version <= v_command.source_version then
+      v_outcome := 'ignored_stale';
+    elsif v_command.status not in ('requested', 'requires_action') then
+      -- Money for a change no longer open: reconcile, never apply.
+      v_outcome := case when v_kind = 'payment_succeeded' then 'staged' else 'ignored_stale' end;
+    elsif v_kind = 'payment_failed' then
+      update private.platform_change_commands c
+      set status = 'failed', source_version = v_version, updated_at = pg_catalog.now()
+      where c.id = v_command.id;
+      update private.platform_subscriptions s set revision = s.revision + 1
+      where s.business_id = v_command.business_id;
+      v_outcome := 'applied';
+    elsif v_amount is distinct from v_command.due_now_minor or v_currency <> v_command.currency
+          or (not v_command.restarts_period
+              and v_subscription.current_period_end is distinct from v_command.period_end) then
+      -- Not the payment of this quote, or its period moved: nothing granted.
+      v_outcome := 'staged';
+    else
+      update private.platform_change_commands c set source_version = v_version where c.id = v_command.id;
+      perform private.platform_apply(v_command, v_event_id);
+      select * into v_subscription from private.platform_subscriptions s
+      where s.business_id = v_command.business_id;
+      insert into private.platform_invoices (
+        business_id, event_id, period_start, period_end, status, amount_minor, currency
+      ) values (
+        v_command.business_id, v_event_id, pg_catalog.now(), v_subscription.current_period_end,
+        'issued', v_amount, v_currency
+      );
+      v_outcome := 'applied';
+    end if;
+  else
+    begin
+      v_business := (p_event ->> 'businessId')::uuid;
+    exception when invalid_text_representation then
+      v_business := null;
+    end;
+    select * into v_subscription from private.platform_subscriptions s
+    where s.business_id = v_business for update;
+    if v_subscription.business_id is null or v_subscription.source <> 'billing'
+       or v_subscription.state = 'ended' then
+      v_outcome := 'staged';
+    elsif v_version <= v_subscription.source_version then
+      v_outcome := 'ignored_stale';
+    elsif v_kind = 'renewal_failed' then
+      update private.platform_subscriptions s
+      set state = 'past_due', source_version = v_version,
+          grace_until = s.current_period_end
+            + pg_catalog.make_interval(days => least(greatest(coalesce((p_event ->> 'graceDays')::integer, 7), 0), 30)),
+          revision = s.revision + 1
+      where s.business_id = v_business;
+      v_outcome := 'applied';
+    else
+      -- The downgrade scheduled for this renewal, if any: the renewal is
+      -- paid at its price.
+      select * into v_command from private.platform_change_commands c
+      where c.business_id = v_business and c.status = 'scheduled'
+        and c.effective_at <= v_subscription.current_period_end
+      for update;
+      -- What the clock charged for this period when it noted it (her team
+      -- or scheduled change may have moved since), else the price now.
+      v_price := case
+        when v_subscription.renewal_charged_for = v_subscription.current_period_end
+          then v_subscription.renewal_charged_minor
+        else private.platform_price_amount(
+          coalesce(v_command.target_price_version_id, v_subscription.price_version_id), v_business)
+      end;
+      if v_amount is distinct from v_price or v_currency <> 'EUR' then
+        v_outcome := 'rejected';
+      else
+        update private.platform_subscriptions s
+        set state = 'active', grace_until = null, source_version = v_version,
+            current_period_start = s.current_period_end,
+            current_period_end = s.current_period_end + private.platform_period(s.cadence),
+            revision = s.revision + 1
+        where s.business_id = v_business;
+        if v_command.id is not null then
+          perform private.platform_apply(v_command, v_event_id);
+        end if;
+        insert into private.platform_invoices (
+          business_id, event_id, period_start, period_end, status, amount_minor, currency
+        )
+        select v_business, v_event_id, s.current_period_start, s.current_period_end, 'issued',
+          v_amount, v_currency
+        from private.platform_subscriptions s where s.business_id = v_business;
+        v_outcome := 'applied';
+      end if;
+    end if;
+  end if;
+
+  insert into private.platform_billing_events (event_id, kind, payload, outcome)
+  values (v_event_id, v_kind, p_event, v_outcome);
+  return v_outcome;
+end;
+$$;
