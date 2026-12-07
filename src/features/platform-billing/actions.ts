@@ -10,14 +10,22 @@ import {
   confirmChangeSchema,
   quoteChangeSchema,
 } from "@/features/platform-billing/schemas";
+import {
+  createCheckout,
+  stripe,
+  type CheckoutTarget,
+} from "@/features/platform-billing/stripe";
+import { getPublicEnv } from "@/lib/env/public";
+import { getStripeEnv } from "@/lib/env/server";
 import { AppException, toAppError, type ActionResult } from "@/lib/errors";
+import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { databaseException } from "@/lib/supabase/errors";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import type { AppSupabaseClient } from "@/lib/supabase/types";
 
-// Her SaaS plan and billing (docs/PLATFORM_BILLING_CONTRACT.md). Simulated:
-// no payment provider is connected, nothing is charged, and no right moves
-// without a verified payment event. Members read; the owner acts.
+// Her SaaS plan and billing (docs/PLATFORM_BILLING_CONTRACT.md). Paid
+// through Stripe when its keys are set, simulated otherwise; either way no
+// right moves without a verified payment event. Members read; the owner acts.
 
 type Dto = Record<string, unknown>;
 
@@ -136,12 +144,120 @@ export async function listInvoicesAction() {
   );
 }
 
-/** No provider portal while simulated. */
-export async function openBillingPortalAction(): Promise<
-  ActionResult<{ url: string }>
-> {
-  return {
-    ok: false,
-    error: toAppError(new AppException("billing_unavailable")),
-  };
+function stripeOrUnavailable() {
+  const env = getStripeEnv();
+  if (!env) throw new AppException("billing_unavailable");
+  return env;
+}
+
+/** Her Stripe customer, created once and linked to her business. */
+async function stripeCustomer(
+  env: NonNullable<ReturnType<typeof getStripeEnv>>,
+  businessId: string,
+  known: string | null,
+) {
+  if (known) return known;
+  const created = await stripe(
+    env,
+    "POST",
+    "customers",
+    { "metadata[businessId]": businessId },
+    `customer:${businessId}`,
+  );
+  const service = createAdminSupabaseClient() as AppSupabaseClient;
+  const linked = await rpc(service, "platform_link_stripe_customer", {
+    p_business_id: businessId,
+    p_customer_id: created.id,
+  });
+  return linked as unknown as string;
+}
+
+/**
+ * The payment page of her change waiting for its payment (after
+ * `confirmPlanChangeAction` answered `requested`). The owner only.
+ */
+export async function startPaymentAction(input: unknown) {
+  return runBusinessAction(
+    z.object({ commandId: z.uuid() }),
+    input,
+    async ({ client, businessId }, data) => {
+      const env = stripeOrUnavailable();
+      const target = (await rpc(client, "platform_checkout_target", {
+        p_business_id: businessId,
+        p_command_id: data.commandId,
+      })) as unknown as CheckoutTarget;
+      const customerId = await stripeCustomer(
+        env,
+        businessId,
+        target.customerId,
+      );
+      const url = await createCheckout(
+        env,
+        businessId,
+        target,
+        customerId,
+        getPublicEnv().NEXT_PUBLIC_APP_URL,
+      );
+      return { url };
+    },
+  );
+}
+
+/** Stripe's page to change her saved card, once she has paid. The owner only. */
+export async function openBillingPortalAction() {
+  return runBusinessAction(
+    z.undefined(),
+    undefined,
+    async ({ client, businessId }) => {
+      const env = stripeOrUnavailable();
+      const customerId = (await rpc(client, "platform_stripe_customer", {
+        p_business_id: businessId,
+      })) as unknown as string | null;
+      if (!customerId) throw new AppException("billing_unavailable");
+      const session = await stripe<{ id: string; url: string }>(
+        env,
+        "POST",
+        "billing_portal/sessions",
+        {
+          customer: customerId,
+          locale: "fr",
+          return_url: `${getPublicEnv().NEXT_PUBLIC_APP_URL}/app/abonnement`,
+        },
+      );
+      return { url: session.url };
+    },
+  );
+}
+
+/**
+ * Her saved card for the receipt, read live from Stripe (never stored here):
+ * `{ brand, last4 }`, or null without Stripe, payment or card. The owner only.
+ */
+export async function getPaymentCardAction() {
+  return runBusinessAction(
+    z.undefined(),
+    undefined,
+    async ({ client, businessId }) => {
+      const env = getStripeEnv();
+      if (!env) return null;
+      const customerId = (await rpc(client, "platform_stripe_customer", {
+        p_business_id: businessId,
+      })) as unknown as string | null;
+      if (!customerId) return null;
+      const customer = await stripe<{
+        id: string;
+        invoice_settings?: {
+          default_payment_method?: {
+            card?: { brand?: string; last4?: string };
+          } | null;
+        };
+      }>(env, "GET", `customers/${customerId}`, {
+        "expand[]": "invoice_settings.default_payment_method",
+      });
+      const card = customer.invoice_settings?.default_payment_method?.card;
+      return card?.brand && card.last4
+        ? { brand: card.brand, last4: card.last4 }
+        : null;
+    },
+  );
 }
