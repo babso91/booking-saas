@@ -15,6 +15,10 @@ import {
   useReveal,
   useLessMotion,
 } from "../engine/engine";
+import { FoldedText } from "../engine/folded-text";
+import { usePhotoVeil } from "../engine/photo-veil";
+import { veilStrength } from "../engine/tokens";
+import { useFade } from "../engine/veil";
 
 // The person behind the work. Customers book a hand they trust: her name,
 // her craft in her own words, a photo of her at work. Two compositions:
@@ -33,9 +37,24 @@ export function Portrait({
 }
 
 function Editorial({ index }: { index: number }) {
-  const { config } = useEngine();
+  const { config, grade } = useEngine();
   const reveal = useReveal();
   const portrait = config.content.portrait;
+  const { ink, bg } = config.tokens.palette;
+  // Her name is large: 3:1, with some room for her photo's grade.
+  const root = useRef<HTMLDivElement>(null);
+  const photo = useRef<HTMLDivElement>(null);
+  const strength = usePhotoVeil({
+    root,
+    box: photo,
+    photo: `${portrait.photo}:${JSON.stringify(config.content.focals[portrait.photo ?? ""] ?? null)}`,
+    text: ink,
+    veil: bg,
+    full: portrait.photo ? veilStrength(ink, bg, 3.3) : 0,
+    filter: grade.filter,
+  });
+  const fade = useRef<HTMLSpanElement>(null);
+  const opacity = useFade(fade, strength);
   return (
     <section className="bg-[var(--u-bg)] text-[var(--u-ink)]">
       <div className="mx-auto max-w-[1100px] px-5 pt-6 pb-28 md:pb-36">
@@ -47,8 +66,12 @@ function Editorial({ index }: { index: number }) {
             </Detail>
           )}
         </div>
-        <div className="mt-10 md:grid md:grid-cols-12 md:items-end md:gap-10">
+        <div
+          ref={root}
+          className="mt-10 md:grid md:grid-cols-12 md:items-end md:gap-10"
+        >
           <motion.div
+            ref={photo}
             className="relative aspect-[4/5] overflow-hidden md:col-span-6"
             style={{ borderRadius: "var(--s-radius)" }}
             {...reveal()}
@@ -61,7 +84,21 @@ function Editorial({ index }: { index: number }) {
             <EditTarget slot="portrait" />
           </motion.div>
           <div className="relative z-10 md:col-span-6">
+            {/* Her name overlaps the photo: veiled there, so it reads whatever
+                the photo (Higani point 130). */}
+            <span
+              ref={fade}
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-x-0 -top-16 -z-10 h-[calc(4rem+clamp(27px,9.3vw,63px))] md:hidden"
+              data-veil=""
+              style={{
+                opacity,
+                background:
+                  "linear-gradient(180deg, transparent, var(--u-bg) 4rem)",
+              }}
+            />
             <motion.h2
+              data-on-photo="3"
               className="-mt-[0.42em] text-[clamp(64px,22vw,150px)] leading-[0.85] [overflow-wrap:anywhere] md:mt-0"
               {...reveal(1)}
             >
@@ -70,12 +107,19 @@ function Editorial({ index }: { index: number }) {
             <span className="mt-3 block text-[var(--u-muted)]">
               <Detail>{portrait.role}</Detail>
             </span>
-            <motion.p
-              className="mt-6 max-w-[34ch] text-[18px] leading-relaxed md:text-[20px]"
-              {...reveal(2)}
-            >
-              {portrait.text}
-            </motion.p>
+            {portrait.text.trim() ? (
+              <motion.div
+                className="mt-6 flex max-w-[34ch] flex-col"
+                {...reveal(2)}
+              >
+                <FoldedText
+                  text={portrait.text.trim()}
+                  lines={6}
+                  perLine={32}
+                  className="text-[18px] leading-relaxed md:text-[20px]"
+                />
+              </motion.div>
+            ) : null}
           </div>
         </div>
       </div>
@@ -129,12 +173,22 @@ function Arch() {
         <span className="mt-3 text-[var(--u-muted)]">
           <Note>{portrait.role}</Note>
         </span>
-        <motion.p
-          className="mt-8 max-w-[32ch] text-[19px] leading-relaxed md:text-[21px]"
-          {...reveal(2)}
-        >
-          <Display>{portrait.text}</Display>
-        </motion.p>
+        {portrait.text.trim() ? (
+          <motion.div
+            className="mt-8 flex max-w-[32ch] flex-col items-center"
+            {...reveal(2)}
+          >
+            <FoldedText
+              text={portrait.text.trim()}
+              lines={6}
+              perLine={28}
+              align="center"
+              className="text-[19px] leading-relaxed md:text-[21px]"
+            >
+              <Display>{portrait.text.trim()}</Display>
+            </FoldedText>
+          </motion.div>
+        ) : null}
       </div>
     </section>
   );

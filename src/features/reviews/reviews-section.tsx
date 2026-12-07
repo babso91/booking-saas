@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { hubSignInHref } from "@/features/client-hub/links";
 import type { OwnReview, ReviewPage } from "./model";
 
@@ -8,6 +8,15 @@ const action =
   "inline-flex min-h-11 items-center justify-center rounded-full border border-current px-5 text-sm font-semibold";
 const starsText = (value: number) => "★".repeat(value) + "☆".repeat(5 - value);
 
+const onHash = (changed: () => void) => {
+  window.addEventListener("hashchange", changed);
+  return () => window.removeEventListener("hashchange", changed);
+};
+
+/**
+ * Without a review yet, nothing on her page (Higani point 23): only a client
+ * who comes to leave the first one (#avis, from her past appointment) sees it.
+ */
 export function ReviewsSection({
   slug,
   title = "Avis des clientes",
@@ -20,6 +29,17 @@ export function ReviewsSection({
   initial: ReviewPage | null;
 }) {
   const [list, setList] = useState(initial);
+  const asked = useSyncExternalStore(
+    onHash,
+    () => window.location.hash === "#avis",
+    () => false,
+  );
+  const root = useRef<HTMLElement>(null);
+  const hidden = !readOnly && initial?.count === 0 && !asked;
+  // It was not in the page when the browser looked for #avis.
+  useEffect(() => {
+    if (asked && initial?.count === 0) root.current?.scrollIntoView?.();
+  }, [asked, initial]);
   const [offset, setOffset] = useState(0);
   const [stage, setStage] = useState<
     "idle" | "form" | "signin" | "ineligible" | "saved"
@@ -102,8 +122,10 @@ export function ReviewsSection({
     });
   }
 
+  if (hidden) return null;
   return (
     <section
+      ref={root}
       id="avis"
       aria-labelledby="avis-titre"
       className="scroll-mt-20 bg-[var(--u-bg,var(--paper))] px-5 pt-16 pb-12 text-[var(--u-ink,var(--ink))]"
@@ -258,14 +280,17 @@ export function ReviewsSection({
           </ul>
         ) : null}
         {!list && (
-          <button
-            type="button"
-            className={action}
-            disabled={busy}
-            onClick={() => void run(() => loadPage(0))}
-          >
-            Charger les avis
-          </button>
+          <div className="mt-4 flex flex-col items-start gap-3">
+            <p>Les avis n’ont pas pu être chargés.</p>
+            <button
+              type="button"
+              className={action}
+              disabled={busy}
+              onClick={() => void run(() => loadPage(0))}
+            >
+              Réessayer
+            </button>
+          </div>
         )}
         {list && list.count > 12 && (
           <div className="mt-4 flex gap-3">

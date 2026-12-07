@@ -21,6 +21,11 @@ export const appErrorMessages = {
     "Une autre fiche cliente utilise déjà cette adresse email.",
   stale_client:
     "Cette fiche cliente a été modifiée entre-temps. Rechargez-la avant de réessayer.",
+  client_has_upcoming_appointments:
+    "Cette cliente a encore un rendez-vous à venir : annulez-le avant d’effacer ses données.",
+  client_erasure_busy:
+    "Un e-mail est en cours d’envoi à cette cliente. Réessayez dans un instant.",
+  client_erased: "Les données de cette cliente ont été effacées.",
   note_not_found: "Cette note est introuvable.",
   note_deleted:
     "Cette note a déjà été enregistrée, puis supprimée. Elle n’a pas été recréée.",
@@ -193,9 +198,17 @@ export const appErrorMessages = {
   form_limit_reached:
     "Vous avez atteint le nombre maximal de modèles de formulaire.",
   too_many_occurrences: "Une série compte au plus 12 rendez-vous.",
+  export_expired: "Cet export n’est plus disponible : préparez-en un nouveau.",
+  export_in_progress: "Un export est déjà en préparation.",
   calendar_conflict:
     "Une ou plusieurs dates ne sont plus libres : rien n’a été créé.",
   series_stale: "Cet aperçu n’est plus valable : rien n’a été créé.",
+  closure_stale:
+    "L’agenda a changé depuis l’affichage de la liste : rien n’a été fait.",
+  closure_conflict:
+    "Le nouvel horaire d’un rendez-vous n’est pas libre : rien n’a été fait.",
+  too_many_appointments:
+    "Plus de 100 rendez-vous sur ces dates : ferme une période plus courte.",
   invitation_password_required:
     "Choisissez votre mot de passe pour rejoindre l’équipe.",
   invitation_email_unavailable:
@@ -303,6 +316,9 @@ export const httpStatusByErrorCode: Record<AppErrorCode, number> = {
   client_not_found: 404,
   client_email_conflict: 409,
   stale_client: 409,
+  client_has_upcoming_appointments: 409,
+  client_erasure_busy: 409,
+  client_erased: 410,
   note_not_found: 404,
   note_deleted: 410,
   stale_note: 409,
@@ -411,8 +427,13 @@ export const httpStatusByErrorCode: Record<AppErrorCode, number> = {
   form_already_assigned: 409,
   form_limit_reached: 409,
   too_many_occurrences: 422,
+  export_expired: 410,
+  export_in_progress: 409,
   calendar_conflict: 409,
   series_stale: 409,
+  closure_stale: 409,
+  closure_conflict: 409,
+  too_many_appointments: 422,
   invitation_password_required: 403,
   invitation_email_unavailable: 503,
   unsubscribe_link_invalid: 404,
