@@ -10,6 +10,8 @@ alter table private.platform_subscriptions add column stripe_customer_id text un
   check (stripe_customer_id ~ '^cus_[A-Za-z0-9]{1,100}$');
 
 -- What the owner is about to pay: her change still waiting for its payment.
+-- Refused under Stripe's 0.50 EUR minimum (a change quoted before the
+-- minimum: she cancels it or lets it lapse within the hour, then quotes again).
 -- Refused when it is no longer open or lapses within 31 minutes (a Stripe
 -- checkout lives 30 minutes at least: it must never outlive the change).
 create function public.platform_checkout_target(p_business_id uuid, p_command_id uuid)
@@ -25,7 +27,7 @@ begin
   perform private.platform_owner(p_business_id);
   select * into v_command from private.platform_change_commands c
   where c.id = p_command_id and c.business_id = p_business_id;
-  if v_command.id is null or v_command.status <> 'requested' or v_command.due_now_minor < 1
+  if v_command.id is null or v_command.status <> 'requested' or v_command.due_now_minor < 50
      or v_command.expires_at <= pg_catalog.now() + interval '31 minutes' then
     raise exception using errcode = 'P0001', message = 'billing_state_changed';
   end if;

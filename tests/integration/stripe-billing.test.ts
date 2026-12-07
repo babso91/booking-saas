@@ -135,6 +135,24 @@ describe("Stripe payment rail", () => {
       ),
     ).toBe("billing_state_changed");
 
+    // Quoted under Stripe's minimum (before the 0.50 EUR floor): never payable.
+    await db.query(
+      "update private.platform_change_commands set due_now_minor = 49 where id = $1",
+      [commandId],
+    );
+    expect(
+      await refused(
+        call(owner.client, "platform_checkout_target", {
+          p_business_id: business.id,
+          p_command_id: commandId,
+        }),
+      ),
+    ).toBe("billing_state_changed");
+    await db.query(
+      "update private.platform_change_commands set due_now_minor = 4900 where id = $1",
+      [commandId],
+    );
+
     // About to lapse: no payment page could close before it.
     await db.query(
       "update private.platform_change_commands set expires_at = now() + interval '20 minutes' where id = $1",
