@@ -304,3 +304,113 @@ begin
   return v_outcome;
 end;
 $$;
+
+-- Stripe refuses a euro payment under 0.50 EUR: a prorated upgrade costs that
+-- at least (shown in her quote before she confirms). Same function otherwise.
+create or replace function public.platform_quote_change(
+  p_business_id uuid,
+  p_target_plan text,
+  p_target_cadence text,
+  p_expected_revision integer,
+  p_promo_code text
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_subscription private.platform_subscriptions;
+  v_target private.platform_price_versions;
+  v_target_amount integer;
+  v_current_amount integer := 0;
+  v_due integer := 0;
+  v_mode text;
+  v_restarts boolean := false;
+  v_effective_at timestamptz;
+  v_next_at timestamptz;
+  v_period_end timestamptz;
+  v_id text := 'q_' || pg_catalog.translate(
+    pg_catalog.encode(extensions.gen_random_bytes(12), 'base64'), '+/', '-_');
+  v_remaining numeric;
+begin
+  perform private.platform_owner(p_business_id);
+  if nullif(pg_catalog.btrim(p_promo_code), '') is not null then
+    raise exception using errcode = 'P0001', message = 'promo_unavailable';
+  end if;
+  select * into v_target from private.platform_price_versions p
+  where p.plan = p_target_plan and p.cadence = p_target_cadence and p.active;
+  if v_target.id is null then
+    raise exception using errcode = '22023', message = 'invalid_input', hint = 'target';
+  end if;
+  v_subscription := private.platform_subscription(p_business_id, true);
+  v_target_amount := private.platform_price_amount(v_target.id, p_business_id);
+  if v_subscription.revision is distinct from p_expected_revision then
+    raise exception using errcode = 'P0001', message = 'billing_state_changed';
+  end if;
+  if exists (
+    select 1 from private.platform_change_commands c
+    where c.business_id = p_business_id and c.status in ('requested', 'requires_action', 'scheduled')
+  ) or (private.platform_effective_plan(p_business_id) = p_target_plan
+        and v_subscription.cadence = p_target_cadence
+        and v_subscription.source = 'billing' and v_subscription.state <> 'ended') then
+    raise exception using errcode = 'P0001', message = 'billing_state_changed';
+  end if;
+
+  if v_subscription.price_version_id is not null then
+    v_current_amount := private.platform_price_amount(v_subscription.price_version_id, p_business_id);
+  end if;
+
+  if v_subscription.source = 'legacy' or v_subscription.state = 'ended'
+     or v_target.cadence <> v_subscription.cadence then
+    v_mode := 'after_verified_payment';
+    v_restarts := true;
+    v_due := v_target_amount;
+    v_next_at := pg_catalog.now() + private.platform_period(v_target.cadence);
+  elsif v_subscription.state <> 'active' or v_subscription.current_period_end <= pg_catalog.now() then
+    -- A period not paid or already over: renew first.
+    raise exception using errcode = 'P0001', message = 'billing_state_changed';
+  elsif v_target_amount > v_current_amount then
+    v_mode := 'after_verified_payment';
+    v_remaining := extract(epoch from v_subscription.current_period_end - pg_catalog.now())
+      / extract(epoch from v_subscription.current_period_end - v_subscription.current_period_start);
+    v_due := greatest(50, pg_catalog.round((v_target_amount - v_current_amount) * v_remaining)::integer);
+    v_next_at := v_subscription.current_period_end;
+    v_period_end := v_subscription.current_period_end;
+  else
+    v_mode := 'end_of_period';
+    v_effective_at := v_subscription.current_period_end;
+    v_next_at := v_subscription.current_period_end;
+    v_period_end := v_subscription.current_period_end;
+  end if;
+
+  insert into private.platform_quotes (
+    id, business_id, current_plan, current_cadence, target_price_version_id,
+    due_now_minor, next_charge_at, next_charge_minor, recurring_minor, effective_mode,
+    effective_at, restarts_period, period_end, subscription_revision, expires_at, created_by
+  ) values (
+    v_id, p_business_id, private.platform_effective_plan(p_business_id), v_subscription.cadence,
+    v_target.id, v_due, v_next_at, v_target_amount, v_target_amount, v_mode,
+    v_effective_at, v_restarts, v_period_end, v_subscription.revision,
+    pg_catalog.now() + interval '15 minutes', (select auth.uid())
+  );
+
+  return pg_catalog.jsonb_build_object(
+    'quoteId', v_id,
+    'currency', v_target.currency,
+    'current', pg_catalog.jsonb_build_object(
+      'plan', private.platform_effective_plan(p_business_id), 'cadence', v_subscription.cadence),
+    'target', pg_catalog.jsonb_build_object(
+      'plan', v_target.plan, 'cadence', v_target.cadence, 'priceVersionId', v_target.id),
+    'dueNowMinor', v_due,
+    'nextCharge', pg_catalog.jsonb_build_object('at', v_next_at, 'amountMinor', v_target_amount),
+    'recurring', pg_catalog.jsonb_build_object('amountMinor', v_target_amount, 'cadence', v_target.cadence),
+    'effective', case v_mode
+      when 'end_of_period' then pg_catalog.jsonb_build_object('mode', 'end_of_period', 'at', v_effective_at)
+      else pg_catalog.jsonb_build_object('mode', 'after_verified_payment') end,
+    'expiresAt', pg_catalog.now() + interval '15 minutes',
+    'revision', v_subscription.revision,
+    'simulated', true
+  );
+end;
+$$;
