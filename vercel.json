@@ -7,7 +7,8 @@
       "claude-cloud/lot-2": false,
       "claude-cloud/wording": false,
       "claude-cloud/stripe": false,
-      "claude-cloud/e2e-appearance-flake": false
+      "claude-cloud/e2e-appearance-flake": false,
+      "codex/client-payments-connect": false
     }
   }
 }

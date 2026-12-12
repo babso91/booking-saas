@@ -1208,6 +1208,21 @@ isOneToOne: false
 "claim_site_photo_reconciliation":
 { Args: { "p_run": string }; Returns: string
                            },
+"client_checkout_bind":
+{ Args: { "p_account": string,"p_customer"?: string,"p_id": string,"p_intent": string }; Returns: boolean
+                           },
+"client_checkout_confirm":
+{ Args: { "p_account": string,"p_event": string,"p_id": string,"p_object": Json }; Returns: string
+                           },
+"client_checkout_start":
+{ Args: { "p_accepted_cents": number,"p_booking": Json,"p_ip": unknown,"p_revision": string }; Returns: Json
+                           },
+"client_checkout_status":
+{ Args: { "p_id": string,"p_request_id": string }; Returns: Json
+                           },
+"client_connect_account":
+{ Args: { "p_account"?: string,"p_business_id": string,"p_ready"?: boolean }; Returns: Json
+                           },
 "client_hub_appointment":
 { Args: { "p_appointment_id": string,"p_business_id": string,"p_session_token": string }; Returns: Json
                            },
@@ -1283,6 +1298,21 @@ isOneToOne: false
 { Args: { "p_challenge_id": string,"p_client_ip": unknown,"p_code": string,"p_email": string }; Returns: {
               "account_id": string,"email": string,"expires_at": string,"session_token": string,"status": string
             }[]
+                           },
+"client_payment_claim":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"client_payment_policy":
+{ Args: { "p_service_id": string,"p_slug": string }; Returns: Json
+                           },
+"client_payment_rule":
+{ Args: { "p_business_id": string,"p_rule"?: Json,"p_service_id": string }; Returns: Json
+                           },
+"client_payment_settle":
+{ Args: { "p_id": string,"p_ref": string,"p_success": boolean }; Returns: boolean
+                           },
+"client_request_fee":
+{ Args: { "p_appointment_id": string,"p_business_id": string }; Returns: boolean
                            },
 "closure_commit":
 { Args: { "p_business_id": string,"p_decisions": Json,"p_end_date": string,"p_message": string,"p_reason": string,"p_request_id": string,"p_start_date": string }; Returns: Json

@@ -1,0 +1,26 @@
+# Paiements des rendez-vous par compte connecté
+
+Branche autonome sur 2aea4f7a. La migration 20261221100000_client_payments_stripe_connect.sql ne modifie aucun droit ni contrat de facturation SaaS. Pas de clé partagée avec #179. Aucune carte ne transite par le serveur Higani. Désactivé sans configuration. Les tests injectent un transport local.
+
+## Raccordement pro
+
+1. POST de même origine sur `/api/client-payments/connect` depuis une session propriétaire. Le serveur crée une fois le compte Express, interroge Stripe et lie le compte à l'établissement de la session. Si `ready=false`, rediriger le propriétaire vers `url`, lien à usage unique. Sur /app?connect=return ou refresh, rappeler le POST pour vérifier les capacités ou redemander un lien. La redirection seule ne vaut jamais activation.
+2. RPC authentifiée `client_payment_rule(p_business_id, p_service_id, p_rule?)`. Sans règle en argument, lecture. Le propriétaire écrit une règle validée selon `src/features/client-payments/contracts.ts`. Unité cents ou percent (entier 1–100). Pour une avance, choisir mode deposit et label acompte ou arrhes. Pour la carte enregistrée, choisir mode card_hold, label fee, automatic et delayDays entre 0 et 30. Le délai en jours de 24 h sert de préavis pour l’annulation tardive et d’attente après le début du rendez-vous en cas d’absence. Le mode none désactive l’obligation pour les nouvelles réservations.
+3. Débit manuel éligible via `client_request_fee(p_business_id,p_appointment_id)` par le propriétaire. Le cron traite également le mode automatique. Seuls une absence effectivement marquée ou un événement d’annulation tardive du client dans le Hub sont retenus. Ni un simple retard ni une annulation par le pro ne déclenchent un débit. Si le Hub refuse l’annulation hors délai, aucun événement n’est émis. Aucune déduction depuis un texte libre.
+
+## Raccordement client
+
+- Lire `client_payment_policy(p_slug,p_service_id)`. En mode none, conserver /api/bookings. Sinon afficher avant consentement le prix final, le montant de l’avance ou des frais, le délai, la politique, le débit manuel ou automatique et le caractère futur du débit. Un SetupIntent n’autorise ni ne bloque une somme. Une carte enregistrée peut être refusée lors du débit ultérieur.
+- POST `/api/client-payments/checkout` avec booking (mêmes coordonnées et choix que /api/bookings, requestId UUID aléatoire stable), revision de la règle, accepted=true après consentement explicite et acceptedCents. Le montant indiqué sert uniquement à détecter une divergence. Le serveur effectue le calcul en EUR, arrondi au centime, de 50 centimes au prix total. Les options, réductions, horaires et limites du parcours normal sont revérifiés dans PostgreSQL. Un appel de réservation directe sans paiement échoue avec payment_required.
+- Retour data de type CheckoutDto. Initialiser Stripe.js avec stripeAccount égal à account, et utiliser clientSecret pour confirmSetup ou confirmPayment. Ne jamais journaliser le secret. Relire `client_checkout_status(p_id,p_request_id)` avec checkoutId et requestId. Seul confirmed donne un rendez-vous. La consultation n’accorde aucun droit sur la fiche. Les options marketing et parrainage de la route standard ne sont pas exécutées par ce webhook.
+- Le créneau et son battement sont réservés au plus 10 minutes, sans dépasser la durée du devis ni le début prévu. La disponibilité revient à l’expiration même sans cron. Après abandon ou modification incompatible, un paiement tardif ne crée aucun rendez-vous. Il rejoint la file refund_due. Les avances acceptées ne sont pas remboursées automatiquement après annulation d’un rendez-vous confirmé. Les conditions commerciales restent à définir par le professionnel.
+
+## Exploitation et vérifications avant activation
+
+Configurer côté serveur STRIPE_CONNECT_SECRET_KEY et STRIPE_CONNECT_WEBHOOK_SECRET dédiés. Déclarer le webhook **comptes connectés** /api/webhooks/stripe-connect pour payment_intent.succeeded et setup_intent.succeeded. Contrôler le compte, l’environnement, le corps brut signé, le délai de cinq minutes, l’identifiant d’intention, la réservation, le montant, la devise et la commission. Les paiements directs incluent application_fee_amount=0. Les frais du prestataire de paiement subsistent.
+
+Planifier /api/cron/client-payments avec CRON_SECRET. Il efface les coordonnées des tentatives expirées et traite les frais et remboursements. Les clés d’idempotence sont stables par opération. Un échec ambigu laisse une reprise sous bail de 5 minutes, bornée à 23 h. Les cas review nécessitent un rapprochement manuel auprès de Stripe, y compris les authentifications supplémentaires. Les confirmations passent par les files e-mail et calendrier habituelles.
+
+Restent à vérifier avant activation commerciale le parcours hébergé en sandbox Stripe, l’acceptation effective des paramètres par le compte, les retours 3-D Secure, les conditions d’encaissement et les écrans de consentement. Les essais locaux n’utilisent ni argent ni fournisseur.
+
+[Stripe Connect](https://docs.stripe.com/connect/direct-charges) · [Enregistrement de carte](https://docs.stripe.com/payments/setup-intents) · [Idempotence](https://docs.stripe.com/api/idempotent_requests)

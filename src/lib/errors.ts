@@ -10,6 +10,8 @@ export const appErrorMessages = {
   not_found: "Élément introuvable.",
   business_not_found: "Cette activité n’existe pas.",
   service_not_found: "Cette prestation n’est pas disponible.",
+  payment_required:
+    "Terminez le paiement ou la validation de la carte pour réserver.",
   slot_unavailable:
     "Ce créneau n’est plus disponible. Merci d’en choisir un autre.",
   schedule_conflict:
@@ -309,6 +311,7 @@ export const httpStatusByErrorCode: Record<AppErrorCode, number> = {
   not_found: 404,
   business_not_found: 404,
   service_not_found: 404,
+  payment_required: 409,
   slot_unavailable: 409,
   schedule_conflict: 409,
   appointment_not_found: 404,
