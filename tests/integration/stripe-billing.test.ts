@@ -329,6 +329,15 @@ describe("Stripe payment rail", () => {
       status: "applied",
     });
     expect(await welcomes()).toBe(1);
+    // Paid through Stripe: a real invoice.
+    expect(
+      (
+        await db.query(
+          "select simulated from private.platform_invoices where event_id = $1",
+          [`checkout.session.completed:cs_${run}`],
+        )
+      ).rows,
+    ).toEqual([{ simulated: false }]);
 
     // Welcomed: nothing left to claim, also for the clock; never the owner.
     expect(

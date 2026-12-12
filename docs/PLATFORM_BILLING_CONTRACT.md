@@ -1,4 +1,4 @@
-# Offre, changement de formule et facturation : contrat servi (M7-R01 à R03, simulé)
+# Offre, changement de formule et facturation : contrat servi (M7-R01 à R03)
 
 Réponse de Cloud aux propositions :
 
@@ -8,10 +8,10 @@ Réponse de Cloud aux propositions :
 
 Migration : `supabase/migrations/20261116120000_platform_billing.sql`.
 
-**Simulé.** Aucun prestataire de paiement n'est branché, rien n'est jamais
-débité, et `simulated` vaut toujours `true`. **Aucun droit ne bouge sans
-événement de paiement vérifié**, reçu par le webhook signé. En staging, un
-changement confirmé reste donc `requested`.
+**Simulé ou réel.** Sans clés Stripe, rien n'est débité et `simulated` vaut
+`true` dans le résumé et le devis ; avec les clés (section « Stripe »), il vaut
+`false`. **Aucun droit ne bouge sans événement de paiement vérifié**, reçu par
+un webhook signé : sans paiement, un changement confirmé reste `requested`.
 
 ## Réponses aux questions
 
@@ -26,17 +26,17 @@ changement confirmé reste donc `requested`.
 
 ## Actions (`src/features/platform-billing/actions.ts`)
 
-| Contrat UI            | Action                           | Qui                                         |
-| --------------------- | -------------------------------- | ------------------------------------------- |
-| `listOffers`          | `listOffersAction()`             | tout le monde                               |
-| `summary` / `current` | `getBillingSummaryAction()`      | membres                                     |
-| `quote`               | `quotePlanChangeAction(input)`   | owner                                       |
-| `confirm`             | `confirmPlanChangeAction(input)` | owner                                       |
-| `cancelScheduled`     | `cancelScheduledChangeAction`    | owner                                       |
-| `requestCancellation` | `requestCancellationAction`      | owner                                       |
-| `undoCancellation`    | `undoCancellationAction`         | owner                                       |
-| `invoices`            | `listInvoicesAction()`           | owner                                       |
-| `openPortal`          | `openBillingPortalAction()`      | `billing_unavailable` tant que c'est simulé |
+| Contrat UI            | Action                           | Qui                                       |
+| --------------------- | -------------------------------- | ----------------------------------------- |
+| `listOffers`          | `listOffersAction()`             | tout le monde                             |
+| `summary` / `current` | `getBillingSummaryAction()`      | membres                                   |
+| `quote`               | `quotePlanChangeAction(input)`   | owner                                     |
+| `confirm`             | `confirmPlanChangeAction(input)` | owner                                     |
+| `cancelScheduled`     | `cancelScheduledChangeAction`    | owner                                     |
+| `requestCancellation` | `requestCancellationAction`      | owner                                     |
+| `undoCancellation`    | `undoCancellationAction`         | owner                                     |
+| `invoices`            | `listInvoicesAction()`           | owner                                     |
+| `openPortal`          | `openBillingPortalAction()`      | owner ; `billing_unavailable` sans Stripe |
 
 - **Résumé** : `BillingSummaryDto` (proposition de #77), avec en plus
   `cadence` et `pending`, le changement en cours au format `PlanChangeDto`.
@@ -81,7 +81,8 @@ changement confirmé reste donc `requested`.
   ou si la période est échue ou impayée (il faut renouveler d'abord).
 - **Confirmation :**
   - Un changement immédiat devient `requested` : aucun droit avant le
-    paiement vérifié. Il expire au bout d'une heure sans paiement.
+    paiement vérifié. Sans paiement, il échoit au bout d'une heure et passe
+    à `failed` au passage suivant de l'horloge ; l'annuler le libère tout de suite.
   - Un changement en fin de période devient `scheduled`.
   - Les deux s'annulent par `cancelScheduledChangeAction`.
   - Un seul changement non résolu par établissement. Rejeu par `operationId`
@@ -129,7 +130,9 @@ changement confirmé reste donc `requested`.
 - **Commandes en attente** : une commande `requested` restée sans paiement
   expire.
 - **Factures** : rattachées à l'établissement et à la période, avec un
-  montant et une devise figés, et `simulated: true`.
+  montant et une devise figés. `simulated` vaut `false` pour une facture
+  issue d'un paiement Stripe, `true` sinon (migration
+  `20261213100000_platform_invoices_paid.sql`).
 
 ## Refus
 
@@ -174,7 +177,7 @@ sinon tout reste simulé comme ci-dessus.
   webhook l'envoie une seule fois par établissement à la propriétaire (le même
   pour toutes les offres, `welcome-email.ts`). `welcomed_at` l'enregistre :
   il est réservé avant l'envoi (un seul expéditeur à la fois, même pour deux livraisons simultanées) ; un échec temporaire, ou une réservation laissée par un processus arrêté (expirée après 15 minutes), est repris par l'horloge horaire avec la même clé d'idempotence. Sans transport mail configuré, rien n'est envoyé.
-- **Montant minimum** : Stripe refuse un paiement en euros sous 0,50 €. Une montée de formule au prorata coûte donc 50 centimes au moins (`dueNowMinor` ≥ 50), affichés dans le devis avant confirmation. Une demande ouverte sous ce minimum (devisée avant le plancher) n'est jamais payable : `startPaymentAction` répond `billing_state_changed` ; elle l'annule ou la laisse expirer (1 h au plus), puis refait un devis.
+- **Montant minimum** : Stripe refuse un paiement en euros sous 0,50 €. Une montée de formule au prorata coûte donc 50 centimes au moins (`dueNowMinor` ≥ 50), affichés dans le devis avant confirmation. Une demande ouverte sous ce minimum (devisée avant le plancher) n'est jamais payable : `startPaymentAction` répond `billing_state_changed` ; elle l'annule, ce qui la libère tout de suite, puis refait un devis. Sinon, elle échoit une heure après la demande mais ne libère le devis qu'au passage suivant de l'horloge (`platform_run_due`).
 - **Renouvellements** : l'horloge horaire (`/api/cron/platform`) débite les
   abonnements payants arrivés à échéance (`platform_due_renewals`), au prix
   attendu par le moteur. Au plus une tentative par jour, jamais deux débits
@@ -198,6 +201,5 @@ sinon tout reste simulé comme ci-dessus.
   `payment_intent.succeeded`, `payment_intent.payment_failed`. Signature
   Stripe vérifiée (5 minutes de tolérance). Les autres événements sont
   acquittés sans effet.
-- **Hors lot** : factures Stripe (les nôtres gardent `simulated: true`, à
-  revoir avec l'UI), TVA, codes promo, paiement manuel d'un renouvellement
+- **Hors lot** : factures au format Stripe (PDF), TVA, codes promo, paiement manuel d'un renouvellement
   refusé (la pro change sa carte, la tentative du lendemain passe).

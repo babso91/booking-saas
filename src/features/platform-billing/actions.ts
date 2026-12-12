@@ -24,7 +24,8 @@ import { createServerSupabaseClient } from "@/lib/supabase/server";
 import type { AppSupabaseClient } from "@/lib/supabase/types";
 
 // Her SaaS plan and billing (docs/PLATFORM_BILLING_CONTRACT.md). Paid
-// through Stripe when its keys are set, simulated otherwise; either way no
+// through Stripe when its keys are set, simulated otherwise (`simulated` in
+// the summary and the quote says which); either way no
 // right moves without a verified payment event. Members read; the owner acts.
 
 type Dto = Record<string, unknown>;
@@ -56,9 +57,17 @@ export async function listOffersAction(): Promise<ActionResult<Dto>> {
   }
 }
 
+/** The database cannot know whether Stripe is connected: the server says. */
+const withMode = async (dto: Promise<Dto>) => ({
+  ...(await dto),
+  simulated: getStripeEnv() === null,
+});
+
 export async function getBillingSummaryAction() {
   return runBusinessAction(z.undefined(), undefined, ({ client, businessId }) =>
-    rpc(client, "platform_billing_summary", { p_business_id: businessId }),
+    withMode(
+      rpc(client, "platform_billing_summary", { p_business_id: businessId }),
+    ),
   );
 }
 
@@ -67,13 +76,15 @@ export async function quotePlanChangeAction(input: unknown) {
     quoteChangeSchema,
     input,
     ({ client, businessId }, data) =>
-      rpc(client, "platform_quote_change", {
-        p_business_id: businessId,
-        p_target_plan: data.targetPlan,
-        p_target_cadence: data.targetCadence,
-        p_expected_revision: data.expectedSubscriptionRevision,
-        p_promo_code: data.promoCode ?? null,
-      }),
+      withMode(
+        rpc(client, "platform_quote_change", {
+          p_business_id: businessId,
+          p_target_plan: data.targetPlan,
+          p_target_cadence: data.targetCadence,
+          p_expected_revision: data.expectedSubscriptionRevision,
+          p_promo_code: data.promoCode ?? null,
+        }),
+      ),
   );
 }
 
