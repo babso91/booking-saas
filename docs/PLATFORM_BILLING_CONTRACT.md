@@ -132,7 +132,11 @@ un webhook signé : sans paiement, un changement confirmé reste `requested`.
 - **Factures** : rattachées à l'établissement et à la période, avec un
   montant et une devise figés. `simulated` vaut `false` pour une facture
   issue d'un paiement Stripe, `true` sinon (migration
-  `20261213100000_platform_invoices_paid.sql`).
+  `20261213100000_platform_invoices_paid.sql`). Il dit d'où vient le
+  paiement, pas s'il s'agit d'argent réel : avec des clés de test, les
+  paiements Stripe sont des paiements de test. Le mode (test ou live) est
+  celui des clés du serveur. Ce n'est pas une pièce comptable : la
+  comptabilité s'appuie sur Stripe.
 
 ## Refus
 
