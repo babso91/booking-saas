@@ -2,7 +2,7 @@
 
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { useClientWords } from "@/features/experience/studio/wording";
 import {
@@ -53,6 +53,7 @@ export function PlanCheckout({
   paidBefore,
   startPayment,
   interrupted,
+  footer,
 }: {
   offers: Offer[];
   summary: Summary;
@@ -61,6 +62,8 @@ export function PlanCheckout({
   startPayment?: StartPayment;
   /** Back from Stripe without paying (`?paiement=annule`). */
   interrupted: boolean;
+  /** Shown under the offers only (her invoices and payment). */
+  footer?: ReactNode;
 }) {
   const calm = useReducedMotion();
   const { clients } = useClientWords();
@@ -254,6 +257,7 @@ export function PlanCheckout({
             <p className="mt-4 text-center text-[12.5px] text-black/45">
               Prix TTC · Résiliable quand tu veux
             </p>
+            {footer}
           </motion.section>
         ) : step.name === "upsell" ? (
           <motion.section

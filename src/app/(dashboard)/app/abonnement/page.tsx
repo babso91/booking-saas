@@ -4,8 +4,16 @@ import Link from "next/link";
 import { requireReadyBusiness } from "@/features/auth/data/guards";
 import {
   getBillingSummaryAction,
+  getPaymentCardAction,
+  listInvoicesAction,
   listOffersAction,
+  openBillingPortalAction,
+  startPaymentAction,
 } from "@/features/platform-billing/actions";
+import {
+  Invoices,
+  type Invoice,
+} from "@/features/platform-billing/components/invoices";
 import { PaymentReturn } from "@/features/platform-billing/components/payment-return";
 import { PlanCheckout } from "@/features/platform-billing/components/plan-checkout";
 import type { Offer, Summary } from "@/features/platform-billing/model";
@@ -22,10 +30,15 @@ export default async function SubscriptionPage({
 }: PageProps<"/app/abonnement">) {
   const { business } = await requireReadyBusiness();
   const { paiement } = await searchParams;
-  const [offers, summary] = await Promise.all([
+  const owner = business.role === "owner";
+  const [offers, summary, card, invoices] = await Promise.all([
     listOffersAction(),
     getBillingSummaryAction(),
+    owner ? getPaymentCardAction() : null,
+    owner ? listInvoicesAction() : null,
   ]);
+  // A saved card means she has paid once: her plan can change, her portal exists.
+  const paidBefore = Boolean(card?.ok && card.data);
 
   return (
     <div className="flex min-h-dvh flex-1 flex-col bg-[#F3F1EC] px-5 pt-[max(env(safe-area-inset-top),0.75rem)] pb-[max(env(safe-area-inset-bottom),2rem)]">
@@ -38,7 +51,7 @@ export default async function SubscriptionPage({
         </Link>
       </header>
       <main className="flex flex-1 flex-col pt-6">
-        {business.role !== "owner" ? (
+        {!owner ? (
           <p className="mx-auto max-w-[440px] text-[15px] text-black/65">
             Seule la propriétaire du compte peut choisir et payer l’offre.
           </p>
@@ -53,16 +66,23 @@ export default async function SubscriptionPage({
           <PaymentReturn
             initial={summary.data as unknown as Summary}
             offers={(offers.data as unknown as { offers: Offer[] }).offers}
+            readCard={getPaymentCardAction}
           />
         ) : (
           <PlanCheckout
             offers={(offers.data as unknown as { offers: Offer[] }).offers}
             summary={summary.data as unknown as Summary}
-            // shortcut: no card yet means never paid, and no Stripe means the
-            // change waits; once #179 merges, pass getPaymentCardAction() !==
-            // null, startPaymentAction, and readCard to PaymentReturn.
-            paidBefore={false}
+            paidBefore={paidBefore}
+            startPayment={startPaymentAction}
             interrupted={paiement === "annule"}
+            footer={
+              <Invoices
+                invoices={
+                  invoices?.ok ? (invoices.data as unknown as Invoice[]) : []
+                }
+                openPortal={paidBefore ? openBillingPortalAction : undefined}
+              />
+            }
           />
         )}
       </main>
