@@ -14,6 +14,8 @@ import {
   useReveal,
   useLessMotion,
 } from "../engine/engine";
+import { usePhotoVeil } from "../engine/photo-veil";
+import { Veil } from "../engine/veil";
 import { SitePortal, useModal } from "../engine/modal";
 
 // The professional's work: her photos are the heart of her site. Three
@@ -282,6 +284,16 @@ function FullView({ work, onClose }: { work: WorkItem; onClose: () => void }) {
   const panel = useRef<HTMLDivElement>(null);
   const closer = useRef<HTMLButtonElement>(null);
   useModal({ root, panel, initial: closer, onClose });
+  const { config, grade } = useEngine();
+  const strength = usePhotoVeil({
+    root: panel,
+    box: panel,
+    photo: `${work.photo}:${JSON.stringify(config.content.focals[work.photo] ?? null)}`,
+    text: "#FFFFFF",
+    veil: "#000000",
+    full: 0.7,
+    filter: grade.filter,
+  });
   return (
     <SitePortal rootRef={root}>
       <motion.div
@@ -305,9 +317,10 @@ function FullView({ work, onClose }: { work: WorkItem; onClose: () => void }) {
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0, transition: { delay: 0.35 } }}
           exit={{ opacity: 0 }}
-          className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-4 bg-[linear-gradient(0deg,rgba(0,0,0,.7),transparent)] px-5 pt-20 pb-[max(env(safe-area-inset-bottom),22px)]"
+          className="absolute inset-x-0 bottom-0 isolate flex items-end justify-between gap-4 px-5 pt-20 pb-[max(env(safe-area-inset-bottom),22px)]"
         >
-          <span>
+          <Veil color="#000" strength={strength} className="-top-24 bottom-0" />
+          <span data-on-photo="4.5">
             <Display className="block text-[44px] leading-none">
               {work.title}
             </Display>
@@ -319,7 +332,8 @@ function FullView({ work, onClose }: { work: WorkItem; onClose: () => void }) {
             ref={closer}
             type="button"
             onClick={onClose}
-            className="cursor-pointer py-2"
+            data-on-photo="4.5"
+            className="min-h-11 cursor-pointer py-2"
           >
             <Detail>Fermer ✕</Detail>
           </button>

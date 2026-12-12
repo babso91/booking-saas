@@ -131,6 +131,21 @@ export const errorCopy: Record<
     title: "Modifiée entre-temps",
     message: "Cette fiche a changé. Recharge-la avant de réessayer.",
   },
+  client_has_upcoming_appointments: {
+    title: "Rendez-vous à venir",
+    message:
+      "Elle a encore un rendez-vous à venir. Annule-le d’abord, puis efface ses données.",
+  },
+  client_erasure_busy: {
+    title: "Envoi en cours",
+    message:
+      "Un e-mail est en train de lui être envoyé. Réessaie dans un instant.",
+  },
+  client_erased: {
+    title: "Données effacées",
+    message:
+      "Les données de cette cliente ont été effacées : cette fiche ne peut plus recevoir de rendez-vous.",
+  },
   note_not_found: {
     title: "Introuvable",
     message: "Cette note est introuvable.",
@@ -532,6 +547,15 @@ export const errorCopy: Record<
     title: "Série trop longue",
     message: "Une série compte au plus 12 rendez-vous.",
   },
+  export_expired: {
+    title: "Export plus disponible",
+    message:
+      "Cet export a expiré ou a été retiré. Prépare-en un nouveau si besoin.",
+  },
+  export_in_progress: {
+    title: "Export en préparation",
+    message: "Un export est déjà en préparation. Attends qu’il soit prêt.",
+  },
   calendar_conflict: {
     title: "Dates prises",
     message: "Une ou plusieurs dates ne sont plus libres. Rien n’a été créé.",
@@ -539,6 +563,21 @@ export const errorCopy: Record<
   series_stale: {
     title: "Aperçu périmé",
     message: "Recalcule l’aperçu avant de confirmer. Rien n’a été créé.",
+  },
+  closure_stale: {
+    title: "L’agenda a changé",
+    message:
+      "Un rendez-vous a été pris ou modifié entre-temps. Vérifie la liste à jour : rien n’a été fait.",
+  },
+  closure_conflict: {
+    title: "Horaire déjà pris",
+    message:
+      "Le nouvel horaire d’un rendez-vous n’est pas libre. Choisis-en un autre : rien n’a été fait.",
+  },
+  too_many_appointments: {
+    title: "Trop de rendez-vous",
+    message:
+      "Plus de 100 rendez-vous sur ces dates. Ferme une période plus courte.",
   },
   invitation_password_required: {
     title: "Mot de passe à choisir",

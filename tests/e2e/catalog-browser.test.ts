@@ -159,6 +159,67 @@ describe.each(VARIANTS)(
       ).toEqual([["Mains & henné", ["Rehaussement de cils"]]]);
       await check("services in a category");
 
+      // Its own link, to post or send (point 29): its booking, at once.
+      await page
+        .context()
+        .grantPermissions(["clipboard-read", "clipboard-write"], {
+          origin: APP,
+        });
+      await page
+        .getByRole("button", { name: "Copier le lien de Rehaussement de cils" })
+        .click();
+      await page.getByText("Lien copié").waitFor();
+      await check("service link copied");
+
+      // Her booking simulated before any site of hers (point 43): an example,
+      // said as such, on her real service and slots.
+      await page
+        .getByRole("button", {
+          name: "Simuler la réservation de Rehaussement de cils",
+        })
+        .click();
+      const simulation = page.getByRole("dialog", {
+        name: "Simulation du parcours cliente",
+      });
+      await simulation.getByText(/Exemple de page/).waitFor();
+      await page
+        .frameLocator('iframe[title^="Ta page"]')
+        .getByText("Simulation · Rien n’est réservé")
+        .waitFor();
+      await simulation
+        .getByRole("button", { name: "Fermer", exact: true })
+        .click();
+      await simulation.waitFor({ state: "detached" });
+
+      // Her price, changed on the row (point 42).
+      const summary = page.getByRole("button", {
+        name: /changer la durée et le prix de Rehaussement de cils/,
+      });
+      await summary.click();
+      const quick = page.getByRole("form", {
+        name: "Durée et prix de Rehaussement de cils",
+      });
+      await quick.getByLabel("Prix").fill("72,50");
+      await check("quick edit");
+      await quick.getByRole("button", { name: "Enregistrer" }).click();
+      await quick.waitFor({ state: "detached" });
+      expect(
+        await summary.evaluate((node) => node === document.activeElement),
+      ).toBe(true);
+      expect(
+        (
+          await db.query(
+            "select price_cents from public.services where business_id = $1",
+            [businessId],
+          )
+        ).rows,
+      ).toEqual([{ price_cents: 7250 }]);
+      expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(
+        new RegExp(
+          `^${APP}/b/${slug}\\?prestation=rehaussement-de-cils-[0-9a-f]{8}$`,
+        ),
+      );
+
       // A second one, still empty: her list as it is organised.
       await page.getByRole("button", { name: "Ajouter une catégorie" }).click();
       await page.getByRole("dialog").getByLabel("Nom").fill("Regard");
@@ -173,6 +234,10 @@ describe.each(VARIANTS)(
       await page.getByRole("dialog").getByRole("switch").click();
       await saveDialog(page);
       await page.getByText(/masquée : pas réservable en ligne/).waitFor();
+      // Not booked online any more: no link to hand out.
+      expect(
+        await page.getByRole("button", { name: /^Copier le lien de / }).count(),
+      ).toBe(0);
       const hidden = await publicCatalog(slug);
       expect(hidden.catalog.groups).toEqual([]);
       expect(hidden.services).toEqual([]);

@@ -103,6 +103,8 @@ type Checked =
     }
   | { ok: false; errors: Partial<Record<ServiceField, string>> };
 
+export type ServiceCommand = Extract<Checked, { ok: true }>["command"];
+
 /** The command for these values, or the field messages to show. */
 export function checkService(draft: ServiceDraft): Checked {
   const errors: Partial<Record<ServiceField, string>> = {};

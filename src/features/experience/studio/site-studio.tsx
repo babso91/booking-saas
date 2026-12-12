@@ -1,12 +1,19 @@
 "use client";
 import { ReviewsSection } from "@/features/reviews/reviews-section";
 import type { ReviewPage } from "@/features/reviews/model";
-import { sectionTitle } from "@/features/sites/presentation";
+import { isInfoKey, sectionTitle } from "@/features/sites/presentation";
 
 import type { Route } from "next";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
+import {
+  useEffect,
+  useMemo,
+  useState,
+  useSyncExternalStore,
+  type MouseEvent,
+} from "react";
 
+import { ShareSite } from "@/features/sharing/share-site";
 import type { SiteConfig as SavedConfig } from "@/features/sites/config";
 import type {
   SiteDto,
@@ -31,7 +38,15 @@ import type { UploadOutcome } from "./photo-editor";
 import { effective } from "./plans";
 import { StudioPhotos, studioPhoto } from "./photos";
 import { firstDraft, savedConfigOf, withDemoPhotos } from "./saved";
-import { Studio, type Online } from "./studio";
+import {
+  sectionTabs,
+  Studio,
+  type Online,
+  type Tab,
+  type BookingRules,
+} from "./studio";
+import { ClientView } from "./client-view";
+import { inUniverse } from "./universe-switch";
 import { universes, type UniverseId } from "./universes";
 
 // Her studio, on her real site (docs/SITE_PUBLISHING_CONTRACT.md): her
@@ -64,7 +79,13 @@ export function SiteStudio({
   actions: given,
   hours = null,
   reviews = null,
+  bookingRules = null,
+  openShare = false,
 }: {
+  /** Opened on « Partager » (/app/site?ouvrir=partager). */
+  openShare?: boolean;
+  /** Her booking rules, summed up in the advanced settings (owner or admin only). */
+  bookingRules?: BookingRules | null;
   /** Her site as read now (null: nothing saved yet). */
   site: SiteDto | null;
   /** Her plan, set on the server only (never from here). */
@@ -130,7 +151,22 @@ export function SiteStudio({
   );
   const [photos, setPhotos] = useState(initialPhotos);
   const [open, setOpen] = useState(true);
-  const bookingPreview = useRef<() => void>(null);
+  // Her simulation: closed, her page, or its booking (of a service).
+  const [clientView, setClientView] = useState<null | {
+    booking?: boolean;
+    service?: string;
+  }>(null);
+  const [sharing, setSharing] = useState(openShare);
+  // A modal dialog exists in a browser only: none in the server's page.
+  const running = useSyncExternalStore(
+    unsubscribed,
+    () => true,
+    () => false,
+  );
+  const [tabRequest, setTabRequest] = useState<{
+    tab: Tab;
+    at: number;
+  } | null>(null);
   const [view, setView] = useState<"draft" | "live">("draft");
   const [photoSlot, setPhotoSlot] = useState<PhotoSlot | null>(null);
   const [replay, setReplay] = useState(0);
@@ -290,6 +326,10 @@ export function SiteStudio({
       return;
     }
     sync.adopt(read.data.config, restored.data.revision);
+    // To be listed or not is her choice of today, never an old version's.
+    const { unlisted } = draft;
+    if (Boolean(read.data.config.unlisted) !== Boolean(unlisted))
+      history.update((value) => ({ ...value, unlisted }));
     setView("draft");
     say(
       `Version ${version.number} reprise dans ton brouillon : publie-la quand tu veux.`,
@@ -307,8 +347,12 @@ export function SiteStudio({
           photoSource={photoSource}
           // Her studio's preview never takes a booking.
           booking={null}
-          previewSlug={given ? undefined : slug}
-          openBookingPreviewRef={bookingPreview}
+          onBook={
+            given
+              ? undefined
+              : (service) =>
+                  setClientView(service ? { service } : { booking: true })
+          }
           fontClasses={fontClasses}
           hours={hours}
           reviews={
@@ -333,6 +377,18 @@ export function SiteStudio({
                   selected: photoSlot,
                   service: () => undefined,
                   selectedService: null,
+                  section: (kind) => {
+                    // Her informative sections are written in Sections.
+                    const tab = isInfoKey(kind)
+                      ? "sections"
+                      : kind in sectionTabs
+                        ? sectionTabs[kind as keyof typeof sectionTabs]
+                        : null;
+                    if (!tab) return;
+                    setPhotoSlot(null);
+                    setOpen(true);
+                    setTabRequest({ tab, at: Date.now() });
+                  },
                 }
               : undefined
           }
@@ -345,6 +401,36 @@ export function SiteStudio({
           </p>
         </div>
       )}
+      {clientView && preview ? (
+        <ClientView
+          config={preview}
+          catalog={catalog}
+          hours={hours}
+          reviews={reviews}
+          what={view === "live" ? "Ta page en ligne" : "Ton brouillon"}
+          openService={clientView.service}
+          openBooking={clientView.booking}
+          onClose={() => setClientView(null)}
+        />
+      ) : null}
+      {sharing && running ? (
+        <ShareSite
+          slug={slug}
+          // As her clients see it, or her draft until then.
+          config={ensureReadable(effective(online?.config ?? draft, plan))}
+          published={online !== null}
+          fontClasses={fontClasses}
+          onClose={() => {
+            setSharing(false);
+            // Reloaded, her studio opens, not « Partager » again.
+            const here = new URL(window.location.href);
+            if (here.searchParams.has("ouvrir")) {
+              here.searchParams.delete("ouvrir");
+              window.history.replaceState(null, "", here);
+            }
+          }}
+        />
+      ) : null}
       <StudioPhotos.Provider value={photoSource}>
         <Studio
           open={open}
@@ -355,20 +441,10 @@ export function SiteStudio({
           catalog={catalog}
           plan={plan}
           onDesign={(next) => {
-            // Another universe: her name, texts, photos and practical
-            // infos follow; her catalogue is not part of the design at all.
-            const base = universes[next].config;
-            history.set({
-              ...base,
-              bookingFormat: draft.bookingFormat,
-              ...(draft.presentation
-                ? { presentation: draft.presentation }
-                : {}),
-              brand: draft.brand,
-              content: draft.content,
-              hidden: draft.hidden,
-              ...(draft.practical ? { practical: draft.practical } : {}),
-            });
+            // Another universe: all of her content follows (her name,
+            // texts, photos, infos, links…: universe-switch.ts); her
+            // catalogue is not part of the design at all.
+            history.set(inUniverse(draft, universes[next].config));
             setReplay((value) => value + 1);
           }}
           published={online}
@@ -380,14 +456,19 @@ export function SiteStudio({
           onPhotoSlot={setPhotoSlot}
           onReplay={() => setReplay((value) => value + 1)}
           onPreviewBooking={
-            given ? undefined : () => bookingPreview.current?.()
+            given ? undefined : () => setClientView({ booking: true })
           }
           library={library}
           onUpload={upload}
           onDeletePhoto={removeFromLibrary}
           flash={flash}
           publicPath={`/b/${slug}`}
+          onShare={() => setSharing(true)}
           onLeave={leave}
+          hasHours={hours ? hours.length > 0 : null}
+          bookingRules={bookingRules}
+          tabRequest={tabRequest}
+          onClientView={preview ? () => setClientView({}) : undefined}
           status={
             <DraftState
               status={sync.status}
@@ -411,6 +492,8 @@ export function SiteStudio({
     </div>
   );
 }
+
+const unsubscribed = () => () => undefined;
 
 /** A photo withdrawn since it was chosen: its place, without it. */
 function withoutRevoked(config: SiteConfig, revoked: string[]): SiteConfig {

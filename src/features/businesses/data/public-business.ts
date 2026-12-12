@@ -19,6 +19,8 @@ export type PublicBusinessDto = {
   today: string;
   /** Her waitlist is open (docs/WAITLIST_CONTRACT.md): show its button. */
   waitlistEnabled: boolean;
+  /** « client » or « cliente », her choice (20261203090000_wording_choices). */
+  clientTerm: "client" | "cliente";
 };
 
 export type PublicServiceDto = {
@@ -62,6 +64,7 @@ export async function getPublicBusiness(
     maximumBookingAdvanceDays: row.maximum_booking_advance_days,
     today: row.today,
     waitlistEnabled: row.waitlist_enabled,
+    clientTerm: row.client_term === "cliente" ? "cliente" : "client",
   };
 }
 

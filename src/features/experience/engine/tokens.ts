@@ -277,6 +277,25 @@ export function readableOn(background: string, candidates: string[]) {
 }
 
 /**
+ * The least of `veil` (0 to 1) over any photo for `text` to read: no photo
+ * is hidden more than its colours need (Higani point 130).
+ */
+export function veilStrength(text: string, veil: string, need = 4.5) {
+  for (let strength = 0.4; strength < 1; strength += 0.02)
+    if (
+      ["#FFFFFF", "#000000"].every(
+        (photo) => contrast(text, towards(photo, veil, strength)) >= need,
+      )
+    )
+      return strength;
+  return 1;
+}
+
+/** A button this close to what is behind it gets an outline: still a button. */
+export const blendsIn = (fill: string, behind: string) =>
+  contrast(fill, behind) < 1.6;
+
+/**
  * The booking buttons' colours: her chosen colour (`tokens.cta`), or the
  * universe's own (`fallback`). The text is never chosen, it is computed:
  * on white, her accent if it reads (the white pill), else black or white.

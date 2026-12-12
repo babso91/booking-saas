@@ -6,6 +6,9 @@ import {
   getClientHubAccessAction,
   setClientHubAccessAction,
 } from "@/features/client-hub/actions/access";
+import { getAppointment as readAppointment } from "@/features/client-hub/data/client-hub";
+import { publishSite, saveSiteDraft } from "@/features/sites/data/sites";
+import { sampleSiteConfig } from "@/features/sites/site-fixture";
 import { createPublicBooking } from "@/features/appointments/data/public-booking";
 import { MemoryTransport } from "@/features/notifications/transport/memory";
 import type { ConfiguredTransport } from "@/features/notifications/transport";
@@ -2249,5 +2252,123 @@ describe("concurrent global logouts", () => {
       );
     }
     expect((await me(live)).status).toBe(200);
+  });
+});
+
+describe("her published instructions in the appointment (point 83)", () => {
+  const practical = {
+    address: "12 rue des Lilas, 69003 Lyon",
+    area: "",
+    access: "Code 4512",
+    instructions: "Venez sans mascara.\nPrévoyez 10 minutes de plus.",
+    payment: "",
+    accessibility: "",
+    phone: "",
+    email: "",
+    showHours: true,
+  };
+  const available = {
+    status: "available",
+    address: "12 rue des Lilas, 69003 Lyon",
+    items: [
+      { label: "Accès", lines: ["Code 4512"] },
+      {
+        label: "Avant de venir",
+        lines: ["Venez sans mascara.", "Prévoyez 10 minutes de plus."],
+      },
+    ],
+  };
+
+  async function customer(label: string) {
+    const shop = await newShop(label);
+    const address = email(label);
+    const clientId = await createClientRecord(shop.business.id, address);
+    await grant(shop, clientId);
+    return { shop, clientId, token: await login(address) };
+  }
+  const writer = (shop: Shop) => ({
+    service: bookingClient(),
+    businessId: shop.business.id,
+    actor: shop.owner.userId,
+  });
+
+  it("the published words only, while the confirmed visit has not ended", async () => {
+    const { shop, clientId, token } = await customer("consignes");
+    const read = async (id: string) => {
+      const { status, body } = await appointment(token, shop.business.id, id);
+      expect(status).toBe(200);
+      return body.data;
+    };
+    const soon = await visit(shop, clientId, 24);
+    expect((await read(soon)).practical).toEqual({ status: "none" });
+
+    await saveSiteDraft(writer(shop), {
+      expectedRevision: 0,
+      config: sampleSiteConfig({ practical }),
+    });
+    expect((await read(soon)).practical).toEqual({ status: "none" });
+    await publishSite(writer(shop), 1);
+    await saveSiteDraft(writer(shop), {
+      expectedRevision: 1,
+      config: sampleSiteConfig({
+        practical: { ...practical, access: "BROUILLON" },
+      }),
+    });
+    expect((await read(soon)).practical).toEqual(available);
+    const running = await visit(shop, clientId, -0.5);
+    expect((await read(running)).practical).toEqual(available);
+
+    for (const id of [
+      await visit(shop, clientId, -3),
+      await visit(shop, clientId, 48, "cancelled"),
+      await visit(shop, clientId, -6, "completed"),
+    ]) {
+      expect(await read(id)).not.toHaveProperty("practical");
+    }
+
+    const other = await customer("consignes-autre");
+    expect(
+      (await appointment(other.token, shop.business.id, soon)).status,
+    ).toBe(404);
+  });
+
+  it("a failure or a damaged site is never read as nothing, nor loses the visit", async () => {
+    const { shop, clientId, token } = await customer("consignes-panne");
+    const id = await visit(shop, clientId, 24);
+    const read = (site: { data: unknown; error: unknown }) => {
+      const admin = bookingClient();
+      const rpc = admin.rpc.bind(admin);
+      admin.rpc = ((name: string, args: never) =>
+        name === "get_public_site"
+          ? { maybeSingle: async () => site }
+          : rpc(name as never, args)) as never;
+      return readAppointment(admin, token, shop.business.id, id);
+    };
+    const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    try {
+      for (const site of [
+        { data: null, error: { message: "timeout" } },
+        ...[
+          null,
+          "x",
+          [],
+          { practical: "x" },
+          { practical: { access: 4 } },
+        ].map((config) => ({ data: { config }, error: null })),
+      ]) {
+        expect(await read(site)).toMatchObject({
+          id,
+          practical: { status: "unavailable" },
+        });
+      }
+      for (const config of [{}, { practical: null }, { practical: {} }]) {
+        expect(await read({ data: { config }, error: null })).toMatchObject({
+          practical: { status: "none" },
+        });
+      }
+      expect(log).toHaveBeenCalledTimes(6);
+    } finally {
+      log.mockRestore();
+    }
   });
 });

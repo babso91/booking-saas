@@ -151,21 +151,49 @@ Le parcours `/b/[slug]` utilise ce contrat tel quel, sans aucun changement backe
   - `api.ts` appelle les routes et ne lève jamais d'exception : erreur réseau, délai dépassé ou réponse illisible donnent `network` ;
   - `business-time.ts` gère les jours civils et les heures murales ;
   - `contact.ts` reprend les mêmes limites que le schéma zod ;
-  - `pending-booking.ts` conserve la demande non confirmée.
+  - `pending-booking.ts` conserve la demande non confirmée ;
+  - `booking-draft.ts` conserve la réservation en cours (point 67, ci-dessous).
 
   Un futur mini-site de marque réutilise ce hook et ne remplace que la présentation.
 
 - **Présentation fonctionnelle** (`src/features/public-booking/components/`) :
   - quatre étapes (prestation, créneau, coordonnées, vérification), puis la confirmation ;
-  - à chaque étape, le focus va sur le titre.
+  - à chaque étape, le focus va sur le titre ;
+  - **progression (Higani point 65)** : chaque étape dit sa place et ce qui reste, par exemple « Étape 2 sur 4 · Ensuite : vos coordonnées, puis la vérification ». La dernière dit « Dernière étape ». Une prestation à options compte une étape de plus (« vos options »).
 
 ### Règles appliquées
+
+- **Saisie minimale (Higani point 66)** : seuls le prénom et l'e-mail sont demandés. Le nom et le téléphone restent derrière « Ajouter mon nom ou un téléphone (facultatif) ». La section s'ouvre d'elle-même dès qu'un des deux est rempli ou à corriger, et rien n'est envoyé pour un champ vide. Aucun réglage ne rend le téléphone obligatoire aujourd'hui.
+- **Réservation en cours conservée (Higani point 67)** :
+  - service, réponses, jour, créneau choisi, étape et coordonnées sont gardés dans l'onglet (`sessionStorage`, clé `public-booking-draft:<slug>`, six heures au plus), à chaque choix ;
+  - **retour sur la page** (rechargement, onglet repris par le téléphone, feuille de réservation fermée par erreur) : la réservation reprend à l'étape où elle était, avec « Votre réservation reprend là où vous l'aviez laissée. Rien n'est réservé tant que vous n'avez pas confirmé. » et un lien « Recommencer » ;
+  - le créneau n'est jamais repris tel quel : la journée est relue. S'il est encore proposé, il est re-choisi avec son devis actuel. Sinon, elle choisit un autre créneau du même jour, ses coordonnées gardées ;
+  - une autre prestation demandée depuis le site ouvre celle-ci, et seules ses coordonnées sont reprises ;
+  - une demande non confirmée (`pending-booking`) passe avant : elle a son propre retour ;
+  - effacée après une réservation réussie ou « Recommencer ». Rien dans l'aperçu du Studio. Rien n'est envoyé au serveur.
+- **Sans surprise (Higani point 56)** : dès l'étape du créneau, avant ses coordonnées, la carte de la prestation donne le prix et la durée du devis, le lieu (son adresse publiée, sinon sa zone, sinon la localisation de l'établissement) et « Conditions : annulation, retard… », qui s'ouvre sur demande. Le récapitulatif reprend le tout. Pas encore affichés : le professionnel (la réservation publique ne choisit pas de membre de l'équipe) et l'acompte (aucun n'est encaissé ; points 74 et 163 de Cloud).
+- **Sans ambiguïté (Higani point 70)** : « Créneau choisi, pas encore réservé. » sur les coordonnées, puis au récapitulatif « Ce créneau n'est pas encore réservé : il le sera quand vous confirmerez. ». Pendant l'envoi : « Envoi de votre réservation… Restez sur cette page, la réponse arrive. ». Seule la réponse du serveur affiche « Rendez-vous confirmé ».
 
 - **Créneaux :**
   - jamais calculés dans le navigateur ;
   - affichés avec `localStartsAt` ;
   - les jours vont d'aujourd'hui (date civile du business) jusqu'à `maximumBookingAdvanceDays` ;
   - une lecture qui n'est plus la dernière (autre jour ou autre prestation choisis entre-temps) est abandonnée.
+- **Prochaine disponibilité** (Higani point 2, `get_public_next_slots` de Cloud) :
+  - lue une fois avec la page d'un site publié ;
+  - sur le site : « Prochaine dispo · Demain à 09:00 » sur chaque prestation qui en a une, et « Dès demain à 09:00 » sur la barre ou la pastille Réserver (la plus proche, toutes prestations confondues) ;
+  - c'est une indication : réserver depuis une prestation ouvre la réservation sur **ce jour** (`initialDate`, gardé seulement entre aujourd'hui et l'horizon), dont les créneaux sont relus ;
+  - lecture en échec ou aucun créneau : rien n'est affiché, la page reste entière ;
+  - l'aperçu du Studio ne l'affiche pas (pas de lecture faite côté Studio).
+- **Jour ou période sans créneau** (Higani point 60) :
+  - le texte le dit d'abord (« Aucun créneau disponible ce jour-là. », « … sur cette période. », « … ce mois-ci. ») ;
+  - puis le prochain créneau **après** ce qui est affiché est cherché avec la lecture du calendrier (`GET …/availability?serviceId&date&through`, mêmes règles, options choisies comprises) ;
+  - la recherche avance par tranches de 31 jours (la limite de la route), jusqu'à l'horizon, sans dépasser environ quatre mois ;
+  - trouvé : « Prochain créneau : mardi 24 novembre à 10:00 », qui ouvre ce jour (vue Jour) ou y déplace la période (Semaine, Mois) ;
+  - rien jusqu'à l'horizon : « Les réservations en ligne sont ouvertes jusqu'au … : aucun créneau d'ici là. », avec « Choisir une autre prestation » s'il y en a d'autres ; rien dans les quatre mois : « Aucun créneau en ligne d'ici le … » ;
+  - recherche en échec : le lien « Voir le {jour suivant} » d'avant reste proposé ;
+  - mois au-dessus des créneaux du jour (format classique) : seul le jour fait la proposition, pour ne pas la dire deux fois ;
+  - **pas encore** : une autre personne (la réservation publique ne choisit pas de membre de l'équipe) et la liste d'attente (écran prêt dans la PR #97, à brancher à cet endroit une fois fusionnée).
 - **Fuseau :** les heures sont toujours celles de l'établissement. Si l'appareil est réglé sur un autre fuseau, l'écran le précise.
 - **`requestId` :**
   - un par contenu (prestation, créneau, coordonnées) ;

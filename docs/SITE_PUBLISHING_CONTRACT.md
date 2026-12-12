@@ -52,7 +52,7 @@ C'est la `SiteConfig` du laboratoire (`engine/config.ts`), avec ces règles serv
     - `work` : `lookbook`, `arches`, `filmstrip` ;
     - `portrait` : `editorial`, `arch` ;
     - `services` : `index`, `shelf`, `tiles` ;
-  - `booking` : `page` ou `sheet` ; `quickBook` : `bar` ou `pill`.
+  - `booking` : `page` ou `sheet` ; `quickBook` : `bar` ou `pill`. Ce sont ses réglages avancés de réservation (point 234) : ouverts à Core comme à Signature, la lentille Core les rend tels qu'enregistrés. Le Studio les range, repliés, sous le choix du parcours (onglet Réservation, « Réglages avancés ») et compte ceux qui diffèrent de son univers.
 
   Le champ facultatif `bookingFormat` choisit le parcours dans la page ou le panneau. Les valeurs sont `classic`, `calendar`, `chronological`, `showcase` et `guided`. Les anciennes versions ouvrent le classique de leur univers. Les cinq formats sont accessibles en Core et Signature pendant les essais. Le Studio peut les prévisualiser avec le catalogue et les créneaux publics. La confirmation y est désactivée.
 
@@ -69,6 +69,42 @@ C'est la `SiteConfig` du laboratoire (`engine/config.ts`), avec ces règles serv
   - les horaires ne sont **pas** dans la configuration. Ils sont lus depuis son planning (`get_public_business_hours`, horaires hebdomadaires habituels), affichés comme « Horaires habituels » si `showHours` est vrai. Les exceptions par date restent portées par les créneaux, donc la page ne dit jamais « ouvert aujourd'hui » ;
   - le bloc est rendu après les scènes, sous Core comme sous Signature (ce n'est pas une scène de la composition), avec son entrée « Infos pratiques » dans le sommaire ;
   - **anciennes publications** (sans `practical`) : rien de nouveau, sauf la politique d'annulation que l'établissement publie déjà sur sa page de réservation (`cancellation_policy`), affichée sous « Annulation ». Les horaires n'apparaissent pas tant que la pro n'a pas enregistré son bloc.
+  - **conditions (Higani point 6)** : `lateness` (« Retard »), `noShow` (« Rendez-vous manqué ») et `companions` (« Accompagnants »), 300 caractères chacun, texte brut, **facultatifs** : une publication antérieure n'a pas ces clés et reste valide, rien n'est affiché pour elles. Saisies dans l'onglet « Infos » du Studio, section « Conditions » ;
+  - elles s'affichent dans « Infos pratiques » après « Annulation », et au récapitulatif de la réservation **avant** « Confirmer la réservation », dans « À savoir avant de confirmer » : Annulation (`cancellation_policy` de l'établissement), Retard, Rendez-vous manqué, Accompagnants, Avant de venir (`instructions`). Sans site publié, seule l'annulation y figure ;
+  - ce sont des textes affichés, pas des règles appliquées par la réservation. **Pas d'acompte** tant qu'aucun acompte n'est réellement demandé (Cloud, points 74 et 163) ;
+  - la politique d'annulation reste celle saisie à l'inscription : aucun écran ne permet encore de la modifier ensuite.
+- **Contact immédiat (Higani point 4) :**
+  - `practical.whatsapp` (30 caractères, texte brut, facultatif) s'ajoute au téléphone et à l'e-mail ;
+  - le lien WhatsApp (`https://wa.me/<chiffres>`) n'est publié que pour un numéro international (`+` puis 8 à 15 chiffres). Sinon rien n'est affiché, et le Studio dit pourquoi ; le brouillon n'est jamais refusé pour ça ;
+  - ses canaux remplis (« Appeler », « WhatsApp », « Écrire ») apparaissent **en bas de son site et dans son menu**, à un geste de partout, en plus d'« Infos pratiques ». Rien n'est affiché pour un canal vide. Pas de formulaire de contact : il faudrait un envoi côté serveur et un texte validé.
+- **Réseaux et liens (`links`, facultatif, Higani point 3) :**
+  - jusqu'à 8 liens `{ network, url, label? }`. `network` ∈ instagram, tiktok, facebook, linkedin, youtube, pinterest, website, other ; `url` 300 caractères, `label` 40 (pour « other »), en texte brut ;
+  - `url` est gardée **telle que saisie** (une adresse ou son @nom). Le site ne lie que ce qui se lit comme une adresse http(s) avec un vrai nom de domaine (`experience/reach.ts`) : un @nom devient l'adresse du réseau, `www.…` reçoit `https://`. Tout autre schéma (`javascript:`, `data:`, `mailto:`…) n'est jamais lié. Un lien illisible est gardé dans le brouillon, signalé dans le Studio et absent du site ;
+  - rendu en liens texte, dans la typographie de l'univers (pas de logos de marque), ouverts dans un nouvel onglet (`noopener noreferrer`), en bas du site et dans le menu ;
+  - **anciennes publications** (sans `links` ni `whatsapp`) : rien de nouveau.
+- **Sections d'information (`infoSections`, facultatif, Higani point 16) :**
+  - jusqu'à 8 sections `{ id, title, text, questions? }` (`questions` : au plus 12 `{ id, question, answer }`, 120 et 600 caractères) : `id` en `[a-z0-9-]{1,40}`, unique ; `title` 48 caractères, `text` 1 500, en texte brut (ses retours à la ligne sont gardés). Elles complètent ses scènes sans les remplacer : « Avant votre rendez-vous », « Déroulé d'une séance », « Questions fréquentes », « Mes engagements », ou le titre qu'elle veut ;
+  - publiée **seulement avec un titre, et un texte ou une question avec sa réponse**. Le brouillon garde une section inachevée, et l'aperçu du Studio la montre avec ce qui lui manque ;
+  - place : après ses scènes, avant « Infos pratiques ». En Signature, elle la déplace avec les flèches comme les autres sections (`presentation.order` accepte `info:<id>` à côté des noms de section, 15 entrées au plus). En Core, l'ordre reste celui de l'univers et ses sections suivent ses scènes ;
+  - chacune a son ancre (`#section-<id>`, stable si elle change de titre) et une entrée dans le sommaire, à son titre ;
+  - classée « à elle » au changement d'univers (`studio/universe-switch.ts`) ;
+  - **anciennes publications** (sans `infoSections`) : rien de nouveau.
+- **Hiérarchie (Higani point 18) :** l'essentiel d'abord, le détail à portée.
+  - Un texte long (portrait, détail pratique, section d'information, description de prestation) montre ses premières lignes, puis « Lire la suite » et « Réduire » (`aria-expanded`). Le repli est seulement visuel : tout le texte reste dans la page, lu en entier par un lecteur d'écran et trouvé par la recherche du navigateur.
+  - « Infos pratiques » commence par où, quand et comment la joindre : Adresse, Zone, Horaires, Contact. Viennent ensuite Accès, Avant de venir, Paiement, Accessibilité, puis ses conditions.
+  - Le texte du portrait garde ses retours à la ligne.
+- **Bouton Réserver flottant (Higani point 19) :**
+  - Il s'efface au-dessus de ses prestations, où chaque prestation mène déjà à la réservation (comportement existant). Il ne s'affiche pas sans prestation.
+  - Tant qu'il flotte, la page lui réserve de la place (`scroll-padding-bottom`) : un lien atteint au clavier défile au-dessus de lui (WCAG 2.4.11). Avant, « Appeler » en bas de l'écran restait caché dessous.
+  - Ses mots ne se coupent plus (« RÉSER / VER » à 390 px) : la prochaine disponibilité passe à la ligne à côté.
+  - Quand une réservation est en cours dans l'onglet (point 65), il propose « Reprendre ma réservation » avec la prestation choisie, si elle est toujours proposée. Rien n'est lu côté serveur. Le bouton Réserver de l'en-tête ne change pas.
+- **Partage et moteurs de recherche (Higani points 26 et 27)**, sur `/b/[slug]`, sans rien stocker de plus :
+  - titre : son nom seul (« Réserver chez … » sans site publié), jamais le nom du produit ; description : métier · lieu, puis le début de son manifeste (160 caractères au plus) ; adresse canonique et `og:url` : `/b/[slug]` sur l'origine `NEXT_PUBLIC_APP_URL` ;
+  - image d'aperçu (`opengraph-image.tsx`) : sa couverture publiée, recadrée en 1200 × 630 autour de son point focal, en JPEG (ses photos sont en WebP, que certaines messageries ne lisent pas). Elle passe par la même vérification que ses photos publiques (`public_site_photo` : publiée, à elle, non révoquée). Sans couverture, ou si elle ne peut être lue : une carte à son nom, métier et lieu, aux couleurs de son univers. Cache public 5 minutes, comme ses photos ;
+  - données schema.org `LocalBusiness` dans la page d'un site publié : nom, description, adresse, zone, téléphone et e-mail **seulement s'ils sont publiés dans ses Infos**, horaires habituels seulement si `showHours`, image : sa couverture publique ;
+  - indexation : décidée pour la production (01/12). `noindex` partout, sauf un site publié, dont la professionnelle n'a pas refusé le référencement, quand `PUBLIC_SITES_INDEXABLE=true` (à mettre en production seulement ; vide sur Higani Stage et les environnements de test). En plus, le proxy répond `X-Robots-Tag: noindex` sur tout sauf `/b/<slug>` et l'accueil de son domaine (ses photos comprises : une photo ne peut pas dire qu'elle refuse), et sur tout quand l'indexation est éteinte ;
+  - refus (`unlisted`, facultatif) : Infos → « Apparaître dans les moteurs de recherche », pris en compte à la publication. Classé « à elle » au changement d'univers, et gardé quand elle reprend une ancienne version ;
+  - adresses : l'adresse canonique est l'adresse actuelle sur Higani, aussi pour une ancienne adresse, un lien direct (`?prestation=…`) et son domaine personnalisé. Quand son domaine sera opérationnel (#160), elle devra devenir ce domaine.
 - **Taille :** 256 Kio au plus pour le document.
 - **Évolution :** `schema_version` est stocké avec chaque brouillon et chaque version. Une version 2 viendra avec des fonctions de migration pures (1 → 2) appliquées à la lecture, sans réécrire l'historique.
 
@@ -338,6 +374,20 @@ Validées le 5 novembre 2026 :
 - **Formats :** WebP seul en V1 (480, 828, 1200 px, produits à l'envoi), pas d'AVIF.
 - **Cache public :** CDN 5 minutes au plus, `max-age=0`, pas de `stale-while-revalidate`, aucun cache partagé des aperçus, des refus ni des 404, vérification serveur à chaque absence du cache. Pas d'allongement avant une étude de purge testée (§ 8).
 - **Révocation :** mécanisme explicite, définitif, sans réécrire l'historique ; une version restaurée affiche un état sans photo (§ 8).
+
+## 10 bis. Studio : trouver, garder, vérifier (Higani points 120 à 124)
+
+- **Modifier depuis la page (120)** : dans le studio, en brouillon, chaque section de l'aperçu porte « ✎ Modifier ». Le bouton ouvre le studio sur son réglage : Textes (ouverture, présentation, portrait), Photos (réalisations), Prestations, Infos. Pas sur les avis, écrits par ses clientes, ni sur le site public. Le bouton « ✎ Photo » existant reste.
+- **Contenu et apparence séparés (121)** : changer d'univers reprend la mise en forme du nouvel univers (`tokens`, `sections`, `booking`, `quickBook`, `universe`). Il garde tout son contenu : `brand`, `content`, `presentation`, `hidden`, `bookingFormat`, `practical`, `links`, `infoSections`. Chaque clé de la configuration est classée dans `studio/universe-switch.ts`, et TypeScript refuse une clé ajoutée sans classement. Ses prestations, horaires et avis ne sont pas dans la configuration. Corrigé au passage : ses liens (point 3) étaient perdus au changement d'univers.
+- **« Comme mes clientes » (122, 123)** : le bouton « Voir comme mes clientes » ouvre sa page en plein écran.
+  - On choisit **Téléphone** (390 × 844) ou **Ordinateur** (1280 × 800). C'est un vrai cadre (`/app/site/apercu`) à cette largeur, réduit à l'écran, avec sa propre mise en page.
+  - La page montre ses vraies prestations, horaires, photos et avis, et suit ses modifications en direct.
+  - Elle peut tout parcourir, jusqu'au récapitulatif de la réservation. La confirmation est désactivée : rien n'est réservé.
+  - Le studio et le cadre échangent des messages entre fenêtres du **même site** seulement. Le cadre ne lit rien côté serveur et n'affiche que ce que le studio lui envoie. Ouvert seul, il renvoie vers le studio.
+- **Informations manquantes (124)** : la carte « Pour une page plus utile · n idées » reste pliée par défaut.
+  - Elle liste ce qui manque vraiment, le plus utile d'abord : prestations, couverture, présentation, réalisations, portrait, descriptions, lieu, contact, horaires, réseaux.
+  - Chaque idée mène à l'onglet du réglage, ou à « Mes horaires ». Une scène qu'elle a masquée n'est pas demandée.
+  - « Rien n'est obligatoire : ta page se publie telle quelle. » Rien ne bloque la publication.
 
 ## 11. Validation du contrat par Claude UI
 
