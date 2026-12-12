@@ -160,6 +160,11 @@ it("blocks the old RPC, validates the amount, holds the slot with buffer, and co
     await Promise.all([consumeConnect(admin, e), consumeConnect(admin, e)]),
   ).toEqual(["confirmed", "confirmed"]);
   expect(await x.appts()).toHaveLength(1);
+  const proof = await db.query(
+    "select livemode from private.client_checkouts where id=$1",
+    [h.checkoutId],
+  );
+  expect(proof.rows).toEqual([{ livemode: false }]);
   expect((await createPublicBooking(admin, x.booking, x.ip)).replayed).toBe(
     true,
   );

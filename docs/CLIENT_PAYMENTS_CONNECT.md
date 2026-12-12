@@ -24,3 +24,5 @@ Planifier /api/cron/client-payments avec CRON_SECRET. Il efface les coordonnées
 Restent à vérifier avant activation commerciale le parcours hébergé en sandbox Stripe, l’acceptation effective des paramètres par le compte, les retours 3-D Secure, les conditions d’encaissement et les écrans de consentement. Les essais locaux n’utilisent ni argent ni fournisseur.
 
 [Stripe Connect](https://docs.stripe.com/connect/direct-charges) · [Enregistrement de carte](https://docs.stripe.com/payments/setup-intents) · [Idempotence](https://docs.stripe.com/api/idempotent_requests)
+
+Pour les reçus, la confirmation conserve livemode depuis la signature du webhook. Une valeur nulle indique une origine non établie. Ne jamais comptabiliser un test ni déduire le mode du préfixe du paiement.

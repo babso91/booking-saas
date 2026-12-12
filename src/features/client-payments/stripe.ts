@@ -147,7 +147,7 @@ export async function consumeConnect(
     p_account: e.account,
     p_id: meta.data.checkout,
     p_event: e.id,
-    p_object: obj,
+    p_object: { ...obj, livemode: e.livemode },
   });
   if (error) throw new AppException("internal");
   return data;

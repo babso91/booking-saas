@@ -36,6 +36,8 @@ create table if not exists private.client_checkouts(
  manual_requested_at timestamptz, fee_state text check(fee_state in ('charging','paid','review')),
  first_attempt timestamptz, leased_until timestamptz, fee_intent text
 );
+-- Only the signed event tells us the mode. Leave old events unknown.
+alter table private.client_checkouts add column if not exists livemode boolean;
 create index if not exists client_checkout_open on private.client_checkouts(business_id,expires_at) where state='pending';
 create index if not exists client_checkout_network on private.client_checkouts(network_key,created_at);
 revoke all on private.connect_accounts, private.client_payment_rules, private.client_checkouts from public,anon,authenticated;
@@ -235,6 +237,7 @@ begin
  end if;
  update private.client_checkouts set state=case when appt is not null then 'confirmed'
   when deposit then 'refund_due' else 'expired' end, appointment_id=appt,bound_client=(select client_id from public.appointments where id=appt),booking=null,event_id=p_event,
+  livemode=case when jsonb_typeof(p_object->'livemode')='boolean' then (p_object->>'livemode')::boolean end,
   paid_at=case when deposit then now() end,
   method=case when not deposit and appt is not null then p_object->>'payment_method' end
  where id=c.id returning state into c.state;
