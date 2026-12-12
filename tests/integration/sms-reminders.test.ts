@@ -56,6 +56,8 @@ async function arrange(phone = PHONE) {
   return { id, appointments };
 }
 
+// These are existing plans. They must not pollute the bounded global
+// welcome queue exercised by the Stripe tests in the same database.
 async function provision(
   businessId: string,
   plan: "beta" | "trial" | "core" | "signature",
@@ -65,9 +67,9 @@ async function provision(
   until = ["core", "signature"].includes(plan) ? "2040-05-01T00:00:00Z" : null,
 ) {
   await db.query(
-    `insert into private.platform_subscriptions(business_id, plan, cadence, source, state, current_period_start, current_period_end)
-     values ($1,$2,'monthly',$3,$4,$5,coalesce($6::timestamptz, '2040-05-01'))
-     on conflict (business_id) do update set plan=excluded.plan,source=excluded.source,state=excluded.state,current_period_start=excluded.current_period_start,current_period_end=excluded.current_period_end`,
+    `insert into private.platform_subscriptions(business_id, plan, cadence, source, state, current_period_start, current_period_end, welcomed_at)
+     values ($1,$2,'monthly',$3,$4,$5,coalesce($6::timestamptz, '2040-05-01'),now())
+     on conflict (business_id) do update set plan=excluded.plan,source=excluded.source,state=excluded.state,current_period_start=excluded.current_period_start,current_period_end=excluded.current_period_end,welcomed_at=excluded.welcomed_at`,
     [
       businessId,
       plan === "core" ? "core" : "signature",
@@ -437,8 +439,8 @@ it.each([
 it("creates the counter lazily and keeps usage on an upgrade, then stops at cancellation", async () => {
   const { id, appointments } = await arrange();
   await db.query(
-    `insert into private.platform_subscriptions(business_id,plan,cadence,source,state,current_period_start,current_period_end,cancel_at)
- values ($1,'core','yearly','billing','active','2040-01-01','2041-01-01','2040-04-03T16:06Z')`,
+    `insert into private.platform_subscriptions(business_id,plan,cadence,source,state,current_period_start,current_period_end,cancel_at,welcomed_at)
+ values ($1,'core','yearly','billing','active','2040-01-01','2041-01-01','2040-04-03T16:06Z',now())`,
     [id],
   );
   expect(await candidates(id)).toEqual(appointments);
