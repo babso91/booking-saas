@@ -179,7 +179,7 @@ begin
   from public.services s
   where s.id = p_service_id
     and s.business_id = v_business.id
-    and s.is_active = true;
+    and s.active = true;
 
   if not found then
     raise exception 'service_not_found' using errcode = 'P0002';
