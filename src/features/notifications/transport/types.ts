@@ -4,6 +4,13 @@
 // A transport never retries by itself (the outbox does, with backoff) and
 // never logs a recipient, subject or body.
 
+export type EmailAttachment = {
+  filename: string;
+  contentType: string;
+  /** Base64-encoded bytes. */
+  content: string;
+};
+
 /**
  * The message of one logical email, as frozen before its first submission
  * (private.email_renderings): every attempt sends exactly this.
@@ -15,6 +22,7 @@ export type EmailMessage = {
   subject: string;
   text: string;
   html: string;
+  attachments?: EmailAttachment[];
 };
 
 export type OutgoingEmail = EmailMessage & {

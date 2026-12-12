@@ -206,3 +206,27 @@ describe("MemoryTransport", () => {
     expect(transport.sent).toHaveLength(1);
   });
 });
+
+it("passes the base64 calendar attachment through Resend without changing the email", async () => {
+  const fetch = fakeFetch(Response.json({ id: "re-calendar" }));
+  const attachment = {
+    filename: "rendez-vous.ics",
+    content: "QkVHSU4=",
+    contentType: "text/calendar",
+  };
+  await resendTransport("re_test", fetch).send(
+    { ...message, attachments: [attachment] },
+    AbortSignal.timeout(1_000),
+  );
+  const [, init] = fetch.mock.calls[0] as unknown as [string, RequestInit];
+  expect(JSON.parse(String(init.body))).toMatchObject({
+    html: message.html,
+    attachments: [
+      {
+        filename: attachment.filename,
+        content: attachment.content,
+        content_type: attachment.contentType,
+      },
+    ],
+  });
+});
