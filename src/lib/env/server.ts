@@ -118,6 +118,30 @@ export function getCronSecret(): string | null {
   return parsed.success ? parsed.data.CRON_SECRET : null;
 }
 
+// Stripe takes the payments of her SaaS plan (docs/PLATFORM_BILLING_CONTRACT.md).
+// Off unless both keys are set: billing then stays simulated.
+const stripeEnvSchema = z.object({
+  STRIPE_SECRET_KEY: z
+    .string()
+    .trim()
+    .regex(/^(sk|rk)_(test|live)_[A-Za-z0-9]{16,}$/),
+  STRIPE_WEBHOOK_SECRET: z
+    .string()
+    .trim()
+    .regex(/^whsec_[A-Za-z0-9+/=]{16,}$/),
+});
+
+export type StripeEnv = z.output<typeof stripeEnvSchema>;
+
+/** Stripe keys, or null when payments are not connected. */
+export function getStripeEnv(): StripeEnv | null {
+  const parsed = stripeEnvSchema.safeParse({
+    STRIPE_SECRET_KEY: process.env.STRIPE_SECRET_KEY,
+    STRIPE_WEBHOOK_SECRET: process.env.STRIPE_WEBHOOK_SECRET,
+  });
+  return parsed.success ? parsed.data : null;
+}
+
 /**
  * Published mini-sites may be indexed by search engines (Higani point 26).
  * Off unless set to "true": a test environment such as Higani Stage stays

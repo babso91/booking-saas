@@ -279,6 +279,23 @@ describe("plan change", () => {
     expect(q.nextCharge.amountMinor).toBe(4900);
   });
 
+  it("asks 0.50 EUR at least for an upgrade near the end of the period (Stripe's minimum)", async () => {
+    await freshBusiness();
+    await summary();
+    await db.query(
+      `update private.platform_subscriptions
+       set source = 'billing', price_version_id = 'core_m_v1',
+           current_period_start = now() - interval '30 days',
+           current_period_end = now() + interval '1 minute'
+       where business_id = $1`,
+      [business.id],
+    );
+    const q = await ok<Quote>(
+      quote("signature", "monthly", (await summary()).revision),
+    );
+    expect(q.dueNowMinor).toBe(50);
+  });
+
   it("schedules a downgrade, applied only at a renewal paid at the new price", async () => {
     await freshBusiness();
     await paying("sig_m_v1", "signature");

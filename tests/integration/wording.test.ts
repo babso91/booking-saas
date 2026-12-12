@@ -6,7 +6,10 @@ import {
   setClientTerm,
 } from "@/features/wording/data";
 
+import { getPublicBusiness } from "@/features/businesses/data/public-business";
+
 import {
+  anonClient,
   createBusiness,
   createProfessional,
   db,
@@ -54,6 +57,12 @@ describe("formulations", () => {
           businessId: business.id,
         })
       ).clientTerm,
+    ).toBe("cliente");
+  });
+
+  it("montre « cliente » sur sa fiche publique, sans compte", async () => {
+    expect(
+      (await getPublicBusiness(anonClient(), business.slug))?.clientTerm,
     ).toBe("cliente");
   });
 
