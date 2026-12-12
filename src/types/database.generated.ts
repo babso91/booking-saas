@@ -1208,6 +1208,12 @@ isOneToOne: false
 "claim_site_photo_reconciliation":
 { Args: { "p_run": string }; Returns: string
                            },
+"client_document_claim":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"client_document_store":
+{ Args: { "p_base64": string,"p_id": string,"p_lease": string }; Returns: boolean
+                           },
 "client_hub_appointment":
 { Args: { "p_appointment_id": string,"p_business_id": string,"p_session_token": string }; Returns: Json
                            },
@@ -1240,6 +1246,9 @@ isOneToOne: false
                            },
 "client_hub_profile":
 { Args: { "p_session_token": string }; Returns: Json
+                           },
+"client_hub_receipt":
+{ Args: { "p_appointment_id": string,"p_business_id": string,"p_kind": string,"p_session_token": string }; Returns: Json
                            },
 "client_hub_referral_link":
 { Args: { "p_business_id": string,"p_session_token": string }; Returns: Json
@@ -1754,6 +1763,12 @@ isOneToOne: false
                            },
 "read_visit_forms":
 { Args: { "p_appointment_id": string,"p_business_id": string }; Returns: Json
+                           },
+"receipt_profile":
+{ Args: { "p_business_id": string,"p_client_id"?: string,"p_profile": Json }; Returns: undefined
+                           },
+"receipt_read":
+{ Args: { "p_appointment_id": string,"p_business_id": string,"p_kind": string }; Returns: Json
                            },
 "record_site_photo_orphan_deletions":
 { Args: { "p_deleted": (string)[],"p_failed": (string)[],"p_run": string }; Returns: undefined
