@@ -5,6 +5,9 @@ import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
 
 import { writeFileSync, mkdirSync } from "node:fs";
 
+import { sampleSite } from "@/features/experience/fixtures/sample-sites";
+import { emptyPractical } from "@/features/experience/practical";
+
 import {
   createService,
   db,
@@ -14,6 +17,7 @@ import {
 import { inviteAccount } from "./support/beta";
 import { call, launchBrowser } from "./support/browser";
 import { capture } from "./support/capture";
+import { expectAccessible } from "./support/ecrin";
 import { HUB_URL, startIngress } from "./support/hub-ingress";
 import { APP, Browser as AppBrowser } from "./support/studio";
 
@@ -150,6 +154,38 @@ describe("point 78: « Gérer ou annuler mon rendez-vous » from the email, on a
       priceCents: 5500,
     });
 
+    // Her site says how to come (point 83): published, then its draft changed.
+    const owner = (
+      await db.query<{ user_id: string }>(
+        "select user_id from public.business_members where business_id = $1",
+        [business.id],
+      )
+    ).rows[0]!.user_id;
+    const site = (instructions: string) =>
+      JSON.stringify({
+        ...sampleSite("alma"),
+        practical: {
+          ...emptyPractical,
+          address: "12 rue des Lilas, Paris",
+          access: "Interphone Maya\n2e étage",
+          instructions,
+        },
+      });
+    const save = async (revision: number, instructions: string) =>
+      (
+        await db.query<{ revision: number }>(
+          "select public.save_site_draft($1, $2, $3, 1, $4::jsonb) as revision",
+          [business.id, owner, revision, site(instructions)],
+        )
+      ).rows[0]!.revision;
+    const published = await save(0, "Venez sans mascara.");
+    await db.query("select * from public.publish_site($1, $2, $3)", [
+      business.id,
+      owner,
+      published,
+    ]);
+    await save(published, "BROUILLON");
+
     // She books as a guest, from a first browser (the public route, as the
     // booking page calls it).
     const email = `ines-${randomUUID().slice(0, 8)}@client.test`;
@@ -216,6 +252,18 @@ describe("point 78: « Gérer ou annuler mon rendez-vous » from the email, on a
       })
       .toBe(true);
     await capture(tab, "manage-link-04-her-appointment");
+    // Upcoming: into her own calendar (point 79).
+    await tab.getByRole("group", { name: "Ajouter à votre agenda" }).waitFor();
+
+    // How to come, as published: never her draft (point 83).
+    const infos = tab.getByRole("region", { name: "Avant votre venue" });
+    await infos.getByText("Venez sans mascara.").waitFor();
+    await infos.getByText("2e étage").waitFor();
+    await infos.getByRole("link", { name: /Itinéraire/ }).waitFor();
+    expect(await tab.getByText("BROUILLON").count()).toBe(0);
+    await infos.scrollIntoViewIfNeeded();
+    await expectAccessible(tab, "her appointment, how to come");
+    await capture(tab, "manage-link-04b-how-to-come");
 
     // She cancels, within the policy.
     await tab.getByRole("button", { name: "Annuler ce rendez-vous" }).click();
@@ -224,6 +272,7 @@ describe("point 78: « Gérer ou annuler mon rendez-vous » from the email, on a
     await expect
       .poll(() => tab.getByText("Annulé", { exact: true }).first().isVisible())
       .toBe(true);
+    expect(await infos.count()).toBe(0);
     await capture(tab, "manage-link-06-cancelled");
     const { rows } = await db.query(
       "select status from public.appointments where id = $1",
@@ -256,5 +305,17 @@ describe("point 78: « Gérer ou annuler mon rendez-vous » from the email, on a
     expect(
       await tab.getByRole("button", { name: "Annuler ce rendez-vous" }).count(),
     ).toBe(0);
+    expect(
+      await tab.getByRole("group", { name: "Ajouter à votre agenda" }).count(),
+    ).toBe(0);
+
+    // Booked again in one tap: the same service, already chosen (point 81).
+    await tab.getByRole("link", { name: /Reprendre cette prestation/ }).click();
+    await tab.waitForURL(
+      `${HUB_URL}/b/${business.slug}?prestation=rehaussement`,
+    );
+    await tab.getByRole("heading", { name: "Choisissez un créneau" }).waitFor();
+    await tab.getByText("Rehaussement").first().waitFor();
+    await capture(tab, "manage-link-08-booked-again");
   });
 });

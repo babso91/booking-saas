@@ -2,7 +2,13 @@
 import { sectionTitle } from "@/features/sites/presentation";
 
 import { Detail, useEngine, useReveal } from "../engine/engine";
-import { directionsHref, telHref, type PracticalItem } from "../practical";
+import { FoldedText } from "../engine/folded-text";
+import {
+  directionsHref,
+  telHref,
+  whatsappHref,
+  type PracticalItem,
+} from "../practical";
 
 // Her "Infos pratiques": set on her day surface like her services, in her
 // faces and colours, as a list a client scans before booking or coming.
@@ -62,7 +68,12 @@ const link =
 function ItemBody({ item }: { item: PracticalItem }) {
   switch (item.kind) {
     case "text":
-      return <p className="whitespace-pre-line">{item.text}</p>;
+      // A long detail shows its first lines, the rest at hand (point 18).
+      return (
+        <div className="flex flex-col">
+          <FoldedText text={item.text} lines={4} perLine={40} />
+        </div>
+      );
     case "address":
       return (
         <>
@@ -113,6 +124,16 @@ function ItemBody({ item }: { item: PracticalItem }) {
           {item.phone ? (
             <a href={telHref(item.phone)} className={link}>
               {item.phone}
+            </a>
+          ) : null}
+          {item.whatsapp ? (
+            <a
+              href={whatsappHref(item.whatsapp)!}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={link}
+            >
+              WhatsApp · {item.whatsapp}
             </a>
           ) : null}
           {item.email ? (

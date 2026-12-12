@@ -6,6 +6,7 @@ import {
   screen,
   waitFor,
   within,
+  configure,
 } from "@testing-library/react";
 import { useEffect } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -35,6 +36,9 @@ import { HubAppointments } from "./appointments";
 import { HubHome } from "./hub-home";
 import { HubRoot } from "./hub-shell";
 import { HubLoyalty } from "./loyalty";
+
+// Whole screens by role: a busy CI machine takes over a second.
+configure({ asyncUtilTimeout: 4000 });
 
 const router = vi.hoisted(() => ({ replace: vi.fn(), push: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => router }));
@@ -419,6 +423,124 @@ describe("customer cancellation", () => {
     });
     expect(
       screen.queryByRole("button", { name: "Annuler ce rendez-vous" }),
+    ).toBeNull();
+  });
+
+  it("her practical infos: shown, read again after a failure, gone once cancelled (Higani 83)", async () => {
+    let current: ClientHubAppointmentDetailDto = {
+      ...detail(),
+      business: { ...detail().business, location: "Paris 9e" },
+      practical: { status: "unavailable" },
+    };
+    api.on("GET", new RegExp(`${B1}/appointments/a1$`), () => ok(current));
+    api.on("POST", /appointments\/a1\/cancel$/, () => {
+      // As the server: no practical infos in the answer of a POST.
+      current = { ...current, status: "cancelled", actions: null };
+      delete current.practical;
+      return ok(current);
+    });
+    inHub(<HubAppointmentDetail businessId={B1} appointmentId="a1" />);
+    // A failure is said, and never hides her appointment.
+    await screen.findByText(/infos pratiques n’ont pas pu être chargées/);
+    expect(screen.getByRole("heading", { name: "Soin test" })).toBeTruthy();
+    expect(screen.getByText("Paris 9e")).toBeTruthy();
+
+    current = {
+      ...current,
+      practical: {
+        status: "available",
+        address: "12 rue des Lilas, Paris",
+        items: [
+          { label: "Accès", lines: ["Interphone Mila", "2e étage"] },
+          { label: "Avant de venir", lines: ["Venez sans mascara"] },
+        ],
+      },
+    };
+    fireEvent.click(screen.getByRole("button", { name: "Réessayer" }));
+    const infos = await screen.findByRole("region", {
+      name: "Avant votre venue",
+    });
+    await within(infos).findByText("2e étage");
+    expect(within(infos).getByText("Venez sans mascara")).toBeTruthy();
+    expect(
+      within(infos)
+        .getByRole("link", { name: /^Itinéraire/ })
+        .getAttribute("href"),
+    ).toContain(encodeURIComponent("12 rue des Lilas, Paris"));
+    // One address only: the precise one.
+    expect(screen.queryByText("Paris 9e")).toBeNull();
+
+    await confirm();
+    expect(await screen.findByText("Annulé")).toBeTruthy();
+    expect(
+      screen.queryByRole("region", { name: "Avant votre venue" }),
+    ).toBeNull();
+    expect(screen.getByText("Paris 9e")).toBeTruthy();
+  });
+
+  it("nothing published: no empty block (Higani 83)", async () => {
+    api.on(
+      "GET",
+      new RegExp(`${B1}/appointments/a1$`),
+      ok({ ...detail(), practical: { status: "none" } }),
+    );
+    inHub(<HubAppointmentDetail businessId={B1} appointmentId="a1" />);
+    await screen.findByRole("heading", { name: "Soin test" });
+    expect(
+      screen.queryByRole("region", { name: "Avant votre venue" }),
+    ).toBeNull();
+  });
+
+  it("upcoming, into her calendar; done, the same service again in one tap (Higani 79, 81)", async () => {
+    let current = detail();
+    api.on("GET", new RegExp(`${B1}/appointments/a1$`), () => ok(current));
+    api.on("POST", /appointments\/a1\/cancel$/, () => {
+      current = { ...current, status: "cancelled", actions: null };
+      return ok(current);
+    });
+    inHub(<HubAppointmentDetail businessId={B1} appointmentId="a1" />);
+    const calendar = await screen.findByRole("group", {
+      name: "Ajouter à votre agenda",
+    });
+    const google = new URL(
+      within(calendar)
+        .getByRole("link", { name: /Google Agenda/ })
+        .getAttribute("href")!,
+    );
+    expect(google.searchParams.get("text")).toBe("Soin test · Studio Mila");
+    expect(
+      screen
+        .getByRole("link", { name: /Réserver un autre créneau/ })
+        .getAttribute("href"),
+    ).toBe("/b/studio-mila");
+    await confirm();
+    const again = await screen.findByRole("link", {
+      name: /Reprendre cette prestation/,
+    });
+    expect(again.getAttribute("href")).toBe(
+      "/b/studio-mila?prestation=soin-test",
+    );
+    expect(
+      screen.queryByRole("group", { name: "Ajouter à votre agenda" }),
+    ).toBeNull();
+  });
+
+  it("past: her review in one tap, no calendar (Higani 23)", async () => {
+    const past = {
+      startsAt: "2020-01-01T09:00:00Z",
+      endsAt: "2020-01-01T10:00:00Z",
+    };
+    api.on("GET", new RegExp(`${B1}/appointments/a1$`), () =>
+      ok({ ...detail(), ...past }),
+    );
+    inHub(<HubAppointmentDetail businessId={B1} appointmentId="a1" />);
+    const leave = await screen.findByRole("link", { name: "Laisser un avis" });
+    expect(leave.getAttribute("href")).toBe("/b/studio-mila#avis");
+    expect(
+      screen.getByRole("link", { name: /Reprendre cette prestation/ }),
+    ).toBeTruthy();
+    expect(
+      screen.queryByRole("group", { name: "Ajouter à votre agenda" }),
     ).toBeNull();
   });
 
@@ -1541,6 +1663,10 @@ describe("identity of every answer (X-Client-Hub-Account)", () => {
     );
     inHub(<HubLoyalty businessId={B1} />);
     await screen.findByText("Solde : 340 points");
+    // Read under her own sign-in, before the other one takes over.
+    const older = await screen.findByRole("button", {
+      name: "Afficher les plus anciens",
+    });
     me = ines();
     api.on("GET", new RegExp(`${B1}/loyalty/ledger$`), (call) =>
       call.search.get("cursor")
@@ -1548,9 +1674,7 @@ describe("identity of every answer (X-Client-Hub-Account)", () => {
         : ok({ items: [], nextCursor: null }),
     );
     api.on("GET", new RegExp(`${B1}/loyalty$`), ok(loyalty(12)));
-    fireEvent.click(
-      await screen.findByRole("button", { name: "Afficher les plus anciens" }),
-    );
+    fireEvent.click(older);
     expect(await screen.findByText("Solde : 12 points")).toBeTruthy();
     expect(screen.queryByText("Solde : 340 points")).toBeNull();
     expect(router.replace).not.toHaveBeenCalledWith("/espace/connexion");

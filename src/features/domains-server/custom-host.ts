@@ -6,7 +6,7 @@ import {
   canonicalHost,
   routeForHost,
 } from "@/features/domains-server/route-cache";
-import { getPublicEnv } from "@/lib/env/public";
+import { isPlatformHost } from "@/features/domains-server/config";
 
 // A request on one of her own names (docs/SITE_DOMAIN_CONTRACT.md): only her
 // public page and what it needs are served there; never the professional
@@ -20,22 +20,11 @@ const ALLOWED_PATHS = [
   "/desinscription",
 ];
 
-/** Our hosts: the app's, plus SITE_PLATFORM_HOSTS (comma-separated). */
-function platformHosts() {
-  const hosts = new Set([
-    canonicalHost(new URL(getPublicEnv().NEXT_PUBLIC_APP_URL).host),
-  ]);
-  for (const host of (process.env.SITE_PLATFORM_HOSTS ?? "").split(",")) {
-    if (host.trim()) hosts.add(canonicalHost(host));
-  }
-  return hosts;
-}
-
 export async function customHostResponse(
   request: NextRequest,
 ): Promise<NextResponse | null> {
   const host = canonicalHost(request.headers.get("host") ?? "");
-  if (!host || platformHosts().has(host)) return null;
+  if (!host || isPlatformHost(host)) return null;
 
   const route = await routeForHost(host);
   if (!route) return new NextResponse(null, { status: 404 });

@@ -22,7 +22,9 @@ export const metadata: Metadata = {
 // Her studio (docs/SITE_PUBLISHING_CONTRACT.md): her draft, her version
 // online, her photos, read as a member (RLS); her catalogue as her clients
 // see it. Full screen: the preview is her site.
-export default async function SiteStudioPage() {
+export default async function SiteStudioPage({
+  searchParams,
+}: PageProps<"/app/site">) {
   // Also checked here: the layout guard does not stop the page from being
   // rendered into the payload of its redirect response.
   const { user, business } = await requireReadyBusiness();
@@ -35,6 +37,16 @@ export default async function SiteStudioPage() {
     getPublicBusinessHours(client, business.slug),
     publicReviews(client, business.slug).catch(() => null),
   ]);
+  // Her booking rules, summed up in the Studio's advanced settings: read
+  // only by whom may change them (owner, admin), as on her Horaires page.
+  const settings =
+    business.role === "owner" || business.role === "admin"
+      ? await client
+          .from("business_settings")
+          .select("cancellation_lead_minutes, maximum_booking_advance_days")
+          .eq("business_id", business.id)
+          .maybeSingle()
+      : null;
   const online = site?.published
     ? await getSiteVersion(client, business.id, site.published.versionId)
     : null;
@@ -64,6 +76,16 @@ export default async function SiteStudioPage() {
       fontClasses={siteFontClasses}
       hours={hours}
       reviews={reviews}
+      // Her space links straight to « Partager » here.
+      openShare={(await searchParams).ouvrir === "partager"}
+      bookingRules={
+        settings?.data
+          ? {
+              horizonDays: settings.data.maximum_booking_advance_days,
+              cancellationLeadMinutes: settings.data.cancellation_lead_minutes,
+            }
+          : null
+      }
     />
   );
 }

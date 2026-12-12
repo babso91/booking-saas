@@ -54,7 +54,44 @@ describe("practicalItems", () => {
     expect(items.map((item) => item.label)).toEqual(["Annulation"]);
   });
 
-  it("shows only what she filled in, in a client's order", () => {
+  it("her WhatsApp joins her contact when it is an international number (point 4)", () => {
+    const contact = (whatsapp: string) =>
+      practicalItems({
+        practical: { ...emptyPractical, whatsapp },
+        hours: null,
+        cancellationPolicy: null,
+      }).at(-1);
+    expect(contact("+33 6 12 34 56 78")).toEqual({
+      kind: "contact",
+      label: "Contact",
+      phone: null,
+      email: null,
+      whatsapp: "+33 6 12 34 56 78",
+    });
+    expect(contact("06 12 34 56 78")).toBeUndefined();
+  });
+
+  it("her conditions follow her cancellation terms (point 6)", () => {
+    const items = practicalItems({
+      practical: {
+        ...emptyPractical,
+        lateness: "Au-delà de 15 minutes, la prestation peut être écourtée.",
+        noShow: " ",
+        companions: "Les enfants ne peuvent pas être accueillis.",
+      },
+      hours: null,
+      cancellationPolicy: "Annulation gratuite jusqu’à 24 h avant.",
+    });
+    expect(items.map((item) => item.label)).toEqual([
+      "Annulation",
+      "Retard",
+      "Accompagnants",
+    ]);
+  });
+
+  // Higani point 18: where, when and how to reach her first; then how to
+  // come; her conditions last.
+  it("shows only what she filled in, the essentials first", () => {
     const items = practicalItems({
       practical: {
         ...emptyPractical,
@@ -69,14 +106,15 @@ describe("practicalItems", () => {
     expect(items.map((item) => item.label)).toEqual([
       "Adresse",
       "Horaires habituels",
-      "Avant de venir",
       "Contact",
+      "Avant de venir",
     ]);
-    expect(items.at(-1)).toEqual({
+    expect(items.find((item) => item.kind === "contact")).toEqual({
       kind: "contact",
       label: "Contact",
       phone: "06 12 34 56 78",
       email: null,
+      whatsapp: null,
     });
   });
 

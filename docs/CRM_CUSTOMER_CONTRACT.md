@@ -11,7 +11,17 @@ L'entité client existe déjà : c'est `public.clients`. Il n'y a pas de seconde
 - **Rattachée à un business.** Un business a N clientes ; une cliente appartient à un seul business (`business_id`, suppression en cascade avec le business).
 - **Aucune identité globale.** La même personne qui réserve dans deux business a deux fiches distinctes, jamais reliées.
 - **N rendez-vous par cliente.** Chaque rendez-vous référence une cliente de son propre business, via la clé étrangère composite `(client_id, business_id)`. Une écriture qui associerait une cliente d'un autre business est refusée.
-- **Suppression non destructive.** Une cliente qui a des rendez-vous ne peut pas être supprimée (clé étrangère sans cascade). L'historique ne disparaît jamais par effet de bord. Aucun workflow de suppression ou d'anonymisation dans cette étape.
+- **Suppression non destructive.** Une cliente qui a des rendez-vous ne peut pas être supprimée (clé étrangère sans cascade). L'historique ne disparaît jamais par effet de bord. La suppression d'une cliente passe par l'effacement anonymisé décrit plus bas (point 205).
+- **Droit d'accès (point 205).** La propriétaire ou une admin exporte depuis la fiche, Dossier → « Ses données personnelles », tout ce que l'établissement détient sur une cliente, en un fichier JSON (`privacy_export_client`, format `higani.client-export.v1`). Le fichier contient : la fiche et ses notes, les rendez-vous avec les coordonnées et les options de la réservation, les notes, l'historique et les confirmations de consentement, la fidélité, les formulaires et leurs réponses, les e-mails envoyés (type, adresse, état, dates), l'accès à l'espace client, le parrainage, la liste d'attente sous son adresse, les messages marketing et ses avis sur cet établissement (note, commentaire, date ; migration `20261122220000`). Il ne contient aucun secret ni clé technique, et rien d'un autre établissement. Les praticiennes n'y ont pas accès.
+- **Droit à l'effacement (point 205, règles validées par le fondateur le 22/11).** Fiche → Dossier → « Effacer ses données », après une confirmation explicite (`privacy_erase_client`, contre la version de la fiche lue juste avant, `stale_client` sinon). Trois règles :
+  1. **Anonymiser plutôt que supprimer.** La fiche devient « Cliente effacée », sans nom, coordonnées ni notes, et `erased_at` est posé. Les rendez-vous gardent prestation, dates, état et montants, mais leurs coordonnées recopiées, leurs notes et leur motif d'annulation sont vidés. Sont supprimés : les notes, les formulaires et leurs réponses, les consentements et leurs confirmations, les liens de désinscription, l'accès à l'espace client, la liste d'attente sous son adresse et **son avis sur cet établissement** (note et commentaire : la moyenne publique change). Les e-mails en attente sont annulés et aucune adresse n'est gardée. **Aucun e-mail ne part.**
+  2. **Refusé tant qu'un rendez-vous est à venir** (`client_has_upcoming_appointments`) : la pro l'annule d'abord. Refusé aussi pendant qu'un e-mail est remis au fournisseur (`client_erasure_busy`) : il suffit de réessayer.
+  3. **Cet établissement seulement.** Un autre établissement garde ce qu'il détient, ses avis compris, et le compte d'espace client, commun à tous les établissements, reste.
+
+  Un avis appartient à un compte d'espace client, c'est-à-dire à une adresse. Ses avis sont ceux des comptes à l'adresse de sa fiche ou à une adresse avec laquelle un de ses rendez-vous ici a été réservé (`private.privacy_client_addresses`).
+
+  Restent volontairement : les mouvements de fidélité et les récompenses (registre immuable, montants), l'historique de parrainage (c'est aussi celui des clientes qu'elle a parrainées : son lien est révoqué, pas supprimé) et les envois marketing (état seulement). Les journaux anti-abus ne gardent qu'une empreinte chiffrée. Une fiche effacée ne peut plus recevoir de rendez-vous (`client_erased`). Une nouvelle réservation sous son adresse crée une nouvelle fiche. Les coordonnées recopiées dans un rendez-vous restent immuables en dehors de cet effacement.
+
 - **Extensible.** Les notes privées datées vivent dans `public.client_notes`, et l'ancien champ libre `internal_notes` est conservé ([`CRM_CLIENT_MANAGEMENT.md`](CRM_CLIENT_MANAGEMENT.md)). Tags, statistiques et fidélité viendront plus tard, par colonnes ou tables liées à `clients.id`.
 
 ### Pas de compte consommateur
@@ -127,9 +137,25 @@ Les business restent indépendants : la même adresse dans un autre business n'e
 
 - **Changement d'email.** Une cliente qui change d'email devient une nouvelle fiche (doublon).
 - **Email partagé.** Plusieurs personnes qui partagent un email (une famille) forment une seule fiche.
-- **Pas de fusion par téléphone ou par nom.** Les fiches sans email ne sont jamais rapprochées.
+- **Pas de fusion par téléphone ou par nom.** Les fiches sans email ne sont jamais rapprochées automatiquement. Elles sont proposées à la vérification (voir « Doublons possibles »).
 - **Pas de fusion ou séparation manuelle.** Ce sera une étape ultérieure.
 - **Historique approximatif.** Pour les rendez-vous antérieurs à cette migration, l'instantané reflète la fiche à la date de la migration, pas forcément le contact soumis à l'époque.
+
+## Doublons possibles (point 147)
+
+Higani ne fusionne jamais deux fiches à la place de la pro. Il lui propose les fiches qui se ressemblent, pour qu'elle vérifie. Migration `20261122230000_client_duplicates.sql`.
+
+- **Ressemblances :**
+  - même téléphone, normalisé (chiffres seuls, « +33 6… », « 0033 6… » et « +33 (0)6… » valent « 06… », 8 chiffres au moins) ;
+  - ou même nom complet, sans tenir compte de la casse, des accents, des tirets et des espaces. Un prénom seul ne suffit pas.
+
+  La même adresse e-mail ne peut pas arriver : une seule fiche par adresse et par établissement. Les fiches effacées (point 205) ne sont jamais proposées.
+
+- **Lecture :** `crm_duplicate_candidates(p_business_id)` renvoie `{ pairs, total }` : au plus 50 paires, les plus fortes d'abord (téléphone et nom, puis téléphone, puis nom), puis les plus récentes. Chaque fiche vient avec ce qui aide à les distinguer : coordonnées, date de création, visites passées, dernière visite et rendez-vous à venir.
+- **« Ce n'est pas la même personne » :** `crm_set_duplicate_dismissed(p_business_id, p_client_id, p_other_id, p_dismissed)`, idempotente et annulable. La paire n'est plus proposée, dans un sens comme dans l'autre. Le choix est gardé dans `public.client_duplicate_dismissals` (RLS : membres de l’établissement), sans donnée personnelle, et disparaît avec les fiches.
+- **Accès :** propriétaire ou admin (`forbidden` sinon). Erreurs `client_not_found` (fiche d'un autre établissement) et `invalid_input` (la même fiche deux fois).
+- **Écran :** l'annuaire affiche « N doublons possibles à vérifier » quand il y en a, et rien sinon. La page `/app/clients/doublons` montre les deux fiches côte à côte, avec un lien vers chacune.
+- **Fusion :** pas encore. Elle déplacerait des registres qu'on ne réécrit pas (fidélité, consentements), ses règles restent à décider.
 
 ## Lecture de la relation
 

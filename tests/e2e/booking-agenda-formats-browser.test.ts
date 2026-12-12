@@ -59,19 +59,25 @@ it("publishes the chosen Core booking format, preserves it across universes and 
       await formats.getByRole("radio", { name: /^Classique/ }).isChecked(),
     ).toBe(true);
     await formats.getByRole("radio", { name: /^Chronologique/ }).check();
-    await formats.getByRole("button", { name: "Essayer ce parcours" }).click();
-    const preview = page.getByRole("dialog", { name: /Réserver chez/ });
-    await preview
-      .getByText("Aperçu du parcours · Réservation désactivée")
-      .waitFor();
+    await formats.getByRole("button", { name: "Simuler ce parcours" }).click();
+    // In its own document, which cannot book (point 43).
+    const preview = page
+      .frameLocator('iframe[title^="Ta page"]')
+      .getByRole("dialog", { name: /Réserver chez/ });
+    await preview.getByText("Simulation · Rien n’est réservé").waitFor();
     // Chronologique: the next seven bookable days, then the seven after.
     await preview.getByRole("button", { name: "Sept jours suivants" }).click();
     await preview
       .getByRole("button", { name: / à \d{2}:\d{2}$/ })
       .first()
       .waitFor();
-    await preview.getByRole("button", { name: /Fermer/ }).click();
-    await preview.waitFor({ state: "detached" });
+    const simulation = page.getByRole("dialog", {
+      name: "Simulation du parcours cliente",
+    });
+    await simulation
+      .getByRole("button", { name: "Fermer", exact: true })
+      .click();
+    await simulation.waitFor({ state: "detached" });
     await saved.waitFor();
     await page.getByRole("button", { name: "Univers", exact: true }).click();
     await page.getByRole("button", { name: /Maison Alma/ }).click();
@@ -137,6 +143,70 @@ it("publishes the chosen Core booking format, preserves it across universes and 
   }
 });
 
+// Higani point 234: her fine booking settings wait folded under the
+// essential choice; open to Core; what she changed is counted on them.
+it("keeps advanced booking settings folded, open to Core, and publishes a sheet she chose", async () => {
+  const pro = await provider();
+  const { page, errors } = await signedInPage(pro.browser, {
+    width: 390,
+    phone: true,
+    appearance: null,
+  });
+  try {
+    await page.route("https://images.unsplash.com/**", (r) => r.abort());
+    await page.goto(APP + "/app/site");
+    const saved = page
+      .getByRole("status")
+      .filter({ hasText: "Brouillon enregistré" });
+    await saved.waitFor();
+    const studio = page.getByRole("dialog", { name: "Studio de création" });
+    await studio
+      .getByRole("button", { name: "Réservation", exact: true })
+      .click();
+    const fold = studio
+      .locator("details")
+      .filter({ hasText: "Réglages avancés" });
+    expect(await fold.evaluate((el) => (el as HTMLDetailsElement).open)).toBe(
+      false,
+    );
+    const entry = studio.getByRole("group", {
+      name: "Entrée de la réservation",
+    });
+    expect(await entry.isVisible()).toBe(false);
+    await fold.getByText("Réglages avancés").click();
+    await entry.getByRole("button", { name: "Feuille" }).click();
+    await fold.getByText("1 modifié", { exact: true }).waitFor();
+    expect(
+      await fold.getByText(/Jusqu’à \d+ jours à l’avance/).isVisible(),
+    ).toBe(true);
+    await expectAccessible(page, "studio advanced booking");
+    await saved.waitFor();
+    await page.getByRole("button", { name: "Publier", exact: true }).click();
+    await page.getByRole("button", { name: "Publié ✓" }).waitFor();
+    // Open once, it stays open for her.
+    await page.reload();
+    await studio
+      .getByRole("button", { name: "Réservation", exact: true })
+      .click();
+    await entry.waitFor();
+    await page.context().clearCookies();
+    await page.goto(APP + "/b/" + pro.slug);
+    await (
+      await hydrated(
+        page
+          .locator("[data-header-action]")
+          .getByRole("button", { name: "Réserver" }),
+      )
+    ).click();
+    expect(
+      await page.getByRole("dialog").getAttribute("data-booking-entry"),
+    ).toBe("sheet");
+    expect(errors).toEqual([]);
+  } finally {
+    await page.context().close();
+  }
+});
+
 it("returns from contact to the same week or day and closes a Calendar preview back to the Studio", async () => {
   const pro = await provider();
   const { page, errors } = await signedInPage(pro.browser, {
@@ -156,9 +226,12 @@ it("returns from contact to the same week or day and closes a Calendar preview b
       .getByRole("button", { name: "Réservation", exact: true })
       .click();
     await studio.getByRole("radio", { name: /^Calendrier/ }).check();
-    const opener = studio.getByRole("button", { name: "Essayer ce parcours" });
+    const opener = studio.getByRole("button", { name: "Simuler ce parcours" });
     await opener.click();
-    const dialog = page.getByRole("dialog", { name: /Réserver chez/ });
+    // In its own document, which cannot book (point 43).
+    const dialog = page
+      .frameLocator('iframe[title^="Ta page"]')
+      .getByRole("dialog", { name: /Réserver chez/ });
     const button = (name: string) =>
       dialog.getByRole("button", { name, exact: true });
     const back = dialog.getByRole("button", { name: /Retour$/ });
@@ -171,7 +244,8 @@ it("returns from contact to the same week or day and closes a Calendar preview b
     const name = (await slot.getAttribute("aria-label"))!;
     await slot.click();
     await dialog.getByRole("heading", { name: "Vos coordonnées" }).waitFor();
-    await page.goBack();
+    // The simulation's own step: the studio's page does not move.
+    await page.evaluate(() => window.history.back());
     await dialog
       .getByRole("heading", { name: "Choisissez un créneau" })
       .waitFor();
@@ -213,7 +287,7 @@ it("returns from contact to the same week or day and closes a Calendar preview b
         .getAttribute("aria-pressed"),
     ).toBe("true");
     await opener.click();
-    await dialog.getByRole("button", { name: /Fermer l’aperçu/ }).click();
+    await dialog.getByRole("button", { name: /Fermer la simulation/ }).click();
     await dialog.waitFor({ state: "detached" });
     expect(await noSideScroll(page)).toBe(true);
     expect(errors).toEqual([]);
@@ -243,6 +317,9 @@ it.each([
     });
     try {
       await page.context().clearCookies();
+      // Each format is a fresh visit: a booking in progress is kept in
+      // sessionStorage (point 67) and would resume the previous format's step.
+      await page.addInitScript(() => window.sessionStorage.clear());
       if (width === 320) await page.emulateMedia({ reducedMotion: "reduce" });
       let revision = 0;
       for (const format of bookingFormats) {
