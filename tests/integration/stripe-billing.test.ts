@@ -233,6 +233,8 @@ describe("Stripe payment rail", () => {
         cadence: "monthly",
         amountMinor: 4900,
         cancelAtPeriodEnd: false,
+        revision: expect.any(Number),
+        replaced: [],
       },
     ]);
     expect(
@@ -304,8 +306,9 @@ describe("Stripe payment rail", () => {
     process.env.STRIPE_SECRET_KEY = "sk_test_integration0123456789";
     process.env.STRIPE_WEBHOOK_SECRET = webhookSecret;
     await db.query(
-      "update private.platform_subscriptions set source = 'legacy', state = 'active', cancel_at = null, welcomed_at = null, current_period_end = now() + interval '1 month' where business_id = $1",
-      [business.id],
+      // An earlier subscription of hers, which the new one replaces.
+      "update private.platform_subscriptions set source = 'legacy', state = 'active', cancel_at = null, welcomed_at = null, current_period_end = now() + interval '1 month', stripe_subscription_id = $2 where business_id = $1",
+      [business.id, `sub_Old${run}`],
     );
     await db.query(
       "update private.platform_change_commands set status = 'cancelled' where business_id = $1 and status in ('requested', 'scheduled')",
@@ -319,25 +322,43 @@ describe("Stripe payment rail", () => {
     const pdf = `https://pay.stripe.com/invoice/acct_1/${run}/pdf`;
     const realFetch = globalThis.fetch;
     const stripeCalls: string[] = [];
+    let card: string | null = null;
     vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
       if (!String(url).startsWith("https://api.stripe.com/v1/")) {
         return realFetch(url, init);
       }
       const path = String(url).slice("https://api.stripe.com/v1/".length);
       stripeCalls.push(`${init?.method} ${path.split("?")[0]}`);
-      const body =
-        path === `subscriptions/${sub}`
+      // Any subscription: active, Signature monthly, in step.
+      if (init?.method === "POST" && path.startsWith("customers/")) {
+        card = "pm_card";
+      }
+      const body = path.startsWith("customers/")
+        ? { id: "cus", invoice_settings: { default_payment_method: card } }
+        : path.startsWith("subscriptions/")
           ? {
-              id: sub,
+              id: path.split("/")[1],
+              status: "active",
+              cancel_at_period_end: false,
               current_period_start: periodStart,
               current_period_end: periodEnd,
               default_payment_method: "pm_card",
+              items: {
+                data: [
+                  {
+                    id: "si_1",
+                    price: {
+                      unit_amount: 4900,
+                      product: "higani_signature",
+                      recurring: { interval: "month" },
+                    },
+                  },
+                ],
+              },
             }
           : path.startsWith("invoices/")
             ? { id: "in_1", invoice_pdf: pdf }
-            : path.startsWith("subscriptions?")
-              ? { data: [{ id: sub }, { id: `sub_Old${run}` }] }
-              : { id: "ok" };
+            : { id: "ok" };
       return new Response(JSON.stringify(body), { status: 200 });
     });
     const raw = JSON.stringify({
@@ -402,11 +423,34 @@ describe("Stripe payment rail", () => {
         )
       ).rows[0],
     ).toEqual({ sub, s: String(periodStart), e: String(periodEnd) });
-    // Her card for the renewals; her other subscription cancelled; the
-    // second delivery does it again, harmlessly.
+    // Her card for the renewals; the subscription it replaced cancelled
+    // once, then forgotten; never the new one.
     expect(stripeCalls).toContain(`POST customers/cus_First${run}`);
-    expect(stripeCalls).toContain(`DELETE subscriptions/sub_Old${run}`);
+    expect(
+      stripeCalls.filter((c) => c === `DELETE subscriptions/sub_Old${run}`),
+    ).toHaveLength(1);
     expect(stripeCalls).not.toContain(`DELETE subscriptions/${sub}`);
+    expect(
+      (
+        await db.query(
+          "select stripe_replaced_subscription_ids r from private.platform_subscriptions where business_id = $1",
+          [business.id],
+        )
+      ).rows[0].r,
+    ).toEqual([]);
+
+    // Replaced since by a newer one (a change of cadence): the first
+    // checkout delivered again cancels nothing and keeps her card.
+    stripeCalls.length = 0;
+    await db.query(
+      "update private.platform_subscriptions set stripe_subscription_id = $2 where business_id = $1",
+      [business.id, `sub_B${run}`],
+    );
+    expect(await (await post(signature)).json()).toEqual({
+      outcome: "applied",
+    });
+    expect(stripeCalls.filter((c) => c.startsWith("DELETE"))).toEqual([]);
+    expect(stripeCalls.filter((c) => c.startsWith("POST"))).toEqual([]);
     expect(
       (
         await ok<{ pdfUrl: string | null }[]>(
@@ -418,7 +462,7 @@ describe("Stripe payment rail", () => {
     ).toBe(true);
 
     // Paid after her change was closed: nothing granted, and the
-    // subscription it started is cancelled at once.
+    // subscription it started is cancelled at once; never her current one.
     stripeCalls.length = 0;
     const late = JSON.stringify({
       id: `evt_late${run}`,
@@ -431,7 +475,7 @@ describe("Stripe payment rail", () => {
           amount_total: 4900,
           currency: "eur",
           customer: `cus_First${run}`,
-          subscription: sub,
+          subscription: `sub_Orphan${run}`,
           metadata: { commandId, businessId: business.id },
         },
       },
@@ -445,7 +489,8 @@ describe("Stripe payment rail", () => {
       }),
     );
     expect(await lateReply.json()).toEqual({ outcome: "staged" });
-    expect(stripeCalls).toContain(`DELETE subscriptions/${sub}`);
+    expect(stripeCalls).toContain(`DELETE subscriptions/sub_Orphan${run}`);
+    expect(stripeCalls).not.toContain(`DELETE subscriptions/sub_B${run}`);
     vi.unstubAllGlobals();
 
     // Welcomed: nothing left to claim, also for the clock; never the owner.
@@ -649,5 +694,132 @@ describe("Stripe payment rail", () => {
     const before = await invoices();
     expect(await ok(renewal("paid", 1234))).toBe("applied");
     expect(await invoices()).toBe(before);
+  });
+
+  it("renews only from her current subscription, lets a success win a tie, ends nothing paid in time, never leaves a mismatch running", async () => {
+    const sub = `sub_Cycle${run}`;
+    await db.query(
+      "update private.platform_change_commands set status = 'cancelled' where business_id = $1 and status in ('requested', 'scheduled')",
+      [business.id],
+    );
+    const reset = () =>
+      db.query(
+        `update private.platform_subscriptions
+         set source = 'billing', state = 'active', plan = 'signature', cadence = 'monthly',
+             price_version_id = 'sig_m_v1', cancel_at = null, grace_until = null,
+             stripe_subscription_id = $2, renewal_charged_for = null, source_version = 0,
+             current_period_start = date_trunc('second', now()) - interval '1 month',
+             current_period_end = date_trunc('second', now()) - interval '1 minute'
+         where business_id = $1`,
+        [business.id, sub],
+      );
+    await reset();
+    const state = async () =>
+      (
+        await db.query(
+          "select state, to_jsonb(current_period_end) #>> '{}' pe from private.platform_subscriptions where business_id = $1",
+          [business.id],
+        )
+      ).rows[0] as { state: string; pe: string };
+    const event = (
+      id: string,
+      kind: string,
+      version: number,
+      extra: object = {},
+    ) =>
+      ok<string>(
+        call(service, "platform_ingest_event", {
+          p_event: {
+            eventId: `invoice.${kind}:in_${id}${run}`,
+            kind,
+            businessId: business.id,
+            subscriptionId: sub,
+            sourceVersion: version,
+            renewalOf: pe,
+            amountMinor: 4900,
+            currency: "EUR",
+            graceDays: 8,
+            ...extra,
+          },
+        }),
+      );
+    let pe = (await state()).pe;
+    const now = Math.floor(Date.now() / 1000);
+
+    // Another subscription of hers: neither renews nor puts her in grace.
+    expect(
+      await event("other", "renewal_succeeded", now, {
+        subscriptionId: `sub_Other${run}`,
+      }),
+    ).toBe("staged");
+    expect(
+      await event("otherfail", "renewal_failed", now, {
+        subscriptionId: `sub_Other${run}`,
+      }),
+    ).toBe("ignored_stale");
+    expect((await state()).state).toBe("active");
+
+    // Failed then paid in the same second: paid.
+    expect(await event("tie", "renewal_failed", now)).toBe("applied");
+    expect((await state()).state).toBe("past_due");
+    expect(await event("tiepaid", "renewal_succeeded", now)).toBe("applied");
+    expect((await state()).state).toBe("active");
+
+    // Paid at the end of her grace: nothing granted; paid just before,
+    // delivered after its end but before the clock's hour: renewed.
+    await reset();
+    pe = (await state()).pe;
+    expect(await event("late", "renewal_failed", now - 3600)).toBe("applied");
+    await db.query(
+      "update private.platform_subscriptions set grace_until = now() - interval '10 minutes' where business_id = $1",
+      [business.id],
+    );
+    await ok(call(service, "platform_run_due", {}));
+    expect((await state()).state).toBe("past_due");
+    expect(await event("after", "renewal_succeeded", now + 1)).toBe("staged");
+    expect(await event("intime", "renewal_succeeded", now - 15 * 60)).toBe(
+      "applied",
+    );
+    expect((await state()).state).toBe("active");
+
+    // Not what this renewal costs: nothing granted, and her grace starts.
+    await reset();
+    pe = (await state()).pe;
+    expect(
+      await event("wrong", "renewal_succeeded", now, { amountMinor: 1234 }),
+    ).toBe("rejected");
+    expect((await state()).state).toBe("past_due");
+
+    // A downgrade scheduled but her own price paid: renewed on her plan,
+    // the downgrade waits.
+    await reset();
+    pe = (await state()).pe;
+    await db.query(
+      `insert into private.platform_quotes (id, business_id, current_plan, current_cadence,
+         target_price_version_id, due_now_minor, next_charge_at, next_charge_minor, recurring_minor,
+         effective_mode, effective_at, restarts_period, subscription_revision, expires_at)
+       select $2, $1, 'signature', 'monthly', 'core_m_v1', 0, s.current_period_end,
+         2900, 2900, 'end_of_period', s.current_period_end, false, s.revision, now() + interval '15 minutes'
+       from private.platform_subscriptions s where s.business_id = $1`,
+      [business.id, `q_wait${run}`],
+    );
+    await db.query(
+      `insert into private.platform_change_commands (business_id, quote_id, operation_id, status,
+         target_plan, target_cadence, target_price_version_id, due_now_minor, effective_at)
+       select $1, $2, gen_random_uuid(), 'scheduled', 'core', 'monthly',
+         'core_m_v1', 0, s.current_period_end
+       from private.platform_subscriptions s where s.business_id = $1`,
+      [business.id, `q_wait${run}`],
+    );
+    expect(await event("own", "renewal_succeeded", now)).toBe("applied");
+    const after = await db.query(
+      "select s.plan, (select count(*)::int from private.platform_change_commands c where c.business_id = s.business_id and c.status = 'scheduled') waiting from private.platform_subscriptions s where s.business_id = $1",
+      [business.id],
+    );
+    expect(after.rows[0]).toEqual({ plan: "signature", waiting: 1 });
+    await db.query(
+      "update private.platform_change_commands set status = 'cancelled' where business_id = $1 and status = 'scheduled'",
+      [business.id],
+    );
   });
 });

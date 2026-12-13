@@ -317,7 +317,8 @@ describe("plan change", () => {
         amountMinor,
         sourceVersion,
       });
-    expect(await renewal(4900, 1)).toBe("rejected");
+    // Neither her price nor the downgrade's: nothing granted.
+    expect(await renewal(1234, 1)).toBe("rejected");
     expect(await sitePlan()).toBe("signature");
     expect(await renewal(2900, 2)).toBe("applied");
     expect(await sitePlan()).toBe("core");

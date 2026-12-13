@@ -7,7 +7,10 @@ import {
   type StripeEvent,
   type Subscription,
 } from "@/features/platform-billing/stripe";
-import { syncStripeSubscriptions } from "@/features/platform-billing/sync";
+import {
+  stripeTargets,
+  syncStripeSubscriptions,
+} from "@/features/platform-billing/sync";
 import { sendWelcome } from "@/features/platform-billing/welcome";
 import { getStripeEnv } from "@/lib/env/server";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
@@ -17,8 +20,8 @@ import type { AppSupabaseClient } from "@/lib/supabase/types";
 // "Stripe"). Signed with STRIPE_WEBHOOK_SECRET; each event of ours becomes
 // the engine's billing event, recorded once by its id. A paid checkout
 // brings her subscription's period and the invoice's PDF; once applied, her
-// card becomes the one of her renewals, and her subscription follows her
-// plan. 200 acknowledged (also for the events we do not use); 400 invalid;
+// subscriptions follow her plan, from the engine's state (so a replay only
+// does what is missing). 200 acknowledged (also for the events we do not use); 400 invalid;
 // 401 bad signature; 503 not configured, not stored, or Stripe unreachable
 // (Stripe retries).
 export const dynamic = "force-dynamic";
@@ -89,60 +92,46 @@ export async function POST(request: Request) {
     console.error("Billing event not stored.");
     return Response.json({ error: "unavailable" }, { status: 503 });
   }
-  if (data === "staged" || data === "rejected") {
-    // Money that granted nothing (a lapsed change, a period moved): to
-    // reconcile by hand in Stripe. No personal data in the log.
-    console.error(`Billing event ${parsed.data.kind} ${data}: to reconcile.`);
-    // A subscription started by a payment that granted nothing must never
-    // charge again.
-    if (subscription && subscription.status !== "canceled") {
-      try {
-        await stripe(env, "DELETE", `subscriptions/${subscription.id}`);
-      } catch {
-        console.error("Stripe subscription not cancelled.");
-        return Response.json({ error: "unavailable" }, { status: 503 });
-      }
-    }
-  }
-
-  // After the event is stored (a retry finds it recorded and only does this
-  // again): her card for the renewals; a new subscription replaces any other
-  // of hers (a change of cadence); a prorated upgrade moves her renewal price.
+  const businessId = session.metadata?.businessId;
+  const known = businessId && UUID.test(businessId) ? businessId : null;
   try {
-    if (parsed.data.kind === "payment_succeeded" && data === "applied") {
-      const customer =
-        typeof session.customer === "string" ? session.customer : null;
-      let card: string | null = null;
-      if (subscription) {
-        card = subscription.default_payment_method ?? null;
-      } else if (typeof session.payment_intent === "string") {
-        const intent = await stripe<{
-          id: string;
-          payment_method: string | null;
-        }>(env, "GET", `payment_intents/${session.payment_intent}`);
-        card = intent.payment_method;
-      }
-      if (customer && card) {
-        await stripe(env, "POST", `customers/${customer}`, {
-          "invoice_settings[default_payment_method]": card,
-        });
-      }
-      if (customer && subscription) {
-        const others = await stripe<{ data: { id: string }[] }>(
-          env,
-          "GET",
-          "subscriptions",
-          { customer },
+    if (data === "staged" || data === "rejected") {
+      // Money that granted nothing (a lapsed change, a period moved): to
+      // reconcile by hand in Stripe. No personal data in the log.
+      console.error(`Billing event ${parsed.data.kind} ${data}: to reconcile.`);
+      // A subscription its payment started, granting nothing, must never
+      // charge again; never one of hers the engine knows.
+      if (subscription && subscription.status !== "canceled") {
+        const targets = known ? await stripeTargets(service, known) : [];
+        const hers = targets.some(
+          (target) =>
+            target.subscriptionId === subscription.id ||
+            target.replaced.includes(subscription.id),
         );
-        for (const other of others.data) {
-          if (other.id !== subscription.id) {
-            await stripe(env, "DELETE", `subscriptions/${other.id}`);
-          }
+        if (!hers) {
+          await stripe(env, "DELETE", `subscriptions/${subscription.id}`);
         }
       }
-      const businessId = session.metadata?.businessId;
-      if (!subscription && businessId && UUID.test(businessId)) {
-        await syncStripeSubscriptions(env, service, businessId);
+    } else if (parsed.data.kind === "payment_succeeded" && data === "applied") {
+      // After the event is stored, from the engine's state, so a retry or a
+      // late replay only does what is still missing: the subscriptions it
+      // replaced cancelled, her renewal price moved (a prorated upgrade).
+      if (known) await syncStripeSubscriptions(env, service, known);
+      // Her card shown and offered in the portal: the first one only, never
+      // over one she chose since.
+      const customer =
+        typeof session.customer === "string" ? session.customer : null;
+      const card = subscription?.default_payment_method;
+      if (customer && card) {
+        const current = await stripe<{
+          id: string;
+          invoice_settings?: { default_payment_method?: string | null };
+        }>(env, "GET", `customers/${customer}`);
+        if (!current.invoice_settings?.default_payment_method) {
+          await stripe(env, "POST", `customers/${customer}`, {
+            "invoice_settings[default_payment_method]": card,
+          });
+        }
       }
     }
   } catch {
@@ -152,15 +141,9 @@ export async function POST(request: Request) {
 
   // Her first payment applied: « Bienvenue dans Higani », once (a replay of
   // this event finds her already welcomed).
-  const businessId = session.metadata?.businessId;
-  if (
-    parsed.data.kind === "payment_succeeded" &&
-    data === "applied" &&
-    businessId &&
-    UUID.test(businessId)
-  ) {
+  if (parsed.data.kind === "payment_succeeded" && data === "applied" && known) {
     try {
-      await sendWelcome(service, businessId);
+      await sendWelcome(service, known);
     } catch {
       // The payment is applied; the hourly clock sends a welcome left
       // unsent (a 503 here would hold back every other event).

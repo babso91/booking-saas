@@ -115,7 +115,12 @@ export const iso = (seconds: unknown) =>
     ? new Date(seconds * 1000).toISOString()
     : undefined;
 
-type InvoiceLine = { type?: string; period?: { start?: number; end?: number } };
+type InvoiceLine = {
+  type?: string;
+  proration?: boolean;
+  subscription?: string | null;
+  period?: { start?: number; end?: number };
+};
 
 /**
  * A Stripe event as the engine's billing event, or null when it is not one
@@ -159,16 +164,26 @@ export function toBillingEvent(event: StripeEvent): BillingEvent | null {
       const details = object.subscription_details as
         { metadata?: Record<string, string> } | undefined;
       const businessId = details?.metadata?.businessId;
-      const line = (
+      const subscriptionId = object.subscription;
+      if (!businessId || typeof subscriptionId !== "string") return null;
+      // Its recurring line, not a proration; none or several: the period
+      // stays unreadable and the engine grants nothing (to reconcile).
+      const lines = (
         (object.lines as { data?: InvoiceLine[] } | undefined)?.data ?? []
-      ).find((item) => item.type === "subscription");
-      const renewalOf = iso(line?.period?.start);
-      if (!businessId || !renewalOf) return null;
+      ).filter(
+        (item) =>
+          item.type === "subscription" &&
+          !item.proration &&
+          (item.subscription ?? subscriptionId) === subscriptionId,
+      );
+      const line = lines.length === 1 ? lines[0] : undefined;
+      const renewalOf = iso(line?.period?.start) ?? "unreadable";
       return event.type === "invoice.paid"
         ? {
             ...base,
             kind: "renewal_succeeded",
             businessId,
+            subscriptionId,
             renewalOf,
             periodEnd: iso(line?.period?.end),
             amountMinor: object.amount_paid as number,
@@ -182,8 +197,11 @@ export function toBillingEvent(event: StripeEvent): BillingEvent | null {
             ...base,
             kind: "renewal_failed",
             businessId,
+            subscriptionId,
             renewalOf,
-            graceDays: 7,
+            // Stripe retries for a week from its first attempt, about an
+            // hour after the period's end: the grace outlasts its retries.
+            graceDays: 8,
           };
     }
     default:
@@ -233,8 +251,8 @@ export type CheckoutTarget = {
 /**
  * Her payment page for a change waiting for its payment. A change that
  * starts a period (first payment, new cadence) starts her subscription at
- * that price; a prorated upgrade is paid once, with its invoice. Her card
- * is saved for the renewals. The page closes a minute before the change
+ * that price, with her card for its renewals; a prorated upgrade is paid
+ * once, with its invoice. The page closes a minute before the change
  * lapses, so money never arrives for a lapsed change. A second click opens
  * the same page (idempotent per change).
  */
@@ -272,7 +290,6 @@ export async function createCheckout(
         : {
             mode: "payment",
             "invoice_creation[enabled]": "true",
-            "payment_intent_data[setup_future_usage]": "off_session",
             "payment_intent_data[metadata][commandId]": target.commandId,
             "payment_intent_data[metadata][businessId]": businessId,
           }),
@@ -289,12 +306,14 @@ export async function createCheckout(
 
 export type StripeSubscriptionTarget = {
   businessId: string;
-  subscriptionId: string;
+  subscriptionId: string | null;
   ended: boolean;
   plan: string;
   cadence: string;
   amountMinor: number | null;
   cancelAtPeriodEnd: boolean;
+  revision: number;
+  replaced: string[];
 };
 
 export type Subscription = StripeObject & {
@@ -315,26 +334,48 @@ export type Subscription = StripeObject & {
   };
 };
 
+/** Cancels one Stripe subscription of hers, unless already cancelled or gone. */
+async function cancelSubscription(env: StripeEnv, id: string) {
+  try {
+    const current = await stripe<Subscription>(
+      env,
+      "GET",
+      `subscriptions/${id}`,
+    );
+    if (current.status !== "canceled") {
+      await stripe(env, "DELETE", `subscriptions/${id}`);
+    }
+  } catch (error) {
+    if (!(error instanceof StripeError && error.status === 404)) throw error;
+  }
+}
+
 /**
- * Brings her Stripe subscription in step with her plan (platform_stripe_subscriptions):
+ * Brings her Stripe subscriptions in step with her plan (platform_stripe_subscriptions):
+ * the ones a new subscription replaced are cancelled; her current one takes
  * her next renewal's plan and amount (without proration: the engine already
- * charged an upgrade), and whether it stops at the period's end. An ended
- * plan cancels it. Answers what it did; `forget` is called once Stripe has
- * it cancelled. A subscription cancelled in Stripe while her plan runs is
- * left to reconcile by hand.
+ * charged an upgrade) and stops at the period's end if she cancelled; an
+ * ended plan cancels it. `forget` is called for each subscription Stripe
+ * has cancelled. A subscription cancelled in Stripe while her plan runs is
+ * left to reconcile by hand. Answers what it did to her current one.
  */
 export async function syncSubscription(
   env: StripeEnv,
   target: StripeSubscriptionTarget,
-  forget: () => Promise<void>,
+  forget: (subscriptionId: string) => Promise<void>,
 ) {
-  const path = `subscriptions/${target.subscriptionId}`;
-  const current = await stripe<Subscription>(env, "GET", path);
+  for (const id of target.replaced) {
+    await cancelSubscription(env, id);
+    await forget(id);
+  }
+  if (!target.subscriptionId) return "replaced" as const;
   if (target.ended) {
-    if (current.status !== "canceled") await stripe(env, "DELETE", path);
-    await forget();
+    await cancelSubscription(env, target.subscriptionId);
+    await forget(target.subscriptionId);
     return "cancelled" as const;
   }
+  const path = `subscriptions/${target.subscriptionId}`;
+  const current = await stripe<Subscription>(env, "GET", path);
   if (current.status === "canceled") return "to_reconcile" as const;
   const item = current.items.data[0];
   const product = `higani_${target.plan}`;

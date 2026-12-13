@@ -82,12 +82,21 @@ describe("toBillingEvent", () => {
     ).toBe("payment_failed");
     const invoice = {
       billing_reason: "subscription_cycle",
+      subscription: "sub_1",
       subscription_details: { metadata: { businessId } },
       lines: {
         data: [
           { type: "invoiceitem", period: { start: 1, end: 2 } },
           {
             type: "subscription",
+            proration: true,
+            subscription: "sub_1",
+            period: { start: 3, end: 4 },
+          },
+          {
+            type: "subscription",
+            proration: false,
+            subscription: "sub_1",
             period: { start: 1_798_761_600, end: 1_801_440_000 },
           },
         ],
@@ -107,6 +116,7 @@ describe("toBillingEvent", () => {
       sourceVersion: 1_800_000_000,
       kind: "renewal_succeeded",
       businessId,
+      subscriptionId: "sub_1",
       renewalOf: "2027-01-01T00:00:00.000Z",
       periodEnd: "2027-02-01T00:00:00.000Z",
       amountMinor: 2900,
@@ -116,9 +126,14 @@ describe("toBillingEvent", () => {
     expect(valid(event("invoice.payment_failed", invoice))).toMatchObject({
       kind: "renewal_failed",
       businessId,
+      subscriptionId: "sub_1",
       renewalOf: "2027-01-01T00:00:00.000Z",
-      graceDays: 7,
+      graceDays: 8,
     });
+    // Two recurring lines: its period is unreadable, nothing is granted.
+    const twice = structuredClone(invoice);
+    twice.lines.data[1]!.proration = false;
+    expect(valid(event("invoice.paid", twice)).renewalOf).toBe("unreadable");
     // Her first invoice is her checkout's, not a renewal.
     expect(
       toBillingEvent(
@@ -239,7 +254,6 @@ describe("createCheckout", () => {
     expect(form).toMatchObject({
       mode: "payment",
       "invoice_creation[enabled]": "true",
-      "payment_intent_data[setup_future_usage]": "off_session",
     });
     expect(
       form["line_items[0][price_data][recurring][interval]"],
@@ -257,6 +271,8 @@ describe("syncSubscription", () => {
     cadence: "monthly",
     amountMinor: 2900,
     cancelAtPeriodEnd: false,
+    revision: 1,
+    replaced: [] as string[],
   };
   const subscription = (price: object, extra: object = {}) =>
     reply(200, {
@@ -316,10 +332,34 @@ describe("syncSubscription", () => {
       await syncSubscription(env, { ...target, ended: true }, forget),
     ).toBe("cancelled");
     expect(calls()[1]!.call).toBe("DELETE subscriptions/sub_Unit");
-    expect(forget).toHaveBeenCalledOnce();
+    expect(forget).toHaveBeenCalledExactlyOnceWith("sub_Unit");
 
     const cancelled = stripeSays(subscription(core, { status: "canceled" }));
     expect(await syncSubscription(env, target, forget)).toBe("to_reconcile");
     expect(cancelled()).toHaveLength(1);
+  });
+
+  it("cancels only the subscriptions a new one replaced, already cancelled or gone included", async () => {
+    const forgot = vi.fn(async () => {});
+    const calls = stripeSays(
+      reply(200, { id: "sub_A", status: "active" }),
+      reply(200, {}),
+      reply(404, { error: { code: "resource_missing" } }),
+      subscription(core),
+    );
+    expect(
+      await syncSubscription(
+        env,
+        { ...target, replaced: ["sub_A", "sub_Gone"] },
+        forgot,
+      ),
+    ).toBe("in_step");
+    expect(calls().map((c) => c.call)).toEqual([
+      "GET subscriptions/sub_A",
+      "DELETE subscriptions/sub_A",
+      "GET subscriptions/sub_Gone",
+      "GET subscriptions/sub_Unit",
+    ]);
+    expect(forgot.mock.calls).toEqual([["sub_A"], ["sub_Gone"]]);
   });
 });

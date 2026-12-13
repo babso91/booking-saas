@@ -8,6 +8,10 @@
 -- kept in step with her plan by the clock.
 alter table private.platform_subscriptions add column stripe_subscription_id text unique
   check (stripe_subscription_id ~ '^sub_[A-Za-z0-9]{1,100}$');
+-- The subscriptions a new one replaced (a change of cadence): cancelled in
+-- Stripe by the server, then forgotten. Only these, never another of hers.
+alter table private.platform_subscriptions
+  add column stripe_replaced_subscription_ids text[] not null default '{}';
 
 -- Stripe's PDF of the invoice, when Stripe issued one.
 alter table private.platform_invoices add column pdf_url text
@@ -71,8 +75,14 @@ $$;
 -- platform_ingest_event (20261204100000), plus:
 --   payment_succeeded {subscriptionId?, periodStart?, periodEnd?}: a payment
 --     that starts a period takes Stripe's period and subscription;
+--   renewal_* {subscriptionId?}: from her current subscription only;
 --   renewal_succeeded {periodEnd?}: the new period ends where Stripe's does
---     (Stripe keeps the day of the month, an interval drifts);
+--     (Stripe keeps the day of the month, an interval drifts). It wins a tie
+--     with a failure of the same second. Paid (its event's time) at or after
+--     the end of her grace: nothing granted. Paid at the price of the
+--     downgrade scheduled for it (which applies) or at her own (the
+--     downgrade waits for the next renewal); another amount grants nothing
+--     and starts her grace, so a mismatch never leaves her rights running;
 --   both {pdfUrl?}: Stripe's PDF on her invoice.
 create or replace function public.platform_ingest_event(p_event jsonb)
 returns text
@@ -91,6 +101,7 @@ declare
   v_outcome text;
   v_amount integer;
   v_price integer;
+  v_scheduled_price integer;
   v_period_start timestamptz := private.platform_event_time(p_event, 'periodStart');
   v_period_end timestamptz := private.platform_event_time(p_event, 'periodEnd');
 begin
@@ -153,6 +164,11 @@ begin
                                         then v_period_start else s.current_period_start end,
             current_period_end = case when v_period_end > v_period_start
                                       then v_period_end else s.current_period_end end,
+            stripe_replaced_subscription_ids = case
+              when p_event ? 'subscriptionId' and s.stripe_subscription_id is not null
+                   and s.stripe_subscription_id <> p_event ->> 'subscriptionId'
+                then pg_catalog.array_append(s.stripe_replaced_subscription_ids, s.stripe_subscription_id)
+              else s.stripe_replaced_subscription_ids end,
             stripe_subscription_id = coalesce(p_event ->> 'subscriptionId', s.stripe_subscription_id)
         where s.business_id = v_command.business_id;
       end if;
@@ -177,7 +193,12 @@ begin
     if v_subscription.business_id is null or v_subscription.source <> 'billing'
        or v_subscription.state = 'ended' then
       v_outcome := 'staged';
-    elsif v_version <= v_subscription.source_version then
+    elsif p_event ? 'subscriptionId'
+          and (p_event ->> 'subscriptionId') is distinct from v_subscription.stripe_subscription_id then
+      -- Another subscription's invoice: never hers to renew or put in grace.
+      v_outcome := case when v_kind = 'renewal_succeeded' then 'staged' else 'ignored_stale' end;
+    elsif v_version < v_subscription.source_version
+          or (v_kind = 'renewal_failed' and v_version = v_subscription.source_version) then
       v_outcome := 'ignored_stale';
     elsif p_event ? 'renewalOf' and private.platform_renewal_of(p_event)
           is distinct from v_subscription.current_period_end then
@@ -191,22 +212,35 @@ begin
           revision = s.revision + 1
       where s.business_id = v_business;
       v_outcome := 'applied';
+    elsif v_subscription.state = 'past_due'
+          and pg_catalog.to_timestamp(v_version) >= v_subscription.grace_until then
+      -- Paid once her grace was over: to reconcile, as after the clock ends it.
+      v_outcome := 'staged';
     else
-      -- The downgrade scheduled for this renewal, if any: the renewal is
-      -- paid at its price.
+      -- The downgrade scheduled for this renewal, if any.
       select * into v_command from private.platform_change_commands c
       where c.business_id = v_business and c.status = 'scheduled'
         and c.effective_at <= v_subscription.current_period_end
       for update;
-      -- What the old clock charged for this period when it noted it, else
-      -- the price now.
+      v_scheduled_price := case when v_command.id is not null then
+        private.platform_price_amount(v_command.target_price_version_id, v_business) end;
+      -- Her own price: what the old clock charged for this period when it
+      -- noted it, else her price now.
       v_price := case
         when v_subscription.renewal_charged_for = v_subscription.current_period_end
           then v_subscription.renewal_charged_minor
-        else private.platform_price_amount(
-          coalesce(v_command.target_price_version_id, v_subscription.price_version_id), v_business)
+        else private.platform_price_amount(v_subscription.price_version_id, v_business)
       end;
-      if v_amount is distinct from v_price or v_currency <> 'EUR' then
+      if v_currency <> 'EUR' or (v_amount is distinct from v_scheduled_price
+                                 and v_amount is distinct from v_price) then
+        -- Not what this renewal costs: nothing granted, and her grace starts
+        -- (once), so her rights never outlive an unpaid period.
+        update private.platform_subscriptions s
+        set state = 'past_due',
+            grace_until = coalesce(s.grace_until, s.current_period_end
+              + pg_catalog.make_interval(days => 7)),
+            revision = s.revision + 1
+        where s.business_id = v_business;
         v_outcome := 'rejected';
       else
         update private.platform_subscriptions s
@@ -216,7 +250,7 @@ begin
                                       else s.current_period_end + private.platform_period(s.cadence) end,
             revision = s.revision + 1
         where s.business_id = v_business;
-        if v_command.id is not null then
+        if v_amount is not distinct from v_scheduled_price then
           perform private.platform_apply(v_command, v_event_id);
         end if;
         insert into private.platform_invoices (
@@ -236,11 +270,11 @@ begin
 end;
 $$;
 
--- What her Stripe subscription must say (the service only: the clock, and
--- the server after her actions), one business or all: her next renewal's
--- plan and amount (the downgrade scheduled for it, or her own), her
--- cadence, whether it stops at the period's end. An ended plan: the
--- subscription to cancel.
+-- What her Stripe subscriptions must say (the service only: the clock, and
+-- the server after her actions or payment), one business or all: her next
+-- renewal's plan and amount (the downgrade scheduled for it, or her own),
+-- her cadence, whether it stops at the period's end, at which revision; an
+-- ended plan: the subscription to cancel; the ones it replaced, to cancel.
 create function public.platform_stripe_subscriptions(p_business_id uuid default null)
 returns jsonb
 language sql
@@ -256,26 +290,31 @@ as $$
     'cadence', s.cadence,
     'amountMinor', case when s.state <> 'ended' then private.platform_price_amount(
       coalesce(c.target_price_version_id, s.price_version_id), s.business_id) end,
-    'cancelAtPeriodEnd', s.cancel_at is not null
+    'cancelAtPeriodEnd', s.cancel_at is not null,
+    'revision', s.revision,
+    'replaced', pg_catalog.to_jsonb(s.stripe_replaced_subscription_ids)
   ) order by s.business_id), '[]'::jsonb)
   from private.platform_subscriptions s
   left join private.platform_change_commands c
     on c.business_id = s.business_id and c.status = 'scheduled'
    and c.effective_at <= s.current_period_end
-  where s.stripe_subscription_id is not null
+  where (s.stripe_subscription_id is not null or s.stripe_replaced_subscription_ids <> '{}')
     and (p_business_id is null or s.business_id = p_business_id);
 $$;
 
--- Her cancelled Stripe subscription, forgotten (the service only): only the
--- one named, never a newer one.
+-- A Stripe subscription of hers cancelled, forgotten (the service only):
+-- only the one named, never a newer one.
 create function public.platform_forget_stripe_subscription(p_business_id uuid, p_subscription_id text)
 returns void
 language sql
 security definer
 set search_path = ''
 as $$
-  update private.platform_subscriptions s set stripe_subscription_id = null
-  where s.business_id = p_business_id and s.stripe_subscription_id = p_subscription_id;
+  update private.platform_subscriptions s
+  set stripe_subscription_id = case when s.stripe_subscription_id = p_subscription_id
+                                    then null else s.stripe_subscription_id end,
+      stripe_replaced_subscription_ids = pg_catalog.array_remove(s.stripe_replaced_subscription_ids, p_subscription_id)
+  where s.business_id = p_business_id;
 $$;
 
 -- platform_list_invoices (20261116120000), plus Stripe's PDF.
@@ -296,6 +335,54 @@ begin
     ) order by i.period_start desc, i.id)
     from private.platform_invoices i where i.business_id = p_business_id
   ), '[]'::jsonb);
+end;
+$$;
+
+-- platform_run_due (20261116120000), but a grace ends an hour after its
+-- end: a renewal paid before it (its event's time), delivered within the
+-- hour, still renews her (platform_ingest_event); later, it is reconciled.
+create or replace function public.platform_run_due()
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_lapsed integer;
+  v_ended integer;
+begin
+  with lapsed as (
+    update private.platform_change_commands c
+    set status = 'failed', updated_at = pg_catalog.now()
+    where c.status in ('requested', 'requires_action') and c.expires_at <= pg_catalog.now()
+    returning c.id
+  )
+  select pg_catalog.count(*) into v_lapsed from lapsed;
+
+  with ended as (
+    update private.platform_subscriptions s
+    set state = 'ended', plan = 'core', price_version_id = null, source = 'legacy',
+        cancel_at = null, grace_until = null, revision = s.revision + 1
+    where s.state <> 'ended' and (
+      (s.cancel_at is not null and s.cancel_at <= pg_catalog.now())
+      or (s.state = 'past_due' and s.grace_until <= pg_catalog.now() - interval '1 hour')
+    )
+    returning s.business_id
+  )
+  select pg_catalog.count(*) into v_ended from ended;
+  perform public.set_site_plan(s.business_id, 'core')
+  from private.platform_subscriptions s
+  join public.sites si on si.business_id = s.business_id
+  where s.state = 'ended' and si.plan <> 'core';
+
+  update private.platform_change_commands c
+  set status = 'cancelled', updated_at = pg_catalog.now()
+  where c.status = 'scheduled' and exists (
+    select 1 from private.platform_subscriptions s
+    where s.business_id = c.business_id and s.state = 'ended'
+  );
+
+  return pg_catalog.jsonb_build_object('lapsed', v_lapsed, 'ended', v_ended);
 end;
 $$;
 

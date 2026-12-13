@@ -192,19 +192,41 @@ sinon tout reste simulé comme ci-dessus.
 - **Renouvellements** : Stripe débite lui-même son abonnement à l'échéance
   (nouvelle tentative automatique, authentification de la carte demandée
   par e-mail si sa banque l'exige). Sa facture payée (`invoice.paid`) donne
-  `renewal_succeeded` : la période payée (`renewalOf`, la fin de la
-  précédente) doit être la sienne, le montant celui attendu par le moteur,
-  et la nouvelle période finit là où Stripe la fait finir. Un échec
-  (`invoice.payment_failed`) donne `renewal_failed` (droits gardés pendant
-  la grâce de 7 jours, au premier échec seulement). Les relances de Stripe
-  doivent s'arrêter en 7 jours au plus et annuler l'abonnement
-  (réglage Stripe, « Smart Retries »).
-- **L'abonnement suit son offre** : après chacune de ses actions, puis à
-  chaque passage de l'horloge, son abonnement Stripe reprend le montant et
+  `renewal_succeeded`, accepté seulement si :
+  - elle vient de son abonnement Stripe actuel (une autre ne renouvelle
+    rien et ne la met jamais en impayé) ;
+  - la période payée (`renewalOf`, début de la ligne récurrente, hors
+    prorata ; une ligne introuvable ou en double n'accorde rien) est la
+    sienne ;
+  - elle est payée (heure de l'événement) avant la fin de sa grâce ;
+  - le montant est celui de la baisse programmée pour cette échéance (qui
+    s'applique alors) ou le sien (la baisse attend l'échéance suivante).
+    Un autre montant n'accorde rien (`rejected`) et ouvre sa grâce : ses
+    droits ne dépassent jamais une période impayée.
+
+  La nouvelle période finit là où Stripe la fait finir. Un échec
+  (`invoice.payment_failed`) donne `renewal_failed` : droits gardés pendant
+  la grâce, 8 jours après la fin de période (Stripe relance pendant une
+  semaine à partir d'une première tentative environ une heure après
+  l'échéance). Un succès l'emporte sur un échec de la même seconde.
+  L'horloge termine l'abonnement une heure après la fin de la grâce : un
+  paiement fait avant, livré dans l'heure, renouvelle encore ; au-delà, il
+  est mis de côté pour rapprochement. Réglage Stripe : relances sur une
+  semaine au plus, puis annulation de l'abonnement (« Smart Retries »).
+
+- **Anciennes lignes payées sans abonnement Stripe** (paiements des lots
+  précédents) : rien ne les renouvelle. À inventorier et reprendre avant la
+  mise en ligne.
+- **L'abonnement suit son offre** : après chacune de ses actions, après un
+  paiement appliqué (même relivré), puis à chaque passage de l'horloge, les
+  abonnements qu'un nouveau a remplacés (changement de cadence) sont
+  annulés, et eux seuls ; son abonnement Stripe reprend le montant et
   la formule de son prochain renouvellement (la baisse programmée, sinon la
   sienne), sans prorata (le moteur a déjà fait payer une montée), et
-  s'arrête en fin de période si elle a résilié. Une offre terminée annule
-  son abonnement Stripe. Un abonnement annulé dans Stripe pendant que son
+  s'arrête en fin de période si elle a résilié, relu après chaque écriture
+  (une écriture plus ancienne arrivée en dernier est corrigée aussitôt).
+  Une offre terminée annule son abonnement Stripe. Un paiement mis de côté
+  annule l'abonnement qu'il vient de créer, jamais un des siens. Un abonnement annulé dans Stripe pendant que son
   offre court est journalisé « to reconcile ».
 - **Factures** : `listInvoicesAction()` donne aussi `pdfUrl`, le PDF de la
   facture Stripe, ou `null` (paiement simulé). Les mentions de l'émetteur et
