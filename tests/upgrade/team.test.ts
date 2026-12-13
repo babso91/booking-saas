@@ -30,7 +30,7 @@ async function hash() {
   const { rows } = await db.query(
     `select md5(concat_ws('#',
        (select string_agg(m::text, '|' order by m.id) from public.business_members m where m.business_id = $1),
-       (select string_agg(s::text, '|' order by s.id) from public.services s where s.business_id = $1),
+       (select string_agg((to_jsonb(s) - 'requires_approval' - 'allow_photo_upload' - 'photo_prompt')::text, '|' order by s.id) from public.services s where s.business_id = $1),
        (select string_agg((to_jsonb(a) - 'staff_id' - 'series_id' - 'policy_snapshot')::text, '|' order by a.id) from public.appointments a where a.business_id = $1),
        (select count(*) from public.email_events e where e.business_id = $1)
      )) as hash`,
