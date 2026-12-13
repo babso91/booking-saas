@@ -565,27 +565,17 @@ export function Studio({
                 aria-hidden="true"
               />
               <div className="flex items-center gap-2 px-4 pt-2 md:pt-[max(env(safe-area-inset-top),14px)]">
+                {/* Her way back, said in words: a lone arrow beside the
+                    close cross read as the same thing (boss, 04/12). */}
                 <Link
                   href="/app"
                   onClick={onLeave}
-                  aria-label="Revenir à mon espace"
-                  className="-ml-2 flex size-11 shrink-0 items-center justify-center rounded-full text-[18px] hover:bg-black/5"
+                  className="-ml-1 flex h-11 shrink-0 items-center gap-1.5 rounded-full bg-[#141414] pr-4 pl-3 text-[14px] font-semibold whitespace-nowrap text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#141414] active:scale-[0.97]"
                 >
-                  ←
+                  <span aria-hidden="true">←</span>
+                  Tableau de bord
                 </Link>
-                <div className="min-w-0 flex-1">
-                  <p className="text-[15px] font-semibold">Studio</p>
-                  <p className="truncate text-[12px] text-black/55">
-                    Mode édition · tes clientes ne voient pas ce panneau
-                  </p>
-                </div>
-                {/* Her plan, as the server keeps it: never switched from here. */}
-                <span
-                  className="shrink-0 rounded-full bg-black/5 px-3 py-2 text-[13px] font-semibold"
-                  title={plans[plan].promise}
-                >
-                  Mode {plans[plan].mode}
-                </span>
+                <span className="flex-1" />
                 <button
                   type="button"
                   onClick={() => {
@@ -599,6 +589,16 @@ export function Studio({
                   ✕
                 </button>
               </div>
+              <p className="truncate px-4 pt-1 text-[12px] text-black/55">
+                {/* Her plan, as the server keeps it: never switched from here. */}
+                <span
+                  className="font-semibold text-black/75"
+                  title={plans[plan].promise}
+                >
+                  Mode {plans[plan].mode}
+                </span>{" "}
+                · tes clientes ne voient pas ce panneau
+              </p>
 
               {/* Wraps on the narrowest phones (320 px): publish goes below. */}
               <div className="flex flex-wrap items-center gap-2 px-4 py-2">
@@ -635,7 +635,7 @@ export function Studio({
                         onView(id);
                         onPhotoSlot(null);
                       }}
-                      className={`h-9 flex-1 cursor-pointer rounded-full px-2 text-[13px] font-semibold whitespace-nowrap ${view === id ? "bg-white shadow-sm" : "text-black/55"}`}
+                      className={`${REACH} h-9 flex-1 cursor-pointer rounded-full px-2 text-[13px] font-semibold whitespace-nowrap ${view === id ? "bg-white shadow-sm" : "text-black/55"}`}
                     >
                       {label}
                       {id === "draft" && changed ? (
@@ -662,12 +662,12 @@ export function Studio({
               </div>
               {/* Where her draft stands: saved, saving, a conflict… */}
               <div className="px-4 pb-2">{status}</div>
-              <div className="flex flex-wrap items-center gap-x-1 gap-y-1 px-3 pb-2">
+              <div className="flex flex-wrap items-center gap-x-1 gap-y-2 px-3 pb-2">
                 {onClientView ? (
                   <button
                     type="button"
                     onClick={onClientView}
-                    className="h-9 shrink-0 cursor-pointer rounded-full bg-[#141414] px-3.5 text-[13px] font-semibold text-white"
+                    className={`${REACH} h-9 shrink-0 cursor-pointer rounded-full bg-[#141414] px-3.5 text-[13px] font-semibold text-white`}
                   >
                     Simuler le parcours cliente
                   </button>
@@ -676,7 +676,7 @@ export function Studio({
                 <button
                   type="button"
                   onClick={onShare}
-                  className="h-9 shrink-0 cursor-pointer rounded-full bg-black/5 px-3.5 text-[13px] font-semibold hover:bg-black/10"
+                  className={`${REACH} h-9 shrink-0 cursor-pointer rounded-full bg-black/5 px-3.5 text-[13px] font-semibold hover:bg-black/10`}
                 >
                   Partager
                 </button>
@@ -2351,6 +2351,10 @@ function Choice<T extends string>({
   );
 }
 
+// A compact 36px control still answers a 44px fingertip (Higani 75).
+const REACH =
+  "relative after:absolute after:inset-x-0 after:-inset-y-1 after:content-['']";
+
 /** Her site online, as her clients open it. */
 function LiveLink({ path }: { path: string }) {
   return (
@@ -2359,7 +2363,7 @@ function LiveLink({ path }: { path: string }) {
       href={`${path}${OWN_VISIT_HASH}`}
       target="_blank"
       rel="noopener"
-      className="flex h-9 min-w-0 items-center gap-1.5 rounded-full px-2 text-[13px] font-semibold text-[#2B3BFF] underline-offset-4 hover:underline"
+      className={`${REACH} flex h-9 min-w-0 items-center gap-1.5 rounded-full px-2 text-[13px] font-semibold text-[#2B3BFF] underline-offset-4 hover:underline`}
     >
       <span className="truncate">Voir le site publié</span>
       <span aria-hidden="true">↗</span>
