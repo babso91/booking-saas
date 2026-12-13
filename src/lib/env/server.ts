@@ -53,6 +53,17 @@ export function getEmailEnv(): EmailEnv | null {
   return parsed.success ? parsed.data : null;
 }
 
+// Where "Signaler un problème" lands (point 213): kept out of the repository.
+const problemReportToSchema = z.email().max(320);
+
+/** The address problem reports go to, or null (reports refused). */
+export function getProblemReportTo(): string | null {
+  const parsed = problemReportToSchema.safeParse(
+    process.env.PROBLEM_REPORT_TO?.trim() || undefined,
+  );
+  return parsed.success ? parsed.data : null;
+}
+
 // External calendars (Google Calendar). Absent or invalid: the integration
 // is disabled and every calendar operation answers calendar_not_configured.
 const base64Key = z

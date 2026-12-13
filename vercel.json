@@ -8,6 +8,7 @@
       "claude-cloud/wording": false,
       "claude-cloud/stripe": false,
       "claude-cloud/e2e-appearance-flake": false,
+      "claude-cloud/problem-report": false,
       "ui/higani-split-a-telephone": false,
       "ui/higani-split-b-styles": false,
       "ui/higani-split-c-replier": false,
