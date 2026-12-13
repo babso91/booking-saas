@@ -10,6 +10,7 @@ import { useState, type ReactNode } from "react";
 import { PublicLink } from "@/components/shared/public-link";
 import { Sheet } from "@/components/ui/sheet";
 import { SignOutButton } from "@/features/auth/components/sign-out-button";
+import { ReportProblem } from "@/features/support/components/report-problem";
 
 import type { DashboardSection } from "../sections";
 import { sectionHref } from "../sections";
@@ -173,6 +174,7 @@ export function CarnetShell({
             ))}
           </ul>
           <PublicLink slug={business.slug} className="mt-2" />
+          <ReportProblem tone="app" where="Espace pro · menu" />
           <SignOutButton />
         </div>
       </Sheet>
