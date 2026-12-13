@@ -69,14 +69,9 @@ export type AgendaAppointmentDto = {
   /** The answers chosen, as agreed (empty without options). */
   options: OptionSnapshot[];
   service: { id: string; name: string };
-  client: { id: string; displayName: string; phone?: string | null };
+  client: { id: string; displayName: string };
   internalNotes: string | null;
   cancellationReason: string | null;
-  /** Optional field / mobile service details (populated when travel mode is used). */
-  serviceAddress?: string | null;
-  accessNotes?: string | null;
-  arrivalWindowMinutes?: number;
-  enRouteNotifiedAt?: string | null;
   /** `public`: booked on the public page; `manual`: added by a professional. */
   source: "public" | "manual";
   createdAt: string;
@@ -141,7 +136,7 @@ export const APPOINTMENT_COLUMNS = `
   price_cents_snapshot, currency, options_snapshot,
   service_id, service_name_snapshot, client_id,
   internal_notes, cancellation_reason, created_by, created_at, updated_at,
-  clients!inner(first_name, last_name, phone)
+  clients!inner(first_name, last_name)
 `;
 
 type AppointmentRow = Pick<
@@ -164,15 +159,7 @@ type AppointmentRow = Pick<
   | "created_by"
   | "created_at"
   | "updated_at"
-> & {
-  clients: Pick<Tables<"clients">, "first_name" | "last_name"> & {
-    phone?: string | null;
-  };
-  service_address?: string | null;
-  access_notes?: string | null;
-  arrival_window_minutes_snapshot?: number | null;
-  en_route_notified_at?: string | null;
-};
+> & { clients: Pick<Tables<"clients">, "first_name" | "last_name"> };
 
 const iso = (value: string | Date) => new Date(value).toISOString();
 
@@ -203,23 +190,7 @@ export function toAppointmentDto(
     currency: row.currency,
     options: row.options_snapshot as OptionSnapshot[],
     service: { id: row.service_id, name: row.service_name_snapshot },
-    client: {
-      id: row.client_id,
-      displayName: clientDisplayName(row.clients),
-      ...(row.clients.phone !== undefined ? { phone: row.clients.phone } : {}),
-    },
-    ...(row.service_address !== undefined
-      ? { serviceAddress: row.service_address }
-      : {}),
-    ...(row.access_notes !== undefined
-      ? { accessNotes: row.access_notes }
-      : {}),
-    ...(row.arrival_window_minutes_snapshot
-      ? { arrivalWindowMinutes: row.arrival_window_minutes_snapshot }
-      : {}),
-    ...(row.en_route_notified_at !== undefined
-      ? { enRouteNotifiedAt: row.en_route_notified_at }
-      : {}),
+    client: { id: row.client_id, displayName: clientDisplayName(row.clients) },
     internalNotes: row.internal_notes,
     cancellationReason: row.cancellation_reason,
     source: row.created_by ? "manual" : "public",

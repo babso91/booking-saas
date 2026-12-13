@@ -6,6 +6,7 @@ import { z } from "zod";
 import { runBusinessAction } from "@/features/businesses/actions/run-business-action";
 
 import {
+  getAppointmentTravelDetails,
   getBusinessTravelSettings,
   markAppointmentEnRoute,
   replaceBusinessTravelSettings,
@@ -36,6 +37,15 @@ export async function saveTravelSettingsAction(input: unknown) {
   );
   if (result.ok) revalidateTravelPages();
   return result;
+}
+
+export async function getAppointmentTravelDetailsAction(input: unknown) {
+  return runBusinessAction(
+    markEnRouteSchema,
+    input,
+    ({ client, businessId }, data) =>
+      getAppointmentTravelDetails(client, businessId, data.appointmentId),
+  );
 }
 
 export async function markAppointmentEnRouteAction(input: unknown) {

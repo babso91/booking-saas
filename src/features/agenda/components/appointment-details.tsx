@@ -212,15 +212,11 @@ export function AppointmentDetails({
         appointmentId={appointment.id}
         businessName={businessName ?? "votre prestataire"}
         clientDisplayName={appointment.client.displayName}
-        clientPhone={appointment.client.phone}
         serviceName={appointment.service.name}
         dateLabel={formatFullDate(date)}
         startTimeLabel={timeOf(appointment.localStartsAt)}
-        serviceAddress={appointment.serviceAddress}
-        accessNotes={appointment.accessNotes}
-        arrivalWindowMinutes={appointment.arrivalWindowMinutes}
-        enRouteNotifiedAt={appointment.enRouteNotifiedAt}
         status={status}
+        lazyLoad={!preview}
       />
 
       <div className="flex flex-col gap-2.5">

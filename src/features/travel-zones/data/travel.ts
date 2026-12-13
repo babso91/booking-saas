@@ -227,6 +227,45 @@ export async function attachAppointmentTravelDetails(
   }
 }
 
+export type AppointmentTravelDetailsDto = {
+  clientPhone: string | null;
+  serviceAddress: string | null;
+  accessNotes: string | null;
+  arrivalWindowMinutes: number;
+  enRouteNotifiedAt: string | null;
+};
+
+export async function getAppointmentTravelDetails(
+  client: AppSupabaseClient,
+  businessId: string,
+  appointmentId: string,
+): Promise<AppointmentTravelDetailsDto | null> {
+  const { data, error } = await client
+    .from("appointments")
+    .select(
+      "service_address, access_notes, arrival_window_minutes_snapshot, en_route_notified_at, clients!inner(phone)",
+    )
+    .eq("id", appointmentId)
+    .eq("business_id", businessId)
+    .maybeSingle();
+
+  if (error) {
+    throw databaseException(error);
+  }
+  if (!data) return null;
+
+  const clientRow = data.clients as { phone?: string | null } | null;
+  return {
+    clientPhone: clientRow?.phone ?? null,
+    serviceAddress: data.service_address ?? null,
+    accessNotes: data.access_notes ?? null,
+    arrivalWindowMinutes: data.arrival_window_minutes_snapshot ?? 0,
+    enRouteNotifiedAt: data.en_route_notified_at
+      ? new Date(data.en_route_notified_at).toISOString()
+      : null,
+  };
+}
+
 export async function markAppointmentEnRoute(
   client: AppSupabaseClient,
   businessId: string,

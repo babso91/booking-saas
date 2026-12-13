@@ -1,11 +1,14 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { callAction } from "@/features/auth/client/call-action";
 
-import { markAppointmentEnRouteAction } from "../actions/travel";
+import {
+  getAppointmentTravelDetailsAction,
+  markAppointmentEnRouteAction,
+} from "../actions/travel";
 import {
   buildEnRouteMessage,
   buildMapsDirectionsUrl,
@@ -19,7 +22,7 @@ export type FieldQuickActionsProps = {
   appointmentId: string;
   businessName: string;
   clientDisplayName: string;
-  clientPhone: string | null | undefined;
+  clientPhone?: string | null;
   serviceName: string;
   dateLabel: string;
   startTimeLabel: string;
@@ -29,6 +32,8 @@ export type FieldQuickActionsProps = {
   etaMinutes?: number;
   status: string;
   enRouteNotifiedAt?: string | null;
+  /** When true, loads client phone & travel details from the server on mount. */
+  lazyLoad?: boolean;
 };
 
 /**
@@ -41,20 +46,51 @@ export function FieldQuickActions({
   appointmentId,
   businessName,
   clientDisplayName,
-  clientPhone,
+  clientPhone: initialClientPhone,
   serviceName,
   dateLabel,
   startTimeLabel,
-  serviceAddress,
-  accessNotes,
-  arrivalWindowMinutes = 0,
+  serviceAddress: initialServiceAddress,
+  accessNotes: initialAccessNotes,
+  arrivalWindowMinutes: initialArrivalWindowMinutes = 0,
   etaMinutes = 15,
   status,
   enRouteNotifiedAt: initialEnRouteAt,
+  lazyLoad = false,
 }: FieldQuickActionsProps) {
+  const [clientPhone, setClientPhone] = useState<string | null | undefined>(
+    initialClientPhone,
+  );
+  const [serviceAddress, setServiceAddress] = useState<
+    string | null | undefined
+  >(initialServiceAddress);
+  const [accessNotes, setAccessNotes] = useState<string | null | undefined>(
+    initialAccessNotes,
+  );
+  const [arrivalWindowMinutes, setArrivalWindowMinutes] = useState<number>(
+    initialArrivalWindowMinutes,
+  );
   const [enRouteAt, setEnRouteAt] = useState<string | null>(
     initialEnRouteAt ?? null,
   );
+
+  useEffect(() => {
+    if (!lazyLoad) return;
+    let cancelled = false;
+    void callAction(() =>
+      getAppointmentTravelDetailsAction({ appointmentId }),
+    ).then((res) => {
+      if (cancelled || !res.ok || !res.data) return;
+      setClientPhone(res.data.clientPhone);
+      setServiceAddress(res.data.serviceAddress);
+      setAccessNotes(res.data.accessNotes);
+      setArrivalWindowMinutes(res.data.arrivalWindowMinutes);
+      setEnRouteAt(res.data.enRouteNotifiedAt);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [appointmentId, lazyLoad]);
 
   const firstName = clientDisplayName.trim().split(/\s+/)[0] ?? "";
   const formattedTime =
