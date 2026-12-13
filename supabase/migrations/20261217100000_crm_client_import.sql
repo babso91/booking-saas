@@ -318,6 +318,8 @@ declare
   v_exists boolean;
   v_new_client_id uuid;
   v_created integer := 0;
+  v_job_create_count integer := 0;
+  v_daily_created integer := 0;
   v_has_issues boolean := false;
   v_final_status text;
   v_out_rows jsonb;
@@ -394,6 +396,32 @@ begin
       'status', v_job.status,
       'rows', v_out_rows
     );
+  end if;
+
+  -- Enforce per-import (2 000 rows) and daily per-business (5 000 created rows / 24h) quotas.
+  perform pg_catalog.pg_advisory_xact_lock(
+    pg_catalog.hashtextextended('crm_import_quota:' || p_business_id::text, 0)
+  );
+
+  select pg_catalog.count(*)::integer
+    into v_job_create_count
+  from public.crm_import_rows r
+  where r.job_id = v_job.id
+    and r.state = 'create';
+
+  if v_job.total_rows > 2000 or v_job_create_count > 2000 then
+    raise exception 'file_too_large' using errcode = '22023';
+  end if;
+
+  select coalesce(pg_catalog.sum(j.created_count), 0)::integer
+    into v_daily_created
+  from public.crm_import_jobs j
+  where j.business_id = p_business_id
+    and j.committed_at is not null
+    and j.committed_at > now() - interval '24 hours';
+
+  if v_daily_created + v_job_create_count > 5000 then
+    raise exception 'rate_limited' using errcode = 'P0001';
   end if;
 
   for v_row in
