@@ -149,22 +149,29 @@ promotionnel pour l'instant), `permission_denied` (une admin), `forbidden`,
 
 1. **Pas de code promo**, pas d'essai sans carte, pas de quotas par
    capacité : `getCapabilities` reste la lentille du Studio.
-2. **Pas de prestataire** : pas de portail, pas d'action 3DS
-   (`requires_action` n'est jamais produit), et pas de taxes calculées.
+2. **Pas de taxes calculées**, et `requires_action` n'est jamais produit
+   (Stripe demande lui-même l'authentification de la carte).
 3. **Atelier (M7-R04)** : lot à part.
 
 ## Stripe
 
-Migration : `supabase/migrations/20261204100000_stripe_payments.sql`. Actif
+Migrations : `supabase/migrations/20261204100000_stripe_payments.sql`, puis
+`20261214100000_stripe_subscriptions.sql` (abonnements Stripe). Actif
 seulement si `STRIPE_SECRET_KEY` et `STRIPE_WEBHOOK_SECRET` sont définies ;
 sinon tout reste simulé comme ci-dessus.
 
 - **Le moteur reste l'autorité** : devis, prorata, application des droits.
-  Stripe ne fait qu'encaisser, et ses événements signés deviennent les
-  événements ci-dessus (`platform_ingest_event`). Aucun droit sans eux.
+  Son offre est un **abonnement Stripe** : Stripe encaisse, renouvelle,
+  relance et émet une facture numérotée avec son PDF à chaque paiement. Ses
+  événements signés deviennent les événements ci-dessus
+  (`platform_ingest_event`). Aucun droit sans eux.
 - **Payer un changement** : après `confirmPlanChangeAction` qui répond
   `requested`, l'UI appelle `startPaymentAction({ commandId })`, qui répond
-  `{ url }`, la page de paiement Stripe (carte, en français). Elle se ferme une
+  `{ url }`, la page de paiement Stripe (carte, en français). Un premier
+  paiement (ou un changement de cadence) y démarre son abonnement Stripe à
+  ce prix, avec la période de Stripe ; un abonnement précédent est alors
+  annulé. Une montée au prorata se paie une fois, avec sa facture, et son
+  abonnement passe au nouveau prix pour le renouvellement suivant. Elle se ferme une
   minute avant l'expiration du changement : un paiement n'arrive jamais pour
   un changement expiré. Si le changement expire dans moins de 31 minutes :
   `billing_state_changed` (refaire un devis). Un second clic rouvre la même
@@ -182,28 +189,32 @@ sinon tout reste simulé comme ci-dessus.
   pour toutes les offres, `welcome-email.ts`). `welcomed_at` l'enregistre :
   il est réservé avant l'envoi (un seul expéditeur à la fois, même pour deux livraisons simultanées) ; un échec temporaire, ou une réservation laissée par un processus arrêté (expirée après 15 minutes), est repris par l'horloge horaire avec la même clé d'idempotence. Sans transport mail configuré, rien n'est envoyé.
 - **Montant minimum** : Stripe refuse un paiement en euros sous 0,50 €. Une montée de formule au prorata coûte donc 50 centimes au moins (`dueNowMinor` ≥ 50), affichés dans le devis avant confirmation. Une demande ouverte sous ce minimum (devisée avant le plancher) n'est jamais payable : `startPaymentAction` répond `billing_state_changed` ; elle l'annule, ce qui la libère tout de suite, puis refait un devis. Sinon, elle échoit une heure après la demande mais ne libère le devis qu'au passage suivant de l'horloge (`platform_run_due`).
-- **Renouvellements** : l'horloge horaire (`/api/cron/platform`) débite les
-  abonnements payants arrivés à échéance (`platform_due_renewals`), au prix
-  attendu par le moteur. Au plus une tentative par jour, jamais deux débits
-  pour la même période. Une carte refusée donne `renewal_failed` (droits
-  gardés pendant la grâce de 7 jours, nouvelle tentative le lendemain) ;
-  sans carte enregistrée, même chose. Chaque tentative est réservée juste avant le débit
-  (`platform_reserve_renewal_charge`) : une seule par période toutes les 20
-  heures, même si deux passages se chevauchent, et son montant est gardé.
-  L'événement du renouvellement est vérifié contre ce montant, même si son
-  équipe ou un changement prévu a bougé entre-temps, et contre la période
-  qu'il paie (`renewalOf`) : un paiement d'une autre période n'accorde rien.
-  Un événement de facturation par objet Stripe (`<type>:<id>`) : deux
-  événements Stripe pour le même paiement n'en font qu'un.
-  Un refus définitif de Stripe (client supprimé, requête refusée), sans
-  événement à attendre, donne aussi `renewal_failed`.
+- **Renouvellements** : Stripe débite lui-même son abonnement à l'échéance
+  (nouvelle tentative automatique, authentification de la carte demandée
+  par e-mail si sa banque l'exige). Sa facture payée (`invoice.paid`) donne
+  `renewal_succeeded` : la période payée (`renewalOf`, la fin de la
+  précédente) doit être la sienne, le montant celui attendu par le moteur,
+  et la nouvelle période finit là où Stripe la fait finir. Un échec
+  (`invoice.payment_failed`) donne `renewal_failed` (droits gardés pendant
+  la grâce de 7 jours, au premier échec seulement). Les relances de Stripe
+  doivent s'arrêter en 7 jours au plus et annuler l'abonnement
+  (réglage Stripe, « Smart Retries »).
+- **L'abonnement suit son offre** : après chacune de ses actions, puis à
+  chaque passage de l'horloge, son abonnement Stripe reprend le montant et
+  la formule de son prochain renouvellement (la baisse programmée, sinon la
+  sienne), sans prorata (le moteur a déjà fait payer une montée), et
+  s'arrête en fin de période si elle a résilié. Une offre terminée annule
+  son abonnement Stripe. Un abonnement annulé dans Stripe pendant que son
+  offre court est journalisé « to reconcile ».
+- **Factures** : `listInvoicesAction()` donne aussi `pdfUrl`, le PDF de la
+  facture Stripe, ou `null` (paiement simulé). Les mentions de l'émetteur et
+  la TVA se règlent dans Stripe.
 - **À rapprocher à la main** : un paiement qui n'accorde rien (`staged`,
   `rejected` : changement expiré, période déplacée) est journalisé « to
   reconcile » ; le rembourser dans Stripe si besoin.
 - **Webhook** : `POST /api/billing/stripe`, événements
-  `checkout.session.completed`, `checkout.session.expired`,
-  `payment_intent.succeeded`, `payment_intent.payment_failed`. Signature
+  `checkout.session.completed`, `checkout.session.expired`, `invoice.paid`,
+  `invoice.payment_failed`. Signature
   Stripe vérifiée (5 minutes de tolérance). Les autres événements sont
   acquittés sans effet.
-- **Hors lot** : factures au format Stripe (PDF), TVA, codes promo, paiement manuel d'un renouvellement
-  refusé (la pro change sa carte, la tentative du lendemain passe).
+- **Hors lot** : TVA calculée, codes promo.

@@ -4,9 +4,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { billingEventSchema } from "@/features/platform-billing/schemas";
 import {
-  chargeRenewal,
-  isDefinitiveRefusal,
-  StripeError,
+  createCheckout,
+  syncSubscription,
   toBillingEvent,
   verifyStripeSignature,
   type StripeEvent,
@@ -76,37 +75,59 @@ describe("toBillingEvent", () => {
     });
   });
 
-  it("an expired checkout fails her change; renewals come from payment intents", () => {
+  it("an expired checkout fails her change; renewals are her subscription's invoices", () => {
     expect(
       valid(event("checkout.session.expired", { metadata: { commandId } }))
         .kind,
     ).toBe("payment_failed");
-    const renewal = {
-      metadata: { businessId, renewalOf: "2027-01-01T00:00:00+00:00" },
+    const invoice = {
+      billing_reason: "subscription_cycle",
+      subscription_details: { metadata: { businessId } },
+      lines: {
+        data: [
+          { type: "invoiceitem", period: { start: 1, end: 2 } },
+          {
+            type: "subscription",
+            period: { start: 1_798_761_600, end: 1_801_440_000 },
+          },
+        ],
+      },
     };
     expect(
       valid(
-        event("payment_intent.succeeded", {
-          ...renewal,
-          amount_received: 2900,
+        event("invoice.paid", {
+          ...invoice,
+          amount_paid: 2900,
           currency: "eur",
+          invoice_pdf: "https://pay.stripe.com/invoice/acct_1/test/pdf",
         }),
       ),
-    ).toMatchObject({
-      eventId: "payment_intent.succeeded:x",
+    ).toEqual({
+      eventId: "invoice.paid:x",
+      sourceVersion: 1_800_000_000,
       kind: "renewal_succeeded",
       businessId,
-      renewalOf: "2027-01-01T00:00:00+00:00",
+      renewalOf: "2027-01-01T00:00:00.000Z",
+      periodEnd: "2027-02-01T00:00:00.000Z",
       amountMinor: 2900,
       currency: "EUR",
+      pdfUrl: "https://pay.stripe.com/invoice/acct_1/test/pdf",
     });
-    expect(
-      valid(event("payment_intent.payment_failed", renewal)),
-    ).toMatchObject({
+    expect(valid(event("invoice.payment_failed", invoice))).toMatchObject({
       kind: "renewal_failed",
       businessId,
+      renewalOf: "2027-01-01T00:00:00.000Z",
       graceDays: 7,
     });
+    // Her first invoice is her checkout's, not a renewal.
+    expect(
+      toBillingEvent(
+        event("invoice.paid", {
+          ...invoice,
+          billing_reason: "subscription_create",
+        }),
+      ),
+    ).toBeNull();
   });
 
   it("ignores what is not ours: unpaid checkout, other intents, other types", () => {
@@ -123,91 +144,182 @@ describe("toBillingEvent", () => {
         event("payment_intent.succeeded", { metadata: { commandId } }),
       ),
     ).toBeNull();
+    expect(
+      toBillingEvent(
+        event("invoice.paid", {
+          billing_reason: "subscription_cycle",
+          lines: { data: [] },
+        }),
+      ),
+    ).toBeNull();
     expect(toBillingEvent(event("customer.created", {}))).toBeNull();
   });
 });
 
-describe("chargeRenewal", () => {
-  const env = {
-    STRIPE_SECRET_KEY: "sk_test_unit0123456789abcdef",
-    STRIPE_WEBHOOK_SECRET: "whsec_unit0123456789abcdef",
-  };
-  const renewal = {
-    businessId: "1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f",
-    customerId: "cus_Unit",
-    periodEnd: "2027-01-01T00:00:00+00:00",
-    amountMinor: 2900,
-  };
-  const reply = (status: number, body: object) =>
-    new Response(JSON.stringify(body), { status });
-  /** Stripe answers: her customer with a card, her intents, then the charge. */
-  function stripeSays(intents: object[], charge: Response) {
-    vi.stubGlobal(
-      "fetch",
-      vi
-        .fn()
-        .mockResolvedValueOnce(
-          reply(200, {
-            id: "cus_Unit",
-            invoice_settings: { default_payment_method: "pm_1" },
-          }),
-        )
-        .mockResolvedValueOnce(reply(200, { data: intents }))
-        .mockResolvedValueOnce(charge),
-    );
-  }
+const env = {
+  STRIPE_SECRET_KEY: "sk_test_unit0123456789abcdef",
+  STRIPE_WEBHOOK_SECRET: "whsec_unit0123456789abcdef",
+};
+const reply = (status: number, body: object) =>
+  new Response(JSON.stringify(body), { status });
+/** Stripe answers these, in order; the calls made are read back. */
+function stripeSays(...replies: Response[]) {
+  const fake = vi.fn();
+  for (const r of replies) fake.mockResolvedValueOnce(r);
+  vi.stubGlobal("fetch", fake);
+  return () =>
+    (fake.mock.calls as [string, RequestInit][]).map(([url, init]) => ({
+      call: `${init.method} ${url.replace("https://api.stripe.com/v1/", "")}`,
+      form: Object.fromEntries(new URLSearchParams(String(init.body ?? ""))),
+    }));
+}
+
+describe("createCheckout", () => {
   afterEach(() => vi.unstubAllGlobals());
+  const target = {
+    commandId: "7b0e4d3c-1d2a-4f6b-9c8e-2a1b3c4d5e6f",
+    plan: "signature",
+    cadence: "yearly",
+    amountMinor: 49000,
+    currency: "EUR",
+    expiresAt: "2027-01-01T01:00:00Z",
+    customerId: "cus_Unit",
+  };
+  const businessId = "1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f";
 
-  it("charges only under the attempt it reserved, never with one in flight", async () => {
-    const reserved = vi.fn(async () => "2027-01-01T01:00:00+00:00");
-    stripeSays([], reply(200, { id: "pi_1", status: "succeeded" }));
-    expect(await chargeRenewal(env, renewal, reserved)).toBe("charged");
-    expect(reserved).toHaveBeenCalledOnce();
-    const charge = vi.mocked(fetch).mock.calls[2]!;
+  it("a payment that starts a period starts her subscription at that price", async () => {
+    const calls = stripeSays(
+      reply(400, { error: { code: "resource_already_exists" } }),
+      reply(200, { id: "cs_1", url: "https://checkout.stripe.com/c/1" }),
+    );
     expect(
-      (charge[1]!.headers as Record<string, string>)["Idempotency-Key"],
-    ).toBe(
-      `renewal:${renewal.businessId}:${renewal.periodEnd}:2027-01-01T01:00:00+00:00`,
-    );
-
-    // Another run holds this period's attempt: no charge.
-    stripeSays([], reply(200, { id: "pi_2", status: "succeeded" }));
-    expect(await chargeRenewal(env, renewal, async () => null)).toBe(
-      "tried_today",
-    );
-    expect(vi.mocked(fetch)).toHaveBeenCalledTimes(2);
-
-    const notAgain = vi.fn(async () => "x");
-    stripeSays(
-      [
-        {
-          id: "pi_1",
-          status: "succeeded",
-          created: 1,
-          metadata: {
-            businessId: renewal.businessId,
-            renewalOf: renewal.periodEnd,
-          },
-        },
-      ],
-      reply(500, {}),
-    );
-    expect(await chargeRenewal(env, renewal, notAgain)).toBe("in_flight");
-    expect(notAgain).not.toHaveBeenCalled();
+      await createCheckout(
+        env,
+        businessId,
+        { ...target, restartsPeriod: true },
+        "cus_Unit",
+        "https://app",
+      ),
+    ).toBe("https://checkout.stripe.com/c/1");
+    const [product, session] = calls();
+    expect(product).toMatchObject({
+      call: "POST products",
+      form: { id: "higani_signature", name: "Higani Signature" },
+    });
+    expect(session!.call).toBe("POST checkout/sessions");
+    expect(session!.form).toMatchObject({
+      mode: "subscription",
+      "line_items[0][price_data][product]": "higani_signature",
+      "line_items[0][price_data][unit_amount]": "49000",
+      "line_items[0][price_data][recurring][interval]": "year",
+      "subscription_data[metadata][businessId]": businessId,
+      "metadata[commandId]": target.commandId,
+    });
+    expect(session!.form["invoice_creation[enabled]"]).toBeUndefined();
   });
 
-  it("a declined card waits for Stripe's event; any other refusal throws, definitive or not", async () => {
-    const noted = async () => "2027-01-01T01:00:00+00:00";
-    stripeSays([], reply(402, { error: { code: "card_declined" } }));
-    expect(await chargeRenewal(env, renewal, noted)).toBe("declined");
+  it("a prorated upgrade is paid once, with its invoice", async () => {
+    const calls = stripeSays(
+      reply(200, { id: "higani_signature" }),
+      reply(200, { id: "cs_2", url: "https://checkout.stripe.com/c/2" }),
+    );
+    await createCheckout(
+      env,
+      businessId,
+      {
+        ...target,
+        cadence: "monthly",
+        amountMinor: 1000,
+        restartsPeriod: false,
+      },
+      "cus_Unit",
+      "https://app",
+    );
+    const form = calls()[1]!.form;
+    expect(form).toMatchObject({
+      mode: "payment",
+      "invoice_creation[enabled]": "true",
+      "payment_intent_data[setup_future_usage]": "off_session",
+    });
+    expect(
+      form["line_items[0][price_data][recurring][interval]"],
+    ).toBeUndefined();
+  });
+});
 
-    stripeSays([], reply(400, { error: { code: "amount_too_small" } }));
-    const refused = await chargeRenewal(env, renewal, noted).catch((e) => e);
-    expect(isDefinitiveRefusal(refused)).toBe(true);
+describe("syncSubscription", () => {
+  afterEach(() => vi.unstubAllGlobals());
+  const target = {
+    businessId: "1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f",
+    subscriptionId: "sub_Unit",
+    ended: false,
+    plan: "core",
+    cadence: "monthly",
+    amountMinor: 2900,
+    cancelAtPeriodEnd: false,
+  };
+  const subscription = (price: object, extra: object = {}) =>
+    reply(200, {
+      id: "sub_Unit",
+      status: "active",
+      cancel_at_period_end: false,
+      items: { data: [{ id: "si_1", price }] },
+      ...extra,
+    });
+  const core = {
+    unit_amount: 2900,
+    product: "higani_core",
+    recurring: { interval: "month" },
+  };
+  const forget = vi.fn(async () => {});
 
-    stripeSays([], reply(503, {}));
-    const later = await chargeRenewal(env, renewal, noted).catch((e) => e);
-    expect(later).toBeInstanceOf(StripeError);
-    expect(isDefinitiveRefusal(later)).toBe(false);
+  it("leaves a subscription in step alone", async () => {
+    const calls = stripeSays(subscription(core));
+    expect(await syncSubscription(env, target, forget)).toBe("in_step");
+    expect(calls()).toHaveLength(1);
+  });
+
+  it("moves her next renewal to her plan, without proration, and follows her cancellation", async () => {
+    const calls = stripeSays(
+      subscription({ ...core, unit_amount: 4900, product: "higani_signature" }),
+      reply(200, { id: "higani_core" }),
+      reply(200, { id: "sub_Unit" }),
+    );
+    expect(
+      await syncSubscription(
+        env,
+        { ...target, cancelAtPeriodEnd: true },
+        forget,
+      ),
+    ).toBe("updated");
+    const update = calls()[2]!;
+    expect(update.call).toBe("POST subscriptions/sub_Unit");
+    expect(update.form).toEqual({
+      cancel_at_period_end: "true",
+      proration_behavior: "none",
+      "items[0][id]": "si_1",
+      "items[0][price_data][currency]": "eur",
+      "items[0][price_data][product]": "higani_core",
+      "items[0][price_data][unit_amount]": "2900",
+      "items[0][price_data][recurring][interval]": "month",
+    });
+
+    // Only the cancellation moved: the price stays.
+    const again = stripeSays(subscription(core), reply(200, {}));
+    await syncSubscription(env, { ...target, cancelAtPeriodEnd: true }, forget);
+    expect(again()[1]!.form).toEqual({ cancel_at_period_end: "true" });
+  });
+
+  it("cancels the subscription of an ended plan, then forgets it; never revives a cancelled one", async () => {
+    const calls = stripeSays(subscription(core), reply(200, {}));
+    expect(
+      await syncSubscription(env, { ...target, ended: true }, forget),
+    ).toBe("cancelled");
+    expect(calls()[1]!.call).toBe("DELETE subscriptions/sub_Unit");
+    expect(forget).toHaveBeenCalledOnce();
+
+    const cancelled = stripeSays(subscription(core, { status: "canceled" }));
+    expect(await syncSubscription(env, target, forget)).toBe("to_reconcile");
+    expect(cancelled()).toHaveLength(1);
   });
 });

@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
 import { runBusinessAction } from "@/features/businesses/actions/run-business-action";
+import { getBusinessContext } from "@/features/businesses/data/business-context";
 import {
   cancelScheduledSchema,
   cancellationSchema,
@@ -15,6 +16,7 @@ import {
   stripe,
   type CheckoutTarget,
 } from "@/features/platform-billing/stripe";
+import { syncStripeSubscriptions } from "@/features/platform-billing/sync";
 import { getPublicEnv } from "@/lib/env/public";
 import { getStripeEnv } from "@/lib/env/server";
 import { AppException, toAppError, type ActionResult } from "@/lib/errors";
@@ -88,6 +90,27 @@ export async function quotePlanChangeAction(input: unknown) {
   );
 }
 
+/**
+ * After her change: her Stripe subscription follows (a downgrade's renewal
+ * price, a cancellation). Best effort: the hourly clock catches up.
+ */
+async function followInStripe(result: ActionResult<unknown>) {
+  const env = getStripeEnv();
+  if (!result.ok || !env) return;
+  try {
+    const { businessId } = await getBusinessContext(
+      await createServerSupabaseClient(),
+    );
+    await syncStripeSubscriptions(
+      env,
+      createAdminSupabaseClient() as AppSupabaseClient,
+      businessId,
+    );
+  } catch {
+    console.error("Stripe subscription not synced; the clock retries.");
+  }
+}
+
 export async function confirmPlanChangeAction(input: unknown) {
   const result = await runBusinessAction(
     confirmChangeSchema,
@@ -101,6 +124,7 @@ export async function confirmPlanChangeAction(input: unknown) {
       }),
   );
   if (result.ok) revalidatePath("/app", "layout");
+  await followInStripe(result);
   return result;
 }
 
@@ -116,6 +140,7 @@ export async function cancelScheduledChangeAction(input: unknown) {
       }),
   );
   if (result.ok) revalidatePath("/app", "layout");
+  await followInStripe(result);
   return result;
 }
 
@@ -131,6 +156,7 @@ export async function requestCancellationAction(input: unknown) {
       }),
   );
   if (result.ok) revalidatePath("/app", "layout");
+  await followInStripe(result);
   return result;
 }
 
@@ -146,6 +172,7 @@ export async function undoCancellationAction(input: unknown) {
       }),
   );
   if (result.ok) revalidatePath("/app", "layout");
+  await followInStripe(result);
   return result;
 }
 

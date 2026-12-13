@@ -8,8 +8,9 @@ import type { billingEventSchema } from "@/features/platform-billing/schemas";
 import type { StripeEnv } from "@/lib/env/server";
 
 // Stripe, the payment rail of her plan (docs/PLATFORM_BILLING_CONTRACT.md,
-// "Stripe"). The billing engine quotes and applies; Stripe takes the money
-// and its signed events become the engine's own (platform_ingest_event).
+// "Stripe"). The billing engine quotes and applies; her plan is a Stripe
+// subscription that charges, retries and invoices, and its signed events
+// become the engine's own (platform_ingest_event).
 // Plain HTTPS calls: no SDK for a handful of requests.
 
 type Params = Record<string, string | number | undefined>;
@@ -32,21 +33,10 @@ export class StripeError extends Error {
   }
 }
 
-/**
- * Stripe refused for good (a deleted customer, a bad request): no event
- * will come and a retry cannot succeed. Network errors, 429 and 5xx are not.
- */
-export const isDefinitiveRefusal = (error: unknown) =>
-  error instanceof StripeError &&
-  error.status >= 400 &&
-  error.status < 500 &&
-  error.status !== 402 &&
-  error.status !== 429;
-
 /** One Stripe API call. Throws on a refusal, without the key or the body. */
 export async function stripe<T = StripeObject>(
   env: StripeEnv,
-  method: "GET" | "POST",
+  method: "GET" | "POST" | "DELETE",
   path: string,
   params: Params = {},
   idempotencyKey?: string,
@@ -120,11 +110,21 @@ export type StripeEvent = {
   data: { object: StripeObject };
 };
 
+export const iso = (seconds: unknown) =>
+  typeof seconds === "number"
+    ? new Date(seconds * 1000).toISOString()
+    : undefined;
+
+type InvoiceLine = { type?: string; period?: { start?: number; end?: number } };
+
 /**
  * A Stripe event as the engine's billing event, or null when it is not one
- * of ours. A renewal names the period it pays (renewalOf). `sourceVersion` is the event's time: a later event of the same
- * object wins (shortcut: seconds fit the integer column until 2038, move to
- * bigint before).
+ * of ours. A renewal is the invoice of a new subscription period: it names
+ * the period it pays (renewalOf, the end of the one before) and where the
+ * new one ends. `sourceVersion` is the event's time: a later event of the
+ * same object wins (shortcut: seconds fit the integer column until 2038,
+ * move to bigint before). The webhook adds what the event itself lacks
+ * (her subscription's period, the invoice's PDF) to a paid checkout.
  */
 export function toBillingEvent(event: StripeEvent): BillingEvent | null {
   const object = event.data?.object ?? ({} as StripeObject);
@@ -153,27 +153,39 @@ export function toBillingEvent(event: StripeEvent): BillingEvent | null {
       return metadata.commandId
         ? { ...base, kind: "payment_failed", commandId: metadata.commandId }
         : null;
-    case "payment_intent.succeeded":
-      return metadata.renewalOf
+    case "invoice.paid":
+    case "invoice.payment_failed": {
+      if (object.billing_reason !== "subscription_cycle") return null;
+      const details = object.subscription_details as
+        { metadata?: Record<string, string> } | undefined;
+      const businessId = details?.metadata?.businessId;
+      const line = (
+        (object.lines as { data?: InvoiceLine[] } | undefined)?.data ?? []
+      ).find((item) => item.type === "subscription");
+      const renewalOf = iso(line?.period?.start);
+      if (!businessId || !renewalOf) return null;
+      return event.type === "invoice.paid"
         ? {
             ...base,
             kind: "renewal_succeeded",
-            businessId: metadata.businessId,
-            renewalOf: metadata.renewalOf,
-            amountMinor: object.amount_received as number,
+            businessId,
+            renewalOf,
+            periodEnd: iso(line?.period?.end),
+            amountMinor: object.amount_paid as number,
             currency,
+            pdfUrl:
+              typeof object.invoice_pdf === "string"
+                ? object.invoice_pdf
+                : undefined,
           }
-        : null;
-    case "payment_intent.payment_failed":
-      return metadata.renewalOf
-        ? {
+        : {
             ...base,
             kind: "renewal_failed",
-            businessId: metadata.businessId,
-            renewalOf: metadata.renewalOf,
+            businessId,
+            renewalOf,
             graceDays: 7,
-          }
-        : null;
+          };
+    }
     default:
       return null;
   }
@@ -183,10 +195,29 @@ const PLAN_NAMES: Record<string, string> = {
   core: "Core",
   signature: "Signature",
 };
-const CADENCE_NAMES: Record<string, string> = {
-  monthly: "mensuel",
-  yearly: "annuel",
+const INTERVALS: Record<string, string> = {
+  monthly: "month",
+  yearly: "year",
 };
+
+/**
+ * Her plan's Stripe product (`higani_core`, `higani_signature`), created at
+ * its first use: its name is what her invoices show.
+ */
+export async function ensureProduct(env: StripeEnv, plan: string) {
+  const id = `higani_${plan}`;
+  try {
+    await stripe(env, "POST", "products", {
+      id,
+      name: `Higani ${PLAN_NAMES[plan] ?? plan}`,
+    });
+  } catch (error) {
+    if (!(error instanceof StripeError && error.status === 400)) throw error;
+    // Already there (resource_already_exists), or a real refusal the next
+    // call reports.
+  }
+  return id;
+}
 
 export type CheckoutTarget = {
   commandId: string;
@@ -195,14 +226,17 @@ export type CheckoutTarget = {
   amountMinor: number;
   currency: string;
   expiresAt: string;
+  restartsPeriod: boolean;
   customerId: string | null;
 };
 
 /**
- * Her payment page for a change waiting for its payment. Her card is saved
- * for the renewals. The page closes a minute before the change lapses, so
- * money never arrives for a lapsed change. A second click opens the same
- * page (idempotent per change).
+ * Her payment page for a change waiting for its payment. A change that
+ * starts a period (first payment, new cadence) starts her subscription at
+ * that price; a prorated upgrade is paid once, with its invoice. Her card
+ * is saved for the renewals. The page closes a minute before the change
+ * lapses, so money never arrives for a lapsed change. A second click opens
+ * the same page (idempotent per change).
  */
 export async function createCheckout(
   env: StripeEnv,
@@ -211,27 +245,39 @@ export async function createCheckout(
   customerId: string,
   appUrl: string,
 ) {
-  const metadata = { commandId: target.commandId, businessId };
+  const product = await ensureProduct(env, target.plan);
+  const line = {
+    "line_items[0][quantity]": 1,
+    "line_items[0][price_data][currency]": target.currency.toLowerCase(),
+    "line_items[0][price_data][unit_amount]": target.amountMinor,
+    "line_items[0][price_data][product]": product,
+  };
   const session = await stripe<StripeObject & { url: string }>(
     env,
     "POST",
     "checkout/sessions",
     {
-      mode: "payment",
       locale: "fr",
       customer: customerId,
       client_reference_id: target.commandId,
       "payment_method_types[0]": "card",
-      "line_items[0][quantity]": 1,
-      "line_items[0][price_data][currency]": target.currency.toLowerCase(),
-      "line_items[0][price_data][unit_amount]": target.amountMinor,
-      "line_items[0][price_data][product_data][name]":
-        `Higani ${PLAN_NAMES[target.plan] ?? target.plan} ${CADENCE_NAMES[target.cadence] ?? ""}`.trim(),
-      "payment_intent_data[setup_future_usage]": "off_session",
-      "payment_intent_data[metadata][commandId]": metadata.commandId,
-      "payment_intent_data[metadata][businessId]": metadata.businessId,
-      "metadata[commandId]": metadata.commandId,
-      "metadata[businessId]": metadata.businessId,
+      ...line,
+      ...(target.restartsPeriod
+        ? {
+            mode: "subscription",
+            "line_items[0][price_data][recurring][interval]":
+              INTERVALS[target.cadence],
+            "subscription_data[metadata][businessId]": businessId,
+          }
+        : {
+            mode: "payment",
+            "invoice_creation[enabled]": "true",
+            "payment_intent_data[setup_future_usage]": "off_session",
+            "payment_intent_data[metadata][commandId]": target.commandId,
+            "payment_intent_data[metadata][businessId]": businessId,
+          }),
+      "metadata[commandId]": target.commandId,
+      "metadata[businessId]": businessId,
       expires_at: Math.floor(new Date(target.expiresAt).getTime() / 1000) - 60,
       success_url: `${appUrl}/app/abonnement?paiement=ok`,
       cancel_url: `${appUrl}/app/abonnement?paiement=annule`,
@@ -241,80 +287,82 @@ export async function createCheckout(
   return session.url;
 }
 
-export type DueRenewal = {
+export type StripeSubscriptionTarget = {
   businessId: string;
-  customerId: string;
-  periodEnd: string;
-  amountMinor: number;
+  subscriptionId: string;
+  ended: boolean;
+  plan: string;
+  cadence: string;
+  amountMinor: number | null;
+  cancelAtPeriodEnd: boolean;
+};
+
+export type Subscription = StripeObject & {
+  status: string;
+  cancel_at_period_end: boolean;
+  current_period_start: number;
+  current_period_end: number;
+  default_payment_method?: string | null;
+  items: {
+    data: {
+      id: string;
+      price: {
+        unit_amount: number | null;
+        product: string;
+        recurring?: { interval?: string } | null;
+      };
+    }[];
+  };
 };
 
 /**
- * Charges one renewal with her saved card: never again once a charge for
- * this period succeeded or is in flight (its event may still be on its
- * way), and only under the attempt `reserve` gets (at most one per period
- * every 20 hours, even across overlapping runs; its amount is kept). Answers what happened; a declined card
- * comes back as Stripe's payment_failed event (renewal_failed); any other
- * refusal throws.
+ * Brings her Stripe subscription in step with her plan (platform_stripe_subscriptions):
+ * her next renewal's plan and amount (without proration: the engine already
+ * charged an upgrade), and whether it stops at the period's end. An ended
+ * plan cancels it. Answers what it did; `forget` is called once Stripe has
+ * it cancelled. A subscription cancelled in Stripe while her plan runs is
+ * left to reconcile by hand.
  */
-export async function chargeRenewal(
+export async function syncSubscription(
   env: StripeEnv,
-  renewal: DueRenewal,
-  reserve: () => Promise<string | null>,
+  target: StripeSubscriptionTarget,
+  forget: () => Promise<void>,
 ) {
-  const customer = await stripe<
-    StripeObject & {
-      invoice_settings?: { default_payment_method?: string | null };
-    }
-  >(env, "GET", `customers/${renewal.customerId}`);
-  const card = customer.invoice_settings?.default_payment_method;
-  if (!card) return "no_card" as const;
-
-  const { data: attempts } = await stripe<{
-    data: (StripeObject & { status: string; created: number })[];
-  }>(env, "GET", "payment_intents", {
-    customer: renewal.customerId,
-    limit: 100,
-  });
-  const forPeriod = attempts.filter(
-    (attempt) =>
-      attempt.metadata?.renewalOf === renewal.periodEnd &&
-      attempt.metadata?.businessId === renewal.businessId,
-  );
+  const path = `subscriptions/${target.subscriptionId}`;
+  const current = await stripe<Subscription>(env, "GET", path);
+  if (target.ended) {
+    if (current.status !== "canceled") await stripe(env, "DELETE", path);
+    await forget();
+    return "cancelled" as const;
+  }
+  if (current.status === "canceled") return "to_reconcile" as const;
+  const item = current.items.data[0];
+  const product = `higani_${target.plan}`;
+  const interval = INTERVALS[target.cadence];
+  const priceMoves =
+    !!item &&
+    (item.price.unit_amount !== target.amountMinor ||
+      item.price.product !== product ||
+      item.price.recurring?.interval !== interval);
   if (
-    forPeriod.some(
-      (attempt) =>
-        attempt.status !== "requires_payment_method" &&
-        attempt.status !== "canceled",
-    )
+    !priceMoves &&
+    current.cancel_at_period_end === target.cancelAtPeriodEnd
   ) {
-    return "in_flight" as const;
+    return "in_step" as const;
   }
-  const attempt = await reserve();
-  if (!attempt) return "tried_today" as const;
-  try {
-    await stripe(
-      env,
-      "POST",
-      "payment_intents",
-      {
-        amount: renewal.amountMinor,
-        currency: "eur",
-        customer: renewal.customerId,
-        payment_method: card,
-        off_session: "true",
-        confirm: "true",
-        description: "Higani : renouvellement",
-        "metadata[businessId]": renewal.businessId,
-        "metadata[renewalOf]": renewal.periodEnd,
-      },
-      `renewal:${renewal.businessId}:${renewal.periodEnd}:${attempt}`,
-    );
-    return "charged" as const;
-  } catch (error) {
-    // A declined card (402): Stripe sends payment_intent.payment_failed.
-    if (error instanceof StripeError && error.status === 402) {
-      return "declined" as const;
-    }
-    throw error;
-  }
+  if (priceMoves) await ensureProduct(env, target.plan);
+  await stripe(env, "POST", path, {
+    cancel_at_period_end: String(target.cancelAtPeriodEnd),
+    ...(priceMoves && item
+      ? {
+          proration_behavior: "none",
+          "items[0][id]": item.id,
+          "items[0][price_data][currency]": "eur",
+          "items[0][price_data][product]": product,
+          "items[0][price_data][unit_amount]": target.amountMinor ?? undefined,
+          "items[0][price_data][recurring][interval]": interval,
+        }
+      : {}),
+  });
+  return "updated" as const;
 }
