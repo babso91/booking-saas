@@ -11,11 +11,12 @@ import { getEmailTransport } from "@/features/notifications/transport";
  * never throws, the log line stays the fallback.
  */
 export async function alertToReconcile(what: string, ids: string[] = []) {
-  const to = process.env.PROBLEM_REPORT_TO?.trim();
-  const mail = getEmailTransport();
-  if (!to || !mail) return false;
-  const text = `${what}\n\n${ids.length ? ids.join("\n") : "(sans identifiant)"}\n\nÀ rapprocher à la main dans Stripe (voir docs/PLATFORM_BILLING_CONTRACT.md).\n`;
   try {
+    const to = process.env.PROBLEM_REPORT_TO?.trim();
+    if (!to) return false;
+    const mail = getEmailTransport();
+    if (!mail) return false;
+    const text = `${what}\n\n${ids.length ? ids.join("\n") : "(sans identifiant)"}\n\nÀ rapprocher à la main dans Stripe (voir docs/PLATFORM_BILLING_CONTRACT.md).\n`;
     await mail.transport.send(
       {
         to,

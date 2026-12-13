@@ -101,9 +101,10 @@ export async function POST(request: Request) {
       // Money that granted nothing (a lapsed change, a period moved): to
       // reconcile by hand in Stripe. No personal data in the log.
       console.error(`Billing event ${parsed.data.kind} ${data}: to reconcile.`);
+      const alertBusinessId = parsed.data.businessId ?? known;
       await alertToReconcile(
         `Paiement Stripe ${data} (${parsed.data.kind}) : rien accordé.`,
-        [parsed.data.eventId, ...(known ? [known] : [])],
+        [parsed.data.eventId, ...(alertBusinessId ? [alertBusinessId] : [])],
       );
       // A subscription its payment started, granting nothing, must never
       // charge again; never one of hers the engine knows.
