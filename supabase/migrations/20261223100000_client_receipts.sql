@@ -10,6 +10,8 @@ create table if not exists private.receipt_issuers(
  check((vat_rate=0 and vat_number is null) or
   (vat_rate>0 and vat_number is not null and vat_number ~ '^FR[A-Z0-9]{2}[0-9]{9}$' and right(vat_number,9)=siren))
 );
+-- Consent is separate from billing details, including on an existing installation.
+alter table private.receipt_issuers add column if not exists enabled boolean not null default false;
 create table if not exists private.receipt_buyers(
  business_id uuid not null, client_id uuid primary key, full_name text not null check(length(btrim(full_name)) between 1 and 150),
  address text not null check(length(btrim(address)) between 1 and 240),
@@ -39,19 +41,46 @@ begin
   raise exception 'forbidden' using errcode='42501';end if;
  if p_profile->'verified' is distinct from 'true'::jsonb then raise exception 'invalid_input' using errcode='22023';end if;
  if p_client_id is not null then
+  if not exists(select from public.clients where id=p_client_id and business_id=p_business_id) then
+   raise exception 'forbidden' using errcode='42501';end if;
   insert into private.receipt_buyers values(p_business_id,p_client_id,btrim(p_profile->>'name'),btrim(p_profile->>'address'))
   on conflict(client_id) do update set full_name=excluded.full_name,address=excluded.address
    where receipt_buyers.business_id=p_business_id;
   if not found then raise exception 'forbidden' using errcode='42501'; end if;
  elsif p_profile->'enabled'='false'::jsonb then
-  delete from private.receipt_issuers where business_id=p_business_id;
+  update private.receipt_issuers set enabled=false where business_id=p_business_id;
  else
-  insert into private.receipt_issuers values(p_business_id,btrim(p_profile->>'name'),btrim(p_profile->>'address'),
-   p_profile->>'siren',(p_profile->>'vatRateBps')::int,p_profile->>'vatNumber',btrim(p_profile->>'details'))
+  insert into private.receipt_issuers(business_id,legal_name,address,siren,vat_rate,vat_number,legal_details,enabled)
+  values(p_business_id,btrim(p_profile->>'name'),btrim(p_profile->>'address'),
+   p_profile->>'siren',(p_profile->>'vatRateBps')::int,p_profile->>'vatNumber',btrim(p_profile->>'details'),
+   coalesce(p_profile->'enabled'='true'::jsonb,false))
   on conflict(business_id) do update set legal_name=excluded.legal_name,address=excluded.address,
-    siren=excluded.siren,vat_number=excluded.vat_number,vat_rate=excluded.vat_rate,legal_details=excluded.legal_details;
+    siren=excluded.siren,vat_number=excluded.vat_number,vat_rate=excluded.vat_rate,legal_details=excluded.legal_details,
+    enabled=case when p_profile->'enabled'='true'::jsonb then true else receipt_issuers.enabled end;
  end if;
 end;$$;
+
+create or replace function public.receipt_settings(p_business_id uuid,p_client_id uuid default null)
+returns jsonb language plpgsql stable security definer set search_path='' as $$
+declare issuer private.receipt_issuers; buyer private.receipt_buyers; client_name text;
+begin
+ if not public.has_business_role(p_business_id,array['owner']::public.business_member_role[]) then
+  raise exception 'forbidden' using errcode='42501';end if;
+ select * into issuer from private.receipt_issuers where business_id=p_business_id;
+ if p_client_id is not null then
+  select btrim(concat_ws(' ',first_name,last_name)) into client_name from public.clients
+   where id=p_client_id and business_id=p_business_id;
+  if not found then raise exception 'forbidden' using errcode='42501';end if;
+  select * into buyer from private.receipt_buyers where business_id=p_business_id and client_id=p_client_id;
+  return jsonb_build_object('enabled',coalesce(issuer.enabled,false),'clientName',client_name,
+    'name',buyer.full_name,'address',buyer.address);
+ end if;
+ return jsonb_build_object('enabled',coalesce(issuer.enabled,false),'name',issuer.legal_name,
+   'address',issuer.address,'siren',issuer.siren,'vatRateBps',issuer.vat_rate,
+   'vatNumber',issuer.vat_number,'details',issuer.legal_details);
+end;$$;
+revoke all on function public.receipt_settings(uuid,uuid) from public,anon,authenticated;
+grant execute on function public.receipt_settings(uuid,uuid) to authenticated;
 
 create or replace function private.capture_client_document()
 returns trigger language plpgsql security definer set search_path='' as $$
@@ -68,7 +97,9 @@ begin
   doc_kind:='deposit'; amount:=new.amount;paid_on:=new.paid_at;
   live:=new.livemode; advance_label:=new.rule->>'label';
  else
-  if new.status<>'completed' then return new;end if;
+  if new.status<>'completed' or (tg_op='UPDATE' and old.status='completed') then return new;end if;
+  select * into issuer from private.receipt_issuers where business_id=new.business_id for share;
+  if issuer.enabled is not true then return new;end if;
   a:=new;doc_kind:='visit';
   -- Read the immutable deposit proof, never the current tariff or a card setup.
   select (payload->>'advance')::int,(payload->>'paidAt')::timestamptz,
@@ -82,8 +113,12 @@ begin
  end if;
  if exists(select from private.client_documents where appointment_id=a.id and kind=doc_kind) then return new;end if;
  select * into strict biz from public.businesses where id=a.business_id;
- select * into issuer from private.receipt_issuers where business_id=a.business_id;
- select * into buyer from private.receipt_buyers where client_id=a.client_id and business_id=a.business_id;
+ if doc_kind='deposit' then
+  select * into issuer from private.receipt_issuers where business_id=a.business_id and enabled;
+ end if;
+ if issuer.enabled then
+  select * into buyer from private.receipt_buyers where client_id=a.client_id and business_id=a.business_id;
+ end if;
  -- A completed visit alone never proves that money changed hands.
  if doc_kind='visit' and not using_pack and a.currency='EUR' and issuer.business_id is not null
    and buyer.client_id is not null and (amount=0 or live is true) and amount<=a.price_cents_snapshot then
@@ -93,7 +128,7 @@ begin
  stamp:=clock_timestamp();
  doc:=jsonb_build_object('kind',doc_kind,'number',num,'issued',stamp,'timezone',biz.timezone,
    'business',biz.name,'buyer',coalesce(buyer.full_name,nullif(btrim(concat_ws(' ',a.client_first_name_snapshot,a.client_last_name_snapshot)),'')),
-   'buyerAddress',case when num is not null then buyer.address end,'issuer',case when issuer.business_id is not null then to_jsonb(issuer)-'business_id' end,
+   'buyerAddress',case when num is not null then buyer.address end,'issuer',case when issuer.business_id is not null then to_jsonb(issuer)-'business_id'-'enabled' end,
    'service',a.service_name_snapshot,'startsAt',a.starts_at,'total',a.price_cents_snapshot,'currency',a.currency,
    'advance',amount,'paidAt',paid_on,'advanceLabel',advance_label,'live',live,'package',using_pack);
  insert into private.client_documents(business_id,appointment_id,client_id,kind,issued_at,serial,payload)
@@ -145,6 +180,22 @@ begin
    raise exception 'forbidden' using errcode='42501';end if;
  return private.read_client_document(p_business_id,p_appointment_id,p_kind);
 end;$$;
+-- Metadata only. Reading the file checks the appointment and permissions again.
+create index if not exists client_documents_by_customer on private.client_documents(business_id,client_id,issued_at desc,id);
+create or replace function public.receipt_history(p_business_id uuid,p_client_id uuid,p_offset int default 0)
+returns table(document_id uuid,appointment_id uuid,kind text,issued_at timestamptz,serial bigint,state text)
+language plpgsql stable security definer set search_path='' as $$
+begin
+ if not public.has_business_role(p_business_id,array['owner']::public.business_member_role[]) then
+  raise exception 'forbidden' using errcode='42501';end if;
+ return query select d.id,d.appointment_id,d.kind,d.issued_at,d.serial,
+  case when d.pdf is not null then 'ready' when d.attempts>=5 and d.retry_at<=now() then 'review' else 'pending' end
+ from private.client_documents d join public.appointments a on a.business_id=d.business_id and a.id=d.appointment_id
+ where d.business_id=p_business_id and d.client_id=p_client_id and d.client_id=a.client_id
+ order by d.issued_at desc,d.id limit 11 offset greatest(p_offset,0);
+end;$$;
+revoke all on function public.receipt_history(uuid,uuid,int) from public,anon,authenticated;
+grant execute on function public.receipt_history(uuid,uuid,int) to authenticated;
 create or replace function public.client_hub_receipt(p_session_token text,p_business_id uuid,p_appointment_id uuid,p_kind text)
 returns jsonb language plpgsql security definer set search_path='' as $$
 begin

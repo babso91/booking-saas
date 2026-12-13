@@ -29,6 +29,7 @@ export default async function ClientProfilePage({
           the server session: nothing typed, read or open for one (drafts,
           dialogs, pending answers) can reach another. */}
       <ClientProfile
+        canManageInvoices={business.role === "owner"}
         key={`${user.id}:${business.id}:${clientId}`}
         clientId={clientId}
         scope={{ userId: user.id, businessId: business.id }}

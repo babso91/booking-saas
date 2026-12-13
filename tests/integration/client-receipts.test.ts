@@ -34,7 +34,10 @@ async function prepare() {
   const buyer = { verified: true, name: "Lou Élie", address: "Rue test" };
   const profiles = async () => {
     await client
-      .rpc("receipt_profile", { p_business_id: id, p_profile: issuer })
+      .rpc("receipt_profile", {
+        p_business_id: id,
+        p_profile: { ...issuer, enabled: true },
+      })
       .throwOnError();
     await client
       .rpc("receipt_profile", {
@@ -76,6 +79,8 @@ async function prepare() {
     serviceId,
     clientId,
     profiles,
+    issuer,
+    buyer,
     add,
     finish,
     read,
@@ -131,6 +136,19 @@ it("numbers once, freezes the price, and renders professional and client documen
       })
     ).error,
   ).toBeTruthy();
+  const historyArgs = { p_business_id: x.id, p_client_id: x.clientId };
+  const history = () =>
+    x.client.rpc("receipt_history", historyArgs).throwOnError();
+  const issued = (await history()).data;
+  expect(issued).toHaveLength(2);
+  expect(issued[0]).toMatchObject({ state: "ready", kind: "visit" });
+  expect(issued[0]).not.toHaveProperty("base64");
+  expect(
+    (await other.client.rpc("receipt_history", historyArgs)).error?.code,
+  ).toBe("42501");
+  expect(
+    (await anonClient().rpc("receipt_history", historyArgs)).error,
+  ).toBeTruthy();
   const token = randomBytes(32).toString("hex");
   await db.query(
     "insert into public.client_hub_access(business_id,client_id,email,granted_by) values ($1,$2,$3,$4)",
@@ -157,11 +175,121 @@ it("numbers once, freezes the price, and renders professional and client documen
     a,
   ]);
   expect((await x.client.rpc("receipt_read", x.read(a))).data).toBeNull();
+  expect((await history()).data.map((doc) => doc.appointment_id)).toEqual([b]);
+  expect(
+    (
+      await x.client.rpc("receipt_history", {
+        ...historyArgs,
+        p_client_id: replacement,
+      })
+    ).data,
+  ).toEqual([]);
 });
-it("creates a non-fiscal visit document without verified identities, never on a no-show", async () => {
+it("requires explicit consent, retains issued PDFs and resumes numbering without backfilling", async () => {
+  const x = await prepare();
+  const settings = () =>
+    x.client.rpc("receipt_settings", { p_business_id: x.id }).throwOnError();
+  const save = (p_profile: Record<string, string | number | boolean>) =>
+    x.client
+      .rpc("receipt_profile", { p_business_id: x.id, p_profile })
+      .throwOnError();
+  expect((await settings()).data).toMatchObject({ enabled: false });
+  const first = await x.add(10);
+  await x.finish(first);
+  await save(x.issuer);
+  await x.client
+    .rpc("receipt_profile", {
+      p_business_id: x.id,
+      p_client_id: x.clientId,
+      p_profile: x.buyer,
+    })
+    .throwOnError();
+  expect((await settings()).data).toMatchObject({
+    enabled: false,
+    name: x.issuer.name,
+  });
+  const before = await x.add(12);
+  await x.finish(before);
+  expect(await x.rows()).toEqual([]);
+  await x.profiles();
+  expect((await settings()).data).toMatchObject({ enabled: true });
+  await x.finish(before);
+  expect(await x.rows()).toEqual([]);
+  const invoice = await x.add(14);
+  await x.finish(invoice);
+  await db.query(
+    "update private.client_documents set retry_at='2000-01-01' where business_id=$1",
+    [x.id],
+  );
+  await generateDocuments(admin, 1);
+  const original = await x.client
+    .rpc("receipt_read", x.read(invoice))
+    .throwOnError();
+  expect(original.data).toMatchObject({ state: "ready" });
+  await save({ enabled: false, verified: true });
+  expect((await settings()).data).toMatchObject({
+    enabled: false,
+    name: x.issuer.name,
+    vatRateBps: 0,
+  });
+  expect(
+    (
+      await x.client
+        .rpc("receipt_settings", {
+          p_business_id: x.id,
+          p_client_id: x.clientId,
+        })
+        .throwOnError()
+    ).data,
+  ).toMatchObject({ name: x.buyer.name, address: x.buyer.address });
+  await x.finish(await x.add(16));
+  expect(await x.rows()).toHaveLength(1);
+  expect((await x.client.rpc("receipt_read", x.read(invoice))).data).toEqual(
+    original.data,
+  );
+  await save({ ...x.issuer, enabled: true });
+  await x.finish(await x.add(18));
+  expect((await x.rows()).map((row) => row.payload.number)).toEqual([1, 2]);
+});
+it("restricts seller and buyer settings to their owner and rejects a different establishment", async () => {
+  const x = await prepare(),
+    other = await prepare();
+  await x.profiles();
+  const args = { p_business_id: x.id };
+  expect((await anonClient().rpc("receipt_settings", args)).error).toBeTruthy();
+  expect((await other.client.rpc("receipt_settings", args)).error?.code).toBe(
+    "42501",
+  );
+  expect(
+    (
+      await other.client.rpc("receipt_profile", {
+        ...args,
+        p_profile: { verified: true, enabled: false },
+      })
+    ).error?.code,
+  ).toBe("42501");
+  const wrong = { ...args, p_client_id: other.clientId };
+  expect((await x.client.rpc("receipt_settings", wrong)).error?.code).toBe(
+    "42501",
+  );
+  expect(
+    (await x.client.rpc("receipt_profile", { ...wrong, p_profile: x.buyer }))
+      .error?.code,
+  ).toBe("42501");
+  expect((await x.client.rpc("receipt_settings", args)).data).toMatchObject({
+    enabled: true,
+  });
+});
+it("creates a non-fiscal visit document only after opt-in when buyer details are missing, never on a no-show", async () => {
   const x = await prepare(),
     a = await x.add(10),
     b = await x.add(15);
+  await x.client
+    .rpc("receipt_profile", {
+      p_business_id: x.id,
+      p_profile: { ...x.issuer, enabled: true },
+    })
+    .throwOnError();
   await db.query(
     "update public.appointments set status='no_show' where id=$1",
     [a],
@@ -170,7 +298,7 @@ it("creates a non-fiscal visit document without verified identities, never on a 
   const rows = await x.rows();
   expect(rows).toHaveLength(1);
   expect(rows[0].payload).toMatchObject({
-    issuer: null,
+    issuer: { legal_name: x.issuer.name },
     number: null,
     advance: 0,
   });
@@ -189,11 +317,23 @@ it("creates a non-fiscal visit document without verified identities, never on a 
 
 // Same trigger contract with or without the separate Connect migration.
 // A transaction-local fixture has no Stripe key or external side effect.
-it.each([true, false, null])(
-  "freezes an advance once, mode=%s",
-  async (live) => {
+it.each([
+  [true, true],
+  [false, true],
+  [null, true],
+  [true, false],
+] as const)(
+  "freezes an advance once, mode=%s, invoicing=%s",
+  async (live, enabled) => {
     const x = await prepare();
     await x.profiles();
+    if (!enabled)
+      await x.client
+        .rpc("receipt_profile", {
+          p_business_id: x.id,
+          p_profile: { verified: true, enabled: false },
+        })
+        .throwOnError();
     const a = await x.add(14);
     const tx = await db.connect();
     try {
@@ -224,6 +364,18 @@ it.each([true, false, null])(
         [a],
       );
       const snapshots = await docs();
+      if (!enabled) {
+        expect(snapshots).toMatchObject([
+          {
+            kind: "deposit",
+            advance: 1625,
+            number: null,
+            issuer: null,
+            buyerAddress: null,
+          },
+        ]);
+        return;
+      }
       expect(snapshots).toMatchObject([
         { kind: "deposit", advance: 1625, live, number: null },
         { kind: "visit", advance: 1625, live, number: live ? 1 : null },

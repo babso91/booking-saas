@@ -1764,11 +1764,19 @@ isOneToOne: false
 "read_visit_forms":
 { Args: { "p_appointment_id": string,"p_business_id": string }; Returns: Json
                            },
+"receipt_history":
+{ Args: { "p_business_id": string,"p_client_id": string,"p_offset"?: number }; Returns: {
+              "appointment_id": string,"document_id": string,"issued_at": string,"kind": string,"serial": number,"state": string
+            }[]
+                           },
 "receipt_profile":
 { Args: { "p_business_id": string,"p_client_id"?: string,"p_profile": Json }; Returns: undefined
                            },
 "receipt_read":
 { Args: { "p_appointment_id": string,"p_business_id": string,"p_kind": string }; Returns: Json
+                           },
+"receipt_settings":
+{ Args: { "p_business_id": string,"p_client_id"?: string }; Returns: Json
                            },
 "record_site_photo_orphan_deletions":
 { Args: { "p_deleted": (string)[],"p_failed": (string)[],"p_run": string }; Returns: undefined
