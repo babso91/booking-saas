@@ -127,7 +127,7 @@ describe.each(VARIANTS)(
       await capture(page, `studio ${name}`);
 
       // A change, saved a moment later on the next revision.
-      await chooseUniverse(page, /Maison Alma/);
+      await chooseUniverse(page, /^Sensoriel/);
       await saved(page);
       let draft = await draftOf(pro.businessId);
       expect(draft.revision).toBe(2);
@@ -190,7 +190,7 @@ describe.each(VARIANTS)(
           }),
         ],
       );
-      await chooseUniverse(page, /Nail Lab/);
+      await chooseUniverse(page, /^Expressif/);
       await page
         .getByRole("alert")
         .filter({ hasText: "modifié ailleurs" })
@@ -717,7 +717,7 @@ describe("Studio: find, keep, check (points 120 to 124)", () => {
       "@studio.test",
     );
 
-    await chooseUniverse(page, /Maison Alma/);
+    await chooseUniverse(page, /^Sensoriel/);
     await saved(page);
     expect((await draftOf(pro.businessId)).config).toMatchObject({
       universe: "alma",

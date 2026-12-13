@@ -8,7 +8,14 @@
       "claude-cloud/wording": false,
       "claude-cloud/stripe": false,
       "claude-cloud/e2e-appearance-flake": false,
-      "claude-cloud/problem-report": false
+      "claude-cloud/problem-report": false,
+      "ui/higani-split-a-telephone": false,
+      "ui/higani-split-b-styles": false,
+      "ui/higani-split-c-replier": false,
+      "ui/higani-split-d-signaler": false,
+      "ui/higani-split-e-qr-arbre": false,
+      "ui/higani-split-f-clientes": false,
+      "ui/higani-split-g-abonnement": false
     }
   }
 }
