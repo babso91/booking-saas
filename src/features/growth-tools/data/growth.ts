@@ -23,7 +23,10 @@ export const DEFAULT_REVIEW_SETTINGS: ReviewSettingsDto = {
 type UntypedSupabase = {
   from: (table: string) => {
     select: (columns: string) => {
-      eq: (column: string, value: string) => {
+      eq: (
+        column: string,
+        value: string,
+      ) => {
         maybeSingle: () => Promise<{ data: unknown; error: unknown }>;
         order: (
           column: string,

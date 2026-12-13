@@ -19,8 +19,18 @@ describe("gift-code helpers", () => {
 
   it("normalizes user-typed codes and checks expiration", () => {
     expect(normalizeGiftCardCode("hig abcd 2345")).toBe("HIG-ABCD-2345");
-    expect(isGiftCardExpired("2025-01-01T00:00:00Z", Date.parse("2026-01-01T00:00:00Z"))).toBe(true);
-    expect(isGiftCardExpired("2027-01-01T00:00:00Z", Date.parse("2026-01-01T00:00:00Z"))).toBe(false);
+    expect(
+      isGiftCardExpired(
+        "2025-01-01T00:00:00Z",
+        Date.parse("2026-01-01T00:00:00Z"),
+      ),
+    ).toBe(true);
+    expect(
+      isGiftCardExpired(
+        "2027-01-01T00:00:00Z",
+        Date.parse("2026-01-01T00:00:00Z"),
+      ),
+    ).toBe(false);
   });
 
   it("builds a friendly Google review request message with URL", () => {

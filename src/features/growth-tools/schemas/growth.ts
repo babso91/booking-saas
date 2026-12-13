@@ -15,7 +15,11 @@ export const issueGiftCardSchema = z.object({
     .int()
     .min(500, "Montant minimum : 5 €.")
     .max(200_000, "Montant maximum : 2 000 €."),
-  buyerName: z.string().trim().min(1, "Nom de l’acheteur obligatoire.").max(120),
+  buyerName: z
+    .string()
+    .trim()
+    .min(1, "Nom de l’acheteur obligatoire.")
+    .max(120),
   recipientName: z
     .string()
     .trim()
@@ -40,7 +44,11 @@ export type IssueGiftCardInput = z.output<typeof issueGiftCardSchema>;
 
 export const redeemGiftCardSchema = z.object({
   giftCardId: z.uuid(),
-  amountCents: z.number().int().min(1, "Montant de débit invalide.").max(200_000),
+  amountCents: z
+    .number()
+    .int()
+    .min(1, "Montant de débit invalide.")
+    .max(200_000),
   requestId: z.uuid(),
   appointmentId: z.uuid().optional(),
   note: optionalTrimmed(240),

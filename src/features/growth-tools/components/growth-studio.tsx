@@ -355,7 +355,10 @@ export function GrowthStudio({
                       </div>
                       <div className="text-right">
                         <p className="text-[18px] font-semibold tabular-nums text-ink">
-                          {formatPrice(card.remainingAmountCents, card.currency)}
+                          {formatPrice(
+                            card.remainingAmountCents,
+                            card.currency,
+                          )}
                         </p>
                         <p className="text-[12.5px] text-ink-muted">
                           sur{" "}
