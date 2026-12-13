@@ -122,6 +122,7 @@ export async function createBookingRequestWithPhotos(
   adminClient: AppSupabaseClient,
   input: CreateBookingRequestInput,
   photos: UploadedPhotoFile[],
+  clientIp: string | null = null,
 ): Promise<PublicBookingRequestCreatedDto> {
   const countErr = validatePhotoBatchCount(photos.length);
   if (countErr && !countErr.ok) {
@@ -205,6 +206,7 @@ export async function createBookingRequestWithPhotos(
       p_phone: input.phone ?? null,
       p_project_brief: input.projectBrief ?? null,
       p_photos: photosMetadata,
+      p_client_ip: clientIp,
     });
 
     if (error) {

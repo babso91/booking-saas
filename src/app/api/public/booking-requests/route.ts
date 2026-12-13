@@ -17,8 +17,8 @@ import type { AppSupabaseClient } from "@/lib/supabase/types";
 // Creates a pending booking request without locking the agenda until pro approval.
 export async function POST(request: Request) {
   try {
-    // Enforce trusted ingress identity like /api/bookings.
-    trustedClientIp(request);
+    // Enforce trusted ingress identity like /api/bookings and forward IP to SQL rate limiter.
+    const clientIp = trustedClientIp(request);
 
     const contentType = request.headers.get("content-type") ?? "";
     let rawPayload: Record<string, unknown>;
@@ -73,6 +73,7 @@ export async function POST(request: Request) {
       adminClient,
       parsed.data,
       photos,
+      clientIp,
     );
 
     return jsonOk(

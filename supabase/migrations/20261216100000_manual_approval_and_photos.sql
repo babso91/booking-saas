@@ -116,7 +116,33 @@ create policy booking_request_photos_member_select
   using (public.is_business_member(business_id));
 
 -- ---------------------------------------------------------------------------
--- 4. Service-role RPC: create_booking_request (idempotent by request_id)
+-- 3b. Pseudonymous abuse log for public booking requests (48 h retention)
+-- ---------------------------------------------------------------------------
+
+create table private.booking_request_log (
+  id bigint generated always as identity primary key,
+  business_id uuid not null,
+  network_key text,
+  email_key text not null,
+  photo_count smallint not null default 0 check (photo_count between 0 and 4),
+  created_at timestamptz not null default now()
+);
+
+alter table private.booking_request_log enable row level security;
+revoke all on table private.booking_request_log from public, anon, authenticated, service_role;
+
+create index booking_request_log_network_idx
+  on private.booking_request_log (network_key, created_at)
+  where network_key is not null;
+
+create index booking_request_log_email_idx
+  on private.booking_request_log (business_id, email_key, created_at);
+
+create index booking_request_log_created_idx
+  on private.booking_request_log (created_at);
+
+-- ---------------------------------------------------------------------------
+-- 4. Service-role RPC: create_booking_request (idempotent + rate-limited)
 -- ---------------------------------------------------------------------------
 
 create or replace function public.create_booking_request(
@@ -129,7 +155,8 @@ create or replace function public.create_booking_request(
   p_last_name text default null,
   p_phone text default null,
   p_project_brief text default null,
-  p_photos jsonb default '[]'::jsonb
+  p_photos jsonb default '[]'::jsonb,
+  p_client_ip inet default null
 )
 returns jsonb
 language plpgsql
@@ -137,18 +164,31 @@ security definer
 set search_path = ''
 as $$
 declare
+  v_business_id uuid;
   v_business public.businesses%rowtype;
   v_service public.services%rowtype;
   v_existing public.booking_requests%rowtype;
   v_created_id uuid;
   v_email text;
   v_photo jsonb;
+  v_photo_count integer;
+  v_daily_photos integer;
   v_pos smallint := 0;
+  v_now timestamptz := now();
+  v_network text;
+  v_network_key text;
+  v_email_key text;
 begin
+  -- Same publication visibility filter as get_public_business / create_public_booking.
+  v_business_id := private.business_id_by_slug(p_slug);
+  if v_business_id is null then
+    raise exception 'business_not_found' using errcode = 'P0002';
+  end if;
+
   select *
     into v_business
   from public.businesses b
-  where b.slug = pg_catalog.lower(pg_catalog.btrim(p_slug));
+  where b.id = v_business_id;
 
   if not found then
     raise exception 'business_not_found' using errcode = 'P0002';
@@ -174,6 +214,83 @@ begin
     );
   end if;
 
+  if pg_catalog.jsonb_typeof(coalesce(p_photos, '[]'::jsonb)) <> 'array' then
+    raise exception 'invalid_photos_payload' using errcode = '22023';
+  end if;
+
+  v_photo_count := pg_catalog.jsonb_array_length(coalesce(p_photos, '[]'::jsonb));
+  if v_photo_count > 4 then
+    raise exception 'too_many_photos' using errcode = '22023';
+  end if;
+
+  v_email := pg_catalog.lower(pg_catalog.btrim(p_email));
+
+  -- Layered abuse limits on new requests (never on replays), mirroring
+  -- 20261018090000_public_booking_hardening.sql:
+  --   - per network (IPv4 or IPv6 /64): 5/hour, 15/24h globally, 3/24h per business
+  --   - per email in this business: 10/24h
+  --   - per business photo storage quota: max 40 photos / 24h
+  if p_client_ip is not null then
+    v_network := case
+      when pg_catalog.family(p_client_ip) = 4
+        then pg_catalog.host(p_client_ip)
+      else pg_catalog.network(pg_catalog.set_masklen(p_client_ip, 64))::text
+    end;
+    v_network_key := private.abuse_key('network:' || v_network);
+    perform pg_catalog.pg_advisory_xact_lock(
+      pg_catalog.hashtextextended('booking_request_network:' || v_network_key, 0)
+    );
+  end if;
+  v_email_key := private.abuse_key('email:' || v_email);
+
+  if (
+    v_network_key is not null
+    and (
+      (
+        select pg_catalog.count(*)
+        from private.booking_request_log l
+        where l.network_key = v_network_key
+          and l.created_at > v_now - interval '1 hour'
+      ) >= 5
+      or (
+        select pg_catalog.count(*)
+        from private.booking_request_log l
+        where l.network_key = v_network_key
+          and l.created_at > v_now - interval '24 hours'
+      ) >= 15
+      or (
+        select pg_catalog.count(*)
+        from private.booking_request_log l
+        where l.network_key = v_network_key
+          and l.business_id = v_business.id
+          and l.created_at > v_now - interval '24 hours'
+      ) >= 3
+    )
+  ) or (
+    select pg_catalog.count(*)
+    from private.booking_request_log l
+    where l.business_id = v_business.id
+      and l.email_key = v_email_key
+      and l.created_at > v_now - interval '24 hours'
+  ) >= 10 then
+    raise exception using errcode = 'P0001', message = 'rate_limited';
+  end if;
+
+  if v_photo_count > 0 then
+    perform pg_catalog.pg_advisory_xact_lock(
+      pg_catalog.hashtextextended('booking_request_photos:' || v_business.id::text, 0)
+    );
+    select pg_catalog.count(*)::integer
+      into v_daily_photos
+    from public.booking_request_photos p
+    where p.business_id = v_business.id
+      and p.created_at > v_now - interval '24 hours';
+
+    if v_daily_photos + v_photo_count > 40 then
+      raise exception using errcode = 'P0001', message = 'rate_limited';
+    end if;
+  end if;
+
   select *
     into v_service
   from public.services s
@@ -184,16 +301,6 @@ begin
   if not found then
     raise exception 'service_not_found' using errcode = 'P0002';
   end if;
-
-  if pg_catalog.jsonb_typeof(coalesce(p_photos, '[]'::jsonb)) <> 'array' then
-    raise exception 'invalid_photos_payload' using errcode = '22023';
-  end if;
-
-  if pg_catalog.jsonb_array_length(coalesce(p_photos, '[]'::jsonb)) > 4 then
-    raise exception 'too_many_photos' using errcode = '22023';
-  end if;
-
-  v_email := pg_catalog.lower(pg_catalog.btrim(p_email));
 
   insert into public.booking_requests (
     business_id,
@@ -251,6 +358,31 @@ begin
     v_pos := v_pos + 1;
   end loop;
 
+  insert into private.booking_request_log (
+    business_id,
+    network_key,
+    email_key,
+    photo_count,
+    created_at
+  )
+  values (
+    v_business.id,
+    v_network_key,
+    v_email_key,
+    v_photo_count::smallint,
+    v_now
+  );
+
+  -- Bounded retention purge (> 48 h, up to 200 rows per call).
+  delete from private.booking_request_log l
+  where l.id in (
+    select o.id
+    from private.booking_request_log o
+    where o.created_at < v_now - interval '48 hours'
+    order by o.created_at
+    limit 200
+  );
+
   return pg_catalog.jsonb_build_object(
     'id', v_created_id,
     'status', 'pending',
@@ -265,7 +397,7 @@ begin
 end;
 $$;
 
-revoke all on function public.create_booking_request(text, uuid, timestamptz, text, text, uuid, text, text, text, jsonb) from public, anon, authenticated;
+revoke all on function public.create_booking_request(text, uuid, timestamptz, text, text, uuid, text, text, text, jsonb, inet) from public, anon, authenticated;
 
 -- ---------------------------------------------------------------------------
 -- 5. Authenticated RPC: approve_booking_request (atomic appointment creation)
