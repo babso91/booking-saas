@@ -55,7 +55,8 @@ import { advise, ensureReadable } from "../engine/harmony";
 import { emptyPractical, whatsappHref } from "../practical";
 import { LinksFields } from "./links-fields";
 import { OWN_VISIT_HASH } from "@/features/public-booking/components/booking-mode";
-import { isInfoComplete } from "../sections";
+import { foldsAt } from "../engine/folded-text";
+import { isAnswered, isInfoComplete } from "../sections";
 import { newQuestion, QuestionsFields } from "./questions-fields";
 import { FAQ_IDEA, ideaHint, sectionIdeas } from "./section-ideas";
 import { suggestionsFor } from "./suggestions";
@@ -198,7 +199,10 @@ export function Studio({
   bookingRules = null,
   tabRequest = null,
   onClientView,
+  reviewCount = null,
 }: {
+  /** Her published reviews (null: not known here), for « Contenus longs ». */
+  reviewCount?: number | null;
   /** Her booking rules, summed up in the advanced settings (null: not hers to change, or not known here). */
   bookingRules?: BookingRules | null;
   /** Opens « Comme mes clientes » (points 122, 123). */
@@ -821,7 +825,17 @@ export function Studio({
                 ) : current === "history" ? (
                   history
                 ) : current === "catalog" ? (
-                  <CatalogPanel catalog={catalog} onLeave={onLeave} />
+                  <CatalogPanel
+                    catalog={catalog}
+                    folded={Boolean(config.foldCategories)}
+                    onFold={(on) =>
+                      set(
+                        { foldCategories: on ? true : undefined },
+                        "foldCategories",
+                      )
+                    }
+                    onLeave={onLeave}
+                  />
                 ) : (
                   <div className="flex flex-col gap-4">
                     {!creative && dormant(config) ? (
@@ -939,6 +953,13 @@ export function Studio({
                             sommaire.
                           </p>
                         )}
+                        <LongContents
+                          config={config}
+                          reviewCount={reviewCount}
+                          onChange={(patch) =>
+                            set(patch, Object.keys(patch)[0])
+                          }
+                        />
                         {sectionOrder.map((kind, index) => {
                           const arrows = (name: string) =>
                             creative && (
@@ -1757,9 +1778,14 @@ export function Studio({
  */
 function CatalogPanel({
   catalog,
+  folded,
+  onFold,
   onLeave,
 }: {
   catalog: ShowcaseGroup[];
+  /** Her categories folded on her page (point 24): her design, published. */
+  folded: boolean;
+  onFold: (on: boolean) => void;
   onLeave: (event: MouseEvent<HTMLAnchorElement>) => void;
 }) {
   const count = catalog.reduce((sum, group) => sum + group.services.length, 0);
@@ -1770,6 +1796,18 @@ function CatalogPanel({
         dans tous les univers et se modifient dans Prestations : un changement y
         est en ligne tout de suite, sans publier ton site.
       </p>
+      {catalog.some((group) => group.category) ? (
+        <Toggle
+          on={folded}
+          label="Replier les catégories"
+          note={
+            folded
+              ? "Sur ta page, chaque catégorie s’ouvre d’un geste : une longue liste reste courte. Publie pour l’appliquer."
+              : "Toutes tes prestations s’affichent d’un coup. Utile quand tu en as beaucoup : publie pour l’appliquer."
+          }
+          onChange={onFold}
+        />
+      ) : null}
       {count === 0 ? (
         <p className="rounded-xl bg-black/5 p-3 text-[13.5px]">
           Aucune prestation réservable en ligne pour l’instant : ton site dira «
@@ -1924,6 +1962,91 @@ function Advice({
       ))}
       <p className="text-[12px] opacity-75">{note}</p>
     </section>
+  );
+}
+
+/**
+ * Higani point 21: what can grow long on her page, folded or whole as she
+ * chooses; recommended once it is long (her 30 reviews, a long portrait).
+ */
+function LongContents({
+  config,
+  reviewCount,
+  onChange,
+}: {
+  config: SiteConfig;
+  reviewCount: number | null;
+  onChange: (patch: Partial<SiteConfig>) => void;
+}) {
+  const longText = [
+    ["« Quelques mots sur toi »", config.content.portrait.text, 32] as const,
+    ...(config.infoSections ?? []).map(
+      (info) =>
+        [`« ${info.title.trim() || "Section"} »`, info.text, 40] as const,
+    ),
+  ].find(([, text, perLine]) => foldsAt(text ?? "", 6, perLine))?.[0];
+  const questions = Math.max(
+    0,
+    ...(config.infoSections ?? []).map(
+      (info) => (info.questions ?? []).filter(isAnswered).length,
+    ),
+  );
+  const texts = config.foldTexts !== false;
+  const many = (count: number | null) => (count ?? 0) > 6;
+  return (
+    <div
+      role="group"
+      aria-labelledby="long-contents"
+      className="mb-2 flex flex-col gap-2"
+    >
+      <p id="long-contents" className="text-[15px] font-semibold">
+        Contenus longs
+      </p>
+      <Toggle
+        on={texts}
+        label="Replier les textes longs"
+        note={
+          texts
+            ? "Un long texte montre ses premières lignes, puis « Lire la suite »."
+            : longText
+              ? `Recommandé : ${longText} est long. Replié, il ne noie pas ta page.`
+              : "Tes textes s’affichent en entier."
+        }
+        onChange={(on) => onChange({ foldTexts: on ? undefined : false })}
+      />
+      {reviewCount ? (
+        <Toggle
+          on={Boolean(config.foldReviews)}
+          label="Replier les avis"
+          note={
+            config.foldReviews
+              ? "Tes 3 premiers avis, puis « Voir les avis » qui déplie le reste."
+              : many(reviewCount)
+                ? `Recommandé : tu as ${reviewCount} avis. Repliés, ils ne noient pas ta page.`
+                : "Tous tes avis s’affichent."
+          }
+          onChange={(on) => onChange({ foldReviews: on ? true : undefined })}
+        />
+      ) : null}
+      {questions ? (
+        <Toggle
+          on={Boolean(config.foldQuestions)}
+          label="Replier les questions"
+          note={
+            config.foldQuestions
+              ? "Tes 4 premières questions, puis « Voir les questions » qui déplie le reste."
+              : many(questions)
+                ? `Recommandé : une section a ${questions} questions. Repliées, elles ne noient pas ta page.`
+                : "Toutes tes questions s’affichent."
+          }
+          onChange={(on) => onChange({ foldQuestions: on ? true : undefined })}
+        />
+      ) : null}
+      <p className="text-[12.5px] leading-snug text-black/55">
+        Déplié et long, « Replier » reste en bas de l’écran jusqu’à la fin.
+        Publie pour l’appliquer.
+      </p>
+    </div>
   );
 }
 
