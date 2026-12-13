@@ -145,6 +145,59 @@ describe("toBillingEvent", () => {
     ).toBeNull();
   });
 
+  it("reads a renewal in the account's newer API version (under parent)", () => {
+    const item = (proration: boolean, start: number, end: number) => ({
+      parent: {
+        type: "subscription_item_details",
+        subscription_item_details: { proration, subscription: "sub_1" },
+      },
+      period: { start, end },
+    });
+    const invoice = {
+      billing_reason: "subscription_cycle",
+      parent: {
+        type: "subscription_details",
+        subscription_details: {
+          metadata: { businessId },
+          subscription: "sub_1",
+        },
+      },
+      lines: {
+        data: [
+          {
+            parent: { type: "invoice_item_details" },
+            period: { start: 1, end: 2 },
+          },
+          item(true, 3, 4),
+          item(false, 1_798_761_600, 1_801_440_000),
+        ],
+      },
+      amount_paid: 2900,
+      currency: "eur",
+    };
+    expect(valid(event("invoice.paid", invoice))).toMatchObject({
+      kind: "renewal_succeeded",
+      businessId,
+      subscriptionId: "sub_1",
+      renewalOf: "2027-01-01T00:00:00.000Z",
+      periodEnd: "2027-02-01T00:00:00.000Z",
+    });
+    expect(valid(event("invoice.payment_failed", invoice))).toMatchObject({
+      kind: "renewal_failed",
+      subscriptionId: "sub_1",
+      renewalOf: "2027-01-01T00:00:00.000Z",
+    });
+    const other = structuredClone(invoice);
+    other.lines.data[2] = {
+      ...item(false, 1_798_761_600, 1_801_440_000),
+      parent: {
+        type: "subscription_item_details",
+        subscription_item_details: { proration: false, subscription: "sub_2" },
+      },
+    };
+    expect(valid(event("invoice.paid", other)).renewalOf).toBe("unreadable");
+  });
+
   it("ignores what is not ours: unpaid checkout, other intents, other types", () => {
     expect(
       toBillingEvent(

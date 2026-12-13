@@ -115,10 +115,19 @@ export const iso = (seconds: unknown) =>
     ? new Date(seconds * 1000).toISOString()
     : undefined;
 
+// Events come in the account's API version: before 2025 the subscription
+// sits on the invoice and its lines, since then under `parent`. Both are read.
 type InvoiceLine = {
   type?: string;
   proration?: boolean;
   subscription?: string | null;
+  parent?: {
+    type?: string;
+    subscription_item_details?: {
+      proration?: boolean;
+      subscription?: string | null;
+    } | null;
+  } | null;
   period?: { start?: number; end?: number };
 };
 
@@ -161,21 +170,33 @@ export function toBillingEvent(event: StripeEvent): BillingEvent | null {
     case "invoice.paid":
     case "invoice.payment_failed": {
       if (object.billing_reason !== "subscription_cycle") return null;
-      const details = object.subscription_details as
-        { metadata?: Record<string, string> } | undefined;
+      type Details = {
+        metadata?: Record<string, string>;
+        subscription?: unknown;
+      };
+      const parent = (
+        object.parent as { subscription_details?: Details } | null
+      )?.subscription_details;
+      const details =
+        parent ?? (object.subscription_details as Details | undefined);
       const businessId = details?.metadata?.businessId;
-      const subscriptionId = object.subscription;
+      const subscriptionId = parent ? parent.subscription : object.subscription;
       if (!businessId || typeof subscriptionId !== "string") return null;
       // Its recurring line, not a proration; none or several: the period
       // stays unreadable and the engine grants nothing (to reconcile).
       const lines = (
         (object.lines as { data?: InvoiceLine[] } | undefined)?.data ?? []
-      ).filter(
-        (item) =>
-          item.type === "subscription" &&
-          !item.proration &&
-          (item.subscription ?? subscriptionId) === subscriptionId,
-      );
+      ).filter((item) => {
+        const sub = item.parent?.subscription_item_details;
+        return item.parent
+          ? item.parent.type === "subscription_item_details" &&
+              !!sub &&
+              !sub.proration &&
+              (sub.subscription ?? subscriptionId) === subscriptionId
+          : item.type === "subscription" &&
+              !item.proration &&
+              (item.subscription ?? subscriptionId) === subscriptionId;
+      });
       const line = lines.length === 1 ? lines[0] : undefined;
       const renewalOf = iso(line?.period?.start) ?? "unreadable";
       return event.type === "invoice.paid"
