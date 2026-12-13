@@ -55,10 +55,7 @@ export function RequestsInbox({
     );
   }
 
-  function patchDraft(
-    req: BookingRequestDto,
-    patch: Partial<DraftAdjustment>,
-  ) {
+  function patchDraft(req: BookingRequestDto, patch: Partial<DraftAdjustment>) {
     const current = getDraft(req);
     setDrafts((prev) => ({ ...prev, [req.id]: { ...current, ...patch } }));
   }

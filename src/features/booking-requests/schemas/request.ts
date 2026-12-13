@@ -13,10 +13,7 @@ export const ALLOWED_PHOTO_MIME_TYPES = [
 export type AllowedPhotoMimeType = (typeof ALLOWED_PHOTO_MIME_TYPES)[number];
 
 export type BookingRequestStatus =
-  | "pending"
-  | "approved"
-  | "declined"
-  | "expired";
+  "pending" | "approved" | "declined" | "expired";
 
 const optionalTrimmed = (max: number) =>
   z.preprocess(

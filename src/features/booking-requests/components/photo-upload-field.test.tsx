@@ -21,10 +21,16 @@ describe("PhotoUploadField", () => {
       />,
     );
 
-    const input = screen.getByLabelText(/Photos d’inspiration/i) as HTMLInputElement;
-    const validFile = new File([new Uint8Array([0xff, 0xd8, 0xff])], "zone.jpg", {
-      type: "image/jpeg",
-    });
+    const input = screen.getByLabelText(
+      /Photos d’inspiration/i,
+    ) as HTMLInputElement;
+    const validFile = new File(
+      [new Uint8Array([0xff, 0xd8, 0xff])],
+      "zone.jpg",
+      {
+        type: "image/jpeg",
+      },
+    );
     const invalidFile = new File(["<svg/>"], "bad.svg", {
       type: "image/svg+xml",
     });
@@ -32,6 +38,8 @@ describe("PhotoUploadField", () => {
     fireEvent.change(input, { target: { files: [validFile, invalidFile] } });
 
     expect(onFilesChange).toHaveBeenCalledWith([validFile]);
-    expect(screen.getByText(/bad\.svg : format non pris en charge/i)).toBeTruthy();
+    expect(
+      screen.getByText(/bad\.svg : format non pris en charge/i),
+    ).toBeTruthy();
   });
 });

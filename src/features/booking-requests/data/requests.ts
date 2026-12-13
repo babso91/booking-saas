@@ -73,7 +73,10 @@ type UntypedStorageBucket = {
 type UntypedSupabase = {
   from: (table: string) => {
     select: (columns: string) => {
-      eq: (column: string, value: string) => {
+      eq: (
+        column: string,
+        value: string,
+      ) => {
         maybeSingle: () => Promise<{ data: unknown; error: unknown }>;
         order: (
           column: string,

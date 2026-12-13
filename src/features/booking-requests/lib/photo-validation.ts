@@ -25,9 +25,10 @@ export type PhotoInspectionResult =
  * Detects real image format from leading magic bytes so spoofed Content-Type
  * headers or disguised SVG/HTML/executables are always rejected server-side.
  */
-export function detectImageMimeFromBytes(
-  bytes: Uint8Array,
-): { mimeType: AllowedPhotoMimeType; extension: "jpg" | "png" | "webp" } | null {
+export function detectImageMimeFromBytes(bytes: Uint8Array): {
+  mimeType: AllowedPhotoMimeType;
+  extension: "jpg" | "png" | "webp";
+} | null {
   if (bytes.length < 12) return null;
 
   // JPEG: FF D8 FF
@@ -100,7 +101,9 @@ export function inspectPhotoBytes(bytes: Uint8Array): PhotoInspectionResult {
   };
 }
 
-export function validatePhotoBatchCount(count: number): PhotoInspectionResult | null {
+export function validatePhotoBatchCount(
+  count: number,
+): PhotoInspectionResult | null {
   if (count > MAX_PHOTOS_PER_REQUEST) {
     return {
       ok: false,
@@ -111,7 +114,8 @@ export function validatePhotoBatchCount(count: number): PhotoInspectionResult | 
   return null;
 }
 
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const UUID_RE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
  * Generates a traversal-safe Supabase Storage object path scoped by business

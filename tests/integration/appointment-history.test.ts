@@ -469,6 +469,8 @@ describe("point 100: who changed an appointment, and what", () => {
       // body moved to private once wrapped for the reviews (20261122220000).
       "public.privacy_erase_client": "member",
       "private.privacy_erase_client_base": "member",
+      // Manual approval mode: promotes a pending booking request to a confirmed appointment.
+      "public.approve_booking_request": "member",
     };
     const writers = rows.map((r) => r.name);
     expect(writers.filter((name) => !(name in known))).toEqual([]);

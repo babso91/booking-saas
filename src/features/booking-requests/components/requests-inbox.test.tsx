@@ -123,7 +123,9 @@ describe("RequestsInbox", () => {
 
     fireEvent.click(screen.getByRole("button", { name: /^Refuser$/i }));
 
-    expect(await screen.findByText(/Demande de Théo Martin refusée/i)).toBeTruthy();
+    expect(
+      await screen.findByText(/Demande de Théo Martin refusée/i),
+    ).toBeTruthy();
     expect(declineSpy).toHaveBeenCalledWith({
       bookingRequestId: SAMPLE_REQUEST.id,
       reason: "Indisponible pour ce style.",

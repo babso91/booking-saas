@@ -33,7 +33,8 @@ export function PhotoUploadField({
         key: `${file.name}-${file.size}-${file.lastModified}`,
         name: file.name,
         url:
-          typeof URL !== "undefined" && typeof URL.createObjectURL === "function"
+          typeof URL !== "undefined" &&
+          typeof URL.createObjectURL === "function"
             ? URL.createObjectURL(file)
             : "",
       })),
@@ -42,7 +43,10 @@ export function PhotoUploadField({
 
   useEffect(() => {
     return () => {
-      if (typeof URL !== "undefined" && typeof URL.revokeObjectURL === "function") {
+      if (
+        typeof URL !== "undefined" &&
+        typeof URL.revokeObjectURL === "function"
+      ) {
         for (const preview of previews) {
           if (preview.url) URL.revokeObjectURL(preview.url);
         }
@@ -59,9 +63,7 @@ export function PhotoUploadField({
     const accepted: File[] = [...files];
     for (const file of chosen) {
       if (accepted.length >= MAX_PHOTOS_PER_REQUEST) {
-        setClientError(
-          `Maximum ${MAX_PHOTOS_PER_REQUEST} photos par demande.`,
-        );
+        setClientError(`Maximum ${MAX_PHOTOS_PER_REQUEST} photos par demande.`);
         break;
       }
       if (
