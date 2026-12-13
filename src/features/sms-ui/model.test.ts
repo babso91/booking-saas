@@ -43,8 +43,14 @@ describe("sms-ui model helpers", () => {
       sender: "HIGANI",
     };
 
-    expect(canCustomizeSender({ ...base, plan: "signature", enabled: true })).toBe(true);
-    expect(canCustomizeSender({ ...base, plan: "signature", enabled: false })).toBe(false);
-    expect(canCustomizeSender({ ...base, plan: "core", enabled: true })).toBe(false);
+    expect(
+      canCustomizeSender({ ...base, plan: "signature", enabled: true }),
+    ).toBe(true);
+    expect(
+      canCustomizeSender({ ...base, plan: "signature", enabled: false }),
+    ).toBe(false);
+    expect(canCustomizeSender({ ...base, plan: "core", enabled: true })).toBe(
+      false,
+    );
   });
 });

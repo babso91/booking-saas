@@ -41,8 +41,12 @@ describe("SmsUsagePanel", () => {
       />,
     );
 
-    expect(screen.getByText(/Rappels SMS inactifs sur cette offre/i)).toBeTruthy();
-    const input = screen.getByLabelText(/Expéditeur personnalisé/i) as HTMLInputElement;
+    expect(
+      screen.getByText(/Rappels SMS inactifs sur cette offre/i),
+    ).toBeTruthy();
+    const input = screen.getByLabelText(
+      /Expéditeur personnalisé/i,
+    ) as HTMLInputElement;
     expect(input.disabled).toBe(true);
   });
 
@@ -56,7 +60,10 @@ describe("SmsUsagePanel", () => {
     vi.stubGlobal("fetch", fetchMock);
 
     render(
-      <SmsUsagePanel businessName="Maison Alma" initialUsage={SIGNATURE_USAGE} />,
+      <SmsUsagePanel
+        businessName="Maison Alma"
+        initialUsage={SIGNATURE_USAGE}
+      />,
     );
 
     expect(screen.getByText("140 SMS")).toBeTruthy();
