@@ -292,7 +292,18 @@ export async function getPaymentCardAction() {
       }>(env, "GET", `customers/${customerId}`, {
         "expand[]": "invoice_settings.default_payment_method",
       });
-      const card = customer.invoice_settings?.default_payment_method?.card;
+      // Else her latest subscription's (Checkout sets it there).
+      let card = customer.invoice_settings?.default_payment_method?.card;
+      if (!card) {
+        const subscriptions = await stripe<{
+          data: { default_payment_method?: { card?: typeof card } | null }[];
+        }>(env, "GET", "subscriptions", {
+          customer: customerId,
+          limit: 1,
+          "expand[]": "data.default_payment_method",
+        });
+        card = subscriptions.data[0]?.default_payment_method?.card;
+      }
       return card?.brand && card.last4
         ? { brand: card.brand, last4: card.last4 }
         : null;

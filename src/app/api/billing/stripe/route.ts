@@ -21,7 +21,8 @@ import type { AppSupabaseClient } from "@/lib/supabase/types";
 // the engine's billing event, recorded once by its id. A paid checkout
 // brings her subscription's period and the invoice's PDF; once applied, her
 // subscriptions follow her plan, from the engine's state (so a replay only
-// does what is missing). 200 acknowledged (also for the events we do not use); 400 invalid;
+// does what is missing). Her card is never written here: Checkout gives it
+// to her subscription, the portal changes it. 200 acknowledged (also for the events we do not use); 400 invalid;
 // 401 bad signature; 503 not configured, not stored, or Stripe unreachable
 // (Stripe retries).
 export const dynamic = "force-dynamic";
@@ -117,28 +118,6 @@ export async function POST(request: Request) {
       // late replay only does what is still missing: the subscriptions it
       // replaced cancelled, her renewal price moved (a prorated upgrade).
       if (known) await syncStripeSubscriptions(env, service, known);
-      // Her card shown and offered in the portal: her current subscription's,
-      // only when she has none, never over one she chose since.
-      const customer =
-        typeof session.customer === "string" ? session.customer : null;
-      const card = subscription?.default_payment_method;
-      const current =
-        known && subscription
-          ? (await stripeTargets(service, known)).some(
-              (target) => target.subscriptionId === subscription.id,
-            )
-          : false;
-      if (customer && card && current) {
-        const hers = await stripe<{
-          id: string;
-          invoice_settings?: { default_payment_method?: string | null };
-        }>(env, "GET", `customers/${customer}`);
-        if (!hers.invoice_settings?.default_payment_method) {
-          await stripe(env, "POST", `customers/${customer}`, {
-            "invoice_settings[default_payment_method]": card,
-          });
-        }
-      }
     }
   } catch {
     console.error("Stripe subscription not updated.");

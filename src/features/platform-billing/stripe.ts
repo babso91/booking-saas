@@ -313,6 +313,7 @@ export type StripeSubscriptionTarget = {
   amountMinor: number | null;
   cancelAtPeriodEnd: boolean;
   revision: number;
+  periodEnd: string;
   replaced: string[];
 };
 
@@ -356,8 +357,8 @@ async function cancelSubscription(env: StripeEnv, id: string) {
  * her next renewal's plan and amount (without proration: the engine already
  * charged an upgrade) and stops at the period's end if she cancelled; an
  * ended plan cancels it. `forget` is called for each subscription Stripe
- * has cancelled. A subscription cancelled in Stripe while her plan runs is
- * left to reconcile by hand. Answers what it did to her current one.
+ * has cancelled. A subscription cancelled in Stripe while her plan runs,
+ * or ahead of her paid period, is left to reconcile by hand. Answers what it did to her current one.
  */
 export async function syncSubscription(
   env: StripeEnv,
@@ -377,6 +378,14 @@ export async function syncSubscription(
   const path = `subscriptions/${target.subscriptionId}`;
   const current = await stripe<Subscription>(env, "GET", path);
   if (current.status === "canceled") return "to_reconcile" as const;
+  // Stripe moved on to a period the engine never granted (a renewal paid
+  // too late, or lost): nothing written, nothing cancelled, to reconcile.
+  if (
+    current.current_period_end * 1000 >
+    Date.parse(target.periodEnd) + 86_400_000
+  ) {
+    return "to_reconcile" as const;
+  }
   const item = current.items.data[0];
   const product = `higani_${target.plan}`;
   const interval = INTERVALS[target.cadence];

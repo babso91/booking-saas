@@ -234,6 +234,7 @@ describe("Stripe payment rail", () => {
         amountMinor: 4900,
         cancelAtPeriodEnd: false,
         revision: expect.any(Number),
+        periodEnd: expect.any(String),
         replaced: [],
       },
     ]);
@@ -322,7 +323,6 @@ describe("Stripe payment rail", () => {
     const pdf = `https://pay.stripe.com/invoice/acct_1/${run}/pdf`;
     const realFetch = globalThis.fetch;
     const stripeCalls: string[] = [];
-    let card: string | null = null;
     vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
       if (!String(url).startsWith("https://api.stripe.com/v1/")) {
         return realFetch(url, init);
@@ -330,35 +330,30 @@ describe("Stripe payment rail", () => {
       const path = String(url).slice("https://api.stripe.com/v1/".length);
       stripeCalls.push(`${init?.method} ${path.split("?")[0]}`);
       // Any subscription: active, Signature monthly, in step.
-      if (init?.method === "POST" && path.startsWith("customers/")) {
-        card = "pm_card";
-      }
-      const body = path.startsWith("customers/")
-        ? { id: "cus", invoice_settings: { default_payment_method: card } }
-        : path.startsWith("subscriptions/")
-          ? {
-              id: path.split("/")[1],
-              status: "active",
-              cancel_at_period_end: false,
-              current_period_start: periodStart,
-              current_period_end: periodEnd,
-              default_payment_method: "pm_card",
-              items: {
-                data: [
-                  {
-                    id: "si_1",
-                    price: {
-                      unit_amount: 4900,
-                      product: "higani_signature",
-                      recurring: { interval: "month" },
-                    },
+      const body = path.startsWith("subscriptions/")
+        ? {
+            id: path.split("/")[1],
+            status: "active",
+            cancel_at_period_end: false,
+            current_period_start: periodStart,
+            current_period_end: periodEnd,
+            default_payment_method: "pm_card",
+            items: {
+              data: [
+                {
+                  id: "si_1",
+                  price: {
+                    unit_amount: 4900,
+                    product: "higani_signature",
+                    recurring: { interval: "month" },
                   },
-                ],
-              },
-            }
-          : path.startsWith("invoices/")
-            ? { id: "in_1", invoice_pdf: pdf }
-            : { id: "ok" };
+                },
+              ],
+            },
+          }
+        : path.startsWith("invoices/")
+          ? { id: "in_1", invoice_pdf: pdf }
+          : { id: "ok" };
       return new Response(JSON.stringify(body), { status: 200 });
     });
     const raw = JSON.stringify({
@@ -423,9 +418,9 @@ describe("Stripe payment rail", () => {
         )
       ).rows[0],
     ).toEqual({ sub, s: String(periodStart), e: String(periodEnd) });
-    // Her card for the renewals; the subscription it replaced cancelled
-    // once, then forgotten; never the new one.
-    expect(stripeCalls).toContain(`POST customers/cus_First${run}`);
+    // The subscription it replaced cancelled once, then forgotten; never
+    // the new one; her card left to Checkout and the portal.
+    expect(stripeCalls.some((c) => c.startsWith("POST customers"))).toBe(false);
     expect(
       stripeCalls.filter((c) => c === `DELETE subscriptions/sub_Old${run}`),
     ).toHaveLength(1);

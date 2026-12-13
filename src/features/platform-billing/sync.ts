@@ -58,11 +58,9 @@ export async function syncStripeSubscriptions(
       outcome = "unavailable";
     }
     if (outcome === "to_reconcile") {
-      // Cancelled in Stripe while her plan runs: no renewal will come. No
-      // personal data in the log.
-      console.error(
-        "Stripe subscription cancelled outside Higani: to reconcile.",
-      );
+      // Cancelled in Stripe while her plan runs, or ahead of her paid
+      // period: no renewal will be granted. No personal data in the log.
+      console.error("Stripe subscription out of step: to reconcile.");
     }
     outcomes[outcome] = (outcomes[outcome] ?? 0) + 1;
   }

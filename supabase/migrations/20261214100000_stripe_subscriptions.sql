@@ -313,6 +313,7 @@ as $$
       coalesce(c.target_price_version_id, s.price_version_id), s.business_id) end,
     'cancelAtPeriodEnd', s.cancel_at is not null,
     'revision', s.revision,
+    'periodEnd', s.current_period_end,
     'replaced', pg_catalog.to_jsonb(s.stripe_replaced_subscription_ids)
   ) order by s.business_id), '[]'::jsonb)
   from private.platform_subscriptions s

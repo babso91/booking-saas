@@ -272,6 +272,7 @@ describe("syncSubscription", () => {
     amountMinor: 2900,
     cancelAtPeriodEnd: false,
     revision: 1,
+    periodEnd: "2027-02-01T00:00:00.000Z",
     replaced: [] as string[],
   };
   const subscription = (price: object, extra: object = {}) =>
@@ -279,6 +280,7 @@ describe("syncSubscription", () => {
       id: "sub_Unit",
       status: "active",
       cancel_at_period_end: false,
+      current_period_end: Date.parse("2027-02-01T00:00:00Z") / 1000,
       items: { data: [{ id: "si_1", price }] },
       ...extra,
     });
@@ -337,6 +339,17 @@ describe("syncSubscription", () => {
     const cancelled = stripeSays(subscription(core, { status: "canceled" }));
     expect(await syncSubscription(env, target, forget)).toBe("to_reconcile");
     expect(cancelled()).toHaveLength(1);
+  });
+
+  it("never writes to a subscription ahead of her paid period: to reconcile", async () => {
+    const calls = stripeSays(
+      subscription(
+        { ...core, unit_amount: 4900 },
+        { current_period_end: Date.parse("2027-03-01T00:00:00Z") / 1000 },
+      ),
+    );
+    expect(await syncSubscription(env, target, forget)).toBe("to_reconcile");
+    expect(calls()).toHaveLength(1);
   });
 
   it("cancels only the subscriptions a new one replaced, already cancelled or gone included", async () => {

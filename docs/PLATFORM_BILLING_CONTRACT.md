@@ -230,8 +230,11 @@ sinon tout reste simulé comme ci-dessus.
   s'arrête en fin de période si elle a résilié, relu après chaque écriture
   (une écriture plus ancienne arrivée en dernier est corrigée aussitôt).
   Une offre terminée annule son abonnement Stripe. Un paiement mis de côté
-  annule l'abonnement qu'il vient de créer, jamais un des siens. Un abonnement annulé dans Stripe pendant que son
-  offre court est journalisé « to reconcile ».
+  annule l'abonnement qu'il vient de créer, jamais un des siens. Un abonnement annulé dans Stripe pendant que son offre court, ou en avance
+  sur sa période payée (un renouvellement payé trop tard ou perdu), est
+  journalisé « to reconcile » : rien n'y est écrit ni annulé, la reprise se
+  fait à la main. Sa carte n'est jamais écrite par le serveur : Checkout la
+  donne à son abonnement, le portail la change.
 - **Factures** : `listInvoicesAction()` donne aussi `pdfUrl`, le PDF de la
   facture Stripe, ou `null` (paiement simulé). Les mentions de l'émetteur et
   la TVA se règlent dans Stripe.
