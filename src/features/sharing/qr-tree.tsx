@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 
 import { qrSvg } from "./qr";
 import { seasonOf, treeLook, treeScene, type TreeLook } from "./qr-tree-model";
+import { useClientWords } from "@/features/experience/studio/wording";
 
 const DURATION = 950; // ms, tree ↔ code
 const BIRTH = 2800; // ms, the square, the trunk, the crown, its blossoms
@@ -26,6 +27,8 @@ export function QrTree({
   /** Grows from nothing first (her site was just published). */
   born?: boolean;
 }) {
+  const { clients } = useClientWords();
+  const bornSaid = `Ton site est en ligne. Voici ton QR code : tes ${clients} le scannent et réservent.`;
   const box = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const [asCode, setAsCode] = useState(false);
@@ -379,9 +382,6 @@ export function QrTree({
 export function preloadTree() {
   import("three").catch(() => {});
 }
-
-const bornSaid =
-  "Ton site est en ligne. Voici ton QR code : tes clientes le scannent et réservent.";
 
 const clamp = (x: number) => Math.min(1, Math.max(0, x));
 const lerp = (x: number, y: number, t: number) => x + (y - x) * t;

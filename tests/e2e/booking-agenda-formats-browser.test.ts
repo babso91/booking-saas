@@ -72,7 +72,7 @@ it("publishes the chosen Core booking format, preserves it across universes and 
       .first()
       .waitFor();
     const simulation = page.getByRole("dialog", {
-      name: "Simulation du parcours cliente",
+      name: "Simulation du parcours client",
     });
     await simulation
       .getByRole("button", { name: "Fermer", exact: true })

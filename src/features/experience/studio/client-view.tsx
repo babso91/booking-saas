@@ -23,6 +23,7 @@ import {
   fromOwnWindow,
   type FrameShow,
 } from "./client-view-protocol";
+import { useClientWords } from "./wording";
 
 const DEVICES = {
   phone: { label: "Téléphone", width: 390, height: 844 },
@@ -61,6 +62,7 @@ export function ClientView({
   openBooking?: boolean;
   onClose: () => void;
 }) {
+  const { client } = useClientWords();
   const frame = useRef<HTMLIFrameElement>(null);
   const box = useRef<HTMLDivElement>(null);
   const close = useRef<HTMLButtonElement>(null);
@@ -204,7 +206,9 @@ export function ClientView({
     return () => observer.disconnect();
   }, []);
 
-  const title = unsaved ? "Prévisualisation" : "Simulation du parcours cliente";
+  const title = unsaved
+    ? "Prévisualisation"
+    : `Simulation du parcours ${client}`;
   const size = DEVICES[device];
   const scale =
     space.width && space.height
