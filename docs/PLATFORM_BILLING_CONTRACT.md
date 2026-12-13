@@ -245,6 +245,13 @@ sinon tout reste simulé comme ci-dessus.
   mis de côté, abonnement décalé) est aussi envoyé par e-mail à
   `PROBLEM_REPORT_TO` (identifiants seulement) ; un abonnement décalé est
   renvoyé à chaque passage de l'horloge tant qu'il n'est pas rapproché.
+  Pour les paiements, chaque rejeu utilise la même clé d’envoi, calculée
+  sur le type Stripe et l’identifiant de l’objet facturé. Un nouvel identifiant
+  de livraison Stripe ne crée donc pas une nouvelle alerte chez Resend
+  [pendant 24 h](https://resend.com/docs/dashboard/emails/idempotency-keys).
+  Un autre paiement du même établissement a sa propre clé. L'envoi reste
+  au mieux des possibilités, sans relance automatique dédiée ni garantie
+  au-delà de cette période.
 - **Webhook** : `POST /api/billing/stripe`, événements
   `checkout.session.completed`, `checkout.session.expired`, `invoice.paid`,
   `invoice.payment_failed`. Signature

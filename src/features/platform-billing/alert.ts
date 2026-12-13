@@ -1,6 +1,6 @@
 import "server-only";
 
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 
 import { getEmailTransport } from "@/features/notifications/transport";
 
@@ -10,7 +10,11 @@ import { getEmailTransport } from "@/features/notifications/transport";
  * logs alone are kept an hour. Ids only, no personal data. Best effort:
  * never throws, the log line stays the fallback.
  */
-export async function alertToReconcile(what: string, ids: string[] = []) {
+export async function alertToReconcile(
+  what: string,
+  ids: string[] = [],
+  billingEventId?: string,
+) {
   try {
     const to = process.env.PROBLEM_REPORT_TO?.trim();
     if (!to) return false;
@@ -24,7 +28,11 @@ export async function alertToReconcile(what: string, ids: string[] = []) {
         subject: "Higani · paiement à rapprocher",
         text,
         html: `<pre>${text.replace(/[&<>]/g, (c) => `&#${c.charCodeAt(0)};`)}</pre>`,
-        idempotencyKey: randomUUID(),
+        // The billing event is the Stripe type and object, stable even when
+        // Stripe issues a new delivery id. Scheduled reminders have no event.
+        idempotencyKey: billingEventId
+          ? `billing-reconcile/${createHash("sha256").update(billingEventId).digest("hex")}`
+          : randomUUID(),
       },
       AbortSignal.timeout(10_000),
     );
