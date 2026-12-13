@@ -31,7 +31,9 @@ describe("OnboardingKitView", () => {
       />,
     );
 
-    expect(screen.getByText(/Progression : 2 \/ 5 étapes \(40 %\)/i)).toBeTruthy();
+    expect(
+      screen.getByText(/Progression : 2 \/ 5 étapes \(40 %\)/i),
+    ).toBeTruthy();
 
     fireEvent.click(
       screen.getByRole("button", { name: /Copier mon lien de réservation/i }),
