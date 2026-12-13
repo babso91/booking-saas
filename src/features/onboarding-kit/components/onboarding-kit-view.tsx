@@ -180,11 +180,7 @@ export function OnboardingKitView({
               Modèle sobre à imprimer ou à reprendre chez votre imprimeur.
             </p>
           </div>
-          <Button
-            variant="secondary"
-            size="md"
-            onClick={() => window.print()}
-          >
+          <Button variant="secondary" size="md" onClick={() => window.print()}>
             Imprimer cette carte
           </Button>
         </div>
@@ -205,8 +201,8 @@ export function OnboardingKitView({
         </div>
 
         <Notice tone="info">
-          Votre adresse directe utilise votre lien actuel{" "}
-          <code>/b/…</code>. Vos clients n’ont aucune application à installer.
+          Votre adresse directe utilise votre lien actuel <code>/b/…</code>. Vos
+          clients n’ont aucune application à installer.
         </Notice>
       </section>
     </div>

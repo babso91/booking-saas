@@ -16,9 +16,7 @@ export type OnboardingStepItem = {
   ctaLabel: string;
 };
 
-export function buildOnboardingChecklist(
-  snapshot: OnboardingSnapshot,
-): {
+export function buildOnboardingChecklist(snapshot: OnboardingSnapshot): {
   steps: OnboardingStepItem[];
   completedCount: number;
   totalCount: number;
