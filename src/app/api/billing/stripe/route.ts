@@ -117,17 +117,23 @@ export async function POST(request: Request) {
       // late replay only does what is still missing: the subscriptions it
       // replaced cancelled, her renewal price moved (a prorated upgrade).
       if (known) await syncStripeSubscriptions(env, service, known);
-      // Her card shown and offered in the portal: the first one only, never
-      // over one she chose since.
+      // Her card shown and offered in the portal: her current subscription's,
+      // only when she has none, never over one she chose since.
       const customer =
         typeof session.customer === "string" ? session.customer : null;
       const card = subscription?.default_payment_method;
-      if (customer && card) {
-        const current = await stripe<{
+      const current =
+        known && subscription
+          ? (await stripeTargets(service, known)).some(
+              (target) => target.subscriptionId === subscription.id,
+            )
+          : false;
+      if (customer && card && current) {
+        const hers = await stripe<{
           id: string;
           invoice_settings?: { default_payment_method?: string | null };
         }>(env, "GET", `customers/${customer}`);
-        if (!current.invoice_settings?.default_payment_method) {
+        if (!hers.invoice_settings?.default_payment_method) {
           await stripe(env, "POST", `customers/${customer}`, {
             "invoice_settings[default_payment_method]": card,
           });

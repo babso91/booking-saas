@@ -82,7 +82,11 @@ $$;
 --     the end of her grace: nothing granted. Paid at the price of the
 --     downgrade scheduled for it (which applies) or at her own (the
 --     downgrade waits for the next renewal); another amount grants nothing
---     and starts her grace, so a mismatch never leaves her rights running;
+--     and starts her grace, so a mismatch never leaves her rights running.
+--     Nothing for a period she cancelled at its end. A payment (of a change
+--     or a renewal) counts if made before its deadline (the change's lapse,
+--     the end of her grace) and received within the hour after it, the
+--     clock closing only then: the same outcome in either order;
 --   both {pdfUrl?}: Stripe's PDF on her invoice.
 create or replace function public.platform_ingest_event(p_event jsonb)
 returns text
@@ -102,6 +106,7 @@ declare
   v_amount integer;
   v_price integer;
   v_scheduled_price integer;
+  v_deadline timestamptz;
   v_period_start timestamptz := private.platform_event_time(p_event, 'periodStart');
   v_period_end timestamptz := private.platform_event_time(p_event, 'periodEnd');
 begin
@@ -142,6 +147,12 @@ begin
     elsif v_command.status not in ('requested', 'requires_action') then
       -- Money for a change no longer open: reconcile, never apply.
       v_outcome := case when v_kind = 'payment_succeeded' then 'staged' else 'ignored_stale' end;
+    elsif v_kind = 'payment_succeeded' and v_command.expires_at is not null
+          and (pg_catalog.to_timestamp(v_version) >= v_command.expires_at
+               or pg_catalog.clock_timestamp() >= v_command.expires_at + interval '1 hour') then
+      -- Paid after the change lapsed, or received after the hour the clock
+      -- waits before closing it: to reconcile, whichever came first.
+      v_outcome := 'staged';
     elsif v_kind = 'payment_failed' then
       update private.platform_change_commands c
       set status = 'failed', source_version = v_version, updated_at = pg_catalog.now()
@@ -190,6 +201,10 @@ begin
     end;
     select * into v_subscription from private.platform_subscriptions s
     where s.business_id = v_business for update;
+    -- The end of her grace for this period: set by a failure, else 8 days
+    -- after its end (Stripe's retries).
+    v_deadline := coalesce(v_subscription.grace_until,
+                           v_subscription.current_period_end + pg_catalog.make_interval(days => 8));
     if v_subscription.business_id is null or v_subscription.source <> 'billing'
        or v_subscription.state = 'ended' then
       v_outcome := 'staged';
@@ -204,6 +219,11 @@ begin
           is distinct from v_subscription.current_period_end then
       -- Another period's payment or failure (a late or second delivery).
       v_outcome := case when v_kind = 'renewal_succeeded' then 'staged' else 'ignored_stale' end;
+    elsif v_subscription.cancel_at is not null
+          and v_subscription.cancel_at <= v_subscription.current_period_end then
+      -- She cancelled at the end of this period: no renewal to grant or to
+      -- fail (to reconcile, as after the clock ends her plan).
+      v_outcome := case when v_kind = 'renewal_succeeded' then 'staged' else 'ignored_stale' end;
     elsif v_kind = 'renewal_failed' then
       update private.platform_subscriptions s
       set state = 'past_due', source_version = v_version,
@@ -212,9 +232,11 @@ begin
           revision = s.revision + 1
       where s.business_id = v_business;
       v_outcome := 'applied';
-    elsif v_subscription.state = 'past_due'
-          and pg_catalog.to_timestamp(v_version) >= v_subscription.grace_until then
-      -- Paid once her grace was over: to reconcile, as after the clock ends it.
+    elsif pg_catalog.to_timestamp(v_version) >= v_deadline
+          or pg_catalog.clock_timestamp() >= v_deadline + interval '1 hour' then
+      -- Paid once her grace was over (in grace or not yet: the same
+      -- deadline), or received after the hour the clock waits: to
+      -- reconcile, whichever came first.
       v_outcome := 'staged';
     else
       -- The downgrade scheduled for this renewal, if any.
@@ -237,8 +259,7 @@ begin
         -- (once), so her rights never outlive an unpaid period.
         update private.platform_subscriptions s
         set state = 'past_due',
-            grace_until = coalesce(s.grace_until, s.current_period_end
-              + pg_catalog.make_interval(days => 7)),
+            grace_until = v_deadline,
             revision = s.revision + 1
         where s.business_id = v_business;
         v_outcome := 'rejected';
@@ -338,9 +359,10 @@ begin
 end;
 $$;
 
--- platform_run_due (20261116120000), but a grace ends an hour after its
--- end: a renewal paid before it (its event's time), delivered within the
--- hour, still renews her (platform_ingest_event); later, it is reconciled.
+-- platform_run_due (20261116120000), but a lapsed change and a grace close
+-- an hour after their end: a payment made before it (its event's time),
+-- received within the hour, still counts (platform_ingest_event); later,
+-- it is reconciled.
 create or replace function public.platform_run_due()
 returns jsonb
 language plpgsql
@@ -354,7 +376,7 @@ begin
   with lapsed as (
     update private.platform_change_commands c
     set status = 'failed', updated_at = pg_catalog.now()
-    where c.status in ('requested', 'requires_action') and c.expires_at <= pg_catalog.now()
+    where c.status in ('requested', 'requires_action') and c.expires_at <= pg_catalog.now() - interval '1 hour'
     returning c.id
   )
   select pg_catalog.count(*) into v_lapsed from lapsed;

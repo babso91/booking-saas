@@ -81,8 +81,9 @@ un webhook signé : sans paiement, un changement confirmé reste `requested`.
   ou si la période est échue ou impayée (il faut renouveler d'abord).
 - **Confirmation :**
   - Un changement immédiat devient `requested` : aucun droit avant le
-    paiement vérifié. Sans paiement, il échoit au bout d'une heure et passe
-    à `failed` au passage suivant de l'horloge ; l'annuler le libère tout de suite.
+    paiement vérifié. Sans paiement, il échoit au bout d'une heure ;
+    l'horloge le passe à `failed` une heure plus tard (un paiement fait à
+    temps peut encore arriver) ; l'annuler le libère tout de suite.
   - Un changement en fin de période devient `scheduled`.
   - Les deux s'annulent par `cancelScheduledChangeAction`.
   - Un seul changement non résolu par établissement. Rejeu par `operationId`
@@ -188,7 +189,8 @@ sinon tout reste simulé comme ci-dessus.
   webhook l'envoie une seule fois par établissement à la propriétaire (le même
   pour toutes les offres, `welcome-email.ts`). `welcomed_at` l'enregistre :
   il est réservé avant l'envoi (un seul expéditeur à la fois, même pour deux livraisons simultanées) ; un échec temporaire, ou une réservation laissée par un processus arrêté (expirée après 15 minutes), est repris par l'horloge horaire avec la même clé d'idempotence. Sans transport mail configuré, rien n'est envoyé.
-- **Montant minimum** : Stripe refuse un paiement en euros sous 0,50 €. Une montée de formule au prorata coûte donc 50 centimes au moins (`dueNowMinor` ≥ 50), affichés dans le devis avant confirmation. Une demande ouverte sous ce minimum (devisée avant le plancher) n'est jamais payable : `startPaymentAction` répond `billing_state_changed` ; elle l'annule, ce qui la libère tout de suite, puis refait un devis. Sinon, elle échoit une heure après la demande mais ne libère le devis qu'au passage suivant de l'horloge (`platform_run_due`).
+- **Montant minimum** : Stripe refuse un paiement en euros sous 0,50 €. Une montée de formule au prorata coûte donc 50 centimes au moins (`dueNowMinor` ≥ 50), affichés dans le devis avant confirmation. Une demande ouverte sous ce minimum (devisée avant le plancher) n'est jamais payable : `startPaymentAction` répond `billing_state_changed` ; elle l'annule, ce qui la libère tout de suite, puis refait un devis. Sinon, elle échoit une heure après la demande mais ne libère le devis qu'une heure plus tard, au passage de l'horloge (`platform_run_due`).
+- **Heure du paiement** : un paiement (d'un changement ou d'un renouvellement) compte s'il est fait (heure de son événement) avant son échéance (l'expiration du changement, la fin de la grâce) et reçu dans l'heure qui suit ; l'horloge ne ferme qu'après cette heure. Le résultat ne dépend donc pas de l'ordre d'arrivée. Au-delà : mis de côté pour rapprochement.
 - **Renouvellements** : Stripe débite lui-même son abonnement à l'échéance
   (nouvelle tentative automatique, authentification de la carte demandée
   par e-mail si sa banque l'exige). Sa facture payée (`invoice.paid`) donne
@@ -198,7 +200,9 @@ sinon tout reste simulé comme ci-dessus.
   - la période payée (`renewalOf`, début de la ligne récurrente, hors
     prorata ; une ligne introuvable ou en double n'accorde rien) est la
     sienne ;
-  - elle est payée (heure de l'événement) avant la fin de sa grâce ;
+  - elle est payée avant la fin de sa grâce (8 jours après l'échéance, même
+    sans échec reçu) et reçue dans l'heure qui suit ;
+  - elle n'a pas résilié à la fin de cette période ;
   - le montant est celui de la baisse programmée pour cette échéance (qui
     s'applique alors) ou le sien (la baisse attend l'échéance suivante).
     Un autre montant n'accorde rien (`rejected`) et ouvre sa grâce : ses

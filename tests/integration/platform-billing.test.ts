@@ -379,8 +379,16 @@ describe("plan change", () => {
     const waiting = await ok<{ commandId: string }>(
       confirm(third.quoteId, s.revision),
     );
+    // The clock closes it an hour after its lapse (a payment made in time
+    // may still be on its way).
     await db.query(
-      "update private.platform_change_commands set expires_at = now() - interval '1 second' where id = $1",
+      "update private.platform_change_commands set expires_at = now() - interval '59 minutes' where id = $1",
+      [waiting.commandId],
+    );
+    await ok(call(service, "platform_run_due", {}));
+    expect((await summary()).pending).not.toBeNull();
+    await db.query(
+      "update private.platform_change_commands set expires_at = now() - interval '61 minutes' where id = $1",
       [waiting.commandId],
     );
     await ok(call(service, "platform_run_due", {}));
