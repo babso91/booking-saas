@@ -11,6 +11,7 @@ import {
 } from "@/features/experience/engine/origin";
 import { typePairs } from "@/features/experience/engine/tokens";
 
+import { QrTree } from "./qr-tree";
 import {
   defaultMessage,
   profileNetworks,
@@ -32,6 +33,7 @@ export function ShareSite({
   slug,
   config,
   published,
+  born = false,
   fontClasses,
   onClose,
 }: {
@@ -39,6 +41,8 @@ export function ShareSite({
   config: SiteConfig;
   /** Not yet: her address shows her booking page. */
   published: boolean;
+  /** Just published for the first time: her tree is born here. */
+  born?: boolean;
   fontClasses: string;
   onClose: () => void;
 }) {
@@ -110,13 +114,26 @@ export function ShareSite({
       style={{ fontFamily: "var(--font-lab-sans)" }}
     >
       <div className="grid min-h-full md:grid-cols-2">
-        {/* Her site as an object to show: where her tree will stand
-            (point 30), without touching the ways to share beside it. */}
+        {/* Her site as an object to show: her tree, which is her QR code
+            (point 30), beside the ways to share it. */}
         <section
           aria-label="Ton site"
           className="flex min-h-[34dvh] flex-col justify-end gap-3 px-6 pt-20 pb-8 md:min-h-dvh md:justify-center md:px-12"
           style={{ background: palette.bg, color: palette.ink }}
         >
+          <div className="mx-auto w-full max-w-[min(100%,44dvh)] md:max-w-[min(100%,58dvh)]">
+            {/* shortcut: her /b/ link until her permanent /Q/<code> (#160,
+                lot 1) reaches this branch; switch before leaving draft. */}
+            <QrTree
+              address={url}
+              born={born}
+              colors={{
+                paper: palette.paper,
+                ink: palette.inkOnPaper,
+                accent: palette.accent,
+              }}
+            />
+          </div>
           <p
             className="text-[clamp(40px,11vw,84px)] leading-[0.98] break-words hyphens-auto md:text-[clamp(48px,6vw,96px)]"
             style={{
