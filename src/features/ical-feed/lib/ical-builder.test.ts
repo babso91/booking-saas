@@ -41,7 +41,9 @@ describe("ical-builder (RFC 5545)", () => {
 
     expect(ics).toContain("BEGIN:VCALENDAR\r\n");
     expect(ics).toContain("X-WR-CALNAME:Maison Alma — Agenda Higani\r\n");
-    expect(ics).toContain("UID:higani-11111111-1111-4111-8111-111111111111@higani.com");
+    expect(ics).toContain(
+      "UID:higani-11111111-1111-4111-8111-111111111111@higani.com",
+    );
     expect(ics).toContain("SEQUENCE:2\r\n");
     expect(ics).toContain("SUMMARY:Rehaussement de cils — Nadia Ben\r\n");
     expect(ics).toContain("END:VCALENDAR\r\n");

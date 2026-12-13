@@ -5,10 +5,7 @@ import { z } from "zod";
 
 import { runBusinessAction } from "@/features/businesses/actions/run-business-action";
 
-import {
-  revokeBusinessIcalFeed,
-  rotateBusinessIcalFeed,
-} from "../data/ical";
+import { revokeBusinessIcalFeed, rotateBusinessIcalFeed } from "../data/ical";
 
 export async function rotateIcalFeedAction() {
   const res = await runBusinessAction(

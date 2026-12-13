@@ -37,7 +37,10 @@ export function isValidRawIcalToken(rawToken: string): boolean {
 type UntypedSupabase = {
   from: (table: string) => {
     select: (columns: string) => {
-      eq: (column: string, value: string) => {
+      eq: (
+        column: string,
+        value: string,
+      ) => {
         maybeSingle: () => Promise<{ data: unknown; error: unknown }>;
       };
     };

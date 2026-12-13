@@ -6,10 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Notice } from "@/components/ui/notice";
 import { callAction, type UiError } from "@/features/auth/client/call-action";
 
-import {
-  revokeIcalFeedAction,
-  rotateIcalFeedAction,
-} from "../actions/ical";
+import { revokeIcalFeedAction, rotateIcalFeedAction } from "../actions/ical";
 import type { IcalFeedStatusDto } from "../data/ical";
 import { toWebcalUrl } from "../lib/ical-builder";
 
@@ -117,7 +114,9 @@ export function IcalFeedPanel({
               loadingLabel="Génération…"
               onClick={() => void handleRotate()}
             >
-              {status.enabled ? "Régénérer un nouveau lien" : "Activer le lien iCal"}
+              {status.enabled
+                ? "Régénérer un nouveau lien"
+                : "Activer le lien iCal"}
             </Button>
             {status.enabled ? (
               <Button
@@ -145,7 +144,11 @@ export function IcalFeedPanel({
               <a href={webcalUrl}>
                 <Button size="md">Ouvrir dans Apple Calendrier</Button>
               </a>
-              <Button variant="secondary" size="md" onClick={() => void copyFeedUrl()}>
+              <Button
+                variant="secondary"
+                size="md"
+                onClick={() => void copyFeedUrl()}
+              >
                 {copied ? "Lien copié !" : "Copier pour Outlook / autres"}
               </Button>
             </div>
