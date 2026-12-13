@@ -134,10 +134,8 @@ declare
   v_settings public.business_travel_settings%rowtype;
   v_zones jsonb;
 begin
-  select b.id
-    into v_business_id
-  from public.businesses b
-  where b.slug = pg_catalog.lower(pg_catalog.btrim(p_slug));
+  -- Same publication visibility filter as get_public_business / get_public_business_hours.
+  v_business_id := private.business_id_by_slug(p_slug);
 
   if v_business_id is null then
     return null;
