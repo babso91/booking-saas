@@ -12,7 +12,7 @@ import {
 describe("parseCsvContent & detectCsvDelimiter", () => {
   it("parses French semicolon Planity/Excel CSV with UTF-8 BOM and quoted fields", () => {
     const csv =
-      '\uFEFFPrénom;Nom;E-mail;Téléphone;Notes\r\n' +
+      "\uFEFFPrénom;Nom;E-mail;Téléphone;Notes\r\n" +
       'Camille;"Dupont; Martin";camille@example.com;06 12 34 56 78;"Allergie ""latex"""\r\n' +
       "=FormulaName;Test;formula@example.com;;\r\n";
 

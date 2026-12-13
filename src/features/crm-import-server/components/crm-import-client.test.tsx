@@ -78,7 +78,9 @@ describe("CrmImportClient", () => {
     expect(screen.getByText(/téléphone seul déjà utilisé/i)).toBeTruthy();
 
     fireEvent.click(
-      screen.getByRole("button", { name: /Importer 1 nouveau\(x\) contact\(s\)/i }),
+      screen.getByRole("button", {
+        name: /Importer 1 nouveau\(x\) contact\(s\)/i,
+      }),
     );
 
     expect(

@@ -6,10 +6,7 @@ import { AppException } from "@/lib/errors";
 import { databaseException } from "@/lib/supabase/errors";
 import type { AppSupabaseClient } from "@/lib/supabase/types";
 
-import {
-  applyImportMapping,
-  parseCsvContent,
-} from "../lib/csv-parser";
+import { applyImportMapping, parseCsvContent } from "../lib/csv-parser";
 import {
   MAX_IMPORT_BYTES,
   MAX_IMPORT_ROWS,
@@ -75,7 +72,9 @@ export async function previewCrmImport(
   if (parsed.headers.length === 0 || parsed.rows.length === 0) {
     throw new AppException("validation_error", {
       fieldErrors: {
-        file: ["Le fichier ne contient aucune ligne exploitable (file_unreadable)."],
+        file: [
+          "Le fichier ne contient aucune ligne exploitable (file_unreadable).",
+        ],
       },
     });
   }

@@ -211,7 +211,9 @@ export function neutralizeCsvFormulaCell(value: string): string {
  * Generates a downloadable French CSV report (`;`-separated with UTF-8 BOM)
  * listing all unimported rows (`conflict` and `invalid`) so no client is ever lost.
  */
-export function buildUnimportedReportCsv(rows: readonly ImportRowDto[]): string {
+export function buildUnimportedReportCsv(
+  rows: readonly ImportRowDto[],
+): string {
   const unimported = rows.filter(
     (r) => r.state === "conflict" || r.state === "invalid",
   );

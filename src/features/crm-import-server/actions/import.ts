@@ -14,7 +14,8 @@ export async function previewCrmImportAction(input: unknown) {
   return runBusinessAction(
     previewCrmImportSchema,
     input,
-    ({ client, businessId }, data) => previewCrmImport(client, businessId, data),
+    ({ client, businessId }, data) =>
+      previewCrmImport(client, businessId, data),
   );
 }
 

@@ -2,10 +2,7 @@
 
 import { callAction } from "@/features/auth/client/call-action";
 
-import {
-  commitCrmImportAction,
-  previewCrmImportAction,
-} from "./import";
+import { commitCrmImportAction, previewCrmImportAction } from "./import";
 import type {
   ImportMapping,
   ImportPreviewDto,
@@ -13,8 +10,7 @@ import type {
 } from "../schemas/import";
 
 export type DropInImportResult<T> =
-  | { ok: true; data: T }
-  | { ok: false; error: { code: string } };
+  { ok: true; data: T } | { ok: false; error: { code: string } };
 
 /**
  * Drop-in adapter matching `CrmImportActions` from `docs/CRM_IMPORT_PROPOSAL.md`
