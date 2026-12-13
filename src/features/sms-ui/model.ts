@@ -62,12 +62,13 @@ export function buildSmsReminderPreview(params: {
   businessName: string;
   sampleDate?: string;
 }): string {
-  const cleanName = params.businessName
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/[^\x20-\x7E]/g, "")
-    .trim()
-    .slice(0, 40) || "Votre studio";
+  const cleanName =
+    params.businessName
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .replace(/[^\x20-\x7E]/g, "")
+      .trim()
+      .slice(0, 40) || "Votre studio";
   const when = params.sampleDate ?? "15/12/2026 a 14:00";
   return `Rappel ${cleanName} : votre RDV du ${when} est confirme. A demain !`;
 }

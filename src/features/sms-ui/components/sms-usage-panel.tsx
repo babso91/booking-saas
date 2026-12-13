@@ -31,7 +31,9 @@ export function SmsUsagePanel({
   const [loading, setLoading] = useState(initialUsage === undefined);
   const [loadError, setLoadError] = useState<string | null>(null);
 
-  const [senderInput, setSenderInput] = useState(initialUsage?.sender ?? "HIGANI");
+  const [senderInput, setSenderInput] = useState(
+    initialUsage?.sender ?? "HIGANI",
+  );
   const [senderError, setSenderError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [savedMessage, setSavedMessage] = useState<string | null>(null);
@@ -67,7 +69,9 @@ export function SmsUsagePanel({
         }
       } catch {
         if (!cancelled) {
-          setLoadError("Connexion interrompue lors du chargement des quotas SMS.");
+          setLoadError(
+            "Connexion interrompue lors du chargement des quotas SMS.",
+          );
         }
       } finally {
         if (!cancelled) setLoading(false);
@@ -293,7 +297,9 @@ export function SmsUsagePanel({
               </div>
             </div>
 
-            {savedMessage ? <Notice tone="success">{savedMessage}</Notice> : null}
+            {savedMessage ? (
+              <Notice tone="success">{savedMessage}</Notice>
+            ) : null}
 
             <div className="rounded-2xl border border-line bg-paper p-4">
               <p className="mb-2 text-[12px] font-medium tracking-wide text-ink-muted uppercase">
