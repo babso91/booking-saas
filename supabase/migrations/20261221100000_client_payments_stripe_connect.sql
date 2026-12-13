@@ -71,6 +71,8 @@ begin
   else
    if not exists(select from private.connect_accounts where business_id=p_business_id and ready)
     then raise exception 'connect_unavailable';end if;
+   if p_rule->>'unit'='cents' and (p_rule->>'value')::int<50 then
+    raise exception 'invalid_input' using errcode='22023';end if;
    insert into private.client_payment_rules(business_id,service_id,mode,label,unit,value,delay_days,automatic)
    values(p_business_id,p_service_id,p_rule->>'mode',p_rule->>'label',p_rule->>'unit',(p_rule->>'value')::int,
     coalesce((p_rule->>'delayDays')::int,0),coalesce((p_rule->>'automatic')::boolean,false))
@@ -307,7 +309,7 @@ revoke all on function public.client_payment_policy(text,uuid),public.client_pay
  public.client_request_fee(uuid,uuid),public.client_checkout_start(jsonb,inet,uuid,int),
  public.client_checkout_bind(uuid,text,text,text),public.client_checkout_confirm(uuid,text,text,jsonb),
  public.client_payment_claim(),public.client_payment_settle(uuid,text,boolean) from public,anon,authenticated;
-grant execute on function public.client_payment_policy(text,uuid) to anon,authenticated,service_role;
+grant execute on function public.client_payment_policy(text,uuid) to service_role;
 grant execute on function public.client_payment_rule(uuid,uuid,jsonb),public.client_request_fee(uuid,uuid) to authenticated;
 grant execute on function public.client_checkout_start(jsonb,inet,uuid,int),
  public.client_checkout_bind(uuid,text,text,text),public.client_checkout_confirm(uuid,text,text,jsonb),
@@ -335,7 +337,7 @@ returns jsonb language sql stable security definer set search_path='' as $$
   'appointmentId',appointment_id)
  from private.client_checkouts where id=p_id and request_id=p_request_id
 $$;
-revoke all on function public.client_checkout_status(uuid,uuid) from public;
-grant execute on function public.client_checkout_status(uuid,uuid) to anon,authenticated,service_role;
+revoke all on function public.client_checkout_status(uuid,uuid) from public,anon,authenticated;
+grant execute on function public.client_checkout_status(uuid,uuid) to service_role;
 notify pgrst,'reload schema';
 commit;

@@ -1,3 +1,5 @@
+import { GET as getPolicy } from "@/app/api/client-payments/policy/route";
+import { POST as getStatus } from "@/app/api/client-payments/status/route";
 import { randomUUID } from "node:crypto";
 import { it, expect, vi } from "vitest";
 import { createPublicBooking } from "@/features/appointments/data/public-booking";
@@ -19,6 +21,9 @@ import {
   setWeeklyHours,
 } from "./support/fixtures";
 
+vi.mock("@/lib/supabase/admin", () => ({
+  createAdminSupabaseClient: () => admin,
+}));
 const admin = bookingClient();
 async function prepare(card = false, automatic = false, delayDays = 0) {
   const owner = await createProfessional("connect");
@@ -293,7 +298,7 @@ it("a first checkout wins a parallel collision and a config change never authori
   const h = success.value;
   expect(
     (
-      await anonClient().rpc("client_checkout_status", {
+      await admin.rpc("client_checkout_status", {
         p_id: h.checkoutId,
         p_request_id: randomUUID(),
       })
@@ -328,4 +333,60 @@ it("charges only a documented late customer cancellation, never a business cance
   );
   expect(await dispatchPayment(admin, send)).toBe(true);
   expect(await dispatchPayment(admin, send)).toBe(false);
+});
+
+it("keeps payment RPCs server-only and checks both identifiers over HTTP", async () => {
+  const x = await prepare();
+  const { checkoutId } = await x.start();
+  const { slug, serviceId, requestId } = x.booking;
+  for (const client of [anonClient(), x.owner.client]) {
+    expect(
+      (
+        await client.rpc("client_checkout_status", {
+          p_id: checkoutId,
+          p_request_id: requestId,
+        })
+      ).error?.code,
+    ).toBe("42501");
+    expect(
+      (
+        await client.rpc("client_payment_policy", {
+          p_slug: slug,
+          p_service_id: serviceId,
+        })
+      ).error?.code,
+    ).toBe("42501");
+  }
+  const policy = await getPolicy(
+    new Request(
+      "http://localhost/api/client-payments/policy?" +
+        new URLSearchParams({ slug, serviceId }),
+    ),
+  );
+  expect(policy.status).toBe(200);
+  expect((await policy.json()).data).toMatchObject({
+    mode: "deposit",
+    revision: x.input.revision,
+    value: 25,
+  });
+  const poll = (key: string) =>
+    getStatus(
+      new Request("http://localhost/api/client-payments/status", {
+        method: "POST",
+        body: JSON.stringify({ checkoutId, requestId: key }),
+      }),
+    );
+  expect((await poll(randomUUID())).status).toBe(404);
+  expect((await poll("invalid")).status).toBe(400);
+  const pending = await poll(requestId);
+  expect(pending.headers.get("cache-control")).toBe("no-store");
+  expect((await pending.json()).data).toEqual({
+    state: "pending",
+    appointmentId: null,
+  });
+  expect(await consumeConnect(admin, x.event(checkoutId))).toBe("confirmed");
+  expect((await (await poll(requestId)).json()).data).toEqual({
+    state: "confirmed",
+    appointmentId: (await x.appts())[0].id,
+  });
 });
