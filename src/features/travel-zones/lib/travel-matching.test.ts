@@ -12,7 +12,11 @@ import {
 } from "./travel-matching";
 
 const RENNES_TOURS = [
-  { weekday: 1, label: "Rennes Nord", postalCodes: ["35000", "35700", "35830"] },
+  {
+    weekday: 1,
+    label: "Rennes Nord",
+    postalCodes: ["35000", "35700", "35830"],
+  },
   { weekday: 2, label: "Rennes Sud", postalCodes: ["35200", "35136"] },
   { weekday: 4, label: "Ille-et-Vilaine", postalCodes: ["35"] },
 ];

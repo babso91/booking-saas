@@ -156,10 +156,7 @@ export function FieldQuickActions({
               </a>
             ) : null}
             {enRouteSms ? (
-              <a
-                href={enRouteSms}
-                onClick={() => void recordEnRouteTap()}
-              >
+              <a href={enRouteSms} onClick={() => void recordEnRouteTap()}>
                 <Button variant="ghost" size="md">
                   SMS
                 </Button>

@@ -43,7 +43,10 @@ export async function searchFrenchAddresses(
 
   const url = new URL(BAN_ENDPOINT);
   url.searchParams.set("q", q);
-  url.searchParams.set("limit", String(Math.min(8, Math.max(1, params.limit ?? 5))));
+  url.searchParams.set(
+    "limit",
+    String(Math.min(8, Math.max(1, params.limit ?? 5))),
+  );
   url.searchParams.set("autocomplete", "1");
   if (params.postcode && /^[0-9]{5}$/.test(params.postcode.trim())) {
     url.searchParams.set("postcode", params.postcode.trim());

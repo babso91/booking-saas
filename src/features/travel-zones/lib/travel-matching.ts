@@ -1,7 +1,4 @@
-import type {
-  ArrivalWindowMinutes,
-  TravelZoneDto,
-} from "../schemas/travel";
+import type { ArrivalWindowMinutes, TravelZoneDto } from "../schemas/travel";
 
 export type GeoPoint = { lat: number; lng: number };
 
@@ -133,7 +130,8 @@ export function formatArrivalWindow(
     return startLabel;
   }
 
-  const endTotal = (startHours * 60 + startMins + Math.trunc(windowMinutes)) % (24 * 60);
+  const endTotal =
+    (startHours * 60 + startMins + Math.trunc(windowMinutes)) % (24 * 60);
   const endHours = Math.floor(endTotal / 60);
   const endMins = endTotal % 60;
   const endLabel = `${String(endHours).padStart(2, "0")}h${String(endMins).padStart(2, "0")}`;

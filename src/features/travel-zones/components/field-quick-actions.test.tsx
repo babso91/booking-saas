@@ -67,6 +67,8 @@ describe("FieldQuickActions", () => {
     );
 
     const reminderSms = screen.getByRole("link", { name: /Rappel SMS/i });
-    expect(reminderSms.getAttribute("href")).toContain("sms:+33612345678?body=");
+    expect(reminderSms.getAttribute("href")).toContain(
+      "sms:+33612345678?body=",
+    );
   });
 });

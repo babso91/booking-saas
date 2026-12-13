@@ -45,7 +45,10 @@ type RawTravelConfig = {
 type UntypedSupabase = {
   from: (table: string) => {
     select: (columns: string) => {
-      eq: (column: string, value: string) => {
+      eq: (
+        column: string,
+        value: string,
+      ) => {
         maybeSingle: () => Promise<{ data: unknown; error: unknown }>;
         order: (
           column: string,
@@ -66,7 +69,8 @@ type UntypedSupabase = {
 };
 
 function toArrivalWindow(value: number | undefined): ArrivalWindowMinutes {
-  if (value === 15 || value === 30 || value === 45 || value === 60) return value;
+  if (value === 15 || value === 30 || value === 45 || value === 60)
+    return value;
   return 0;
 }
 

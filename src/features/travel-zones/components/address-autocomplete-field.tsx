@@ -135,7 +135,11 @@ export function AddressAutocompleteField({
             className="absolute z-20 mt-1 max-h-60 w-full overflow-auto rounded-2xl border border-line bg-paper-raised py-1.5 shadow-lg"
           >
             {suggestions.map((item) => (
-              <li key={`${item.label}-${item.lat}-${item.lng}`} role="option" aria-selected={false}>
+              <li
+                key={`${item.label}-${item.lat}-${item.lng}`}
+                role="option"
+                aria-selected={false}
+              >
                 <button
                   type="button"
                   className="flex w-full flex-col px-4 py-2.5 text-left hover:bg-sand/60"
@@ -164,8 +168,8 @@ export function AddressAutocompleteField({
         <Notice tone="warning" title="Secteur non desservi ce jour-là">
           {zoneEval.allowedWeekdays.length > 0 ? (
             <>
-              Pour le code postal <strong>{value.postalCode}</strong>, choisissez
-              un créneau un{" "}
+              Pour le code postal <strong>{value.postalCode}</strong>,
+              choisissez un créneau un{" "}
               <strong>
                 {zoneEval.allowedWeekdays
                   .map((day) => WEEKDAY_LABELS_FR[day]?.toLowerCase())

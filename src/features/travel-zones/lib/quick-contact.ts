@@ -9,7 +9,9 @@
  * Handles French local numbers (`06 12 34 56 78` -> `+33612345678`),
  * `0033...` and already-international `+...` numbers.
  */
-export function normalizePhoneE164(raw: string | null | undefined): string | null {
+export function normalizePhoneE164(
+  raw: string | null | undefined,
+): string | null {
   if (!raw) return null;
   const trimmed = raw.trim();
   if (!trimmed) return null;
@@ -88,7 +90,9 @@ export function buildSmsUri(
 }
 
 /** Universal Google Maps directions URL (works on iOS, Android & Desktop). */
-export function buildMapsDirectionsUrl(address: string | null | undefined): string | null {
+export function buildMapsDirectionsUrl(
+  address: string | null | undefined,
+): string | null {
   const clean = address?.trim();
   if (!clean) return null;
   return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(clean)}`;

@@ -102,7 +102,9 @@ export function TravelSettingsEditor({
 
     const parsedFee = Number.parseFloat(travelFeeEuros.replace(",", "."));
     if (Number.isNaN(parsedFee) || parsedFee < 0 || parsedFee > 1000) {
-      setLocalError("Les frais de déplacement doivent être entre 0 € et 1 000 €.");
+      setLocalError(
+        "Les frais de déplacement doivent être entre 0 € et 1 000 €.",
+      );
       return;
     }
 
@@ -203,7 +205,9 @@ export function TravelSettingsEditor({
           >
             {ARRIVAL_WINDOW_OPTIONS.map((opt) => (
               <option key={opt} value={opt}>
-                {opt === 0 ? "Heure exacte (pas de fenêtre)" : `Fenêtre de ${opt} min`}
+                {opt === 0
+                  ? "Heure exacte (pas de fenêtre)"
+                  : `Fenêtre de ${opt} min`}
               </option>
             ))}
           </SelectField>
@@ -265,11 +269,7 @@ export function TravelSettingsEditor({
                 préfixes département/secteur (ex. 35, 750).
               </p>
             </div>
-            <Button
-              variant="secondary"
-              size="md"
-              onClick={() => addZone(1)}
-            >
+            <Button variant="secondary" size="md" onClick={() => addZone(1)}>
               + Ajouter un secteur
             </Button>
           </div>
@@ -356,7 +356,8 @@ export function TravelSettingsEditor({
         ) : null}
         {savedNotice ? (
           <Notice tone="success" title="Réglages enregistrés">
-            Vos paramètres de déplacement et vos secteurs de tournée sont actifs.
+            Vos paramètres de déplacement et vos secteurs de tournée sont
+            actifs.
           </Notice>
         ) : null}
 

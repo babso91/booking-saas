@@ -7,13 +7,13 @@ export type Database = {
           Tables: {
             "appointments": {
                   Row: {
-                    "booking_window": unknown,"buffer_minutes_snapshot": number,"business_id": string,"cancellation_reason": string | null,"client_email_snapshot": string | null,"client_first_name_snapshot": string | null,"client_id": string,"client_last_name_snapshot": string | null,"client_phone_snapshot": string | null,"completed_at": string | null,"created_at": string,"created_by": string | null,"creation_request_fingerprint": string | null,"creation_request_id": string | null,"currency": string,"duration_minutes_snapshot": number,"ends_at": string,"id": string,"internal_notes": string | null,"occupied_window": unknown,"options_snapshot": NonNullable<Json>,"policy_snapshot": Json | null,"price_cents_snapshot": number,"series_id": string | null,"service_id": string,"service_name_snapshot": string,"staff_id": string | null,"starts_at": string,"status": Database["public"]['Enums']["appointment_status"],"updated_at": string,"version": number
+                    "access_notes": string | null,"arrival_window_minutes_snapshot": number,"booking_window": unknown,"buffer_minutes_snapshot": number,"business_id": string,"cancellation_reason": string | null,"client_email_snapshot": string | null,"client_first_name_snapshot": string | null,"client_id": string,"client_last_name_snapshot": string | null,"client_phone_snapshot": string | null,"completed_at": string | null,"created_at": string,"created_by": string | null,"creation_request_fingerprint": string | null,"creation_request_id": string | null,"currency": string,"duration_minutes_snapshot": number,"en_route_notified_at": string | null,"ends_at": string,"id": string,"internal_notes": string | null,"occupied_window": unknown,"options_snapshot": NonNullable<Json>,"policy_snapshot": Json | null,"price_cents_snapshot": number,"series_id": string | null,"service_address": string | null,"service_city": string | null,"service_id": string,"service_lat": number | null,"service_lng": number | null,"service_name_snapshot": string,"service_postal_code": string | null,"staff_id": string | null,"starts_at": string,"status": Database["public"]['Enums']["appointment_status"],"travel_fee_cents_snapshot": number,"updated_at": string,"version": number
                   }
                   Insert: {
-                    "booking_window"?: never,"buffer_minutes_snapshot"?: number,"business_id": string,"cancellation_reason"?: string | null,"client_email_snapshot"?: string | null,"client_first_name_snapshot"?: string | null,"client_id": string,"client_last_name_snapshot"?: string | null,"client_phone_snapshot"?: string | null,"completed_at"?: string | null,"created_at"?: string,"created_by"?: string | null,"creation_request_fingerprint"?: string | null,"creation_request_id"?: string | null,"currency"?: string,"duration_minutes_snapshot": number,"ends_at": string,"id"?: string,"internal_notes"?: string | null,"occupied_window": unknown,"options_snapshot"?: NonNullable<Json>,"policy_snapshot"?: Json | null,"price_cents_snapshot": number,"series_id"?: string | null,"service_id": string,"service_name_snapshot": string,"staff_id"?: string | null,"starts_at": string,"status"?: Database["public"]['Enums']["appointment_status"],"updated_at"?: string,"version"?: number
+                    "access_notes"?: string | null,"arrival_window_minutes_snapshot"?: number,"booking_window"?: never,"buffer_minutes_snapshot"?: number,"business_id": string,"cancellation_reason"?: string | null,"client_email_snapshot"?: string | null,"client_first_name_snapshot"?: string | null,"client_id": string,"client_last_name_snapshot"?: string | null,"client_phone_snapshot"?: string | null,"completed_at"?: string | null,"created_at"?: string,"created_by"?: string | null,"creation_request_fingerprint"?: string | null,"creation_request_id"?: string | null,"currency"?: string,"duration_minutes_snapshot": number,"en_route_notified_at"?: string | null,"ends_at": string,"id"?: string,"internal_notes"?: string | null,"occupied_window": unknown,"options_snapshot"?: NonNullable<Json>,"policy_snapshot"?: Json | null,"price_cents_snapshot": number,"series_id"?: string | null,"service_address"?: string | null,"service_city"?: string | null,"service_id": string,"service_lat"?: number | null,"service_lng"?: number | null,"service_name_snapshot": string,"service_postal_code"?: string | null,"staff_id"?: string | null,"starts_at": string,"status"?: Database["public"]['Enums']["appointment_status"],"travel_fee_cents_snapshot"?: number,"updated_at"?: string,"version"?: number
                   }
                   Update: {
-                    "booking_window"?: never,"buffer_minutes_snapshot"?: number,"business_id"?: string,"cancellation_reason"?: string | null,"client_email_snapshot"?: string | null,"client_first_name_snapshot"?: string | null,"client_id"?: string,"client_last_name_snapshot"?: string | null,"client_phone_snapshot"?: string | null,"completed_at"?: string | null,"created_at"?: string,"created_by"?: string | null,"creation_request_fingerprint"?: string | null,"creation_request_id"?: string | null,"currency"?: string,"duration_minutes_snapshot"?: number,"ends_at"?: string,"id"?: string,"internal_notes"?: string | null,"occupied_window"?: unknown,"options_snapshot"?: NonNullable<Json>,"policy_snapshot"?: Json | null,"price_cents_snapshot"?: number,"series_id"?: string | null,"service_id"?: string,"service_name_snapshot"?: string,"staff_id"?: string | null,"starts_at"?: string,"status"?: Database["public"]['Enums']["appointment_status"],"updated_at"?: string,"version"?: number
+                    "access_notes"?: string | null,"arrival_window_minutes_snapshot"?: number,"booking_window"?: never,"buffer_minutes_snapshot"?: number,"business_id"?: string,"cancellation_reason"?: string | null,"client_email_snapshot"?: string | null,"client_first_name_snapshot"?: string | null,"client_id"?: string,"client_last_name_snapshot"?: string | null,"client_phone_snapshot"?: string | null,"completed_at"?: string | null,"created_at"?: string,"created_by"?: string | null,"creation_request_fingerprint"?: string | null,"creation_request_id"?: string | null,"currency"?: string,"duration_minutes_snapshot"?: number,"en_route_notified_at"?: string | null,"ends_at"?: string,"id"?: string,"internal_notes"?: string | null,"occupied_window"?: unknown,"options_snapshot"?: NonNullable<Json>,"policy_snapshot"?: Json | null,"price_cents_snapshot"?: number,"series_id"?: string | null,"service_address"?: string | null,"service_city"?: string | null,"service_id"?: string,"service_lat"?: number | null,"service_lng"?: number | null,"service_name_snapshot"?: string,"service_postal_code"?: string | null,"staff_id"?: string | null,"starts_at"?: string,"status"?: Database["public"]['Enums']["appointment_status"],"travel_fee_cents_snapshot"?: number,"updated_at"?: string,"version"?: number
                   }
                   Relationships: [
                     {
@@ -170,6 +170,44 @@ isOneToOne: true
       foreignKeyName: "business_settings_business_id_fkey"
       columns: ["business_id"]
 isOneToOne: true
+      referencedRelation: "businesses"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"business_travel_settings": {
+                  Row: {
+                    "arrival_window_minutes": number,"business_id": string,"en_route_eta_minutes": number,"enabled": boolean,"require_access_notes": boolean,"travel_buffer_minutes": number,"travel_fee_cents": number,"updated_at": string
+                  }
+                  Insert: {
+                    "arrival_window_minutes"?: number,"business_id": string,"en_route_eta_minutes"?: number,"enabled"?: boolean,"require_access_notes"?: boolean,"travel_buffer_minutes"?: number,"travel_fee_cents"?: number,"updated_at"?: string
+                  }
+                  Update: {
+                    "arrival_window_minutes"?: number,"business_id"?: string,"en_route_eta_minutes"?: number,"enabled"?: boolean,"require_access_notes"?: boolean,"travel_buffer_minutes"?: number,"travel_fee_cents"?: number,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "business_travel_settings_business_id_fkey"
+      columns: ["business_id"]
+isOneToOne: true
+      referencedRelation: "businesses"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"business_travel_zones": {
+                  Row: {
+                    "business_id": string,"created_at": string,"id": string,"label": string,"postal_codes": (string)[],"weekday": number
+                  }
+                  Insert: {
+                    "business_id": string,"created_at"?: string,"id"?: string,"label": string,"postal_codes"?: (string)[],"weekday": number
+                  }
+                  Update: {
+                    "business_id"?: string,"created_at"?: string,"id"?: string,"label"?: string,"postal_codes"?: (string)[],"weekday"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "business_travel_zones_business_id_fkey"
+      columns: ["business_id"]
+isOneToOne: false
       referencedRelation: "businesses"
       referencedColumns: ["id"]
     }
@@ -744,13 +782,13 @@ isOneToOne: false
                   ]
                 },"services": {
                   Row: {
-                    "active": boolean,"business_id": string,"category_id": string | null,"created_at": string,"description": string | null,"display_order": number,"duration_minutes": number,"id": string,"name": string,"options_revision": number,"price_cents": number,"updated_at": string,"version": number
+                    "active": boolean,"business_id": string,"category_id": string | null,"created_at": string,"description": string | null,"display_order": number,"duration_minutes": number,"id": string,"is_mobile": boolean,"name": string,"options_revision": number,"price_cents": number,"updated_at": string,"version": number
                   }
                   Insert: {
-                    "active"?: boolean,"business_id": string,"category_id"?: string | null,"created_at"?: string,"description"?: string | null,"display_order"?: number,"duration_minutes": number,"id"?: string,"name": string,"options_revision"?: number,"price_cents": number,"updated_at"?: string,"version"?: number
+                    "active"?: boolean,"business_id": string,"category_id"?: string | null,"created_at"?: string,"description"?: string | null,"display_order"?: number,"duration_minutes": number,"id"?: string,"is_mobile"?: boolean,"name": string,"options_revision"?: number,"price_cents": number,"updated_at"?: string,"version"?: number
                   }
                   Update: {
-                    "active"?: boolean,"business_id"?: string,"category_id"?: string | null,"created_at"?: string,"description"?: string | null,"display_order"?: number,"duration_minutes"?: number,"id"?: string,"name"?: string,"options_revision"?: number,"price_cents"?: number,"updated_at"?: string,"version"?: number
+                    "active"?: boolean,"business_id"?: string,"category_id"?: string | null,"created_at"?: string,"description"?: string | null,"display_order"?: number,"duration_minutes"?: number,"id"?: string,"is_mobile"?: boolean,"name"?: string,"options_revision"?: number,"price_cents"?: number,"updated_at"?: string,"version"?: number
                   }
                   Relationships: [
                     {
@@ -1021,6 +1059,9 @@ isOneToOne: false
                            },
 "atelier_submit_proposal":
 { Args: { "p_base_draft_revision": number,"p_changes": (string)[],"p_config": Json,"p_grant_id": string,"p_schema_version": number }; Returns: string
+                           },
+"attach_appointment_travel_details":
+{ Args: { "p_access_notes"?: string,"p_appointment_id": string,"p_service_address": string,"p_service_city": string,"p_service_lat"?: number,"p_service_lng"?: number,"p_service_postal_code": string }; Returns: undefined
                            },
 "begin_site_photo_conversion":
 { Args: { "p_actor": string,"p_asset_id": string,"p_business_id": string }; Returns: string
@@ -1530,6 +1571,9 @@ isOneToOne: false
               "config": Json,"number": number,"plan": string,"published_at": string,"schema_version": number,"unavailable_assets": (string)[],"version_id": string
             }[]
                            },
+"get_public_travel_config":
+{ Args: { "p_slug": string }; Returns: Json
+                           },
 "get_team":
 { Args: { "p_business_id": string }; Returns: Json
                            },
@@ -1616,6 +1660,9 @@ isOneToOne: false
                            },
 "loyalty_update_reward":
 { Args: { "p_active": boolean,"p_business_id": string,"p_description": string,"p_expected_version": number,"p_name": string,"p_points_required": number,"p_reward_id": string,"p_reward_value": number,"p_service_id": string }; Returns: number
+                           },
+"mark_appointment_en_route":
+{ Args: { "p_appointment_id": string,"p_business_id": string }; Returns: string
                            },
 "marketing_client_consent_history":
 { Args: { "p_business_id": string,"p_client_id": string }; Returns: Json
@@ -1792,6 +1839,9 @@ isOneToOne: false
         isOneToOne: false
         isSetofReturn: true
       } },
+"replace_business_travel_settings":
+{ Args: { "p_arrival_window_minutes": number,"p_business_id": string,"p_en_route_eta_minutes": number,"p_enabled": boolean,"p_require_access_notes": boolean,"p_travel_buffer_minutes": number,"p_travel_fee_cents": number,"p_zones"?: Json }; Returns: Json
+                           },
 "resolve_public_code":
 { Args: { "p_code": string }; Returns: {
               "hostname": string,"slug": string

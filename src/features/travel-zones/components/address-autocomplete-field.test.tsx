@@ -43,7 +43,9 @@ describe("AddressAutocompleteField", () => {
       />,
     );
 
-    expect(screen.getByText(/Secteur couvert ce jour \(Rennes Nord\)/i)).toBeTruthy();
+    expect(
+      screen.getByText(/Secteur couvert ce jour \(Rennes Nord\)/i),
+    ).toBeTruthy();
   });
 
   it("warns and suggests allowed tour weekdays when postal code does not match the chosen weekday", () => {

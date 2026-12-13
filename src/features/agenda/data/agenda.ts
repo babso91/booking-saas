@@ -211,7 +211,9 @@ export function toAppointmentDto(
     ...(row.service_address !== undefined
       ? { serviceAddress: row.service_address }
       : {}),
-    ...(row.access_notes !== undefined ? { accessNotes: row.access_notes } : {}),
+    ...(row.access_notes !== undefined
+      ? { accessNotes: row.access_notes }
+      : {}),
     ...(row.arrival_window_minutes_snapshot
       ? { arrivalWindowMinutes: row.arrival_window_minutes_snapshot }
       : {}),

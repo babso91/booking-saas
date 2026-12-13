@@ -16,7 +16,7 @@ Permettre aux prestataires de terrain et aux indépendants mixtes studio/domicil
    - Si un jour a **au moins une** zone configurée, seuls les codes postaux correspondants sont autorisés ; l'interface indique au client les jours de tournée correspondant à son code postal.
 4. **Temps de trajet tampon & fenêtre d'arrivée :**
    - `travel_buffer_minutes` (`0..180 min`) permet d'absorber le trajet entre deux interventions.
-   - `arrival_window_minutes` (`0 | 15 | 30 | 45 | 60 min`) affiche au client une fenêtre d'arrivée réaliste (ex. *« Passage prévu entre 14h00 et 14h30 »*).
+   - `arrival_window_minutes` (`0 | 15 | 30 | 45 | 60 min`) affiche au client une fenêtre d'arrivée réaliste (ex. _« Passage prévu entre 14h00 et 14h30 »_).
    - `travel_fee_cents` (`0..100000`) permet d'afficher des frais de déplacement fixes transparents.
 5. **Actions Pro 1-Tap à 0 € :** depuis la fiche rendez-vous dans l'agenda, le pro dispose en 1 tap de :
    - **« Je suis en route (~X min) »** (WhatsApp `wa.me` ou SMS natif `sms:` pré-rempli, 0 € de crédit SMS),
