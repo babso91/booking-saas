@@ -1,5 +1,6 @@
 import "server-only";
 
+import { alertToReconcile } from "@/features/platform-billing/alert";
 import {
   syncSubscription,
   type StripeSubscriptionTarget,
@@ -36,6 +37,7 @@ export async function syncStripeSubscriptions(
   businessId: string | null,
 ) {
   const outcomes: Record<string, number> = {};
+  const toReconcile: string[] = [];
   for (let target of await stripeTargets(service, businessId)) {
     let outcome = "unavailable";
     try {
@@ -61,9 +63,16 @@ export async function syncStripeSubscriptions(
       // Cancelled in Stripe while her plan runs, or ahead of her paid
       // period: no renewal will be granted. No personal data in the log.
       console.error("Stripe subscription out of step: to reconcile.");
+      toReconcile.push(target.businessId);
     }
     outcomes[outcome] = (outcomes[outcome] ?? 0) + 1;
   }
+  // shortcut: stateless, so the hourly clock mails again each run until it is reconciled; keep a sent-at if it gets noisy.
+  if (toReconcile.length)
+    await alertToReconcile(
+      "Abonnement Stripe décalé de sa formule Higani.",
+      toReconcile,
+    );
   if (businessId && outcomes.unavailable) throw new Error("stripe_unavailable");
   return outcomes;
 }

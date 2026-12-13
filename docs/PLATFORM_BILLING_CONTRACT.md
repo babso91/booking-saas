@@ -241,7 +241,10 @@ sinon tout reste simulé comme ci-dessus.
   la TVA se règlent dans Stripe.
 - **À rapprocher à la main** : un paiement qui n'accorde rien (`staged`,
   `rejected` : changement expiré, période déplacée) est journalisé « to
-  reconcile » ; le rembourser dans Stripe si besoin.
+  reconcile » ; le rembourser dans Stripe si besoin. Chaque cas (paiement
+  mis de côté, abonnement décalé) est aussi envoyé par e-mail à
+  `PROBLEM_REPORT_TO` (identifiants seulement) ; un abonnement décalé est
+  renvoyé à chaque passage de l'horloge tant qu'il n'est pas rapproché.
 - **Webhook** : `POST /api/billing/stripe`, événements
   `checkout.session.completed`, `checkout.session.expired`, `invoice.paid`,
   `invoice.payment_failed`. Signature
