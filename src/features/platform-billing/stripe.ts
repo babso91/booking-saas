@@ -370,22 +370,37 @@ export async function syncSubscription(
     await forget(id);
   }
   if (!target.subscriptionId) return "replaced" as const;
-  if (target.ended) {
-    await cancelSubscription(env, target.subscriptionId);
+  const path = `subscriptions/${target.subscriptionId}`;
+  let current: Subscription;
+  try {
+    current = await stripe<Subscription>(env, "GET", path);
+  } catch (error) {
+    if (!(
+      target.ended &&
+      error instanceof StripeError &&
+      error.status === 404
+    )) {
+      throw error;
+    }
     await forget(target.subscriptionId);
     return "cancelled" as const;
   }
-  const path = `subscriptions/${target.subscriptionId}`;
-  const current = await stripe<Subscription>(env, "GET", path);
-  if (current.status === "canceled") return "to_reconcile" as const;
-  // Stripe moved on to a period the engine never granted (a renewal paid
-  // too late, or lost): nothing written, nothing cancelled, to reconcile.
+  // Paid in Stripe for a period the engine never granted (a renewal paid
+  // too late, or lost): nothing written, nothing cancelled, even once her
+  // plan ended; to reconcile. Unpaid, Stripe's period moves on too: not this.
   if (
+    current.status === "active" &&
     current.current_period_end * 1000 >
-    Date.parse(target.periodEnd) + 86_400_000
+      Date.parse(target.periodEnd) + 86_400_000
   ) {
     return "to_reconcile" as const;
   }
+  if (target.ended) {
+    if (current.status !== "canceled") await stripe(env, "DELETE", path);
+    await forget(target.subscriptionId);
+    return "cancelled" as const;
+  }
+  if (current.status === "canceled") return "to_reconcile" as const;
   const item = current.items.data[0];
   const product = `higani_${target.plan}`;
   const interval = INTERVALS[target.cadence];

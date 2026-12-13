@@ -350,6 +350,29 @@ describe("syncSubscription", () => {
     );
     expect(await syncSubscription(env, target, forget)).toBe("to_reconcile");
     expect(calls()).toHaveLength(1);
+
+    // Even once her plan ended: kept, never cancelled, never forgotten.
+    const kept = vi.fn(async () => {});
+    const ended = stripeSays(
+      subscription(core, {
+        current_period_end: Date.parse("2027-03-01T00:00:00Z") / 1000,
+      }),
+    );
+    expect(await syncSubscription(env, { ...target, ended: true }, kept)).toBe(
+      "to_reconcile",
+    );
+    expect(ended()).toHaveLength(1);
+    expect(kept).not.toHaveBeenCalled();
+
+    // Unpaid, Stripe's period moves on as well: synced as usual.
+    const unpaid = stripeSays(
+      subscription(core, {
+        status: "past_due",
+        current_period_end: Date.parse("2027-03-01T00:00:00Z") / 1000,
+      }),
+    );
+    expect(await syncSubscription(env, target, forget)).toBe("in_step");
+    expect(unpaid()).toHaveLength(1);
   });
 
   it("cancels only the subscriptions a new one replaced, already cancelled or gone included", async () => {
