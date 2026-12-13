@@ -12,6 +12,8 @@ export type Invoice = {
   status: "preparing" | "issued" | "unavailable";
   amountMinor: number | null;
   currency: string;
+  /** Stripe's PDF (contract lot 6); null when simulated or Stripe made none. */
+  pdfUrl?: string | null;
 };
 
 export type OpenPortal = () => Promise<ActionResult<{ url: string }>>;
@@ -77,11 +79,24 @@ export function Invoices({
                   {statusWord[invoice.status]}
                 </p>
               </div>
-              <span className="shrink-0 text-[15px] font-semibold text-[#141414] tabular-nums">
-                {invoice.amountMinor === null
-                  ? "—"
-                  : euros(invoice.amountMinor, invoice.currency)}
-              </span>
+              <div className="flex shrink-0 items-center gap-3">
+                <span className="text-[15px] font-semibold text-[#141414] tabular-nums">
+                  {invoice.amountMinor === null
+                    ? "—"
+                    : euros(invoice.amountMinor, invoice.currency)}
+                </span>
+                {invoice.pdfUrl?.startsWith("https://") ? (
+                  <a
+                    href={invoice.pdfUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label={`Facture PDF du ${longDate(invoice.periodStart)}`}
+                    className="flex h-11 items-center rounded-full border border-black/15 px-3.5 text-[13px] font-semibold text-[#141414] active:scale-[0.97]"
+                  >
+                    PDF
+                  </a>
+                ) : null}
+              </div>
             </li>
           ))}
         </ul>

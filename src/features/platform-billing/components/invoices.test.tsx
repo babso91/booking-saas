@@ -35,6 +35,23 @@ describe("« Mes factures » and « Gérer mon paiement »", () => {
     ).toBeNull();
   });
 
+  it("links Stripe's PDF only when there is one", () => {
+    render(
+      <Invoices
+        invoices={[
+          { ...paid, pdfUrl: "https://pay.stripe.com/invoice/x/pdf" },
+          { ...paid, invoiceId: "b", pdfUrl: null },
+          { ...paid, invoiceId: "c", pdfUrl: "javascript:alert(1)" },
+        ]}
+      />,
+    );
+    const links = screen.getAllByRole("link", { name: /Facture PDF/ });
+    expect(links).toHaveLength(1);
+    expect(links[0]?.getAttribute("href")).toBe(
+      "https://pay.stripe.com/invoice/x/pdf",
+    );
+  });
+
   it("shows nothing before her first payment", () => {
     const { container } = render(<Invoices invoices={[]} />);
     expect(container.innerHTML).toBe("");
