@@ -10,6 +10,7 @@ import { useState, type ReactNode } from "react";
 import { PublicLink } from "@/components/shared/public-link";
 import {
   CalendarIcon,
+  CardIcon,
   CalendarSyncIcon,
   ChevronRightIcon,
   ClockIcon,
@@ -83,6 +84,7 @@ const more: {
   { section: "calendar", label: "Google Calendar", icon: CalendarSyncIcon },
   { section: "site", label: "Mon site", icon: GlobeIcon },
   { section: "appearance", label: "Apparence", icon: PaletteIcon },
+  { section: "subscription", label: "Abonnement", icon: CardIcon },
 ];
 
 export function EcrinShell({

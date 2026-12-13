@@ -1597,11 +1597,16 @@ export function Studio({
                           </li>
                           <li>✦ Toute ta palette</li>
                         </ul>
-                        {/* No billing yet: her plan is set with her, never here. */}
                         <p className="mt-2 rounded-xl bg-white/10 p-3 text-[13.5px] text-white/85">
                           Le mode Créatif s’ouvre avec le forfait Signature. Tes
                           réglages actuels seront conservés.
                         </p>
+                        <Link
+                          href="/app/abonnement"
+                          className="flex h-12 items-center justify-center rounded-full bg-white text-[15px] font-semibold text-[#141414] transition-transform active:scale-[0.97]"
+                        >
+                          Passer en Signature
+                        </Link>
                       </div>
                     ) : (
                       <>
