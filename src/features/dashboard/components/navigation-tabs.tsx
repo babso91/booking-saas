@@ -9,6 +9,7 @@ import {
   type CSSProperties,
 } from "react";
 import { PublicLink } from "@/components/shared/public-link";
+import { RoomNavigationLink } from "../room-navigation";
 import {
   CalendarIcon,
   CardIcon,
@@ -224,7 +225,7 @@ export function NavigationTabs({
           marker
         )}
         {main.map(({ section, label, Icon }, i) => (
-          <Link
+          <RoomNavigationLink
             key={section}
             href={
               section === "today" && style === "classique"
@@ -236,7 +237,7 @@ export function NavigationTabs({
           >
             <Icon size={19} />
             <span>{label}</span>
-          </Link>
+          </RoomNavigationLink>
         ))}
         <button
           type="button"

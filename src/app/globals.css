@@ -673,6 +673,21 @@ input[type="search"]::-webkit-search-cancel-button {
 }
 [data-room-link] {
   position: relative;
+  touch-action: manipulation;
+}
+[data-room-feedback] {
+  position: absolute;
+  inset: 4px;
+  pointer-events: none;
+  border: 1px solid color-mix(in srgb, currentColor 32%, transparent);
+  border-radius: 12px;
+  background-color: color-mix(in srgb, currentColor 10%, transparent);
+  opacity: 0;
+}
+a:active > [data-room-feedback],
+[data-room-pressed] > [data-room-feedback],
+[data-room-feedback][data-pending] {
+  opacity: 1;
 }
 .pro-room-label {
   display: flex;
