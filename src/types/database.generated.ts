@@ -742,6 +742,37 @@ isOneToOne: false
       referencedColumns: ["id","business_id"]
     }
                   ]
+                },"service_photos": {
+                  Row: {
+                    "alt_text": string | null,"business_id": string,"created_at": string,"created_by": string | null,"id": string,"mime_type": string,"position": number,"service_id": string,"size_bytes": number,"storage_path": string
+                  }
+                  Insert: {
+                    "alt_text"?: string | null,"business_id": string,"created_at"?: string,"created_by"?: string | null,"id"?: string,"mime_type": string,"position"?: number,"service_id": string,"size_bytes": number,"storage_path": string
+                  }
+                  Update: {
+                    "alt_text"?: string | null,"business_id"?: string,"created_at"?: string,"created_by"?: string | null,"id"?: string,"mime_type"?: string,"position"?: number,"service_id"?: string,"size_bytes"?: number,"storage_path"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "service_photos_business_id_fkey"
+      columns: ["business_id"]
+isOneToOne: false
+      referencedRelation: "businesses"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "service_photos_created_by_fkey"
+      columns: ["created_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "service_photos_service_id_fkey"
+      columns: ["service_id"]
+isOneToOne: false
+      referencedRelation: "services"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"services": {
                   Row: {
                     "active": boolean,"business_id": string,"category_id": string | null,"created_at": string,"description": string | null,"display_order": number,"duration_minutes": number,"id": string,"name": string,"options_revision": number,"price_cents": number,"updated_at": string,"version": number
@@ -1021,6 +1052,9 @@ isOneToOne: false
                            },
 "atelier_submit_proposal":
 { Args: { "p_base_draft_revision": number,"p_changes": (string)[],"p_config": Json,"p_grant_id": string,"p_schema_version": number }; Returns: string
+                           },
+"attach_service_photo":
+{ Args: { "p_alt_text"?: string,"p_business_id": string,"p_mime_type": string,"p_service_id": string,"p_size_bytes": number,"p_storage_path": string }; Returns: Json
                            },
 "begin_site_photo_conversion":
 { Args: { "p_actor": string,"p_asset_id": string,"p_business_id": string }; Returns: string
@@ -1450,6 +1484,9 @@ isOneToOne: false
 "delete_service_category":
 { Args: { "p_business_id": string,"p_category_id": string }; Returns: undefined
                            },
+"delete_service_photo":
+{ Args: { "p_business_id": string,"p_photo_id": string }; Returns: Json
+                           },
 "delete_site_asset":
 { Args: { "p_actor": string,"p_asset_id": string,"p_business_id": string }; Returns: string
                            },
@@ -1518,6 +1555,11 @@ isOneToOne: false
 "get_public_next_slots":
 { Args: { "p_slug": string }; Returns: {
               "ends_at": string,"local_ends_at": string,"local_starts_at": string,"service_id": string,"starts_at": string
+            }[]
+                           },
+"get_public_service_photos":
+{ Args: { "p_slug": string }; Returns: {
+              "alt_text": string,"id": string,"position": number,"service_id": string
             }[]
                            },
 "get_public_services":
@@ -1773,6 +1815,9 @@ isOneToOne: false
 "reorder_service_categories":
 { Args: { "p_business_id": string,"p_category_ids": (string)[] }; Returns: undefined
                            },
+"reorder_service_photos":
+{ Args: { "p_business_id": string,"p_photo_ids": (string)[],"p_service_id": string }; Returns: undefined
+                           },
 "reorder_services":
 { Args: { "p_business_id": string,"p_service_ids": (string)[] }; Returns: undefined
                            },
@@ -1795,6 +1840,11 @@ isOneToOne: false
 "resolve_public_code":
 { Args: { "p_code": string }; Returns: {
               "hostname": string,"slug": string
+            }[]
+                           },
+"resolve_public_service_photo":
+{ Args: { "p_photo_id": string,"p_slug": string }; Returns: {
+              "mime_type": string,"size_bytes": number,"storage_path": string
             }[]
                            },
 "restore_site_version":

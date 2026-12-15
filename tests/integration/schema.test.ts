@@ -107,6 +107,8 @@ describe("migrated schema", () => {
       // availability »: service ids and public slot times only
       // (public_next_slots).
       "get_public_next_slots",
+      // Photos attached to active services of a published business (service_photos).
+      "get_public_service_photos",
       "get_public_services",
       // The published version of a mini-site (site_publishing migration).
       "get_public_site",
