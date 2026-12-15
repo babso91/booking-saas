@@ -72,7 +72,7 @@ export function GiftCardRedeemBlock({
   return (
     <section
       aria-label="Carte cadeau"
-      className="flex flex-col gap-3 rounded-2xl border border-line bg-paper-raised p-4 [--line-strong:var(--ink-soft)] [--line:var(--ink-muted)]"
+      className="flex flex-col gap-3 rounded-2xl border border-line bg-paper-raised p-4"
     >
       <div className="flex items-center justify-between gap-2">
         <p className="text-[13.5px] font-semibold text-ink">Carte cadeau</p>
