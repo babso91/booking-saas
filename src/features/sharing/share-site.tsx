@@ -10,6 +10,9 @@ import {
   triggerOf,
 } from "@/features/experience/engine/origin";
 import { typePairs } from "@/features/experience/engine/tokens";
+import { permanentAddress } from "@/features/public-address/address";
+
+import { qrModules } from "./qr";
 
 import { QrTree } from "./qr-tree";
 import {
@@ -35,6 +38,7 @@ export function ShareSite({
   config,
   published,
   born = false,
+  publicCode = null,
   fontClasses,
   onClose,
 }: {
@@ -44,12 +48,16 @@ export function ShareSite({
   published: boolean;
   /** Just published for the first time: her tree is born here. */
   born?: boolean;
+  /** Her permanent code (owner, admin): her QR leads there for life. */
+  publicCode?: string | null;
   fontClasses: string;
   onClose: () => void;
 }) {
   const { clients } = useClientWords();
   const name = config.brand.name.trim() || "mon établissement";
   const url = siteAddress(slug, window.location.origin);
+  // Printed, her code must outlive a new address: only /Q/<code> does.
+  const qrAddress = publicCode ? permanentAddress(publicCode) : url;
   const [message, setMessage] = useState(() => defaultMessage(name));
   const [said, setSaid] = useState("");
   const [profile, setProfile] = useState<string | null>(null);
@@ -101,6 +109,23 @@ export function ShareSite({
     }
   }
 
+  function download() {
+    const blob = publicCode ? qrPng(qrAddress) : null;
+    if (!blob) {
+      setSaid("Le QR code n’a pas pu être préparé.");
+      return;
+    }
+    void blob.then((png) => {
+      if (!png) return setSaid("Le QR code n’a pas pu être préparé.");
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(png);
+      link.download = `qr-code-${slug}.png`;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+      setSaid("QR code téléchargé");
+    });
+  }
+
   const { palette, type } = config.tokens;
   const face = typePairs[type];
 
@@ -124,10 +149,8 @@ export function ShareSite({
           style={{ background: palette.bg, color: palette.ink }}
         >
           <div className="mx-auto w-full max-w-[min(100%,44dvh)] md:max-w-[min(100%,58dvh)]">
-            {/* shortcut: her /b/ link until her permanent /Q/<code> (#160,
-                lot 1) reaches this branch; switch before leaving draft. */}
             <QrTree
-              address={url}
+              address={qrAddress}
               born={born}
               colors={{
                 paper: palette.paper,
@@ -213,6 +236,15 @@ export function ShareSite({
             />
           </div>
 
+          {publicCode ? (
+            <button type="button" onClick={download} className={row}>
+              Télécharger le QR code
+              <span className="text-[14px] font-normal text-black/65">
+                pour imprimer
+              </span>
+            </button>
+          ) : null}
+
           <ul aria-label="Envoyer par" className="flex flex-col">
             {shareChannels({ url, message, subject: name }).map((channel) => (
               <li key={channel.id}>
@@ -272,4 +304,23 @@ export function ShareSite({
       </button>
     </dialog>
   );
+}
+
+/** Her code, flat, black on white, big enough for any print (PNG). */
+function qrPng(address: string): Promise<Blob | null> | null {
+  const modules = qrModules(address, "H");
+  const canvas = document.createElement("canvas");
+  const context = canvas.getContext("2d");
+  if (!modules || !context) return null;
+  const scale = 24;
+  canvas.width = canvas.height = (modules.length + 8) * scale;
+  context.fillStyle = "#FFFFFF";
+  context.fillRect(0, 0, canvas.width, canvas.height);
+  context.fillStyle = "#000000";
+  modules.forEach((line, y) =>
+    line.forEach((on, x) => {
+      if (on) context.fillRect((x + 4) * scale, (y + 4) * scale, scale, scale);
+    }),
+  );
+  return new Promise((done) => canvas.toBlob(done, "image/png"));
 }

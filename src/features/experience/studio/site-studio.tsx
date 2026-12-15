@@ -83,7 +83,10 @@ export function SiteStudio({
   reviews = null,
   bookingRules = null,
   openShare = false,
+  publicCode = null,
 }: {
+  /** Her permanent code, read for an owner or admin only (else null). */
+  publicCode?: string | null;
   /** Opened on « Partager » (/app/site?ouvrir=partager). */
   openShare?: boolean;
   /** Her booking rules, summed up in the advanced settings (owner or admin only). */
@@ -442,6 +445,7 @@ export function SiteStudio({
           config={ensureReadable(effective(online?.config ?? draft, plan))}
           published={online !== null}
           born={born}
+          publicCode={publicCode}
           fontClasses={fontClasses}
           onClose={() => {
             setSharing(false);
