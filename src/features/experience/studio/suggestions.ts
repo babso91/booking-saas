@@ -37,14 +37,14 @@ export function suggestionsFor({
     list.push({
       id: "services",
       title: "Ajoute tes prestations",
-      why: "Sans elles, tes clientes ne peuvent pas réserver.",
+      why: "Sans elles, personne ne peut réserver.",
       to: { tab: "catalog" },
     });
   if (!content.cover)
     list.push({
       id: "cover",
       title: "Choisis une photo de couverture",
-      why: "C’est la première image que voient tes clientes.",
+      why: "C’est la première image de ton site.",
       to: { tab: "photos" },
     });
   if (!hidden.has("intro") && !brand.intro.trim())
@@ -68,7 +68,7 @@ export function suggestionsFor({
     list.push({
       id: "portrait",
       title: "Complète ton portrait",
-      why: "Tes clientes aiment savoir qui les reçoit.",
+      why: "On aime savoir qui nous reçoit.",
       to: { tab: content.portrait.photo ? "texts" : "photos" },
     });
   const undescribed = services.filter(

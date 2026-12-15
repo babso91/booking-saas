@@ -115,6 +115,7 @@ export function SiteFrame({
             slug={slug}
             initial={shown.reviews}
             readOnly
+            folded={Boolean(shown.config.foldReviews)}
             title={sectionTitle(
               shown.config.presentation,
               "reviews",
