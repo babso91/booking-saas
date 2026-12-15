@@ -121,8 +121,25 @@ describe("client-journeys multi-universe components", () => {
     );
   });
 
-  it("switches cleanly between all 4 dashboard universes and light/dark modes in preview", () => {
-    render(<ClientJourneysUniversesPreview />);
+  it("switches cleanly between the 3 mini-site universes (.universe) and 4 dashboard styles in preview", () => {
+    const { container } = render(<ClientJourneysUniversesPreview />);
+    // Default mode: Mini-site (Éditorial, Sensoriel, Expressif) inside real .universe container
+    const root = container.firstElementChild as HTMLElement;
+    expect(root.getAttribute("data-preview-surface")).toBe("minisite");
+    expect(root.style.getPropertyValue("--u-paper")).not.toBe("");
+    expect(root.style.getPropertyValue("--booking-cta")).not.toBe("");
+
+    fireEvent.click(screen.getByRole("button", { name: "Sensoriel" }));
+    expect(root.getAttribute("data-preview-universe")).toBe("alma");
+
+    fireEvent.click(screen.getByRole("button", { name: "Expressif" }));
+    expect(root.getAttribute("data-preview-universe")).toBe("nail-lab");
+
+    // Switch to Tableau de bord (4 styles × Clair/Sombre)
+    fireEvent.click(
+      screen.getByRole("button", { name: "Tableau de bord (4 styles)" }),
+    );
+    expect(root.getAttribute("data-preview-surface")).toBe("dashboard");
     fireEvent.click(screen.getByRole("button", { name: "Écrin" }));
     fireEvent.click(screen.getByRole("button", { name: "Sombre" }));
     fireEvent.click(screen.getByRole("button", { name: "Carnet" }));

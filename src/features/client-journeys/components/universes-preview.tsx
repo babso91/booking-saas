@@ -4,6 +4,11 @@ import { useState, type CSSProperties } from "react";
 
 import { paletteFor } from "@/features/appearance/appearance";
 import type { Mode, StyleId } from "@/features/appearance/palettes";
+import { cssVariables, ctaColors } from "@/features/experience/engine/tokens";
+import bookingStyles from "@/features/experience/site-booking.module.css";
+import { universes } from "@/features/experience/studio/universes";
+
+type MiniSiteUniverseId = keyof typeof universes;
 
 import { ClientPackagesCard } from "./client-packages-card";
 import { ClientReceiptsCard } from "./client-receipts-card";
@@ -18,7 +23,15 @@ import {
   type TravelAddressValue,
 } from "./travel-address-block";
 
-const STYLES: Array<{ id: StyleId; label: string }> = [
+type PreviewSurface = "minisite" | "dashboard";
+
+const MINISITE_UNIVERSES: Array<{ id: MiniSiteUniverseId; label: string }> = [
+  { id: "mila", label: "Éditorial" },
+  { id: "alma", label: "Sensoriel" },
+  { id: "nail-lab", label: "Expressif" },
+];
+
+const DASHBOARD_STYLES: Array<{ id: StyleId; label: string }> = [
   { id: "classique", label: "Classique" },
   { id: "studio", label: "Studio" },
   { id: "ecrin", label: "Écrin" },
@@ -30,7 +43,7 @@ const MODES: Array<{ id: Mode; label: string }> = [
   { id: "dark", label: "Sombre" },
 ];
 
-function paletteStyleVars(style: StyleId, mode: Mode): CSSProperties {
+function dashboardStyleVars(style: StyleId, mode: Mode): CSSProperties {
   const p = paletteFor(style, "atelier", mode, null);
   return {
     "--paper": p.paper,
@@ -63,11 +76,26 @@ function paletteStyleVars(style: StyleId, mode: Mode): CSSProperties {
   } as CSSProperties;
 }
 
+function minisiteStyleVars(universeId: MiniSiteUniverseId): CSSProperties {
+  const tokens = universes[universeId].config.tokens;
+  const cta = ctaColors(tokens, tokens.palette.accent);
+  return {
+    ...cssVariables(tokens),
+    "--booking-cta": cta.fill,
+    "--booking-on-cta": cta.text,
+  } as CSSProperties;
+}
+
 /**
  * Interactive multi-universe sandbox for verifying every public & Client Hub
- * block across Classique, Studio, Écrin and Carnet (light & dark).
+ * block across both:
+ * - the 3 real mini-site universes (`Éditorial`, `Sensoriel`, `Expressif`)
+ *   rendered inside the real `.universe` container from `site-booking.module.css`, and
+ * - the 4 dashboard universes (`Classique`, `Studio`, `Écrin`, `Carnet`) in light & dark.
  */
 export function ClientJourneysUniversesPreview() {
+  const [surface, setSurface] = useState<PreviewSurface>("minisite");
+  const [universeId, setUniverseId] = useState<MiniSiteUniverseId>("mila");
   const [style, setStyle] = useState<StyleId>("classique");
   const [mode, setMode] = useState<Mode>("light");
   const [address, setAddress] = useState<TravelAddressValue>({
@@ -85,10 +113,17 @@ export function ClientJourneysUniversesPreview() {
   const [giftCode, setGiftCode] = useState<string | null>(null);
   const [giftApplied, setGiftApplied] = useState(0);
 
+  const isMinisite = surface === "minisite";
+  const containerStyle = isMinisite
+    ? minisiteStyleVars(universeId)
+    : dashboardStyleVars(style, mode);
+
   return (
     <div
-      style={paletteStyleVars(style, mode)}
-      className="min-h-screen bg-paper px-4 py-8 text-ink transition-colors sm:px-6"
+      data-preview-surface={surface}
+      data-preview-universe={isMinisite ? universeId : style}
+      style={containerStyle}
+      className={`${isMinisite ? `${bookingStyles.universe} ` : ""}min-h-screen bg-paper px-4 py-8 text-ink transition-colors sm:px-6`}
     >
       <div className="mx-auto flex max-w-2xl flex-col gap-6">
         <header className="flex flex-col gap-3 rounded-2xl border border-line bg-paper-raised p-4">
@@ -101,40 +136,85 @@ export function ClientJourneysUniversesPreview() {
                 Parcours client & Espace Client
               </h1>
             </div>
-            <div className="flex gap-1.5">
-              {MODES.map((m) => (
-                <button
-                  key={m.id}
-                  type="button"
-                  onClick={() => setMode(m.id)}
-                  className={`rounded-xl px-3 py-1.5 text-[13px] font-semibold transition-colors ${
-                    mode === m.id
-                      ? "bg-signature text-on-signature"
-                      : "border border-line bg-paper text-ink-soft hover:bg-sand"
-                  }`}
-                >
-                  {m.label}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div className="flex flex-wrap gap-2">
-            {STYLES.map((s) => (
+            <div className="flex gap-1.5" role="group" aria-label="Contexte">
               <button
-                key={s.id}
                 type="button"
-                onClick={() => setStyle(s.id)}
+                onClick={() => setSurface("minisite")}
                 className={`rounded-xl px-3 py-1.5 text-[13px] font-semibold transition-colors ${
-                  style === s.id
-                    ? "bg-accent-soft text-accent-strong"
+                  isMinisite
+                    ? "bg-signature text-on-signature"
                     : "border border-line bg-paper text-ink-soft hover:bg-sand"
                 }`}
               >
-                {s.label}
+                Mini-site (3 univers)
               </button>
-            ))}
+              <button
+                type="button"
+                onClick={() => setSurface("dashboard")}
+                className={`rounded-xl px-3 py-1.5 text-[13px] font-semibold transition-colors ${
+                  !isMinisite
+                    ? "bg-signature text-on-signature"
+                    : "border border-line bg-paper text-ink-soft hover:bg-sand"
+                }`}
+              >
+                Tableau de bord (4 styles)
+              </button>
+            </div>
           </div>
+
+          {isMinisite ? (
+            <div className="flex flex-wrap gap-2">
+              {MINISITE_UNIVERSES.map((u) => (
+                <button
+                  key={u.id}
+                  type="button"
+                  onClick={() => setUniverseId(u.id)}
+                  className={`rounded-xl px-3 py-1.5 text-[13px] font-semibold transition-colors ${
+                    universeId === u.id
+                      ? "bg-accent-soft text-accent-strong"
+                      : "border border-line bg-paper text-ink-soft hover:bg-sand"
+                  }`}
+                >
+                  {u.label}
+                </button>
+              ))}
+            </div>
+          ) : (
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap gap-2">
+                {DASHBOARD_STYLES.map((s) => (
+                  <button
+                    key={s.id}
+                    type="button"
+                    onClick={() => setStyle(s.id)}
+                    className={`rounded-xl px-3 py-1.5 text-[13px] font-semibold transition-colors ${
+                      style === s.id
+                        ? "bg-accent-soft text-accent-strong"
+                        : "border border-line bg-paper text-ink-soft hover:bg-sand"
+                    }`}
+                  >
+                    {s.label}
+                  </button>
+                ))}
+              </div>
+              <div className="flex gap-1.5">
+                {MODES.map((m) => (
+                  <button
+                    key={m.id}
+                    type="button"
+                    onClick={() => setMode(m.id)}
+                    className={`rounded-xl px-3 py-1.5 text-[13px] font-semibold transition-colors ${
+                      mode === m.id
+                        ? "bg-signature text-on-signature"
+                        : "border border-line bg-paper text-ink-soft hover:bg-sand"
+                    }`}
+                  >
+                    {m.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
         </header>
 
         <TravelAddressBlock

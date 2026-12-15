@@ -111,7 +111,7 @@ export function TravelAddressBlock({
   return (
     <section
       aria-label="Adresse d’intervention"
-      className="flex flex-col gap-3.5 rounded-2xl border border-line bg-paper-raised p-4 [--line-strong:var(--ink-soft)] [--line:var(--ink-muted)]"
+      className="flex flex-col gap-3.5 rounded-2xl border border-line bg-paper-raised p-4"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
