@@ -44,6 +44,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Vendored MIT library (liquidglass.onemorethink.dev — copied verbatim).
+    "src/components/liquid-glass/**",
   ]),
 ]);
 
