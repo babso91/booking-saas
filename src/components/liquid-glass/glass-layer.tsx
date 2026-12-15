@@ -1736,29 +1736,58 @@ export function GlassLayer({
         "data-state",
       ],
     });
-    // A scroll never changes the glass: sizes and colours are not read again. When it is the page
-    // that scrolls, the glass and what lies behind it go by together (`scrolled`). A box that
-    // scrolls with the glass inside it is another matter: the glass has moved in the window and
-    // the page around that box has not, so the picture is taken again (one with room to spare,
-    // read from where the glass now is, would show the page sliding the wrong way). A box that
-    // scrolls under the glass is read as the page behind still glass is, and one that scrolls
-    // elsewhere on the page is nothing to the glass: it draws nothing. (What the rim mirrors of a
-    // box that scrolls beside it is the engine's to take again: see `around` on GlassView.)
+    // A scroll never changes the glass: sizes and colours are not read again.
+    // Performance (60 FPS on inner scroll containers like Higani's dashboard panes):
+    // - Cards moving INSIDE a scrolling box (`box.contains(host)`) keep their GPU
+    //   crystal cache at 60 FPS during active scrolling and refresh once settled.
+    // - Fixed docks/pills floating OVER a scrolling box throttle backdrop recapture
+    //   to ~20 Hz during active scroll + one crisp capture when scroll settles.
+    let scrollThrottleAt = 0;
+    let scrollSettleTimer = 0;
     const onScroll = (e: Event) => {
       const box = e.target instanceof Element ? e.target : null;
-      if (!box) page.scrolled = true;
-      else if (box.contains(host)) page.stale = true;
-      else {
-        const a = box.getBoundingClientRect();
-        const b = canvas.getBoundingClientRect();
-        if (!(
-          a.right > b.left &&
-          a.left < b.right &&
-          a.bottom > b.top &&
-          a.top < b.bottom
-        ))
-          return;
+      if (!box) {
+        page.scrolled = true;
+        view.repaint = true;
+        engine.wake();
+        return;
       }
+      if (box.contains(host)) {
+        clearTimeout(scrollSettleTimer);
+        scrollSettleTimer = window.setTimeout(() => {
+          scrollSettleTimer = 0;
+          whenSettled(
+            (timer) => (page.timer = timer),
+            () => {
+              page.stale = true;
+              view.repaint = true;
+              engine.wake();
+            },
+          );
+        }, 120);
+        return;
+      }
+      const a = box.getBoundingClientRect();
+      const b = canvas.getBoundingClientRect();
+      if (!(
+        a.right > b.left &&
+        a.left < b.right &&
+        a.bottom > b.top &&
+        a.top < b.bottom
+      ))
+        return;
+
+      const now = performance.now();
+      clearTimeout(scrollSettleTimer);
+      scrollSettleTimer = window.setTimeout(() => {
+        scrollSettleTimer = 0;
+        page.stale = true;
+        view.repaint = true;
+        engine.wake();
+      }, 130);
+
+      if (now - scrollThrottleAt < 48) return;
+      scrollThrottleAt = now;
       view.repaint = true;
       engine.wake();
     };
@@ -1769,6 +1798,7 @@ export function GlassLayer({
     return () => {
       engine.remove(view);
       clearTimeout(page.timer);
+      clearTimeout(scrollSettleTimer);
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       io.disconnect();
       ro.disconnect();

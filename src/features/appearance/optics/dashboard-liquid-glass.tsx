@@ -13,6 +13,7 @@ import type { StyleId } from "../palettes";
 
 type HostKind =
   | "dock"
+  | "floating-bar"
   | "lens"
   | "overlay"
   | "card"
@@ -30,7 +31,8 @@ type GlassHostEntry = {
 const DOCK_SELECTOR = ".glass-dock, .glass-studio-dock, .liquid-rail";
 const LENS_SELECTOR = ".pro-room-indicator";
 const OVERLAY_SELECTOR =
-  "[data-sheet], [data-agenda-menu], [role='menu'], [role='dialog'], [role='status']";
+  "[data-sheet], [data-agenda-menu], [role='menu'], [role='dialog']";
+const FLOATING_TOAST_SELECTOR = "[role='status']";
 const CARD_SELECTOR = ".liquid-card, .glass-surface, .ecrin-object";
 const SIGNATURE_PANEL_SELECTOR = ".glass-signature";
 const TINTED_BUTTON_SELECTOR =
@@ -38,9 +40,11 @@ const TINTED_BUTTON_SELECTOR =
 const CONTROL_SELECTOR =
   "button:not(:disabled):not([role='switch']), summary, [role='tab'], [role='combobox'], a[class*='rounded-full'], a[class*='rounded-xl'], a[class*='rounded-2xl']";
 
-const COMBINED_SELECTOR = `${DOCK_SELECTOR}, ${LENS_SELECTOR}, ${OVERLAY_SELECTOR}, ${CARD_SELECTOR}, ${SIGNATURE_PANEL_SELECTOR}, ${TINTED_BUTTON_SELECTOR}, ${CONTROL_SELECTOR}`;
+const COMBINED_SELECTOR = `${DOCK_SELECTOR}, ${LENS_SELECTOR}, ${OVERLAY_SELECTOR}, ${FLOATING_TOAST_SELECTOR}, ${CARD_SELECTOR}, ${SIGNATURE_PANEL_SELECTOR}, ${TINTED_BUTTON_SELECTOR}, ${CONTROL_SELECTOR}`;
 
-const MAX_ACTIVE_HOSTS = 48;
+// Balanced GPU host cap: keeps every visible dock, floating bar, hero, card and
+// key control in crisp WebGL2 crystal glass without exhausting GPU textures.
+const MAX_ACTIVE_HOSTS = 26;
 
 let nextHostId = 1;
 const elementIds = new WeakMap<HTMLElement, string>();
@@ -54,21 +58,47 @@ function idOf(el: HTMLElement): string {
   return id;
 }
 
+function isInsideFixedContainer(el: HTMLElement): boolean {
+  let cur: HTMLElement | null = el;
+  while (cur && cur !== document.body) {
+    if (window.getComputedStyle(cur).position === "fixed") return true;
+    cur = cur.parentElement;
+  }
+  return false;
+}
+
 function classifyHost(el: HTMLElement, rect: DOMRect): HostKind {
   if (el.matches(LENS_SELECTOR)) return "lens";
   if (el.matches(DOCK_SELECTOR)) return "dock";
-  if (el.matches(OVERLAY_SELECTOR)) return "overlay";
+  if (
+    el.matches(OVERLAY_SELECTOR) ||
+    (el.matches(FLOATING_TOAST_SELECTOR) && isInsideFixedContainer(el))
+  ) {
+    return "overlay";
+  }
   if (el.matches(TINTED_BUTTON_SELECTOR)) return "tinted-button";
   if (el.matches(SIGNATURE_PANEL_SELECTOR)) {
     return rect.width <= 360 && rect.height <= 88
       ? "tinted-button"
       : "signature-panel";
   }
+  // Floating compact pill bars (e.g. Écrin's mobile floating date strip) sit directly
+  // above scrolling appointment text and need crisp crystal separation without text collision.
+  if (
+    el.matches(CARD_SELECTOR) &&
+    el.tagName !== "BUTTON" &&
+    el.tagName !== "A" &&
+    rect.height <= 76 &&
+    rect.width >= 200 &&
+    isInsideFixedContainer(el)
+  ) {
+    return "floating-bar";
+  }
   // Compact interactive buttons/links (including Écrin's circular monogram `.ecrin-object`)
   // behave like tactile Play-button crystal drops rather than static content cards.
   if (
     (el.tagName === "BUTTON" || el.tagName === "A") &&
-    rect.width <= 360 &&
+    rect.width <= 340 &&
     rect.height <= 88
   ) {
     return "button";
@@ -77,32 +107,60 @@ function classifyHost(el: HTMLElement, rect: DOMRect): HostKind {
   return "button";
 }
 
+function isPercentagePositionedCalendarCell(el: HTMLElement): boolean {
+  // Week-view calendar appointments are positioned with inline percentage top/height
+  // inside dense 7-column time grids: putting 25 tiny WebGL2 canvases inside a dense
+  // week grid hurts legibility (bleeding hour lines) and GPU frame rate.
+  return (
+    el.tagName === "BUTTON" &&
+    Boolean(el.style.top?.endsWith("%") && el.style.height?.endsWith("%"))
+  );
+}
+
 function isVisualControlButton(el: HTMLElement, rect: DOMRect): boolean {
   const cls = typeof el.className === "string" ? el.className : "";
 
-  // Never put glass buttons inside an already-glass navigation dock, Orbit tab bar, or room track.
+  // Never nest clear glass buttons inside docks, Orbit bars, room tracks, overlays,
+  // date strips, or segmented groups (prevents double-bevels & warped close buttons).
   if (el.closest(DOCK_SELECTOR) && !el.matches(LENS_SELECTOR)) return false;
   if (el.closest(".format-tabs")) return false;
   if (el.closest("[data-room-track]") && !el.matches(LENS_SELECTOR))
     return false;
+  if (el.closest(OVERLAY_SELECTOR)) return false;
+  if (el.closest("[role='group']")) return false;
 
-  // Never turn wide flat list rows (e.g. sheet menu links or agenda appointment rows)
-  // into swollen glass drops; keep glass drops for compact buttons, icon touches, tabs,
-  // comboboxes, button groups, and accordion summaries.
+  // Never nest glass buttons inside compact glass cards/bars (e.g. `<` and `>` inside
+  // Écrin's floating date pill `.ecrin-object`).
+  const parentCard = el.parentElement?.closest<HTMLElement>(CARD_SELECTOR);
+  if (parentCard) {
+    const pr = parentCard.getBoundingClientRect();
+    if (pr.height <= 110 || isInsideFixedContainer(parentCard)) return false;
+  }
+
+  // Skip dense week-grid calendar blocks and Studio full-width timeline rows.
+  if (isPercentagePositionedCalendarCell(el)) return false;
   if (
-    rect.width > 380 &&
+    el.closest("ol[aria-label='Déroulé de la journée']") &&
+    !el.matches(CARD_SELECTOR)
+  ) {
+    return false;
+  }
+
+  // Never turn wide flat list rows into swollen glass drops.
+  if (
+    rect.width > 340 &&
     el.tagName !== "SUMMARY" &&
     el.getAttribute("role") !== "combobox"
   ) {
     return false;
   }
 
-  // Skip buttons inside open sheets/menus that are full-width flat navigation rows.
-  if (el.closest("[data-sheet]") && rect.width > 240) {
-    return false;
-  }
-
   const cs = window.getComputedStyle(el);
+
+  // Dashed-border empty slot buttons (e.g. Studio "Temps libre") look much cleaner
+  // as crisp dashed outlines; WebGL2 glass bends dashed edges into dark corner ears.
+  if (cs.borderTopStyle === "dashed") return false;
+
   const radius = parseFloat(cs.borderTopLeftRadius) || 0;
   const hasVisibleChrome =
     radius >= 8 ||
@@ -113,7 +171,7 @@ function isVisualControlButton(el: HTMLElement, rect: DOMRect): boolean {
   if (!hasVisibleChrome) return false;
 
   // Skip bare unstyled inline text links/buttons (transparent bg, no border, not an icon button).
-  // This intentionally preserves crisp watch-dial typography like Écrin's "Sarah Benali >" link.
+  // Preserves crisp watch-dial typography like Écrin's "Sarah Benali >" link.
   const bg = cs.backgroundColor;
   const borderW = parseFloat(cs.borderTopWidth) || 0;
   const isTransparentBg =
@@ -135,7 +193,11 @@ function isVisualControlButton(el: HTMLElement, rect: DOMRect): boolean {
   return true;
 }
 
-function shouldAttachGlass(el: HTMLElement): { ok: boolean; kind?: HostKind } {
+function shouldAttachGlass(el: HTMLElement): {
+  ok: boolean;
+  kind?: HostKind;
+  inView?: boolean;
+} {
   if (!el.isConnected) return { ok: false };
   // Never double-attach onto elements already managed by standalone Liquid Glass components.
   if (
@@ -158,8 +220,24 @@ function shouldAttachGlass(el: HTMLElement): { ok: boolean; kind?: HostKind } {
     return { ok: false };
   }
 
+  // Inline status banners (e.g. `<Notice role="status">` inside Apparence Aperçu) stay crisp CSS;
+  // only fixed floating toasts become glass overlays.
+  if (el.matches(FLOATING_TOAST_SELECTOR) && !isInsideFixedContainer(el)) {
+    return { ok: false };
+  }
+
   const rect = el.getBoundingClientRect();
   if (rect.width < 28 || rect.height < 24) return { ok: false };
+
+  // Keep tinted buttons out of dense timeline rows and week grids as well.
+  if (isPercentagePositionedCalendarCell(el)) return { ok: false };
+  if (
+    el.closest("ol[aria-label='Déroulé de la journée']") &&
+    !el.matches(CARD_SELECTOR) &&
+    !el.matches(SIGNATURE_PANEL_SELECTOR)
+  ) {
+    return { ok: false };
+  }
 
   const kind = classifyHost(el, rect);
 
@@ -167,7 +245,12 @@ function shouldAttachGlass(el: HTMLElement): { ok: boolean; kind?: HostKind } {
     return { ok: false };
   }
 
-  // Avoid nesting card/overlay glass inside another card/dock/hero glass.
+  // Never nest tinted buttons inside overlays (e.g. Sheet buttons stay clean inside frosted glass).
+  if (kind === "tinted-button" && el.closest(OVERLAY_SELECTOR)) {
+    return { ok: false };
+  }
+
+  // Avoid nesting card/overlay glass inside another card/dock/hero/overlay glass.
   if (kind === "card") {
     const parentCard = el.parentElement?.closest(
       `${DOCK_SELECTOR}, ${CARD_SELECTOR}, ${OVERLAY_SELECTOR}, ${SIGNATURE_PANEL_SELECTOR}`,
@@ -181,7 +264,10 @@ function shouldAttachGlass(el: HTMLElement): { ok: boolean; kind?: HostKind } {
     if (parentBtn) return { ok: false };
   }
 
-  return { ok: true, kind };
+  const vh = window.innerHeight || 900;
+  const inView = rect.bottom > -240 && rect.top < vh + 240;
+
+  return { ok: true, kind, inView };
 }
 
 function opticsFor(
@@ -195,8 +281,8 @@ function opticsFor(
   pull: boolean;
   optics: GlassOptics;
 } {
-  // Large signature hero panel (Studio "Maintenant"): tinted liquid glass bevel & cursor light,
-  // intentionally still (no swell/pull on a full-width hero banner).
+  // Large signature hero panel (Studio "Maintenant"): glossy tinted liquid glass bevel &
+  // cursor light, intentionally still (no swell/pull on a full-width hero banner).
   if (kind === "signature-panel") {
     return {
       material: "tinted",
@@ -206,15 +292,15 @@ function opticsFor(
       pull: false,
       optics: {
         bendMode: "edge",
-        refraction: 1.2,
-        dispersion: 0.22,
-        light: 1.15,
-        rim: 1.25,
-        fresnel: 1.35,
-        reflection: 1.25,
-        caustic: 1.15,
+        refraction: 1.15,
+        dispersion: 0.14,
+        light: 1.1,
+        rim: 1.2,
+        fresnel: 1.3,
+        reflection: 1.2,
+        caustic: 1.05,
         cursorLight: true,
-        shadow: 0.8,
+        shadow: 0.65,
       },
     };
   }
@@ -230,15 +316,15 @@ function opticsFor(
       pull: true,
       optics: {
         bendMode: "edge",
-        refraction: 1.3,
-        dispersion: 0.26,
-        light: 1.2,
-        rim: 1.3,
-        fresnel: 1.35,
-        reflection: 1.3,
-        caustic: 1.2,
+        refraction: 1.25,
+        dispersion: 0.18,
+        light: 1.15,
+        rim: 1.25,
+        fresnel: 1.3,
+        reflection: 1.25,
+        caustic: 1.1,
         cursorLight: true,
-        shadow: 0.75,
+        shadow: 0.65,
       },
     };
   }
@@ -254,49 +340,78 @@ function opticsFor(
       optics: {
         bendMode: "edge",
         tintColor: "#ffffff",
-        refraction: 1.55,
-        magnify: 0.14,
-        dispersion: 0.38,
-        clearBlur: 0.1,
-        clearBlurEdge: 1.3,
-        saturation: 1.65,
-        light: 1.2,
-        rim: 1.35,
-        fresnel: 1.45,
-        reflection: 1.35,
-        caustic: 1.25,
-        mirror: 1.25,
+        refraction: 1.4,
+        magnify: 0.12,
+        dispersion: 0.22,
+        clearBlur: 0.12,
+        clearBlurEdge: 1.2,
+        saturation: 1.38,
+        light: 1.15,
+        rim: 1.3,
+        fresnel: 1.38,
+        reflection: 1.25,
+        caustic: 1.1,
+        mirror: 0.9,
         cursorLight: true,
-        shadow: 0.55,
+        shadow: 0.5,
       },
     };
   }
 
-  // Buttons, icon touches, tabs, comboboxes, accordion summaries: true crystal-clear transparent
-  // liquid-glass drop matching the Play button on liquidglass.onemorethink.dev (blur=0, swells & pulls).
+  // Compact tactile controls, icon buttons (Bell, `+`, `<`/`>`), tabs, comboboxes:
+  // crystal-clear liquid-glass drop matching the Play button on liquidglass.onemorethink.dev.
   if (kind === "button") {
     return {
       material: "clear",
-      tint: isDark ? 0.1 : 0.08,
+      tint: isDark ? 0.12 : 0.1,
       blur: 0,
       swell: true,
       pull: true,
       optics: {
         bendMode: "edge",
         tintColor: isDark ? "#1a1824" : "#ffffff",
-        refraction: 1.45,
-        dispersion: 0.35,
-        clearBlur: 0.12,
-        clearBlurEdge: 1.5,
-        saturation: 1.65,
-        light: 1.18,
-        rim: 1.35,
-        fresnel: 1.4,
-        reflection: 1.32,
-        caustic: 1.22,
-        mirror: 1.25,
+        refraction: 1.35,
+        dispersion: 0.22,
+        clearBlur: 0.15,
+        clearBlurEdge: 1.35,
+        saturation: 1.38,
+        light: 1.12,
+        rim: 1.28,
+        fresnel: 1.32,
+        reflection: 1.24,
+        caustic: 1.08,
+        mirror: 0.9,
         cursorLight: true,
-        shadow: 0.68,
+        shadow: 0.55,
+      },
+    };
+  }
+
+  // Floating pill bars over scrolling text (e.g. Écrin mobile date strip):
+  // crystal edges with light frost separation so scrolled appointments stay clean behind dates.
+  if (kind === "floating-bar") {
+    return {
+      material: "clear",
+      tint: isDark ? 0.34 : 0.36,
+      blur: 2.2,
+      swell: false,
+      pull: false,
+      optics: {
+        bendMode: "edge",
+        tintColor: isDark ? "#161420" : "#ffffff",
+        refraction: 1.24,
+        dispersion: 0.14,
+        clearBlur: 0.45,
+        clearBlurEdge: 1.5,
+        saturation: 1.25,
+        light: 1.08,
+        rim: 1.26,
+        fresnel: 1.3,
+        reflection: 1.2,
+        caustic: 1.0,
+        mirror: 0.75,
+        cursorLight: true,
+        shadow: 0.65,
       },
     };
   }
@@ -305,83 +420,84 @@ function opticsFor(
   if (kind === "dock") {
     return {
       material: "clear",
-      tint: isDark ? 0.16 : 0.14,
+      tint: isDark ? 0.2 : 0.18,
       blur: 0,
       swell: false,
       pull: false,
       optics: {
         bendMode: "edge",
         tintColor: isDark ? "#161420" : "#ffffff",
-        refraction: 1.5,
-        dispersion: 0.34,
-        clearBlur: 0.18,
-        clearBlurEdge: 1.65,
-        saturation: 1.65,
-        light: 1.12,
-        rim: 1.32,
-        fresnel: 1.38,
-        reflection: 1.28,
-        caustic: 1.18,
-        mirror: 1.25,
-        cursorLight: true,
-        shadow: 0.85,
-      },
-    };
-  }
-
-  // Overlays (sheets, menus, dropdowns, popovers, dialogs, toasts): crystal-clear glass
-  // elevated over the dashboard with slightly higher readability tint.
-  if (kind === "overlay") {
-    return {
-      material: "clear",
-      tint: isDark ? 0.28 : 0.24,
-      blur: 0,
-      swell: false,
-      pull: false,
-      optics: {
-        bendMode: "edge",
-        tintColor: isDark ? "#161420" : "#ffffff",
-        refraction: 1.4,
-        dispersion: 0.3,
-        clearBlur: 0.28,
-        clearBlurEdge: 1.85,
-        saturation: 1.55,
-        light: 1.08,
+        refraction: 1.36,
+        dispersion: 0.2,
+        clearBlur: 0.24,
+        clearBlurEdge: 1.5,
+        saturation: 1.35,
+        light: 1.1,
         rim: 1.28,
         fresnel: 1.32,
         reflection: 1.22,
-        caustic: 1.12,
-        mirror: 1.2,
+        caustic: 1.05,
+        mirror: 0.85,
         cursorLight: true,
-        shadow: 0.9,
+        shadow: 0.72,
       },
     };
   }
 
-  // Cards (`.liquid-card`, `.ecrin-object`, `.glass-surface`): transparent crystal glass
-  // (blur=0 — prismatic rim & cursor light, light enough tint to see right through while ink stays crisp).
+  // Full overlays (sheets, menus, dropdowns, popovers, dialogs, toasts):
+  // refined crystalline glass with low dispersion so tall edges never RGB-smear.
+  if (kind === "overlay") {
+    return {
+      material: "clear",
+      tint: isDark ? 0.48 : 0.46,
+      blur: 2.8,
+      swell: false,
+      pull: false,
+      optics: {
+        bendMode: "edge",
+        tintColor: isDark ? "#161420" : "#ffffff",
+        refraction: 1.08,
+        dispersion: 0.04,
+        clearBlur: 0.55,
+        clearBlurEdge: 1.2,
+        saturation: 1.2,
+        light: 1.02,
+        rim: 1.18,
+        fresnel: 1.2,
+        reflection: 1.12,
+        caustic: 0.85,
+        mirror: 0.35,
+        cursorLight: false,
+        shadow: 0.75,
+      },
+    };
+  }
+
+  // Content cards (`.liquid-card`, `.ecrin-object`, `.glass-surface`):
+  // crystal-clear transparent glass (`blur: 0`) with restrained chromatic dispersion
+  // so clipped cards stay crisp without magenta/rainbow banding.
   return {
     material: "clear",
-    tint: isDark ? 0.2 : 0.16,
+    tint: isDark ? 0.22 : 0.18,
     blur: 0,
     swell: false,
     pull: false,
     optics: {
       bendMode: "edge",
       tintColor: isDark ? "#181522" : "#ffffff",
-      refraction: 1.38,
-      dispersion: 0.28,
-      clearBlur: 0.22,
-      clearBlurEdge: 1.8,
-      saturation: 1.55,
-      light: 1.08,
-      rim: 1.28,
-      fresnel: 1.32,
-      reflection: 1.22,
-      caustic: 1.12,
-      mirror: 1.18,
+      refraction: 1.22,
+      dispersion: 0.1,
+      clearBlur: 0.2,
+      clearBlurEdge: 1.45,
+      saturation: 1.28,
+      light: 1.05,
+      rim: 1.24,
+      fresnel: 1.26,
+      reflection: 1.18,
+      caustic: 0.95,
+      mirror: 0.7,
       cursorLight: true,
-      shadow: 0.72,
+      shadow: 0.5,
     },
   };
 }
@@ -403,9 +519,9 @@ function getSystemDarkSnapshot(): boolean {
  * (Classique, Studio, Écrin, Carnet).
  *
  * Mounted inside `AppearanceProvider` exclusively when `appearance.mode === "glass"`.
- * Each surface receives an isolated pure-DOM portal container (`data-glass-portal`) so
- * React 19 never portals directly into a React element with string children, and computed
- * `position` is never clobbered on absolute/fixed rails (e.g. Orbit `.tab-base.liquid-rail`).
+ * Each surface receives an isolated non-React DOM portal (`data-glass-portal` + `data-glass-skip`)
+ * so React 19 never portals into string-child elements, overlapping glass surfaces never
+ * feedback-snapshot each other, and inner scroll containers remain 60 FPS fluid.
  *
  * Graceful fallback: disabled automatically when WebGL2 is unavailable,
  * `motion === "none"`, or the user prefers reduced motion/transparency.
@@ -436,6 +552,8 @@ export function DashboardLiquidGlass({
     if (reduced.matches) return;
 
     let raf = 0;
+    let debounceTimer = 0;
+    let scrollSyncTimer = 0;
     const owned = new Map<HTMLElement, HTMLSpanElement>();
 
     const cleanupShell = (shell: HTMLElement, portal: HTMLSpanElement) => {
@@ -461,7 +579,8 @@ export function DashboardLiquidGlass({
       const candidates =
         document.querySelectorAll<HTMLElement>(COMBINED_SELECTOR);
 
-      // Prioritize docks, tab lenses, overlays, signature hero, cards, tinted CTAs, then controls.
+      // Prioritize visible docks, floating bars, lenses, overlays, signature hero,
+      // visible cards, tinted CTAs, then visible controls.
       const prioritized: Array<{
         el: HTMLElement;
         kind: HostKind;
@@ -474,20 +593,24 @@ export function DashboardLiquidGlass({
         const check = shouldAttachGlass(el);
         if (!check.ok || !check.kind) continue;
         const kind = check.kind;
-        const priority =
+        const basePriority =
           kind === "dock"
             ? 0
-            : kind === "lens"
+            : kind === "floating-bar"
               ? 1
-              : kind === "overlay"
+              : kind === "lens"
                 ? 2
-                : kind === "signature-panel"
+                : kind === "overlay"
                   ? 3
-                  : kind === "card"
+                  : kind === "signature-panel"
                     ? 4
-                    : kind === "tinted-button"
+                    : kind === "card"
                       ? 5
-                      : 6;
+                      : kind === "tinted-button"
+                        ? 6
+                        : 7;
+        // Visible elements always win over off-screen elements when capping active GPU hosts.
+        const priority = check.inView ? basePriority : basePriority + 20;
         prioritized.push({ el, kind, priority });
       }
 
@@ -510,6 +633,9 @@ export function DashboardLiquidGlass({
           portal = document.createElement("span");
           portal.setAttribute("data-glass-portal", "");
           portal.setAttribute("data-glass-host", "");
+          // Prevents other glass layers from snapshotting this glass canvas (eliminates
+          // chromatic feedback loops like magenta/pink banding when pills overlap cards).
+          portal.setAttribute("data-glass-skip", "");
           portal.setAttribute("aria-hidden", "true");
           if (kind === "signature-panel" || kind === "tinted-button") {
             portal.style.backgroundColor = cs.backgroundColor;
@@ -517,7 +643,6 @@ export function DashboardLiquidGlass({
           el.prepend(portal);
           owned.set(el, portal);
         } else if (kind === "signature-panel" || kind === "tinted-button") {
-          // Keep tinted portal fill synced across theme/style switches.
           if (!portal.hasAttribute("data-glass-ready")) {
             portal.style.backgroundColor =
               window.getComputedStyle(el).backgroundColor;
@@ -553,26 +678,52 @@ export function DashboardLiquidGlass({
       });
     };
 
-    const schedule = () => {
+    const scheduleImmediate = () => {
       if (raf) return;
       raf = window.requestAnimationFrame(syncHosts);
     };
 
-    schedule();
+    const scheduleDebounced = () => {
+      clearTimeout(debounceTimer);
+      debounceTimer = window.setTimeout(scheduleImmediate, 75);
+    };
 
-    const observer = new MutationObserver(schedule);
+    scheduleImmediate();
+
+    const observer = new MutationObserver((records) => {
+      // Ignore mutations caused by our own glass portals/canvases to prevent observer churn.
+      const relevant = records.some((r) => {
+        const target = r.target instanceof Element ? r.target : null;
+        return !target || !target.closest("[data-glass-portal]");
+      });
+      if (relevant) scheduleDebounced();
+    });
     observer.observe(document.body, {
       childList: true,
       subtree: true,
       attributes: true,
       attributeFilter: ["class", "data-sheet", "data-agenda-menu", "role"],
     });
-    window.addEventListener("resize", schedule, { passive: true });
+
+    // When scrolling settles on long lists (e.g. Clients, Appearance), swap off-screen
+    // GPU hosts to newly visible cards without doing any DOM work mid-scroll.
+    const onScrollSettle = () => {
+      clearTimeout(scrollSyncTimer);
+      scrollSyncTimer = window.setTimeout(scheduleImmediate, 180);
+    };
+    window.addEventListener("scroll", onScrollSettle, {
+      passive: true,
+      capture: true,
+    });
+    window.addEventListener("resize", scheduleDebounced, { passive: true });
 
     return () => {
       if (raf) window.cancelAnimationFrame(raf);
+      clearTimeout(debounceTimer);
+      clearTimeout(scrollSyncTimer);
       observer.disconnect();
-      window.removeEventListener("resize", schedule);
+      window.removeEventListener("scroll", onScrollSettle, { capture: true });
+      window.removeEventListener("resize", scheduleDebounced);
       for (const [shell, portal] of owned) {
         cleanupShell(shell, portal);
       }

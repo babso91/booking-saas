@@ -189,6 +189,21 @@
   :is(a, button):is([aria-current="page"], :hover) {
   color: var(--ink);
 }
+/* Keep nested sub-cards inside an active crystal glass card softly translucent
+   instead of opaque white rectangles (e.g. Apparence preview box). */
+[data-glass]
+  [data-glass-shell]:has(> [data-glass-portal][data-glass-ready])
+  :is(.glass-surface, .liquid-card, .ecrin-object) {
+  background-color: color-mix(in srgb, var(--paper-raised) 52%, transparent);
+}
+[data-glass]
+  [data-glass-shell]:has(> [data-glass-portal][data-glass-ready])
+  :is(.glass-surface, .liquid-card, .ecrin-object)::before,
+[data-glass]
+  [data-glass-shell]:has(> [data-glass-portal][data-glass-ready])
+  :is(.glass-surface, .liquid-card, .ecrin-object)::after {
+  display: none;
+}
 
 /* Sample the ambient light on a separate layer so the ink stays sharp. */
 [data-glass]
