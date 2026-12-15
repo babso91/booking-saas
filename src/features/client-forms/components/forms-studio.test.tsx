@@ -60,9 +60,7 @@ describe("FormsStudio & SignaturePad", () => {
   it("installs a craft preset and publishes via real client-forms actions", async () => {
     render(<FormsStudio businessName="Studio Lucas" />);
 
-    expect(
-      await screen.findByText(/Décharge & consentement pré-séance tatouage/),
-    ).toBeTruthy();
+    expect(await screen.findByText(/Vos fiches \(1\)/)).toBeTruthy();
 
     fireEvent.click(
       screen.getByRole("button", { name: /Fiche animal avant toilettage/i }),
