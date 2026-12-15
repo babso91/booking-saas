@@ -1,5 +1,6 @@
 "use client";
 
+import { Crystal } from "@/features/appearance/optics/crystal";
 import Link from "next/link";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
@@ -551,6 +552,7 @@ function Frame({
       aria-busy={busy || undefined}
       className="flex flex-col gap-4 rounded-3xl border border-line bg-paper-raised px-5 py-5"
     >
+      <Crystal />
       <div className="flex items-center justify-between gap-3">
         <h2
           id="client-loyalty"

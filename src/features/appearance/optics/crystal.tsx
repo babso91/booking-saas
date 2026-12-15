@@ -1,0 +1,153 @@
+"use client";
+import {
+  createContext,
+  lazy,
+  useMemo,
+  Suspense,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
+import type { Finish } from "../finish";
+
+const Layer = lazy(() => import("@/components/liquid-glass/glass-layer"));
+const Glass = createContext<Finish | null>(null);
+export function CrystalProvider({
+  finish,
+  children,
+}: {
+  finish: Finish | null;
+  children: ReactNode;
+}) {
+  const [supported, setSupported] = useState(false);
+  const enabled = !!finish && finish.quality !== "eco";
+  useEffect(() => {
+    if (
+      !enabled ||
+      !window.matchMedia ||
+      !window.IntersectionObserver ||
+      !window.WebGL2RenderingContext
+    )
+      return;
+    const media = window.matchMedia(
+      "(prefers-reduced-motion: reduce), (prefers-reduced-transparency: reduce), (forced-colors: active)",
+    );
+    const sync = () => setSupported(!media.matches);
+    sync();
+    media.addEventListener("change", sync);
+    return () => media.removeEventListener("change", sync);
+  }, [enabled]);
+  return (
+    <Glass.Provider value={enabled && supported ? finish : null}>
+      {children}
+    </Glass.Provider>
+  );
+}
+
+type Kind =
+  | "card"
+  | "rail"
+  | "dock"
+  | "button"
+  | "solid"
+  | "panel"
+  | "dial"
+  | "lens"
+  | "select";
+export function Crystal({ kind = "card" }: { kind?: Kind }) {
+  const finish = useContext(Glass);
+  return finish ? <Surface kind={kind} finish={finish} /> : null;
+}
+
+// A surface owns its own pixels. Preserve CSS until a frame is available,
+// including after context loss. Only visible controls register with the engine.
+function Surface({ kind, finish }: { kind: Kind; finish: Finish }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  const [visible, setVisible] = useState(false);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    // The outer material already covers embedded controls.
+    if (el.parentElement?.parentElement?.closest(":has(> [data-crystal])"))
+      return;
+    const observer = new IntersectionObserver(
+      ([entry]) => setVisible(!!entry?.isIntersecting),
+      { rootMargin: "112px" },
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+  const dock = kind === "dock" || kind === "rail";
+  const panel = kind === "panel";
+  const solid = kind === "solid" || kind === "lens";
+  const auto = finish.quality !== "high";
+  const tint = 1 - (finish.transparency ?? 78) / 100;
+  const light = finish.reflections ?? 1;
+  // GlassLayer repaints whenever the optics object changes. Keep it stable
+  // across unrelated renders of the agenda (clock, form, selection).
+  const optics = useMemo(
+    () =>
+      ({
+        bendMode: kind === "dial" ? "bezel" : "edge",
+        refraction: finish.bend ?? 1.2,
+        tintColor: dock
+          ? kind === "rail"
+            ? "light-dark(var(--ink),var(--paper-raised))"
+            : "var(--paper-raised)"
+          : panel
+            ? "var(--paper-raised)"
+            : finish.glassColor
+              ? `color-mix(in srgb, ${finish.glassColor} 24%, var(--paper-raised))`
+              : "var(--paper-raised)",
+        light,
+        rim: light * 0.96,
+        reflection: light,
+        mirror: 0,
+        clearBlur: 0,
+        clearBlurEdge: 1.2,
+        dispersion: 0.1,
+        cursorLight: !auto || dock,
+        shadow: panel ? 0 : 0.32,
+      }) as const,
+    [kind, dock, panel, auto, light, finish.bend, finish.glassColor],
+  );
+  return (
+    <span
+      aria-hidden="true"
+      ref={ref}
+      data-crystal={kind}
+      data-glass-host=""
+      data-glass-skip=""
+    >
+      {visible && (
+        <Suspense fallback={null}>
+          <Layer
+            material={solid ? "tinted" : "clear"}
+            tint={
+              panel
+                ? Math.max(0.94, tint)
+                : dock
+                  ? Math.max(0.8, tint)
+                  : finish.material === "tinted"
+                    ? Math.max(0.52, tint)
+                    : tint
+            }
+            blur={finish.material === "frost" ? 6 : 0}
+            swell={kind === "button"}
+            trigger={kind === "button" ? "button" : undefined}
+            pull={false}
+            backdrop=".glass-ground"
+            except={
+              dock
+                ? ".format-tabs,.glass-dock,.glass-studio-dock,[data-sheet]"
+                : ".glass-ground > *,body > *"
+            }
+            optics={optics}
+          />
+        </Suspense>
+      )}
+    </span>
+  );
+}

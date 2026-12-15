@@ -234,7 +234,6 @@
   :where(.glass-ground, [data-sheet])
   :where(
     button:not(:disabled),
-    input:not([type="radio"], [type="checkbox"], [type="range"]),
     select,
     textarea,
     a.bg-ink,
@@ -409,4 +408,86 @@
   [data-glass] .ecrin-instrument .ecrin-dial-lens {
     fill-opacity: 1;
   }
+}
+
+/* The native canvas occupies a decorative sibling of the content. */
+@layer base {
+  :where(:has(> [data-crystal])) {
+    position: relative;
+    isolation: isolate;
+  }
+}
+[data-glass] [data-crystal] {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  border-radius: inherit;
+  overflow: clip;
+  background-color: inherit;
+}
+[data-glass] [data-crystal="dial"] {
+  border-radius: 50%;
+}
+[data-glass] [data-crystal="select"] {
+  border-radius: 1rem;
+}
+[data-glass]
+  :has(> [data-crystal][data-glass-ready]):not(
+    :has(> [data-crystal="solid"], > [data-crystal="lens"])
+  ) {
+  background-color: transparent !important;
+  background-image: none !important;
+  backdrop-filter: none !important;
+}
+[data-glass] :has(> [data-crystal][data-glass-ready]) {
+  --liquid-decoration: none;
+}
+[data-glass] [data-crystal="select"][data-glass-ready] + select:not(:disabled) {
+  background-color: transparent;
+}
+.hg-reel [data-reel-drum] {
+  color: var(--ink-muted);
+}
+.hg-reel {
+  padding-block: 0.5rem;
+  color: var(--ink);
+  display: grid;
+  justify-items: center;
+  overflow-x: auto;
+}
+.hg-reel [data-reel] input {
+  background: transparent !important;
+  box-shadow: none !important;
+  border: none !important;
+}
+.hg-reel [data-reel] input:focus-visible {
+  outline: 2px solid var(--accent) !important;
+}
+[data-glass] [data-look]:has(> [data-crystal="card"]) {
+  border-radius: 8px;
+}
+[data-glass] [data-crystal="panel"] {
+  overflow: hidden;
+}
+.hg-reel [data-reel] input {
+  color: transparent !important;
+  -webkit-text-fill-color: transparent !important;
+  caret-color: transparent !important;
+  opacity: 0 !important;
+}
+.hg-reel [data-reel]:has(input:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+  border-radius: 12px;
+}
+.hg-reel [data-reel-window] {
+  color: var(--accent-strong);
+}
+[data-glass] [data-crystal]:not([data-glass-ready]) {
+  background: transparent;
+}
+[data-glass] [data-crystal="solid"]:not([data-glass-ready]),
+[data-glass] [data-crystal="lens"]:not([data-glass-ready]) {
+  background-color: inherit;
 }

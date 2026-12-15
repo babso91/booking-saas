@@ -1,5 +1,6 @@
 "use client";
 
+import { Crystal } from "@/features/appearance/optics/crystal";
 import { DashboardLogo } from "@/features/appearance/components/dashboard-media-provider";
 import { NotificationBell } from "@/features/dashboard/components/booking-notifications";
 
@@ -158,6 +159,7 @@ function AreaFrame({ business, current = "agenda", children }: ShellProps) {
         data-native-navigation=""
         aria-label="Navigation principale"
       >
+        <Crystal kind="dock" />
         <div className="flex items-center justify-between gap-2">
           <DashboardLogo
             className="h-10 w-auto max-w-[9rem] object-contain"
@@ -283,6 +285,7 @@ function AreaFrame({ business, current = "agenda", children }: ShellProps) {
         aria-label="Navigation principale"
         className="glass-dock grid shrink-0 grid-cols-5 border-t border-line bg-paper-raised pb-[env(safe-area-inset-bottom)] lg:hidden"
       >
+        <Crystal kind="dock" />
         <RoomLink
           lane="classique-dock"
           section="today"

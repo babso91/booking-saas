@@ -209,3 +209,21 @@
     outline: 2px solid Highlight;
   }
 }
+.agenda-days[data-rolling] {
+  display: flex;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  overscroll-behavior-x: contain;
+  gap: 0;
+  padding-inline: 0;
+}
+.agenda-days[data-rolling] > button {
+  flex: 0 0 44px;
+  scroll-snap-align: center;
+}
+.agenda-days[data-rolling]::before,
+.agenda-days[data-rolling]::after {
+  content: "";
+  flex: 0 0 max(0px, calc(50% - 22px));
+}

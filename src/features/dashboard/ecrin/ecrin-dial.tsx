@@ -1,5 +1,6 @@
 "use client";
 
+import { Crystal } from "@/features/appearance/optics/crystal";
 import { useId, type CSSProperties, type ReactNode } from "react";
 
 import type { AgendaAppointmentDto } from "@/features/agenda/data/agenda";
@@ -66,6 +67,7 @@ export function EcrinDial({
         className,
       )}
     >
+      {!compact && <Crystal kind="dial" />}
       <svg
         viewBox={`${compact ? 0 : -8} ${compact ? 0 : -8} ${compact ? SIZE : SIZE + 16} ${compact ? SIZE : SIZE + 16}`}
         aria-hidden="true"

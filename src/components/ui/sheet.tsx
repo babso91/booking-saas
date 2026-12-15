@@ -1,5 +1,6 @@
 "use client";
 
+import { Crystal } from "@/features/appearance/optics/crystal";
 import {
   useEffect,
   useLayoutEffect,
@@ -255,6 +256,7 @@ export function Sheet({
           panelClassName,
         )}
       >
+        <Crystal kind="panel" />
         <div
           className="mx-auto mt-2.5 h-1 w-10 shrink-0 rounded-full bg-line-strong/60 lg:hidden"
           aria-hidden="true"

@@ -1,5 +1,6 @@
 "use client";
 
+import { Crystal } from "@/features/appearance/optics/crystal";
 import Link from "next/link";
 import {
   useId,
@@ -211,7 +212,9 @@ export function NavigationTabs({
         aria-label="Navigation principale"
         style={{ "--tab-center": slot * 20 + 10 + "%" } as CSSProperties}
       >
-        <span className="tab-base liquid-rail" aria-hidden="true" />
+        <span className="tab-base liquid-rail" aria-hidden="true">
+          <Crystal kind="rail" />
+        </span>
         {!instant && typeof ViewTransition !== "undefined" ? (
           <ViewTransition
             name={"pro-tabs-" + owner.replace(/[^a-z0-9-]/gi, "-")}

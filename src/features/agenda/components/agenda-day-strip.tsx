@@ -1,6 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { Crystal } from "@/features/appearance/optics/crystal";
+import { useFinish } from "@/features/appearance/components/finish-provider";
+import { addDaysToLocalDate } from "@/lib/time/local-date";
+import { useLayoutEffect, useRef, useState } from "react";
 import {
   dayNumber,
   formatFullDate,
@@ -24,12 +27,50 @@ export function AgendaDayStrip({
   style: StyleId;
   onSelect: (date: string) => void;
 }) {
-  const { days } = visibleRange("week", anchor);
+  const rolling = useFinish().finish.dateNavigation === "reel";
+  const dragging = useRef(false);
+  const rail = useRef<HTMLDivElement>(null);
+  const days = rolling
+    ? Array.from({ length: 29 }, (_, i) => addDaysToLocalDate(anchor, i - 14))
+    : visibleRange("week", anchor).days;
+  useLayoutEffect(() => {
+    const row = rail.current;
+    if (!rolling || !row) return;
+    const align = () => {
+      const current = row.querySelector<HTMLElement>('[aria-pressed="true"]');
+      if (current)
+        row.scrollLeft =
+          current.offsetLeft + (current.offsetWidth - row.clientWidth) / 2;
+    };
+    dragging.current = false;
+    align();
+    const resize =
+      typeof ResizeObserver === "undefined" ? null : new ResizeObserver(align);
+    resize?.observe(row);
+    return () => resize?.disconnect();
+  }, [rolling, anchor]);
   const [positions] = useState<SelectionPositions>(() => new Map());
   return (
     <div
+      ref={rail}
+      onPointerDown={() => {
+        dragging.current = true;
+      }}
+      onWheel={() => {
+        dragging.current = true;
+      }}
+      onScrollEnd={(e) => {
+        if (!rolling || !dragging.current) return;
+        dragging.current = false;
+        const row = e.currentTarget;
+        const width = row.querySelector("button")?.offsetWidth;
+        if (!width) return;
+        const next = days[Math.round(row.scrollLeft / width)];
+        if (next && next !== anchor) onSelect(next);
+      }}
+      data-rolling={rolling ? "" : undefined}
       role="group"
-      aria-label="Jours de la semaine"
+      aria-label={rolling ? "Jours de l’agenda" : "Jours de la semaine"}
       className="agenda-days"
       data-agenda-days={style}
     >
@@ -62,5 +103,9 @@ function DayIndicator({ positions }: { positions: SelectionPositions }) {
     "x",
     "agenda-day-indicator",
   );
-  return <span ref={ref} aria-hidden="true" className="agenda-day-indicator" />;
+  return (
+    <span ref={ref} aria-hidden="true" className="agenda-day-indicator">
+      <Crystal kind="lens" />
+    </span>
+  );
 }

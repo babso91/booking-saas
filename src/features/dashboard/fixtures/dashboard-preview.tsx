@@ -1,5 +1,7 @@
 "use client";
 
+import { Crystal } from "@/features/appearance/optics/crystal";
+import { DateJump } from "@/features/agenda/components/date-jump";
 import { startTransition, useEffect, useState, type MouseEvent } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -93,6 +95,26 @@ export function DashboardPreview() {
     url.searchParams.set("onglets", finish.tabs);
     url.searchParams.set("lumiere", finish.lighting);
     url.searchParams.set("fond", finish.backdrop);
+    const {
+      material,
+      transparency,
+      bend,
+      reflections,
+      quality,
+      glassColor,
+      dateNavigation,
+    } = finish;
+    const optics = {
+      material,
+      transparency,
+      bend,
+      reflections,
+      quality,
+      glassColor,
+      dateNavigation,
+    };
+    if (Object.values(optics).some((v) => v !== undefined))
+      url.searchParams.set("verre", JSON.stringify(optics));
     if (url.href !== before) window.history.replaceState(null, "", url);
   }, [appearance, finish]);
 
@@ -195,6 +217,7 @@ export function DashboardPreview() {
                       ← Clientes
                     </Link>
                     <header className="glass-surface rounded-[24px] border border-line bg-paper-raised p-5">
+                      <Crystal />
                       <ClientNameTransition id={client.id} detail>
                         <h1 className="font-display text-4xl">
                           {client.displayName}
@@ -220,6 +243,7 @@ export function DashboardPreview() {
                           }}
                           className="glass-surface rounded-2xl border border-line bg-paper-raised p-4"
                         >
+                          <Crystal />
                           <span className="block font-medium">
                             {visit.service.name}
                           </span>
@@ -245,6 +269,7 @@ export function DashboardPreview() {
                         data-client-origin={visit.client.id}
                         className="glass-surface rounded-2xl border border-line bg-paper-raised p-4 text-left"
                       >
+                        <Crystal />
                         <ClientNameTransition id={visit.client.id}>
                           {name}
                         </ClientNameTransition>
@@ -324,6 +349,7 @@ function ClassiquePreview({
           <h1 className="font-display text-3xl" aria-live="polite">
             {formatFullDate(day)}
           </h1>
+          <DateJump date={day} onApply={setAnchor} />
           <AgendaDayStrip
             style="classique"
             anchor={day}

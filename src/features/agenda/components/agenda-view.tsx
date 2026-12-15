@@ -1,5 +1,7 @@
 "use client";
 
+import { Crystal } from "@/features/appearance/optics/crystal";
+import { DateJump } from "@/features/agenda/components/date-jump";
 import {
   useEffect,
   useMemo,
@@ -622,6 +624,7 @@ export function AgendaView({
           setOverrideView(value);
         }}
       />
+      <DateJump date={anchor} onApply={navigate} />
       {shareSlug && <SharePlanning slug={shareSlug} anchor={anchor} />}
       {formatSettings ? (
         <label className="ml-auto flex min-w-0 items-center gap-2 text-sm text-ink-soft">
@@ -940,7 +943,7 @@ function IconButton({
       onClick={onClick}
       className="flex size-10 cursor-pointer items-center justify-center rounded-xl border border-line bg-paper-raised text-ink-soft transition-colors hover:border-line-strong hover:text-ink"
     >
-      {children}
+      <Crystal kind="button" /> {children}
     </button>
   );
 }

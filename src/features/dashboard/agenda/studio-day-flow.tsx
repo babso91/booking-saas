@@ -1,5 +1,6 @@
 "use client";
 
+import { Crystal } from "@/features/appearance/optics/crystal";
 import { useEffect, useMemo, useRef } from "react";
 
 import { formatDuration, timeOf } from "@/features/agenda/client/dates";
@@ -311,6 +312,9 @@ function VisitCard({
       )}
       style={{ minHeight: height }}
     >
+      <Crystal
+        kind={lookId === "now" || lookId === "ahead" ? "solid" : "card"}
+      />
       <span className="flex flex-wrap items-start justify-between gap-x-2 gap-y-1">
         <span className="font-condensed text-[30px] leading-[0.85] font-black tabular-nums">
           {start}

@@ -1,5 +1,7 @@
 "use client";
 
+import { OpticalSettings } from "./optical-settings";
+import { Crystal } from "@/features/appearance/optics/crystal";
 import { useId, useLayoutEffect, useRef, type ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -263,6 +265,7 @@ export function AppearanceSettings({
 
           {appearance.mode === "glass" && (
             <>
+              <OpticalSettings />
               <Group legend="Lumière du verre">
                 <div className="flex flex-wrap gap-2">
                   {(
@@ -398,6 +401,7 @@ export function AppearanceSettings({
                 Nombre
               </Choice>
               <label className="glass-surface flex min-h-12 cursor-pointer items-center gap-2 rounded-2xl border border-line bg-paper-raised px-3 text-sm text-ink">
+                <Crystal kind="card" />
                 <input
                   type="color"
                   value={finish.notificationColor}
@@ -631,6 +635,7 @@ function Choice({
           : "border-line hover:border-line-strong",
       )}
     >
+      <Crystal kind="card" />
       <input
         type="radio"
         name={name}
@@ -817,6 +822,7 @@ function AmbianceSwatch({ id, paper }: { id: AmbianceId; paper?: boolean }) {
 function Preview() {
   return (
     <div className="glass-surface flex flex-col gap-3 rounded-[28px] border border-line bg-paper p-4 sm:p-5">
+      <Crystal kind="card" />
       <div className="flex items-center justify-between gap-3">
         <span className="flex items-center gap-2 text-[14px] text-ink-soft">
           <CalendarIcon size={18} /> Aujourd’hui

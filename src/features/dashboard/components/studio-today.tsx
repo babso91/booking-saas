@@ -1,5 +1,6 @@
 "use client";
 
+import { Crystal } from "@/features/appearance/optics/crystal";
 import { DayBrief } from "@/features/dashboard/components/day-brief";
 
 import Link from "next/link";
@@ -155,6 +156,7 @@ function Hero({ model, now }: { model: TodayModel; now: number }) {
       data-sheet-origin=""
       className="glass-signature mx-2 grid gap-5 rounded-[28px] bg-signature px-5 pt-6 pb-5 text-on-signature lg:mx-6 lg:grid-cols-[auto_minmax(0,1fr)_minmax(240px,320px)] lg:items-end lg:gap-12 lg:px-10 lg:pt-9 lg:pb-8"
     >
+      <Crystal kind="solid" />
       <Clock time={model.nowTime} date={model.date} />
 
       <div className="flex min-w-0 flex-col gap-2">
@@ -373,6 +375,7 @@ function Day({ model, now }: { model: TodayModel; now: number }) {
 
   return (
     <section aria-labelledby="journee" className="liquid-card mx-4 lg:mx-10">
+      <Crystal kind="card" />
       <div className="flex items-baseline justify-between gap-3 border-b-2 border-ink pb-2.5">
         <h1
           id="journee"
@@ -603,6 +606,7 @@ function Figures({ model }: { model: TodayModel }) {
       aria-label="Chiffres"
       className="liquid-card mx-4 grid grid-cols-2 border-t-2 border-ink lg:mx-10 lg:grid-cols-[1fr_1fr_1fr_1.4fr]"
     >
+      <Crystal kind="card" />
       <Figure label="Aujourd’hui" value={String(model.counts.total)}>
         {model.counts.total === 0
           ? "aucun rendez-vous"
@@ -719,6 +723,7 @@ function Notes({ model }: { model: TodayModel }) {
   const count = model.notes.length;
   return (
     <section aria-labelledby="notes" className="liquid-card mx-4 lg:mx-10">
+      <Crystal kind="card" />
       <div className="flex items-center justify-between gap-3 border-t border-line pt-3.5">
         <h2 id="notes" className={cn(eyebrow, "text-ink")}>
           À ne pas oublier · {count} note{count > 1 ? "s" : ""}

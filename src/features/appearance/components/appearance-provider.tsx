@@ -1,5 +1,6 @@
 "use client";
 
+import { CrystalProvider } from "../optics/crystal";
 import {
   createContext,
   useCallback,
@@ -124,6 +125,17 @@ function AppearanceFrame({
         onKeyDownCapture={() => recordSheetTrigger(null)}
         data-tabs={finish.tabs}
         data-scenery={scenery}
+        data-theme={
+          appearance.mode === "glass"
+            ? [
+                appearance.style,
+                appearance.ambiance,
+                appearance.accent,
+                finish.lighting,
+                scenery,
+              ].join("-")
+            : undefined
+        }
         style={
           image ? ({ "--liquid-wallpaper": image } as CSSProperties) : undefined
         }
@@ -133,7 +145,15 @@ function AppearanceFrame({
         className="contents"
       >
         {appearance.mode === "glass" && <LiquidFilters />}
-        {children}
+        <CrystalProvider
+          finish={
+            appearance.mode === "glass" && appearance.motion !== "none"
+              ? finish
+              : null
+          }
+        >
+          {children}
+        </CrystalProvider>
       </div>
     </Context.Provider>
   );

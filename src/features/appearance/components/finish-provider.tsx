@@ -46,6 +46,15 @@ export function FinishProvider({
     setStatus("saving");
     let failed = false;
     while (Object.keys(pending.current).length) {
+      // Keep local feedback immediate while coalescing colour/slider writes.
+      if (
+        "transparency" in pending.current ||
+        "glassColor" in pending.current ||
+        "bend" in pending.current ||
+        "reflections" in pending.current
+      ) {
+        await new Promise((resolve) => window.setTimeout(resolve, 300));
+      }
       const patch = pending.current;
       pending.current = {};
       try {
