@@ -47,9 +47,11 @@ export function ServiceStep({
   headingRef,
   format = "classic",
   gallery,
+  servicePhoto,
 }: {
   format?: BookingFormat;
   gallery?: ReactNode;
+  servicePhoto?: (serviceId: string) => ReactNode;
   flow: BookingFlow;
   headingRef: Ref<HTMLHeadingElement>;
 }) {
@@ -232,6 +234,7 @@ export function ServiceStep({
                     key={item.id}
                     position={position}
                     item={item}
+                    photo={servicePhoto?.(item.id)}
                     selected={item.id === service?.id}
                     onChoose={() => flow.actions.chooseService(item.id)}
                   />
@@ -254,7 +257,9 @@ function ServiceChoice({
   selected,
   onChoose,
   position,
+  photo,
 }: {
+  photo?: ReactNode;
   /** Its place in its group: the cards come in one after another. */
   position: number;
   item: BookableService;
@@ -282,25 +287,31 @@ function ServiceChoice({
         }}
         aria-pressed={selected}
         aria-describedby={`service-${item.id}-details`}
-        className="flex w-full min-w-0 cursor-pointer flex-col gap-1 rounded-3xl border border-line bg-paper-raised px-4 py-4 text-left transition-colors hover:border-line-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink aria-pressed:border-ink sm:px-5"
+        className="flex w-full min-w-0 cursor-pointer items-start gap-4 rounded-3xl border border-line bg-paper-raised px-4 py-4 text-left transition-colors hover:border-line-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink aria-pressed:border-ink sm:px-5"
       >
-        <span className="text-[17px] font-semibold wrap-anywhere text-ink">
-          {item.name}
-        </span>
-        <span id={`service-${item.id}-details`} className="flex flex-col gap-1">
-          <span className="text-[14.5px] text-ink-soft">
-            {serviceFromLine(item)}
+        <span className="flex min-w-0 flex-1 flex-col gap-1">
+          <span className="text-[17px] font-semibold wrap-anywhere text-ink">
+            {item.name}
           </span>
-          {item.description ? (
-            <span
-              id={text.id}
-              ref={description}
-              className={`block text-[14px] leading-snug wrap-anywhere whitespace-pre-line text-ink-muted ${text.folded ? "line-clamp-3" : ""}`}
-            >
-              {item.description}
+          <span
+            id={`service-${item.id}-details`}
+            className="flex flex-col gap-1"
+          >
+            <span className="text-[14.5px] text-ink-soft">
+              {serviceFromLine(item)}
             </span>
-          ) : null}
+            {item.description ? (
+              <span
+                id={text.id}
+                ref={description}
+                className={`block text-[14px] leading-snug wrap-anywhere whitespace-pre-line text-ink-muted ${text.folded ? "line-clamp-3" : ""}`}
+              >
+                {item.description}
+              </span>
+            ) : null}
+          </span>
         </span>
+        {photo}
       </button>
       {text.toggle ? <span className="px-4 sm:px-5">{text.toggle}</span> : null}
     </li>

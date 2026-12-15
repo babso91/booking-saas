@@ -348,17 +348,18 @@ function editMark(
 }
 
 /** Her photo of this service (Higani point 38), when she chose one. */
-function ServicePhoto({
-  service,
+export function ServicePhoto({
+  id: serviceId,
   className,
   sizes,
 }: {
-  service: CatalogService;
+  /** The service's id. */
+  id: string;
   className: string;
   sizes: string;
 }) {
   const { config } = useEngine();
-  const id = config.content.servicePhotos?.[service.id];
+  const id = config.content.servicePhotos?.[serviceId];
   if (!id) return null;
   return (
     // Its name is right beside it: the photo illustrates, it says nothing more.
@@ -531,7 +532,7 @@ function PriceIndex({ index }: { index: number }) {
                               <span />
                               <div className="flex flex-col gap-4">
                                 <ServicePhoto
-                                  service={service}
+                                  id={service.id}
                                   sizes="(min-width: 768px) 480px, 82vw"
                                   className="aspect-[4/3] w-full max-w-[480px] rounded-[var(--s-radius)]"
                                 />
@@ -666,7 +667,7 @@ function Shelf() {
                   >
                     <div>
                       <ServicePhoto
-                        service={service}
+                        id={service.id}
                         sizes="340px"
                         className="-mx-6 -mt-6 mb-6 aspect-[4/3]"
                       />
@@ -821,7 +822,7 @@ function Tiles() {
                         </span>
                       </span>
                       <ServicePhoto
-                        service={service}
+                        id={service.id}
                         sizes="(min-width: 768px) 520px, 90vw"
                         className="aspect-[16/10] w-full rounded-[calc(var(--s-radius)/2)]"
                       />

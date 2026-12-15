@@ -432,6 +432,23 @@ describe("published booking formats", () => {
     expect(await slotButton("09:30")).toBeTruthy();
   });
 
+  it("her photo of a service sits in its card, only where she gave one (Higani point 38)", () => {
+    render(
+      <PublicBooking
+        business={business}
+        catalog={catalogOf(services)}
+        servicePhoto={(id) =>
+          id === SERVICE_A ? <span data-testid="photo" /> : null
+        }
+      />,
+    );
+    const photos = screen.getAllByTestId("photo");
+    expect(photos).toHaveLength(1);
+    expect(photos[0]!.closest("button")?.textContent).toContain(
+      services.find((service) => service.id === SERVICE_A)!.name,
+    );
+  });
+
   it("guided follows the selected category and offers completed steps for editing", async () => {
     const catalog = catalogOf(services);
     const [a, b] = catalog.groups[0]!.services;
