@@ -1,0 +1,131 @@
+// @vitest-environment jsdom
+
+import { fireEvent, render, screen } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+
+import { ClientPackagesCard } from "./client-packages-card";
+import { ClientReceiptsCard } from "./client-receipts-card";
+import { GiftCardRedeemBlock } from "./gift-card-redeem-block";
+import { PaymentGuaranteeBlock } from "./payment-guarantee-block";
+import { RequestPhotosBlock } from "./request-photos-block";
+import { TravelAddressBlock } from "./travel-address-block";
+import { ClientJourneysUniversesPreview } from "./universes-preview";
+
+describe("client-journeys multi-universe components", () => {
+  it("renders TravelAddressBlock with arrival window and zone coverage feedback", () => {
+    render(
+      <TravelAddressBlock
+        value={{
+          address: "12 rue de la Paix",
+          postalCode: "35000",
+          city: "Rennes",
+          lat: null,
+          lng: null,
+          accessNotes: "",
+        }}
+        onChange={vi.fn()}
+        weekday={2}
+        startTimeHHMM="14:00"
+        arrivalWindowMinutes={30}
+        travelFeeCents={1500}
+        zones={[
+          { id: "1", weekday: 2, label: "Rennes Nord", postalCodes: ["35000"] },
+        ]}
+      />,
+    );
+
+    expect(screen.getByText(/14 h 00 – 14 h 30/)).toBeTruthy();
+    expect(screen.getByText(/Secteur couvert ce jour/)).toBeTruthy();
+  });
+
+  it("renders RequestPhotosBlock, PaymentGuaranteeBlock and GiftCardRedeemBlock", () => {
+    render(
+      <div>
+        <RequestPhotosBlock
+          brief="Projet floral"
+          onBriefChange={vi.fn()}
+          photos={[]}
+          onPhotosChange={vi.fn()}
+        />
+        <PaymentGuaranteeBlock
+          servicePriceCents={10000}
+          policy={{
+            mode: "deposit",
+            amountCents: null,
+            percent: 30,
+            cancelNoticeHours: 24,
+            currency: "EUR",
+          }}
+        />
+        <GiftCardRedeemBlock
+          appliedCode="HIG-AB12-CD34"
+          appliedAmountCents={2000}
+          onApply={vi.fn()}
+          onClear={vi.fn()}
+        />
+      </div>,
+    );
+
+    expect(screen.getByText(/Validation par l’établissement/)).toBeTruthy();
+    expect(screen.getByText(/Acompte à la réservation/)).toBeTruthy();
+    expect(screen.getByText("HIG-AB12-CD34")).toBeTruthy();
+  });
+
+  it("renders ClientPackagesCard and ClientReceiptsCard with safe PDF links only", () => {
+    render(
+      <div>
+        <ClientPackagesCard
+          packages={[
+            {
+              id: "p1",
+              title: "Carnet 5 séances",
+              serviceName: "Massage",
+              totalSessions: 5,
+              remainingSessions: 3,
+              expiresAt: null,
+            },
+          ]}
+        />
+        <ClientReceiptsCard
+          receipts={[
+            {
+              id: "r1",
+              number: "FAC-2026-0001",
+              kind: "invoice",
+              issuedAt: "2026-12-10T10:00:00Z",
+              amountCents: 6500,
+              currency: "EUR",
+              serviceName: "Massage 1 h",
+              downloadPath: "/api/client-hub/receipts?id=r1",
+            },
+            {
+              id: "r2",
+              number: "BAD-1",
+              kind: "invoice",
+              issuedAt: "2026-12-10T10:00:00Z",
+              amountCents: 6500,
+              currency: "EUR",
+              serviceName: "Lien refusé",
+              downloadPath: "https://evil.example/file.pdf",
+            },
+          ]}
+        />
+      </div>,
+    );
+
+    expect(screen.getByText("3/5 restantes")).toBeTruthy();
+    const links = screen.getAllByRole("link", { name: "PDF" });
+    expect(links).toHaveLength(1);
+    expect(links[0]?.getAttribute("href")).toBe(
+      "/api/client-hub/receipts?id=r1",
+    );
+  });
+
+  it("switches cleanly between all 4 dashboard universes and light/dark modes in preview", () => {
+    render(<ClientJourneysUniversesPreview />);
+    fireEvent.click(screen.getByRole("button", { name: "Écrin" }));
+    fireEvent.click(screen.getByRole("button", { name: "Sombre" }));
+    fireEvent.click(screen.getByRole("button", { name: "Carnet" }));
+    expect(screen.getByText(/Parcours client & Espace Client/)).toBeTruthy();
+  });
+});
