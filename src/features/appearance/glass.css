@@ -145,23 +145,49 @@
 }
 
 /* When the real WebGL2 Liquid Glass engine is active on a dashboard surface
-   (`data-glass-ready`), hide the older static CSS/SVG pseudo-layers so the
-   GPU refraction canvas renders cleanly without double borders or haze. */
-[data-glass] [data-glass-ready]::before,
-[data-glass] [data-glass-ready]::after {
+   (`data-glass-shell` + child `data-glass-portal[data-glass-ready]`), hide the
+   older static CSS/SVG pseudo-layers so the crystal-clear GPU refraction canvas
+   renders cleanly without milky blur or layout/position shifts. */
+[data-glass] [data-glass-shell] {
+  isolation: isolate;
+}
+[data-glass] [data-glass-shell][data-glass-static] {
+  position: relative;
+}
+[data-glass] [data-glass-portal] {
+  position: absolute !important;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: -1;
+  background-image: none !important;
+}
+[data-glass]
+  [data-glass-shell]:has(> [data-glass-portal][data-glass-ready])::before,
+[data-glass]
+  [data-glass-shell]:has(> [data-glass-portal][data-glass-ready])::after {
   display: none !important;
 }
-[data-glass] [data-glass-ready] {
+[data-glass] [data-glass-shell]:has(> [data-glass-portal][data-glass-ready]) {
   background-color: transparent !important;
   background-image: none !important;
   border-color: transparent !important;
   box-shadow: none !important;
   -webkit-backdrop-filter: none !important;
   backdrop-filter: none !important;
-  color: var(--ink);
 }
-[data-glass] .glass-signature[data-glass-ready] {
-  color: var(--on-signature);
+/* Studio's floating dock uses dark bg-ink with light text-paper in opaque mode.
+   Once promoted to crystal-clear transparent glass, switch its ink so labels stay
+   sharp over both light and dark dashboards. */
+[data-glass]
+  .glass-studio-dock:has(> [data-glass-portal][data-glass-ready])
+  :is(a, button) {
+  color: color-mix(in srgb, var(--ink) 72%, transparent);
+}
+[data-glass]
+  .glass-studio-dock:has(> [data-glass-portal][data-glass-ready])
+  :is(a, button):is([aria-current="page"], :hover) {
+  color: var(--ink);
 }
 
 /* Sample the ambient light on a separate layer so the ink stays sharp. */
