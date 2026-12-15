@@ -84,7 +84,11 @@ export function suggestionsFor({
       why: "Une ligne suffit : ce qui est inclus, pour qui.",
       to: { tab: "catalog" },
     });
-  if (!practical?.address.trim() && !practical?.area.trim())
+  if (
+    !hidden.has("practical") &&
+    !practical?.address.trim() &&
+    !practical?.area.trim()
+  )
     list.push({
       id: "place",
       title: "Dis où tu reçois",
@@ -92,6 +96,7 @@ export function suggestionsFor({
       to: { tab: "infos" },
     });
   if (
+    !hidden.has("practical") &&
     !practical?.phone.trim() &&
     !practical?.email.trim() &&
     !practical?.whatsapp?.trim()

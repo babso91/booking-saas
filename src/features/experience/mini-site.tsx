@@ -152,12 +152,15 @@ export function MiniSite({
   const sections = shownSections(config, { editing: Boolean(edit) });
   // Her informative sections (point 16), after her scenes unless placed.
   const infos = shownInfoSections(config, { editing: Boolean(edit) });
-  // Publish the practical section only when it has something to show.
-  const practical = practicalItems({
-    practical: config.practical,
-    hours,
-    cancellationPolicy: bookable?.business.cancellationPolicy ?? null,
-  });
+  // Publish the practical section only when it has something to show and
+  // she did not hide it (Higani point 197).
+  const practical = config.hidden?.includes("practical")
+    ? []
+    : practicalItems({
+        practical: config.practical,
+        hours,
+        cancellationPolicy: bookable?.business.cancellationPolicy ?? null,
+      });
   const pages = sitePages(
     config,
     sections,
