@@ -115,11 +115,53 @@
   color: var(--ink);
   background: var(--paper);
 }
+/* Even in "plain" scenery, give Glass mode soft luminous light gradients so
+   the WebGL2 liquid-glass rim visibly bends and refracts as cards scroll. */
+[data-glass][data-scenery="plain"] .glass-ground {
+  background-image:
+    radial-gradient(
+      ellipse 68% 46% at 14% 12%,
+      color-mix(in srgb, var(--accent) 20%, transparent),
+      transparent 66%
+    ),
+    radial-gradient(
+      ellipse 56% 44% at 88% 26%,
+      color-mix(in srgb, var(--glass-tint) 24%, transparent),
+      transparent 64%
+    ),
+    radial-gradient(
+      ellipse 62% 48% at 48% 88%,
+      color-mix(in srgb, var(--accent-soft) 55%, transparent),
+      transparent 70%
+    );
+  background-size: 100vw 100dvh;
+  background-position: center;
+}
 [data-glass]:is([data-scenery="universe"], [data-scenery="photo"])
   .glass-ground {
   background-image: var(--liquid-scene);
   background-size: var(--liquid-scene-size, 100vw 100dvh);
   background-position: center;
+}
+
+/* When the real WebGL2 Liquid Glass engine is active on a dashboard surface
+   (`data-glass-ready`), hide the older static CSS/SVG pseudo-layers so the
+   GPU refraction canvas renders cleanly without double borders or haze. */
+[data-glass] [data-glass-ready]::before,
+[data-glass] [data-glass-ready]::after {
+  display: none !important;
+}
+[data-glass] [data-glass-ready] {
+  background-color: transparent !important;
+  background-image: none !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  color: var(--ink);
+}
+[data-glass] .glass-signature[data-glass-ready] {
+  color: var(--on-signature);
 }
 
 /* Sample the ambient light on a separate layer so the ink stays sharp. */
