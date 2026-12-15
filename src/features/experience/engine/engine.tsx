@@ -13,7 +13,7 @@ import type { PageKey } from "@/features/sites/presentation";
 
 import type { CatalogService, ShowcaseGroup } from "../catalog/model";
 import type { NextSlots } from "../next-slot";
-import type { PhotoSlot, SiteConfig } from "./config";
+import { isServiceSlot, type PhotoSlot, type SiteConfig } from "./config";
 import { grades, motions, typePairs } from "./tokens";
 import { atMostTwice } from "./photo-sizes";
 
@@ -252,7 +252,9 @@ export function EditTarget({
             ? "Modifier la photo de ton portrait"
             : slot === "logo"
               ? "Modifier le logo"
-              : `Modifier la photo de la réalisation ${slot + 1}`
+              : isServiceSlot(slot)
+                ? "Modifier la photo de la prestation"
+                : `Modifier la photo de la réalisation ${slot + 1}`
       }
       className={`${className} cursor-pointer`}
     >

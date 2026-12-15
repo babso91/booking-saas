@@ -17,7 +17,8 @@
       "ui/higani-split-d-signaler": false,
       "ui/higani-split-e-qr-arbre": false,
       "ui/higani-split-f-clientes": false,
-      "ui/higani-split-g-abonnement": false
+      "ui/higani-split-g-abonnement": false,
+      "ui/higani-photos-prestations": false
     }
   }
 }

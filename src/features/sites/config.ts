@@ -41,6 +41,8 @@ export const siteLimits = {
   portraitRole: 80,
   portraitText: 1200,
   works: 24,
+  // One per service: more than any menu we have met (point 38).
+  servicePhotos: 200,
   practicalAddress: 160,
   practicalArea: 160,
   practicalAccess: 400,
@@ -301,6 +303,13 @@ export const siteConfigSchema = z
             text: plainText(siteLimits.portraitText),
           })
           .strict(),
+        /** Her services' photos (Higani point 38), by service id. */
+        servicePhotos: z
+          .record(z.string().regex(/^[a-z0-9-]{1,40}$/), photo)
+          .refine(
+            (photos) => Object.keys(photos).length <= siteLimits.servicePhotos,
+          )
+          .optional(),
         /** Focal point of each photo, by asset id (centre when absent). */
         focals: z.record(
           z.uuid(),
@@ -372,5 +381,7 @@ export function siteAssetIds(config: SiteConfig): string[] {
   if (config.content.portrait.photo)
     ids.add(config.content.portrait.photo.asset);
   for (const work of config.content.works) ids.add(work.photo.asset);
+  for (const photo of Object.values(config.content.servicePhotos ?? {}))
+    ids.add(photo.asset);
   return [...ids];
 }
