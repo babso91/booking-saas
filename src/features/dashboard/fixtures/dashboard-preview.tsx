@@ -260,25 +260,36 @@ export function DashboardPreview() {
                   <h1 className="font-display text-4xl">
                     {current === "clients" ? "Clientes" : "Prestations"}
                   </h1>
-                  {unique.map(([name, visit]) =>
-                    current === "clients" ? (
+                  {unique.map(([name, visit]) => {
+                    const content = (
+                      <>
+                        <Crystal />
+                        {current === "clients" ? (
+                          <ClientNameTransition id={visit.client.id}>
+                            {name}
+                          </ClientNameTransition>
+                        ) : (
+                          name
+                        )}
+                      </>
+                    );
+                    const className =
+                      "glass-surface rounded-2xl border border-line bg-paper-raised p-4 text-left";
+                    return current === "clients" ? (
                       <Link
                         key={name}
                         prefetch={false}
                         href={`/app/clients/${visit.client.id}`}
                         data-client-origin={visit.client.id}
-                        className="glass-surface rounded-2xl border border-line bg-paper-raised p-4 text-left"
+                        className={className}
                       >
-                        <Crystal />
-                        <ClientNameTransition id={visit.client.id}>
-                          {name}
-                        </ClientNameTransition>
+                        {content}
                       </Link>
                     ) : (
                       <button
                         key={name}
                         type="button"
-                        className="glass-surface rounded-2xl border border-line bg-paper-raised p-4 text-left"
+                        className={className}
                         onClick={() =>
                           setDetail(
                             visit.service.name +
@@ -288,10 +299,10 @@ export function DashboardPreview() {
                           )
                         }
                       >
-                        {name}
+                        {content}
                       </button>
-                    ),
-                  )}
+                    );
+                  })}
                 </section>
               ) : style === "classique" ? (
                 <ClassiquePreview

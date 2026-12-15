@@ -83,6 +83,9 @@ function Surface({ kind, finish }: { kind: Kind; finish: Finish }) {
   const panel = kind === "panel";
   const solid = kind === "solid" || kind === "lens";
   const auto = finish.quality !== "high";
+  // Cards slide over a stationary wallpaper. Cache a short strip above
+  // and below them so small scrolls only shift the sample.
+  const followBackdrop = kind === "card" && finish.backdrop !== "plain";
   const tint = 1 - (finish.transparency ?? 78) / 100;
   const light = finish.reflections ?? 1;
   // GlassLayer repaints whenever the optics object changes. Keep it stable
@@ -138,6 +141,7 @@ function Surface({ kind, finish }: { kind: Kind; finish: Finish }) {
             swell={kind === "button"}
             trigger={kind === "button" ? "button" : undefined}
             pull={false}
+            slack={followBackdrop ? { y: 64 } : 0}
             backdrop=".glass-ground"
             except={
               dock

@@ -1740,11 +1740,8 @@ export function GlassLayer({
       ],
     });
     // A scroll never changes the glass: sizes and colours are not read again.
-    // Performance (60 FPS on inner scroll containers like Higani's dashboard panes):
-    // - Cards moving INSIDE a scrolling box (`box.contains(host)`) keep their GPU
-    //   crystal cache at 60 FPS during active scrolling and refresh once settled.
-    // - Fixed docks/pills floating OVER a scrolling box throttle backdrop recapture
-    //   to ~20 Hz during active scroll + one crisp capture when scroll settles.
+    // Cards with vertical slack can sample a fixed background while moving.
+    // Other surfaces refresh at rest. Floating docks throttle recapture.
     let scrollThrottleAt = 0;
     let scrollSettleTimer = 0;
     const onScroll = (e: Event) => {
@@ -1756,6 +1753,13 @@ export function GlassLayer({
         return;
       }
       if (box.contains(host)) {
+        if (roomY > 0 && view.visible) {
+          // Keep the cached picture valid. The renderer shifts the sample
+          // within it and only recaptures when the glass runs out of room.
+          view.repaint = true;
+          engine.wake();
+          return;
+        }
         clearTimeout(scrollSettleTimer);
         scrollSettleTimer = window.setTimeout(() => {
           scrollSettleTimer = 0;
