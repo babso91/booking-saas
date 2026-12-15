@@ -115,11 +115,164 @@
   color: var(--ink);
   background: var(--paper);
 }
+/* Even in "plain" scenery, give Glass mode soft luminous light gradients so
+   the WebGL2 liquid-glass rim visibly bends and refracts as cards scroll. */
+[data-glass][data-scenery="plain"] .glass-ground {
+  background-image:
+    radial-gradient(
+      ellipse 68% 46% at 14% 12%,
+      color-mix(in srgb, var(--accent) 20%, transparent),
+      transparent 66%
+    ),
+    radial-gradient(
+      ellipse 56% 44% at 88% 26%,
+      color-mix(in srgb, var(--glass-tint) 24%, transparent),
+      transparent 64%
+    ),
+    radial-gradient(
+      ellipse 62% 48% at 48% 88%,
+      color-mix(in srgb, var(--accent-soft) 55%, transparent),
+      transparent 70%
+    );
+  background-size: 100vw 100dvh;
+  background-position: center;
+}
 [data-glass]:is([data-scenery="universe"], [data-scenery="photo"])
   .glass-ground {
   background-image: var(--liquid-scene);
   background-size: var(--liquid-scene-size, 100vw 100dvh);
   background-position: center;
+}
+
+/* Seamless Frame-0 pre-ready crystal look when the WebGL2 engine is active:
+   disables the older opaque CSS fill and SVG displacement filter immediately on
+   mount so route switches and Sheet openings never flash flat/white before frame 1. */
+[data-glass-engine="webgl2"]
+  [data-glass]
+  :where(
+    .liquid-card,
+    .glass-surface,
+    .ecrin-object,
+    .glass-dock,
+    .glass-studio-dock,
+    .liquid-rail,
+    [data-sheet],
+    [data-agenda-menu]
+  )::before,
+[data-glass-engine="webgl2"]
+  [data-glass]
+  :where(
+    .liquid-card,
+    .glass-surface,
+    .ecrin-object,
+    .glass-dock,
+    .glass-studio-dock,
+    .liquid-rail,
+    [data-sheet],
+    [data-agenda-menu]
+  )::after {
+  display: none !important;
+}
+[data-glass-engine="webgl2"]
+  [data-glass]
+  :where(
+    .liquid-card,
+    .glass-surface,
+    .ecrin-object,
+    .glass-dock,
+    .glass-studio-dock,
+    .liquid-rail
+  ) {
+  background-color: color-mix(in srgb, var(--paper-raised) 22%, transparent);
+  background-image: none;
+  border-color: color-mix(in srgb, #ffffff 55%, var(--line));
+  box-shadow:
+    inset 0 1px 1px rgb(255 255 255 / 0.65),
+    inset 0 -1px 2px rgb(var(--shadow-rgb) / 0.08),
+    0 8px 24px -14px rgb(var(--shadow-rgb) / 0.25);
+  -webkit-backdrop-filter: blur(2px) saturate(1.25);
+  backdrop-filter: blur(2px) saturate(1.25);
+}
+[data-glass-engine="webgl2"]
+  [data-glass]
+  :where([data-sheet], [data-agenda-menu]) {
+  background-color: color-mix(in srgb, var(--paper-raised) 64%, transparent);
+  background-image: none;
+  box-shadow:
+    inset 0 1px 1px rgb(255 255 255 / 0.72),
+    0 18px 42px -18px rgb(var(--shadow-rgb) / 0.38);
+  -webkit-backdrop-filter: blur(12px) saturate(1.25);
+  backdrop-filter: blur(12px) saturate(1.25);
+}
+/* Inside a crystal Sheet, soften inner cards & buttons so they blend with the glass
+   instead of looking like opaque white stickers pasted on top of glass. */
+[data-glass-engine="webgl2"]
+  [data-glass]
+  [data-sheet]
+  :where(.bg-paper, .bg-paper-raised, .bg-sand) {
+  background-color: color-mix(in srgb, var(--paper-raised) 62%, transparent);
+  border-color: color-mix(in srgb, #ffffff 48%, var(--line));
+}
+
+/* When the real WebGL2 Liquid Glass engine is active on a dashboard surface
+   (`data-glass-shell` + child `data-glass-portal[data-glass-ready]`), hide the
+   older static CSS/SVG pseudo-layers so the crystal-clear GPU refraction canvas
+   renders cleanly without milky blur or layout/position shifts. */
+[data-glass] [data-glass-shell] {
+  isolation: isolate;
+}
+[data-glass] [data-glass-shell][data-glass-static] {
+  position: relative;
+}
+[data-glass] [data-glass-portal] {
+  position: absolute !important;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: -1;
+  background-image: none !important;
+}
+[data-glass]
+  [data-glass-shell]:has(> [data-glass-portal][data-glass-ready])::before,
+[data-glass]
+  [data-glass-shell]:has(> [data-glass-portal][data-glass-ready])::after {
+  display: none !important;
+}
+[data-glass] [data-glass-shell]:has(> [data-glass-portal][data-glass-ready]) {
+  background-color: transparent !important;
+  background-image: none !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+/* Studio's floating dock uses dark bg-ink with light text-paper in opaque mode.
+   Once promoted to crystal-clear transparent glass, switch its ink so labels stay
+   sharp over both light and dark dashboards. */
+[data-glass]
+  .glass-studio-dock:has(> [data-glass-portal][data-glass-ready])
+  :is(a, button) {
+  color: color-mix(in srgb, var(--ink) 72%, transparent);
+}
+[data-glass]
+  .glass-studio-dock:has(> [data-glass-portal][data-glass-ready])
+  :is(a, button):is([aria-current="page"], :hover) {
+  color: var(--ink);
+}
+/* Keep nested sub-cards inside an active crystal glass card softly translucent
+   instead of opaque white rectangles (e.g. Apparence preview box). */
+[data-glass]
+  [data-glass-shell]:has(> [data-glass-portal][data-glass-ready])
+  :is(.glass-surface, .liquid-card, .ecrin-object) {
+  background-color: color-mix(in srgb, var(--paper-raised) 52%, transparent);
+}
+[data-glass]
+  [data-glass-shell]:has(> [data-glass-portal][data-glass-ready])
+  :is(.glass-surface, .liquid-card, .ecrin-object)::before,
+[data-glass]
+  [data-glass-shell]:has(> [data-glass-portal][data-glass-ready])
+  :is(.glass-surface, .liquid-card, .ecrin-object)::after {
+  display: none;
 }
 
 /* Sample the ambient light on a separate layer so the ink stays sharp. */
