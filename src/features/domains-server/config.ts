@@ -1,6 +1,7 @@
 import "server-only";
 
 import { canonicalHost } from "@/features/domains-server/route-cache";
+import { PERMANENT_HOSTS } from "@/features/public-address/address";
 import { getPublicEnv } from "@/lib/env/public";
 import { AppException } from "@/lib/errors";
 
@@ -20,10 +21,11 @@ export function domainRoutingEnabled() {
   return process.env.SITE_DOMAINS_ENABLED === "true";
 }
 
-/** Our hosts: the app's, plus SITE_PLATFORM_HOSTS (comma-separated). */
+/** Our hosts: the app's, the QR's, plus SITE_PLATFORM_HOSTS (comma-separated). */
 export function isPlatformHost(host: string) {
   return [
     new URL(getPublicEnv().NEXT_PUBLIC_APP_URL).host,
+    ...PERMANENT_HOSTS,
     ...(process.env.SITE_PLATFORM_HOSTS ?? "").split(","),
   ].some((ours) => ours.trim() && canonicalHost(ours) === canonicalHost(host));
 }

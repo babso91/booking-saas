@@ -53,4 +53,7 @@ Programmer le passage toutes les 15 à 30 min : à une fois par heure, un seul p
 
 ## Avant d'ouvrir le téléchargement aux vraies pros
 
-`higani.com/Q/*` doit mener à l'application, `higani.com` doit être dans `SITE_PLATFORM_HOSTS`, et `/api/cron/domains` doit être programmé et vérifié (aussi avant d'activer de vrais domaines personnalisés). Rien de tout cela n'est fait.
+- **Code (fait)** : `higani.com` et `www.higani.com` sont des hôtes de la plateforme sans réglage (`PERMANENT_HOSTS`). Sur ces hôtes, l'application ne sert que `/Q/<code>` (et `/_next/`), sans session ; tout autre chemin part en 307 vers le même chemin sur `NEXT_PUBLIC_APP_URL` (`permanent-host.ts`). Si l'application elle-même vit sur `higani.com`, ce tri s'efface.
+- **Reste (hors code)** : rattacher `higani.com` et `www.higani.com` au projet Vercel de l'application, puis faire pointer leur DNS vers Vercel, et vérifier un vrai scan.
+- **Domaines personnalisés seulement** : `/api/cron/domains` doit être programmé (toutes les 15 à 30 min) et vérifié avant d'activer `SITE_DOMAINS_ENABLED`. Le QR n'en dépend pas : sans contrôle récent, il mène à l'adresse Higani.
+- **Quand la landing vivra sur `higani.com`** : elle reprend la racine, et `/Q/*` doit continuer de mener à l'application.
