@@ -511,7 +511,7 @@ function CodeForm({
         onClick={onBack}
         // A code being checked may open a session for this address.
         disabled={verifying}
-        className="-ml-1 flex w-fit cursor-pointer items-center gap-1.5 rounded-lg px-1 py-1 text-[14px] text-ink-soft hover:text-ink disabled:cursor-not-allowed disabled:opacity-50"
+        className="relative -ml-1 flex w-fit cursor-pointer items-center gap-1.5 rounded-lg px-1 py-1 text-[14px] after:absolute after:-inset-y-2 after:inset-x-0 after:content-[''] text-ink-soft hover:text-ink disabled:cursor-not-allowed disabled:opacity-50"
       >
         <ArrowLeftIcon size={16} /> Modifier l’adresse
       </button>
