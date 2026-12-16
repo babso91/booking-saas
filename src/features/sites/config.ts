@@ -335,9 +335,11 @@ export const siteConfigSchema = z
         "L’ouverture et les prestations sont toujours présentes.",
       ),
     presentation: presentation.optional(),
+    // Her scenes and her practical infos (Higani point 197).
     hidden: z
-      .array(sceneKind)
-      .max(5)
+      .array(z.enum([...sceneKind.options, "practical"]))
+      .max(6)
+      .refine((hidden) => new Set(hidden).size === hidden.length)
       .refine(
         (hidden) => !hidden.includes("opening") && !hidden.includes("services"),
         "L’ouverture et les prestations ne se masquent pas.",
