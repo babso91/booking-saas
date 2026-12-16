@@ -7,6 +7,28 @@
   --line: color-mix(in srgb, var(--ink) 20%, var(--paper));
   --line-strong: color-mix(in srgb, var(--ink) 48%, var(--paper));
   --sand: color-mix(in srgb, var(--ink) 7%, var(--paper));
+  --accent: var(--booking-cta, var(--u-accent));
+  --accent-strong: color-mix(
+    in srgb,
+    var(--booking-cta, var(--u-accent)) 55%,
+    var(--ink)
+  );
+  --accent-soft: color-mix(
+    in srgb,
+    var(--booking-cta, var(--u-accent)) 14%,
+    var(--paper)
+  );
+  --signature: var(--booking-cta, var(--u-accent));
+  --on-signature: var(--booking-on-cta, var(--u-on-accent));
+  --success: color-mix(in srgb, #15803d 72%, var(--ink));
+  --success-strong: color-mix(in srgb, #15803d 55%, var(--ink));
+  --success-soft: color-mix(in srgb, #16a34a 14%, var(--paper));
+  --warning: color-mix(in srgb, #b45309 72%, var(--ink));
+  --warning-strong: color-mix(in srgb, #b45309 55%, var(--ink));
+  --warning-soft: color-mix(in srgb, #d97706 16%, var(--paper));
+  --danger: color-mix(in srgb, #b91c1c 74%, var(--ink));
+  --danger-strong: color-mix(in srgb, #b91c1c 58%, var(--ink));
+  --danger-soft: color-mix(in srgb, #dc2626 14%, var(--paper));
   --font-serif: var(--t-display);
   font-family: var(--t-body);
 }
