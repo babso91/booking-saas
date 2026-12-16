@@ -13,6 +13,7 @@ import {
   type MouseEvent,
 } from "react";
 
+import { preloadTree } from "@/features/sharing/qr-tree";
 import { ShareSite } from "@/features/sharing/share-site";
 import type { SiteConfig as SavedConfig } from "@/features/sites/config";
 import type {
@@ -48,6 +49,7 @@ import {
 import { ClientView } from "./client-view";
 import { inUniverse } from "./universe-switch";
 import { universes, type UniverseId } from "./universes";
+import { useClientWords } from "./wording";
 
 // Her studio, on her real site (docs/SITE_PUBLISHING_CONTRACT.md): her
 // draft (saved by itself, on its revision), her site as the preview, her
@@ -106,6 +108,7 @@ export function SiteStudio({
   hours?: UsualHours[] | null;
   reviews?: ReviewPage | null;
 }) {
+  const { clients } = useClientWords();
   const actions = useMemo(
     () => given ?? studioActionsFor(businessId),
     [given, businessId],
@@ -157,6 +160,18 @@ export function SiteStudio({
     service?: string;
   }>(null);
   const [sharing, setSharing] = useState(openShare);
+  // Client only: « Partager » itself only opens once in the browser.
+  const [born, setBorn] = useState(
+    () =>
+      openShare &&
+      typeof window !== "undefined" &&
+      new URLSearchParams(window.location.search).get("ouvrir") === "naissance",
+  );
+  // Her tree's 3D is fetched while she edits, not once she taps Partager.
+  useEffect(() => {
+    const later = setTimeout(preloadTree, 2500);
+    return () => clearTimeout(later);
+  }, []);
   // A modal dialog exists in a browser only: none in the server's page.
   const running = useSyncExternalStore(
     unsubscribed,
@@ -273,6 +288,7 @@ export function SiteStudio({
   }
 
   async function publish(config: SiteConfig, corrections: number) {
+    const first = online === null;
     setPublishing(true);
     setProblem(null);
     // Her draft, saved exactly as published (readability fixed).
@@ -289,7 +305,7 @@ export function SiteStudio({
     if (!result.ok) {
       setProblem(
         result.error.code === "site_unreadable"
-          ? "Certaines couleurs ne seraient pas lisibles pour tes clientes : rien n’a été publié. Corrige-les dans Couleurs."
+          ? `Certaines couleurs ne seraient pas lisibles pour tes ${clients} : rien n’a été publié. Corrige-les dans Couleurs.`
           : result.error.code === "stale_site_draft"
             ? "Ton brouillon a changé ailleurs pendant la publication : rien n’a été publié. Regarde ci-dessus."
             : "La publication n’a pas abouti : rien n’a changé en ligne. Réessaie.",
@@ -302,6 +318,11 @@ export function SiteStudio({
       number: result.data.number,
       publishedAt: result.data.publishedAt,
     });
+    // Her very first publication: her site is born, her tree with it.
+    if (first) {
+      setBorn(true);
+      setSharing(true);
+    }
     say(
       `En ligne · version ${result.data.number}${corrections ? ` · ${corrections} correction${corrections > 1 ? "s" : ""} de lisibilité appliquée${corrections > 1 ? "s" : ""}` : ""}`,
     );
@@ -360,6 +381,7 @@ export function SiteStudio({
               slug={slug}
               initial={reviews}
               readOnly
+              folded={Boolean(preview.foldReviews)}
               title={sectionTitle(
                 preview.presentation,
                 "reviews",
@@ -396,7 +418,7 @@ export function SiteStudio({
       ) : (
         <div className="flex min-h-dvh items-center justify-center bg-[#141414] p-8 text-center text-white">
           <p className="max-w-sm text-[15px] leading-relaxed text-white/80">
-            Ton site n’est pas encore publié. Tes clientes voient ta page de
+            Ton site n’est pas encore publié. Tes {clients} voient ta page de
             réservation en attendant.
           </p>
         </div>
@@ -419,9 +441,11 @@ export function SiteStudio({
           // As her clients see it, or her draft until then.
           config={ensureReadable(effective(online?.config ?? draft, plan))}
           published={online !== null}
+          born={born}
           fontClasses={fontClasses}
           onClose={() => {
             setSharing(false);
+            setBorn(false);
             // Reloaded, her studio opens, not « Partager » again.
             const here = new URL(window.location.href);
             if (here.searchParams.has("ouvrir")) {
@@ -440,6 +464,7 @@ export function SiteStudio({
           draft={history}
           catalog={catalog}
           plan={plan}
+          reviewCount={reviews?.count ?? null}
           onDesign={(next) => {
             // Another universe: all of her content follows (her name,
             // texts, photos, infos, links…: universe-switch.ts); her
@@ -549,7 +574,7 @@ function DraftState({
     <div className="flex flex-col gap-2">
       <div className="flex flex-wrap items-center justify-between gap-2 text-[12.5px] text-black/60">
         <span role="status">{said}</span>
-        <label className="flex cursor-pointer items-center gap-2">
+        <label className="relative flex cursor-pointer items-center gap-2 after:absolute after:inset-x-0 after:-inset-y-2 after:content-['']">
           <input
             type="checkbox"
             checked={dressed}

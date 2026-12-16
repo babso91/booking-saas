@@ -1685,6 +1685,9 @@ isOneToOne: false
 "platform_due_renewals":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
+"platform_forget_stripe_subscription":
+{ Args: { "p_business_id": string,"p_subscription_id": string }; Returns: undefined
+                           },
 "platform_ingest_event":
 { Args: { "p_event": Json }; Returns: string
                            },
@@ -1717,6 +1720,9 @@ isOneToOne: false
                            },
 "platform_stripe_customer":
 { Args: { "p_business_id": string }; Returns: string
+                           },
+"platform_stripe_subscriptions":
+{ Args: { "p_business_id"?: string }; Returns: Json
                            },
 "platform_undo_cancellation":
 { Args: { "p_business_id": string,"p_expected_revision": number,"p_operation_id": string }; Returns: Json

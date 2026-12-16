@@ -160,6 +160,66 @@ describe.each(["index", "shelf", "tiles"] as const)(
   },
 );
 
+// Higani point 24: her categories folded, when she chose it.
+describe.each(["index", "shelf", "tiles"] as const)(
+  "her categories folded (point 24) — %s",
+  (variant) => {
+    const folded = () =>
+      render(
+        <EngineProvider
+          value={{
+            config: renderConfigOf({
+              ...sampleSite("mila"),
+              foldCategories: true,
+            }),
+            photos: () => "",
+            catalog: showcaseOf(long),
+            book: vi.fn(),
+          }}
+        >
+          <Services variant={variant} index={3} />
+        </EngineProvider>,
+      );
+    const heading = (name: RegExp) => screen.getByRole("button", { name });
+
+    it("each category opens from its heading; a search shows all it finds", () => {
+      folded();
+      expect(shown()).toEqual([]);
+      for (const name of [/Cils & regard/, /Ongles/, /Autres prestations/])
+        expect(heading(name).getAttribute("aria-expanded")).toBe("false");
+      fireEvent.click(heading(/Ongles/));
+      expect(heading(/Ongles/).getAttribute("aria-expanded")).toBe("true");
+      expect(shown()).toEqual(["Pose gel", "Semi-permanent mains", "Dépose"]);
+      search("sourcils");
+      expect(shown()).toEqual([
+        "Restructuration sourcils",
+        "Teinture sourcils",
+      ]);
+    });
+
+    it("a shortcut to a category opens it", () => {
+      Element.prototype.scrollIntoView = vi.fn();
+      vi.stubGlobal("matchMedia", () => ({ matches: true }));
+      folded();
+      const nav = screen.getByRole("navigation", { name: "Catégories" });
+      fireEvent.click(within(nav).getByText("Cils & regard"));
+      expect(heading(/Cils & regard/).getAttribute("aria-expanded")).toBe(
+        "true",
+      );
+      expect(shown()).toEqual(["Volume russe", "Volume mixte", "Rehaussement"]);
+      vi.unstubAllGlobals();
+    });
+
+    it("not chosen, nothing is folded", () => {
+      renderScene(variant);
+      expect(shown()).toEqual(all);
+      expect(
+        screen.queryAllByRole("button", { expanded: false, name: /Ongles/ }),
+      ).toEqual([]);
+    });
+  },
+);
+
 it("price index: her numbering stays while she searches", () => {
   renderScene("index");
   search("teinture");

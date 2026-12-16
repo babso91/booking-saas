@@ -118,6 +118,7 @@ describe("every room is reachable, on a phone as on a computer", () => {
     expect([...reachable].sort()).toEqual(
       [
         "/app",
+        "/app/abonnement",
         "/app/clients",
         "/app/loyalty",
         "/app/services",
