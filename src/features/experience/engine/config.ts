@@ -19,8 +19,20 @@ export type Work = { id: string; photo: string; title: string; note: string };
  */
 export type Focal = { x: number; y: number };
 
-/** A photo spot of the site: the cover, her portrait, or a work by position. */
-export type PhotoSlot = "cover" | "portrait" | "logo" | number;
+/** One of her services' photo (Higani point 38), by service id. */
+export type ServiceSlot = `service:${string}`;
+
+/**
+ * A photo spot of the site: the cover, her portrait, a work by position,
+ * or one of her services.
+ */
+export type PhotoSlot = "cover" | "portrait" | "logo" | number | ServiceSlot;
+
+export const serviceSlot = (id: string): ServiceSlot => `service:${id}`;
+export const isServiceSlot = (slot: PhotoSlot): slot is ServiceSlot =>
+  typeof slot === "string" && slot.startsWith("service:");
+export const serviceOfSlot = (slot: ServiceSlot) =>
+  slot.slice("service:".length);
 
 /** Who she is: the person behind the work. */
 export type Portrait = {
@@ -107,6 +119,8 @@ export type SiteConfig = {
     logo?: string | null;
     works: Work[];
     portrait: Portrait;
+    /** Her services' photos (Higani point 38): asset id by service id. */
+    servicePhotos?: Record<string, string>;
     /** Focal point of each photo, by photo id (centre when absent). */
     focals: Record<string, Focal>;
   };
