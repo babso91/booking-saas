@@ -1,26 +1,87 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import Link from "next/link";
+import { useMemo, useRef, useState } from "react";
 
-import { createSignedQuoteLinkAction } from "../actions";
+import { Button, type ButtonState } from "@/components/ui/button";
+import { Notice } from "@/components/ui/notice";
+import { SelectField } from "@/components/ui/select-field";
+import { useClientWords } from "@/features/experience/studio/wording";
+
+import { createGroupQuoteAction, revokeGroupQuoteAction } from "../actions";
 import {
   CRAFT_QUOTE_PRESETS,
   buildQuoteShareMessage,
   computeGroupQuoteTotals,
+  createLineFromCatalogService,
   depositLegalSummary,
   formatQuoteDuration,
   formatQuoteEuros,
+  type CatalogServiceOption,
   type GroupQuoteDraft,
+  type GroupQuoteDto,
   type QuoteDepositMode,
   type QuoteLineItem,
+  type QuoteStatus,
 } from "../model";
+import { createIdempotencyKey, groupQuoteErrorMessage } from "../request-id";
 
 type Props = {
   businessName: string;
   businessSlug: string;
+  catalogServices?: CatalogServiceOption[];
+  initialQuotes?: GroupQuoteDto[];
 };
 
-function makeLine(index: number): QuoteLineItem {
+const STATUS_BADGE: Record<QuoteStatus, { label: string; className: string }> =
+  {
+    sent: {
+      label: "Envoyé",
+      className: "bg-accent-soft text-accent-strong",
+    },
+    accepted: {
+      label: "Accepté",
+      className: "bg-success-soft text-success-strong",
+    },
+    revoked: {
+      label: "Retiré",
+      className: "bg-sand text-ink-muted",
+    },
+    expired: {
+      label: "Expiré",
+      className: "bg-warning-soft text-warning-strong",
+    },
+  };
+
+function initialDraftFor(
+  catalogServices: CatalogServiceOption[],
+): GroupQuoteDraft {
+  const first = catalogServices[0];
+  if (first) {
+    return {
+      title: `Devis — ${first.name}`,
+      clientName: "",
+      eventDate: "",
+      locationNote: "",
+      lines: [createLineFromCatalogService(first, 1)],
+      discountPercent: 0,
+      depositMode: "deposit",
+      depositPercent: 30,
+      validDays: 14,
+      currency: "EUR",
+      notes: "",
+    };
+  }
+  const fallback = CRAFT_QUOTE_PRESETS[0]!;
+  return {
+    ...fallback.draft,
+    lines: fallback.draft.lines.map((l) => ({ ...l })),
+    clientName: "",
+    eventDate: "",
+  };
+}
+
+function makeCustomLine(index: number): QuoteLineItem {
   return {
     id: `line-${Date.now()}-${index}`,
     label: "",
@@ -30,17 +91,29 @@ function makeLine(index: number): QuoteLineItem {
   };
 }
 
-export function GroupQuotesStudio({ businessName }: Props) {
-  const defaultPreset = CRAFT_QUOTE_PRESETS[0]!;
-  const [draft, setDraft] = useState<GroupQuoteDraft>({
-    ...defaultPreset.draft,
-    clientName: "",
-    eventDate: "",
-  });
+export function GroupQuotesStudio({
+  businessName,
+  catalogServices = [],
+  initialQuotes = [],
+}: Props) {
+  const words = useClientWords();
+  const [draft, setDraft] = useState<GroupQuoteDraft>(() =>
+    initialDraftFor(catalogServices),
+  );
+  const [selectedServiceId, setSelectedServiceId] = useState<string>(
+    catalogServices[0]?.id ?? "",
+  );
+  const [quotes, setQuotes] = useState<GroupQuoteDto[]>(initialQuotes);
   const [generatedPath, setGeneratedPath] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [copied, setCopied] = useState<"link" | "message" | null>(null);
-  const [pending, startTransition] = useTransition();
+  const [createState, setCreateState] = useState<ButtonState>("idle");
+  const [revokingId, setRevokingId] = useState<string | null>(null);
+
+  // Stable idempotency key for the current unsent draft; rotates when the draft
+  // changes or after creation succeeds.
+  const requestIdRef = useRef<string | null>(null);
 
   const totals = useMemo(() => computeGroupQuoteTotals(draft), [draft]);
 
@@ -60,171 +133,265 @@ export function GroupQuotesStudio({ businessName }: Props) {
     });
   }, [businessName, draft, totals, quoteUrl]);
 
+  function mutateDraft(updater: (prev: GroupQuoteDraft) => GroupQuoteDraft) {
+    requestIdRef.current = null;
+    setGeneratedPath(null);
+    setCreateState("idle");
+    setError(null);
+    setDraft(updater);
+  }
+
+  function addCatalogServiceLine(serviceId: string) {
+    const service = catalogServices.find((s) => s.id === serviceId);
+    if (!service) return;
+    mutateDraft((prev) => ({
+      ...prev,
+      lines: [
+        ...prev.lines,
+        createLineFromCatalogService(service, prev.lines.length + 1),
+      ],
+    }));
+  }
+
   function applyPreset(presetId: string) {
     const found = CRAFT_QUOTE_PRESETS.find((p) => p.id === presetId);
     if (!found) return;
-    setDraft((prev) => ({
+    mutateDraft((prev) => ({
       ...found.draft,
       lines: found.draft.lines.map((l) => ({ ...l })),
       clientName: prev.clientName,
       eventDate: prev.eventDate,
     }));
-    setGeneratedPath(null);
-    setError(null);
   }
 
   function updateLine(index: number, patch: Partial<QuoteLineItem>) {
-    setDraft((prev) => ({
+    mutateDraft((prev) => ({
       ...prev,
       lines: prev.lines.map((line, i) =>
         i === index ? { ...line, ...patch } : line,
       ),
     }));
-    setGeneratedPath(null);
+  }
+
+  function selectCatalogServiceForLine(index: number, serviceId: string) {
+    if (!serviceId) {
+      updateLine(index, { serviceId: undefined });
+      return;
+    }
+    const service = catalogServices.find((s) => s.id === serviceId);
+    if (!service) return;
+    updateLine(index, {
+      serviceId: service.id,
+      label: service.name,
+      unitPriceCents: service.priceCents,
+      unitDurationMinutes: service.durationMinutes,
+    });
   }
 
   function removeLine(index: number) {
-    setDraft((prev) => ({
+    mutateDraft((prev) => ({
       ...prev,
       lines:
         prev.lines.length > 1
           ? prev.lines.filter((_, i) => i !== index)
           : prev.lines,
     }));
-    setGeneratedPath(null);
   }
 
-  function addLine() {
-    setDraft((prev) => ({
+  function addCustomLine() {
+    mutateDraft((prev) => ({
       ...prev,
-      lines: [...prev.lines, makeLine(prev.lines.length + 1)],
+      lines: [...prev.lines, makeCustomLine(prev.lines.length + 1)],
     }));
-    setGeneratedPath(null);
   }
 
-  function handleGenerate() {
+  async function handleGenerate() {
     setError(null);
+    setStatusMessage(null);
     const cleanedLines = draft.lines.filter((l) => l.label.trim().length > 0);
     if (cleanedLines.length === 0) {
-      setError("Ajoutez au moins une ligne de prestation avec un intitulé.");
+      setError("Ajoute au moins une ligne de prestation avec un intitulé.");
       return;
     }
-    startTransition(async () => {
-      const result = await createSignedQuoteLinkAction({
+
+    setCreateState("loading");
+    const requestId = requestIdRef.current ?? createIdempotencyKey();
+    requestIdRef.current = requestId;
+
+    const result = await createGroupQuoteAction({
+      requestId,
+      draft: {
         ...draft,
         lines: cleanedLines,
-      });
-      if (!result.ok) {
-        setError(result.error.message || "Impossible de créer le lien devis.");
-        return;
-      }
-      setGeneratedPath(result.data.path);
+      },
     });
+
+    if (!result.ok) {
+      setCreateState("idle");
+      setError(groupQuoteErrorMessage(result.error.code));
+      return;
+    }
+
+    requestIdRef.current = null;
+    setCreateState("success");
+    setGeneratedPath(result.data.path);
+    setQuotes((prev) => [
+      result.data.quote,
+      ...prev.filter((q) => q.id !== result.data.quote.id),
+    ]);
+    setStatusMessage(
+      "Devis enregistré. Tu peux partager le lien privé ou le retirer à tout moment tant qu’il n’est pas accepté.",
+    );
   }
 
-  async function copyText(kind: "link" | "message", text: string) {
+  async function handleRevoke(quoteId: string) {
+    setError(null);
+    setStatusMessage(null);
+    setRevokingId(quoteId);
+    const result = await revokeGroupQuoteAction({ quoteId });
+    setRevokingId(null);
+
+    if (!result.ok) {
+      setError(groupQuoteErrorMessage(result.error.code));
+      return;
+    }
+    setQuotes((prev) =>
+      prev.map((q) => (q.id === result.data.id ? result.data : q)),
+    );
+    setStatusMessage("Devis retiré : le lien ne peut plus être accepté.");
+  }
+
+  async function copyText(text: string, kind: "link" | "message") {
     try {
       await navigator.clipboard.writeText(text);
       setCopied(kind);
-      window.setTimeout(() => setCopied(null), 2200);
+      setTimeout(() => setCopied(null), 2000);
     } catch {
-      setError("Copie impossible sur ce navigateur.");
+      setError("Copie impossible sur ce navigateur. Sélectionne le texte.");
     }
   }
+
+  const fmtDate = (iso: string) =>
+    new Intl.DateTimeFormat("fr-FR", {
+      day: "numeric",
+      month: "short",
+      year: "numeric",
+    }).format(new Date(iso));
+
+  const clientPossessive =
+    words.client === "cliente" ? "ta cliente" : "ton client";
+  const clientLabel =
+    words.client === "cliente" ? "de la cliente" : "du client";
 
   return (
     <div className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-4 py-6 sm:px-6">
       <header className="flex flex-col gap-2">
         <p className="text-[12px] font-semibold tracking-[0.14em] text-accent uppercase">
-          Devis & groupes · Multi-prestations
+          Devis & groupes · {businessName}
         </p>
         <h1 className="font-display text-[28px] leading-tight text-ink sm:text-[32px]">
-          Composer un devis multi-personnes ou sur-mesure
+          Prépare un devis multi-prestations en 30 secondes
         </h1>
         <p className="max-w-2xl text-[14.5px] text-ink-soft">
-          Combinez plusieurs prestations, personnes, animaux ou séances en un
-          seul lien sécurisé avec durée totale, arrhes ou acompte calculés
-          automatiquement.
+          Compose un devis à partir de tes prestations (mariage, événementiel,
+          duo animaux, grosse pièce tatouage, detailing SUV, intervention
+          terrain), génère un lien privé sans données dans l’URL et suis
+          l’acceptation de tes {words.clients}.
         </p>
       </header>
 
-      <section
-        aria-label="Modèles par métier"
-        className="flex flex-col gap-2.5"
-      >
-        <p className="text-[12.5px] font-semibold tracking-[0.08em] text-ink-muted uppercase">
-          Modèles rapides en 1 clic
-        </p>
-        <div className="flex flex-wrap gap-2">
-          {CRAFT_QUOTE_PRESETS.map((preset) => (
-            <button
-              key={preset.id}
-              type="button"
-              onClick={() => applyPreset(preset.id)}
-              className="rounded-xl border border-line bg-paper-raised px-3.5 py-2 text-left text-[13px] font-medium text-ink transition-colors hover:border-line-strong hover:bg-sand"
-            >
-              <span className="block text-[11px] font-semibold text-accent uppercase">
-                {preset.craft}
-              </span>
-              {preset.label}
-            </button>
-          ))}
-        </div>
-      </section>
+      {catalogServices.length === 0 ? (
+        <Notice tone="info" title="Ton catalogue est encore vide">
+          Ajoute d’abord tes prestations dans{" "}
+          <Link href="/app/services" className="font-semibold underline">
+            Prestations
+          </Link>{" "}
+          pour les sélectionner en un clic dans tes devis, ou démarre depuis un
+          modèle ci-dessous.
+        </Notice>
+      ) : null}
+
+      {catalogServices.length === 0 ? (
+        <section
+          aria-label="Modèles métier rapides"
+          className="flex flex-col gap-2"
+        >
+          <p className="text-[12.5px] font-semibold tracking-[0.08em] text-ink-muted uppercase">
+            Modèles d’exemple par métier
+          </p>
+          <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+            {CRAFT_QUOTE_PRESETS.map((preset) => (
+              <button
+                key={preset.id}
+                type="button"
+                onClick={() => applyPreset(preset.id)}
+                className="liquid-card flex flex-col gap-0.5 rounded-2xl border border-line bg-paper-raised p-3.5 text-left transition-colors hover:border-line-strong hover:bg-sand"
+              >
+                <span className="text-[11px] font-semibold text-accent uppercase">
+                  {preset.craft}
+                </span>
+                <span className="text-[14px] font-semibold text-ink">
+                  {preset.label}
+                </span>
+              </button>
+            ))}
+          </div>
+        </section>
+      ) : null}
+
+      {error ? <Notice tone="error">{error}</Notice> : null}
+      {statusMessage ? <Notice tone="success">{statusMessage}</Notice> : null}
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start">
         <div className="flex flex-col gap-5">
           <section className="liquid-card flex flex-col gap-4 rounded-2xl border border-line bg-paper-raised p-4 sm:p-5">
             <h2 className="text-[16px] font-semibold text-ink">
-              Informations du projet
+              Informations du devis
             </h2>
             <div className="grid gap-3 sm:grid-cols-2">
               <label className="flex flex-col gap-1 text-[13px] font-medium text-ink-soft sm:col-span-2">
-                Titre du devis
+                Intitulé du devis
                 <input
                   type="text"
                   value={draft.title}
-                  onChange={(e) => {
-                    setDraft((p) => ({ ...p, title: e.target.value }));
-                    setGeneratedPath(null);
-                  }}
+                  onChange={(e) =>
+                    mutateDraft((p) => ({ ...p, title: e.target.value }))
+                  }
                   className="h-11 rounded-xl border border-line bg-paper px-3 text-[14.5px] text-ink"
                 />
               </label>
               <label className="flex flex-col gap-1 text-[13px] font-medium text-ink-soft">
-                Nom du client / de la cliente
+                Prénom / nom {clientLabel}
                 <input
                   type="text"
-                  placeholder="Ex. Camille Laurent"
+                  placeholder="Ex. Camille & cortège"
                   value={draft.clientName}
-                  onChange={(e) => {
-                    setDraft((p) => ({ ...p, clientName: e.target.value }));
-                    setGeneratedPath(null);
-                  }}
+                  onChange={(e) =>
+                    mutateDraft((p) => ({ ...p, clientName: e.target.value }))
+                  }
                   className="h-11 rounded-xl border border-line bg-paper px-3 text-[14.5px] text-ink"
                 />
               </label>
               <label className="flex flex-col gap-1 text-[13px] font-medium text-ink-soft">
-                Date souhaitée (facultatif)
+                Date souhaitée (optionnel)
                 <input
                   type="date"
                   value={draft.eventDate}
-                  onChange={(e) => {
-                    setDraft((p) => ({ ...p, eventDate: e.target.value }));
-                    setGeneratedPath(null);
-                  }}
+                  onChange={(e) =>
+                    mutateDraft((p) => ({ ...p, eventDate: e.target.value }))
+                  }
                   className="h-11 rounded-xl border border-line bg-paper px-3 text-[14.5px] text-ink"
                 />
               </label>
               <label className="flex flex-col gap-1 text-[13px] font-medium text-ink-soft sm:col-span-2">
-                Lieu / précision de déplacement
+                Lieu / conditions de déplacement
                 <input
                   type="text"
+                  placeholder="Ex. À domicile, en salon, ou adresse du lieu"
                   value={draft.locationNote}
-                  onChange={(e) => {
-                    setDraft((p) => ({ ...p, locationNote: e.target.value }));
-                    setGeneratedPath(null);
-                  }}
+                  onChange={(e) =>
+                    mutateDraft((p) => ({ ...p, locationNote: e.target.value }))
+                  }
                   className="h-11 rounded-xl border border-line bg-paper px-3 text-[14.5px] text-ink"
                 />
               </label>
@@ -232,99 +399,149 @@ export function GroupQuotesStudio({ businessName }: Props) {
           </section>
 
           <section className="liquid-card flex flex-col gap-4 rounded-2xl border border-line bg-paper-raised p-4 sm:p-5">
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-[16px] font-semibold text-ink">
-                Prestations, personnes ou séances ({draft.lines.length})
+                Prestations incluses ({draft.lines.length})
               </h2>
-              <button
+              <Button
                 type="button"
-                onClick={addLine}
-                className="rounded-xl bg-accent-soft px-3 py-1.5 text-[13px] font-semibold text-accent-strong hover:opacity-90"
+                variant="secondary"
+                size="md"
+                onClick={addCustomLine}
               >
-                + Ajouter une ligne
-              </button>
+                + Ligne libre
+              </Button>
             </div>
+
+            {catalogServices.length > 0 ? (
+              <div className="flex flex-col gap-2 rounded-xl border border-line bg-sand/60 p-3 sm:flex-row sm:items-end">
+                <div className="min-w-0 flex-1">
+                  <SelectField
+                    label="Ajouter depuis ton catalogue"
+                    value={selectedServiceId}
+                    onChange={(e) => setSelectedServiceId(e.target.value)}
+                  >
+                    {catalogServices.map((svc) => (
+                      <option key={svc.id} value={svc.id}>
+                        {svc.name} · {formatQuoteEuros(svc.priceCents)} ·{" "}
+                        {formatQuoteDuration(svc.durationMinutes)}
+                      </option>
+                    ))}
+                  </SelectField>
+                </div>
+                <Button
+                  type="button"
+                  variant="primary"
+                  size="md"
+                  onClick={() => addCatalogServiceLine(selectedServiceId)}
+                >
+                  + Ajouter au devis
+                </Button>
+              </div>
+            ) : null}
 
             <div className="flex flex-col gap-3">
               {draft.lines.map((line, index) => (
                 <div
                   key={line.id}
-                  className="grid gap-2.5 rounded-xl border border-line bg-paper p-3 sm:grid-cols-[minmax(0,1fr)_82px_96px_96px_auto]"
+                  className="flex flex-col gap-2.5 rounded-xl border border-line bg-paper p-3"
                 >
-                  <label className="flex flex-col gap-1 text-[12px] text-ink-soft">
-                    Prestation
-                    <input
-                      type="text"
-                      aria-label={`Prestation ligne ${index + 1}`}
-                      placeholder="Ex. Maquillage invitée"
-                      value={line.label}
+                  {catalogServices.length > 0 ? (
+                    <SelectField
+                      label={`Prestation du catalogue — ligne ${index + 1}`}
+                      value={line.serviceId ?? ""}
                       onChange={(e) =>
-                        updateLine(index, { label: e.target.value })
+                        selectCatalogServiceForLine(index, e.target.value)
                       }
-                      className="h-10 rounded-lg border border-line bg-paper-raised px-2.5 text-[14px] text-ink"
-                    />
-                  </label>
-                  <label className="flex flex-col gap-1 text-[12px] text-ink-soft">
-                    Qté / Pers.
-                    <input
-                      type="number"
-                      min={1}
-                      max={50}
-                      value={line.quantity}
-                      onChange={(e) =>
-                        updateLine(index, {
-                          quantity: Math.max(1, Number(e.target.value) || 1),
-                        })
-                      }
-                      className="h-10 rounded-lg border border-line bg-paper-raised px-2.5 text-[14px] text-ink tabular-nums"
-                    />
-                  </label>
-                  <label className="flex flex-col gap-1 text-[12px] text-ink-soft">
-                    Prix unit. (€)
-                    <input
-                      type="number"
-                      min={0}
-                      step="0.5"
-                      value={line.unitPriceCents / 100}
-                      onChange={(e) =>
-                        updateLine(index, {
-                          unitPriceCents: Math.max(
-                            0,
-                            Math.round((Number(e.target.value) || 0) * 100),
-                          ),
-                        })
-                      }
-                      className="h-10 rounded-lg border border-line bg-paper-raised px-2.5 text-[14px] text-ink tabular-nums"
-                    />
-                  </label>
-                  <label className="flex flex-col gap-1 text-[12px] text-ink-soft">
-                    Durée (min)
-                    <input
-                      type="number"
-                      min={0}
-                      step={5}
-                      value={line.unitDurationMinutes}
-                      onChange={(e) =>
-                        updateLine(index, {
-                          unitDurationMinutes: Math.max(
-                            0,
-                            Math.round(Number(e.target.value) || 0),
-                          ),
-                        })
-                      }
-                      className="h-10 rounded-lg border border-line bg-paper-raised px-2.5 text-[14px] text-ink tabular-nums"
-                    />
-                  </label>
-                  <div className="flex items-end">
-                    <button
+                    >
+                      <option value="">Ligne personnalisée</option>
+                      {catalogServices.map((svc) => (
+                        <option key={svc.id} value={svc.id}>
+                          {svc.name} ({formatQuoteEuros(svc.priceCents)} ·{" "}
+                          {formatQuoteDuration(svc.durationMinutes)})
+                        </option>
+                      ))}
+                    </SelectField>
+                  ) : null}
+
+                  <div className="grid gap-2.5 sm:grid-cols-[minmax(0,1fr)_72px_92px_88px_auto] sm:items-end">
+                    <label className="flex flex-col gap-1 text-[12px] text-ink-muted">
+                      Intitulé affiché
+                      <input
+                        type="text"
+                        aria-label={`Prestation ${index + 1}`}
+                        placeholder="Ex. Maquillage invitée"
+                        value={line.label}
+                        onChange={(e) =>
+                          updateLine(index, { label: e.target.value })
+                        }
+                        className="h-10 rounded-lg border border-line bg-paper-raised px-2.5 text-[14px] text-ink"
+                      />
+                    </label>
+                    <label className="flex flex-col gap-1 text-[12px] text-ink-muted">
+                      Qté
+                      <input
+                        type="number"
+                        min={1}
+                        max={50}
+                        aria-label={`Quantité ${index + 1}`}
+                        value={line.quantity}
+                        onChange={(e) =>
+                          updateLine(index, {
+                            quantity: Math.max(1, Number(e.target.value) || 1),
+                          })
+                        }
+                        className="h-10 rounded-lg border border-line bg-paper-raised px-2 text-[14px] text-ink tabular-nums"
+                      />
+                    </label>
+                    <label className="flex flex-col gap-1 text-[12px] text-ink-muted">
+                      Prix (€)
+                      <input
+                        type="number"
+                        min={0}
+                        step={1}
+                        aria-label={`Prix unitaire ${index + 1}`}
+                        value={Math.round(line.unitPriceCents / 100)}
+                        onChange={(e) =>
+                          updateLine(index, {
+                            unitPriceCents: Math.max(
+                              0,
+                              Math.round((Number(e.target.value) || 0) * 100),
+                            ),
+                          })
+                        }
+                        className="h-10 rounded-lg border border-line bg-paper-raised px-2 text-[14px] text-ink tabular-nums"
+                      />
+                    </label>
+                    <label className="flex flex-col gap-1 text-[12px] text-ink-muted">
+                      Durée (min)
+                      <input
+                        type="number"
+                        min={0}
+                        step={5}
+                        aria-label={`Durée ${index + 1}`}
+                        value={line.unitDurationMinutes}
+                        onChange={(e) =>
+                          updateLine(index, {
+                            unitDurationMinutes: Math.max(
+                              0,
+                              Number(e.target.value) || 0,
+                            ),
+                          })
+                        }
+                        className="h-10 rounded-lg border border-line bg-paper-raised px-2 text-[14px] text-ink tabular-nums"
+                      />
+                    </label>
+                    <Button
                       type="button"
+                      variant="ghost"
+                      size="md"
                       onClick={() => removeLine(index)}
                       disabled={draft.lines.length <= 1}
-                      aria-label={`Supprimer la ligne ${index + 1}`}
-                      className="h-10 rounded-lg border border-line px-2.5 text-[13px] font-semibold text-ink-soft hover:bg-sand disabled:opacity-40"
+                      aria-label={`Supprimer ligne ${index + 1}`}
                     >
                       ×
-                    </button>
+                    </Button>
                   </div>
                 </div>
               ))}
@@ -333,27 +550,42 @@ export function GroupQuotesStudio({ businessName }: Props) {
 
           <section className="liquid-card flex flex-col gap-4 rounded-2xl border border-line bg-paper-raised p-4 sm:p-5">
             <h2 className="text-[16px] font-semibold text-ink">
-              Garantie, remise & conditions
+              Remise, arrhes / acompte & validité
             </h2>
-            <div className="grid gap-3 sm:grid-cols-3">
+            <div className="grid gap-3 sm:grid-cols-4">
               <label className="flex flex-col gap-1 text-[13px] font-medium text-ink-soft">
-                Type de garantie
-                <select
-                  value={draft.depositMode}
-                  onChange={(e) => {
-                    setDraft((p) => ({
+                Remise (%)
+                <input
+                  type="number"
+                  min={0}
+                  max={90}
+                  value={draft.discountPercent}
+                  onChange={(e) =>
+                    mutateDraft((p) => ({
                       ...p,
-                      depositMode: e.target.value as QuoteDepositMode,
-                    }));
-                    setGeneratedPath(null);
-                  }}
-                  className="h-11 rounded-xl border border-line bg-paper px-3 text-[14px] text-ink"
-                >
-                  <option value="arrhes">Arrhes (L214-1)</option>
-                  <option value="deposit">Acompte ferme</option>
-                  <option value="none">Sans acompte</option>
-                </select>
+                      discountPercent: Math.max(
+                        0,
+                        Math.min(90, Number(e.target.value) || 0),
+                      ),
+                    }))
+                  }
+                  className="h-12 rounded-xl border border-line bg-paper px-3 text-[14px] text-ink tabular-nums"
+                />
               </label>
+              <SelectField
+                label="Type de versement"
+                value={draft.depositMode}
+                onChange={(e) =>
+                  mutateDraft((p) => ({
+                    ...p,
+                    depositMode: e.target.value as QuoteDepositMode,
+                  }))
+                }
+              >
+                <option value="none">Aucun</option>
+                <option value="deposit">Acompte</option>
+                <option value="arrhes">Arrhes (L214-1)</option>
+              </SelectField>
               <label className="flex flex-col gap-1 text-[13px] font-medium text-ink-soft">
                 Pourcentage (%)
                 <input
@@ -362,37 +594,35 @@ export function GroupQuotesStudio({ businessName }: Props) {
                   max={100}
                   disabled={draft.depositMode === "none"}
                   value={draft.depositPercent}
-                  onChange={(e) => {
-                    setDraft((p) => ({
+                  onChange={(e) =>
+                    mutateDraft((p) => ({
                       ...p,
                       depositPercent: Math.max(
                         5,
                         Math.min(100, Number(e.target.value) || 30),
                       ),
-                    }));
-                    setGeneratedPath(null);
-                  }}
-                  className="h-11 rounded-xl border border-line bg-paper px-3 text-[14px] text-ink tabular-nums disabled:opacity-50"
+                    }))
+                  }
+                  className="h-12 rounded-xl border border-line bg-paper px-3 text-[14px] text-ink tabular-nums disabled:opacity-45"
                 />
               </label>
               <label className="flex flex-col gap-1 text-[13px] font-medium text-ink-soft">
-                Remise groupe (%)
+                Validité (jours)
                 <input
                   type="number"
-                  min={0}
-                  max={90}
-                  value={draft.discountPercent}
-                  onChange={(e) => {
-                    setDraft((p) => ({
+                  min={1}
+                  max={60}
+                  value={draft.validDays}
+                  onChange={(e) =>
+                    mutateDraft((p) => ({
                       ...p,
-                      discountPercent: Math.max(
-                        0,
-                        Math.min(90, Number(e.target.value) || 0),
+                      validDays: Math.max(
+                        1,
+                        Math.min(60, Number(e.target.value) || 14),
                       ),
-                    }));
-                    setGeneratedPath(null);
-                  }}
-                  className="h-11 rounded-xl border border-line bg-paper px-3 text-[14px] text-ink tabular-nums"
+                    }))
+                  }
+                  className="h-12 rounded-xl border border-line bg-paper px-3 text-[14px] text-ink tabular-nums"
                 />
               </label>
             </div>
@@ -401,67 +631,121 @@ export function GroupQuotesStudio({ businessName }: Props) {
               <textarea
                 rows={2}
                 value={draft.notes}
-                onChange={(e) => {
-                  setDraft((p) => ({ ...p, notes: e.target.value }));
-                  setGeneratedPath(null);
-                }}
+                onChange={(e) =>
+                  mutateDraft((p) => ({ ...p, notes: e.target.value }))
+                }
                 className="rounded-xl border border-line bg-paper p-3 text-[14px] text-ink"
               />
             </label>
           </section>
+
+          <section className="liquid-card flex flex-col gap-3 rounded-2xl border border-line bg-paper-raised p-4 sm:p-5">
+            <h2 className="text-[16px] font-semibold text-ink">
+              Tes devis enregistrés ({quotes.length})
+            </h2>
+            {quotes.length === 0 ? (
+              <p className="text-[13.5px] text-ink-soft">
+                Aucun devis enregistré pour le moment. Enregistre ton premier
+                devis pour suivre son statut ici.
+              </p>
+            ) : (
+              <ul className="divide-y divide-line">
+                {quotes.map((q) => {
+                  const badge = STATUS_BADGE[q.status];
+                  return (
+                    <li
+                      key={q.id}
+                      className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
+                    >
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <p className="truncate text-[14.5px] font-semibold text-ink">
+                            {q.draft.title}
+                          </p>
+                          <span
+                            className={`rounded-full px-2.5 py-0.5 text-[11.5px] font-semibold ${badge.className}`}
+                          >
+                            {badge.label}
+                          </span>
+                        </div>
+                        <p className="text-[12.5px] text-ink-soft">
+                          {q.draft.clientName ? `${q.draft.clientName} · ` : ""}
+                          {formatQuoteEuros(
+                            q.totals.totalCents,
+                            q.draft.currency,
+                          )}{" "}
+                          · émis le {fmtDate(q.issuedAt)}
+                          {q.status === "accepted" && q.acceptedAt
+                            ? ` · accepté le ${fmtDate(q.acceptedAt)}`
+                            : ` · valable jusqu’au ${fmtDate(q.expiresAt)}`}
+                        </p>
+                      </div>
+                      {q.status === "sent" ? (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="md"
+                          state={revokingId === q.id ? "loading" : "idle"}
+                          loadingLabel="Retrait…"
+                          onClick={() => void handleRevoke(q.id)}
+                        >
+                          Retirer
+                        </Button>
+                      ) : null}
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </section>
         </div>
 
-        <aside className="liquid-card flex flex-col gap-4 rounded-2xl border border-line bg-paper-raised p-5 lg:sticky lg:top-4">
-          <p className="text-[12px] font-semibold tracking-[0.12em] text-accent uppercase">
+        <aside className="liquid-card sticky top-6 flex flex-col gap-4 rounded-2xl border border-line bg-paper-raised p-5">
+          <h2 className="text-[16px] font-semibold text-ink">
             Récapitulatif en direct
-          </p>
-          <div className="flex flex-col gap-2 text-[14px]">
+          </h2>
+          <dl className="flex flex-col gap-2 text-[14px]">
             <div className="flex justify-between text-ink-soft">
-              <span>Unités / personnes</span>
-              <span className="font-semibold text-ink tabular-nums">
-                {totals.totalPeopleOrUnits}
-              </span>
-            </div>
-            <div className="flex justify-between text-ink-soft">
-              <span>Durée cumulée</span>
-              <span className="font-semibold text-ink tabular-nums">
+              <dt>Volume total</dt>
+              <dd className="font-semibold text-ink tabular-nums">
+                {totals.totalPeopleOrUnits} unité(s) ·{" "}
                 {formatQuoteDuration(totals.totalDurationMinutes)}
-              </span>
+              </dd>
             </div>
             <div className="flex justify-between text-ink-soft">
-              <span>Sous-total</span>
-              <span className="tabular-nums">
+              <dt>Sous-total</dt>
+              <dd className="tabular-nums">
                 {formatQuoteEuros(totals.subtotalCents, draft.currency)}
-              </span>
+              </dd>
             </div>
             {totals.discountCents > 0 ? (
               <div className="flex justify-between text-success-strong">
-                <span>Remise ({draft.discountPercent} %)</span>
-                <span className="tabular-nums">
+                <dt>Remise ({draft.discountPercent} %)</dt>
+                <dd className="tabular-nums">
                   −{formatQuoteEuros(totals.discountCents, draft.currency)}
-                </span>
+                </dd>
               </div>
             ) : null}
-            <div className="mt-1 flex justify-between border-t border-line pt-2 text-[17px] font-bold text-ink">
-              <span>Total devis</span>
-              <span className="tabular-nums">
+            <div className="flex justify-between border-t border-line pt-2 text-[18px] font-bold text-ink">
+              <dt>Total TTC</dt>
+              <dd className="tabular-nums">
                 {formatQuoteEuros(totals.totalCents, draft.currency)}
-              </span>
+              </dd>
             </div>
             {totals.depositCents > 0 ? (
               <div className="flex justify-between text-[13.5px] font-semibold text-accent-strong">
-                <span>
+                <dt>
                   {draft.depositMode === "arrhes" ? "Arrhes" : "Acompte"} (
                   {draft.depositPercent} %)
-                </span>
-                <span className="tabular-nums">
+                </dt>
+                <dd className="tabular-nums">
                   {formatQuoteEuros(totals.depositCents, draft.currency)}
-                </span>
+                </dd>
               </div>
             ) : null}
-          </div>
+          </dl>
 
-          <p className="rounded-xl bg-sand p-3 text-[12.5px] leading-relaxed text-ink-soft">
+          <p className="rounded-xl bg-sand p-3 text-[12px] leading-relaxed text-ink-soft">
             {depositLegalSummary(
               draft.depositMode,
               totals.depositCents,
@@ -469,55 +753,54 @@ export function GroupQuotesStudio({ businessName }: Props) {
             )}
           </p>
 
-          {error ? (
-            <p
-              role="alert"
-              className="rounded-xl bg-danger-soft px-3 py-2 text-[13px] font-medium text-danger-strong"
-            >
-              {error}
-            </p>
-          ) : null}
-
-          <button
+          <Button
             type="button"
-            disabled={pending}
-            onClick={handleGenerate}
-            className="h-12 w-full rounded-xl bg-signature px-4 text-[14.5px] font-semibold text-on-signature transition-opacity hover:opacity-95 disabled:opacity-50"
+            variant="primary"
+            size="lg"
+            fullWidth
+            state={createState}
+            loadingLabel="Enregistrement du devis…"
+            successLabel="Devis enregistré"
+            onClick={() => void handleGenerate()}
           >
-            {pending
-              ? "Création du lien sécurisé…"
-              : "Générer le lien devis client"}
-          </button>
+            Enregistrer et créer le lien privé
+          </Button>
 
           {quoteUrl ? (
-            <div className="flex flex-col gap-2 rounded-xl border border-line bg-paper p-3">
+            <div className="flex flex-col gap-2.5 rounded-xl border border-line bg-paper p-3">
               <p className="text-[12px] font-semibold text-success-strong">
-                Devis signé prêt à partager (valable {draft.validDays} jours)
+                Lien privé prêt pour {clientPossessive}
               </p>
-              <div className="flex flex-wrap gap-2">
-                <button
+              <div className="flex flex-col gap-2">
+                <Button
                   type="button"
-                  onClick={() => void copyText("link", quoteUrl)}
-                  className="flex-1 rounded-lg bg-accent-soft px-3 py-2 text-[12.5px] font-semibold text-accent-strong"
+                  variant="secondary"
+                  size="md"
+                  fullWidth
+                  onClick={() => void copyText(quoteUrl, "link")}
                 >
-                  {copied === "link" ? "Lien copié ✓" : "Copier le lien"}
-                </button>
-                <button
+                  {copied === "link" ? "Lien copié !" : "Copier le lien devis"}
+                </Button>
+                <Button
                   type="button"
-                  onClick={() => void copyText("message", shareMessage)}
-                  className="flex-1 rounded-lg border border-line bg-paper-raised px-3 py-2 text-[12.5px] font-semibold text-ink"
+                  variant="secondary"
+                  size="md"
+                  fullWidth
+                  onClick={() => void copyText(shareMessage, "message")}
                 >
-                  {copied === "message" ? "Message copié ✓" : "Copier message"}
-                </button>
+                  {copied === "message"
+                    ? "Message WhatsApp / SMS copié !"
+                    : "Copier le message prêt à envoyer"}
+                </Button>
+                <a
+                  href={generatedPath ?? "#"}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="text-center text-[12.5px] font-semibold text-accent underline underline-offset-2"
+                >
+                  Ouvrir l’aperçu du devis ↗
+                </a>
               </div>
-              <a
-                href={generatedPath ?? "#"}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-center text-[12.5px] font-medium text-accent underline underline-offset-2"
-              >
-                Ouvrir l’aperçu client
-              </a>
             </div>
           ) : null}
         </aside>

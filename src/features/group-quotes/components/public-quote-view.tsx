@@ -1,24 +1,32 @@
 "use client";
 
 import Link from "next/link";
+import { useState } from "react";
+
+import { Button, type ButtonState } from "@/components/ui/button";
+import { Notice } from "@/components/ui/notice";
 
 import {
-  computeGroupQuoteTotals,
   depositLegalSummary,
   formatQuoteDuration,
   formatQuoteEuros,
+  type GroupQuoteDto,
 } from "../model";
-import type { SignedQuotePayload } from "../signing";
+import { publicQuoteErrorMessage } from "../request-id";
 
 export function PublicQuoteView({
-  payload,
-  expired,
+  initialQuote,
+  token,
 }: {
-  payload: SignedQuotePayload;
-  expired: boolean;
+  initialQuote: GroupQuoteDto;
+  token: string;
 }) {
-  const { draft, businessName, businessSlug, issuedAt, expiresAt } = payload;
-  const totals = computeGroupQuoteTotals(draft);
+  const [quote, setQuote] = useState<GroupQuoteDto>(initialQuote);
+  const [acceptState, setAcceptState] = useState<ButtonState>("idle");
+  const [error, setError] = useState<string | null>(null);
+
+  const { draft, totals, businessName, businessSlug, issuedAt, expiresAt } =
+    quote;
 
   const fmtDate = (iso: string) =>
     new Intl.DateTimeFormat("fr-FR", {
@@ -26,6 +34,35 @@ export function PublicQuoteView({
       month: "long",
       year: "numeric",
     }).format(new Date(iso));
+
+  async function handleAccept() {
+    setError(null);
+    setAcceptState("loading");
+    try {
+      const response = await fetch(
+        `/api/public/quotes/${encodeURIComponent(token)}/accept`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+        },
+      );
+      const body = (await response.json().catch(() => null)) as {
+        data?: GroupQuoteDto;
+        error?: { code?: string };
+      } | null;
+
+      if (!response.ok || !body?.data) {
+        setAcceptState("idle");
+        setError(publicQuoteErrorMessage(body?.error?.code));
+        return;
+      }
+      setQuote(body.data);
+      setAcceptState("success");
+    } catch {
+      setAcceptState("idle");
+      setError(publicQuoteErrorMessage());
+    }
+  }
 
   return (
     <main className="min-h-screen bg-paper px-4 py-8 text-ink sm:px-6">
@@ -50,15 +87,30 @@ export function PublicQuoteView({
           </div>
         </header>
 
-        {expired ? (
-          <p
-            role="alert"
-            className="rounded-2xl bg-warning-soft px-4 py-3 text-[13.5px] font-medium text-warning-strong"
-          >
+        {quote.status === "accepted" ? (
+          <Notice tone="success" title="Devis accepté">
+            Votre accord a bien été enregistré
+            {quote.acceptedAt ? ` le ${fmtDate(quote.acceptedAt)}` : ""}. Vous
+            pouvez maintenant convenir de votre créneau avec {businessName}.
+          </Notice>
+        ) : null}
+
+        {quote.status === "revoked" ? (
+          <Notice tone="warning" title="Devis retiré">
+            Ce devis a été retiré par {businessName} et ne peut plus être
+            accepté. Contactez l’établissement pour recevoir une nouvelle
+            proposition.
+          </Notice>
+        ) : null}
+
+        {quote.status === "expired" ? (
+          <Notice tone="warning" title="Devis expiré">
             Ce devis a dépassé sa date de validité. Contactez {businessName}{" "}
             pour obtenir une version actualisée.
-          </p>
+          </Notice>
         ) : null}
+
+        {error ? <Notice tone="error">{error}</Notice> : null}
 
         {draft.eventDate || draft.locationNote ? (
           <div className="grid gap-3 rounded-2xl bg-sand p-4 text-[13.5px] sm:grid-cols-2">
@@ -137,8 +189,8 @@ export function PublicQuoteView({
           {totals.depositCents > 0 ? (
             <div className="flex justify-between text-[14px] font-semibold text-accent-strong">
               <span>
-                {draft.depositMode === "arrhes" ? "Arrhes" : "Acompte"} à la
-                validation ({draft.depositPercent} %)
+                {draft.depositMode === "arrhes" ? "Arrhes" : "Acompte"} prévu(s)
+                ({draft.depositPercent} %)
               </span>
               <span className="tabular-nums">
                 {formatQuoteEuros(totals.depositCents, draft.currency)}
@@ -162,21 +214,37 @@ export function PublicQuoteView({
         ) : null}
 
         <footer className="flex flex-wrap items-center justify-between gap-3 pt-2 print:hidden">
-          <button
+          <Button
             type="button"
+            variant="secondary"
+            size="md"
             onClick={() => window.print()}
-            className="h-11 rounded-xl border border-line bg-paper px-4 text-[14px] font-semibold text-ink hover:bg-sand"
           >
             Imprimer / Enregistrer en PDF
-          </button>
-          {!expired ? (
-            <Link
-              href={`/b/${encodeURIComponent(businessSlug)}`}
-              className="inline-flex h-11 items-center rounded-xl bg-signature px-5 text-[14px] font-semibold text-on-signature hover:opacity-95"
-            >
-              Accepter et réserver sur {businessName}
-            </Link>
-          ) : null}
+          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            {quote.status === "sent" ? (
+              <Button
+                type="button"
+                variant="primary"
+                size="md"
+                state={acceptState}
+                loadingLabel="Validation…"
+                successLabel="Accepté"
+                onClick={() => void handleAccept()}
+              >
+                Accepter ce devis
+              </Button>
+            ) : null}
+            {quote.status === "accepted" ? (
+              <Link
+                href={`/b/${encodeURIComponent(businessSlug)}`}
+                className="inline-flex h-11 items-center rounded-xl bg-signature px-5 text-[14px] font-semibold text-on-signature hover:opacity-95"
+              >
+                Voir les créneaux sur {businessName}
+              </Link>
+            ) : null}
+          </div>
         </footer>
       </article>
     </main>

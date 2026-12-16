@@ -1,13 +1,36 @@
 export type QuoteDepositMode = "none" | "deposit" | "arrhes";
 
+export type QuoteStatus = "sent" | "accepted" | "revoked" | "expired";
+
+export type CatalogServiceOption = {
+  id: string;
+  name: string;
+  priceCents: number;
+  durationMinutes: number;
+};
+
 export type QuoteLineItem = {
   id: string;
+  serviceId?: string;
   label: string;
-  /** Number of people, pets, vehicles or sessions for this line (1–20). */
+  /** Number of people, pets, vehicles or sessions for this line (1–50). */
   quantity: number;
   unitPriceCents: number;
   unitDurationMinutes: number;
   note?: string;
+};
+
+export type GroupQuoteDto = {
+  id: string;
+  businessName: string;
+  businessSlug: string;
+  status: QuoteStatus;
+  issuedAt: string;
+  expiresAt: string;
+  acceptedAt: string | null;
+  revokedAt: string | null;
+  draft: GroupQuoteDraft;
+  totals: Omit<GroupQuoteTotals, "totalPeopleOrUnits">;
 };
 
 export type GroupQuoteDraft = {
@@ -318,6 +341,20 @@ export function depositLegalSummary(
     return `Arrhes de ${amount} (art. L214-1 du Code de la consommation) : en cas de désistement du client, les arrhes restent acquises ; en cas d’annulation par le prestataire, elles sont restituées au double.`;
   }
   return `Acompte de ${amount} : engage fermement les deux parties sur la prestation convenue.`;
+}
+
+export function createLineFromCatalogService(
+  service: CatalogServiceOption,
+  index: number,
+): QuoteLineItem {
+  return {
+    id: `svc-${index}-${service.id.slice(0, 8)}`,
+    serviceId: service.id,
+    label: service.name,
+    quantity: 1,
+    unitPriceCents: service.priceCents,
+    unitDurationMinutes: service.durationMinutes,
+  };
 }
 
 export function buildQuoteShareMessage(params: {

@@ -1,45 +1,38 @@
 "use server";
 
+import { z } from "zod";
+
 import { runBusinessAction } from "@/features/businesses/actions/run-business-action";
 import {
-  encodeSignedQuoteToken,
-  groupQuoteDraftSchema,
-} from "@/features/group-quotes/signing";
+  createGroupQuote,
+  listGroupQuotes,
+  revokeGroupQuote,
+} from "@/features/group-quotes/data";
+import {
+  createGroupQuoteSchema,
+  revokeGroupQuoteSchema,
+} from "@/features/group-quotes/schemas";
 
-export async function createSignedQuoteLinkAction(input: unknown) {
+export async function createGroupQuoteAction(input: unknown) {
   return runBusinessAction(
-    groupQuoteDraftSchema,
+    createGroupQuoteSchema,
     input,
-    async ({ client, businessId }, draft) => {
-      const { data: business, error } = await client
-        .from("businesses")
-        .select("name, slug")
-        .eq("id", businessId)
-        .single();
+    ({ client, businessId }, data) =>
+      createGroupQuote(client, businessId, data),
+  );
+}
 
-      if (error || !business) {
-        throw new Error("Établissement introuvable.");
-      }
+export async function listGroupQuotesAction() {
+  return runBusinessAction(z.undefined(), undefined, ({ client, businessId }) =>
+    listGroupQuotes(client, businessId),
+  );
+}
 
-      const issuedAt = new Date();
-      const expiresAt = new Date(
-        issuedAt.getTime() + draft.validDays * 24 * 60 * 60 * 1000,
-      );
-
-      const token = encodeSignedQuoteToken({
-        v: 1,
-        businessName: business.name,
-        businessSlug: business.slug,
-        issuedAt: issuedAt.toISOString(),
-        expiresAt: expiresAt.toISOString(),
-        draft,
-      });
-
-      return {
-        token,
-        path: `/devis/${token}`,
-        expiresAt: expiresAt.toISOString(),
-      };
-    },
+export async function revokeGroupQuoteAction(input: unknown) {
+  return runBusinessAction(
+    revokeGroupQuoteSchema,
+    input,
+    ({ client, businessId }, data) =>
+      revokeGroupQuote(client, businessId, data.quoteId),
   );
 }

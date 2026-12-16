@@ -20,6 +20,7 @@ import {
   GiftIcon,
   CalendarSyncIcon,
   GlobeIcon,
+  NoteIcon,
 } from "@/components/ui/icons";
 import { Sheet } from "@/components/ui/sheet";
 import { useDashboardStyle } from "@/features/appearance/components/appearance-provider";
@@ -39,6 +40,7 @@ const more = [
   { section: "appearance", label: "Apparence", Icon: PaletteIcon },
   { section: "hours", label: "Horaires", Icon: ClockIcon },
   { section: "loyalty", label: "Fidélité", Icon: GiftIcon },
+  { section: "quotes", label: "Devis", Icon: NoteIcon },
   { section: "calendar", label: "Google Calendar", Icon: CalendarSyncIcon },
   { section: "site", label: "Mon site", Icon: GlobeIcon },
   { section: "subscription", label: "Abonnement", Icon: CardIcon },

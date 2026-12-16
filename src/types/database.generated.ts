@@ -978,6 +978,9 @@ isOneToOne: false
             "accept_beta_invitation":
 { Args: { "p_email": string,"p_proof_session"?: string,"p_token_hash": string,"p_user_id": string }; Returns: string
                            },
+"accept_group_quote":
+{ Args: { "p_client_ip"?: string,"p_token_hash": string }; Returns: Json
+                           },
 "accept_team_invitation":
 { Args: { "p_token_hash": string }; Returns: string
                            },
@@ -1340,6 +1343,9 @@ isOneToOne: false
 "create_form_template":
 { Args: { "p_business_id": string,"p_draft": Json,"p_request_id": string }; Returns: Json
                            },
+"create_group_quote":
+{ Args: { "p_business_id": string,"p_draft": Json,"p_request_id": string,"p_token_hash": string }; Returns: Json
+                           },
 "create_public_booking":
 { Args: { "p_client_ip": unknown,"p_email": string,"p_expected_duration_minutes"?: number,"p_expected_price_cents"?: number,"p_first_name": string,"p_last_name"?: string,"p_option_choice_ids"?: (string)[],"p_phone"?: string,"p_quote_ref"?: string,"p_request_id": string,"p_service_id": string,"p_slug": string,"p_starts_at": string }; Returns: {
               "appointment_id": string,"business_name": string,"currency": string,"duration_minutes": number,"ends_at": string,"options": Json,"price_cents": number,"replayed": boolean,"service_name": string,"starts_at": string,"status": string,"timezone": string
@@ -1515,6 +1521,9 @@ isOneToOne: false
 "get_public_catalog":
 { Args: { "p_slug": string }; Returns: Json
                            },
+"get_public_group_quote":
+{ Args: { "p_token_hash": string }; Returns: Json
+                           },
 "get_public_next_slots":
 { Args: { "p_slug": string }; Returns: {
               "ends_at": string,"local_ends_at": string,"local_starts_at": string,"service_id": string,"starts_at": string
@@ -1571,6 +1580,9 @@ isOneToOne: false
 { Args: { "p_business_id": string,"p_channel": string,"p_client_id": string,"p_token_hash": string }; Returns: string
                            },
 "list_form_templates":
+{ Args: { "p_business_id": string }; Returns: Json
+                           },
+"list_group_quotes":
 { Args: { "p_business_id": string }; Returns: Json
                            },
 "loyalty_adjust_points":
@@ -1811,6 +1823,9 @@ isOneToOne: false
                            },
 "revoke_beta_invitation":
 { Args: { "p_invitation_id": string }; Returns: undefined
+                           },
+"revoke_group_quote":
+{ Args: { "p_business_id": string,"p_quote_id": string }; Returns: Json
                            },
 "revoke_site_asset":
 { Args: { "p_actor": string,"p_asset_id": string,"p_business_id": string }; Returns: undefined
