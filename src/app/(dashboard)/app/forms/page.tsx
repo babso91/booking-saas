@@ -16,7 +16,7 @@ export default async function FormsPage() {
     <AppShell
       identity={areaIdentityOf({ user, business })}
       business={{ name: business.name, slug: business.slug }}
-      current="clients"
+      current="forms"
     >
       <FormsStudio
         key={`${user.id}:${business.id}`}

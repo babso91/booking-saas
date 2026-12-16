@@ -15,6 +15,7 @@ import {
   ClockIcon,
   GiftIcon,
   GlobeIcon,
+  NoteIcon,
   PaletteIcon,
   SparkIcon,
 } from "@/components/ui/icons";
@@ -55,6 +56,7 @@ const more: {
     phoneOnly: true,
   },
   { section: "loyalty", label: "Fidélité", icon: GiftIcon, phoneOnly: true },
+  { section: "forms", label: "Fiches pré-RDV", icon: NoteIcon },
   { section: "hours", label: "Horaires", icon: ClockIcon },
   { section: "calendar", label: "Google Calendar", icon: CalendarSyncIcon },
   { section: "site", label: "Mon site", icon: GlobeIcon },

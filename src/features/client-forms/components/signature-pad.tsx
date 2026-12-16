@@ -2,6 +2,9 @@
 
 import { useRef, useState, type PointerEvent } from "react";
 
+import { Button, type ButtonState } from "@/components/ui/button";
+import { Notice } from "@/components/ui/notice";
+
 export type SignatureReceipt = {
   signerName: string;
   signedAt: string;
@@ -44,6 +47,7 @@ export function SignaturePad({
   const [signerName, setSignerName] = useState("");
   const [receipt, setReceipt] = useState<SignatureReceipt | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [confirmState, setConfirmState] = useState<ButtonState>("idle");
 
   function pointOf(e: PointerEvent<HTMLCanvasElement>) {
     const canvas = canvasRef.current;
@@ -74,6 +78,7 @@ export function SignaturePad({
     ctx.stroke();
     setHasStroke(true);
     setReceipt(null);
+    setConfirmState("idle");
     setError(null);
   }
 
@@ -98,6 +103,7 @@ export function SignaturePad({
     }
     setHasStroke(false);
     setReceipt(null);
+    setConfirmState("idle");
     setError(null);
   }
 
@@ -111,6 +117,7 @@ export function SignaturePad({
       setError("Tracez votre signature dans le cadre ci-dessus.");
       return;
     }
+    setConfirmState("loading");
     const canvas = canvasRef.current;
     let dataUrl = "";
     try {
@@ -129,6 +136,7 @@ export function SignaturePad({
       dataUrl,
     };
     setReceipt(next);
+    setConfirmState("success");
     onSigned?.(next);
   }
 
@@ -147,6 +155,7 @@ export function SignaturePad({
           onChange={(e) => {
             setSignerName(e.target.value);
             setReceipt(null);
+            setConfirmState("idle");
           }}
           className="h-10 rounded-xl border border-line bg-paper-raised px-3 text-[14px] text-ink"
         />
@@ -155,13 +164,9 @@ export function SignaturePad({
       <div className="flex flex-col gap-1.5">
         <div className="flex items-center justify-between text-[12px] text-ink-muted">
           <span>Signez au doigt ou à la souris</span>
-          <button
-            type="button"
-            onClick={handleClear}
-            className="font-semibold text-accent hover:underline"
-          >
+          <Button type="button" variant="ghost" size="md" onClick={handleClear}>
             Effacer
-          </button>
+          </Button>
         </div>
         <canvas
           ref={canvasRef}
@@ -176,27 +181,24 @@ export function SignaturePad({
         />
       </div>
 
-      {error ? (
-        <p
-          role="alert"
-          className="rounded-xl bg-danger-soft px-3 py-2 text-[12.5px] font-medium text-danger-strong"
-        >
-          {error}
-        </p>
-      ) : null}
+      {error ? <Notice tone="error">{error}</Notice> : null}
 
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <button
+        <Button
           type="button"
+          variant="primary"
+          size="md"
+          state={confirmState}
+          loadingLabel="Validation…"
+          successLabel="Signé"
           onClick={() => void handleConfirm()}
-          className="h-10 rounded-xl bg-signature px-4 text-[13.5px] font-semibold text-on-signature hover:opacity-95"
         >
           Valider la signature horodatée
-        </button>
+        </Button>
         {receipt ? (
-          <p className="text-[12px] font-semibold text-success-strong">
+          <Notice tone="success">
             Signé par {receipt.signerName} · Empreinte {receipt.fingerprint}
-          </p>
+          </Notice>
         ) : null}
       </div>
     </div>
