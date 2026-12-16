@@ -116,6 +116,7 @@ function Editorial({ index }: { index: number }) {
                   text={portrait.text.trim()}
                   lines={6}
                   perLine={32}
+                  fold={config.foldTexts !== false}
                   className="text-[18px] leading-relaxed md:text-[20px]"
                 />
               </motion.div>
@@ -182,6 +183,7 @@ function Arch() {
               text={portrait.text.trim()}
               lines={6}
               perLine={28}
+              fold={config.foldTexts !== false}
               align="center"
               className="text-[19px] leading-relaxed md:text-[21px]"
             >

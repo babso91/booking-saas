@@ -46,6 +46,19 @@ export const billingEventSchema = z.object({
     .regex(/^[A-Z]{3}$/)
     .optional(),
   graceDays: z.number().int().min(0).max(30).optional(),
-  // The period a renewal pays (its current_period_end when charged).
+  // The period a renewal pays (the end of the period before).
   renewalOf: z.string().min(1).max(64).optional(),
+  // Stripe's period (a payment that starts one, a renewal's new end).
+  periodStart: z.iso.datetime().optional(),
+  periodEnd: z.iso.datetime().optional(),
+  subscriptionId: z
+    .string()
+    .regex(/^sub_[A-Za-z0-9]{1,100}$/)
+    .optional(),
+  // Stripe's PDF of the invoice.
+  pdfUrl: z
+    .string()
+    .max(500)
+    .regex(/^https:\/\/[a-z0-9.-]+\.stripe\.com\//)
+    .optional(),
 });
