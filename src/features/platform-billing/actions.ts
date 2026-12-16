@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
 import { runBusinessAction } from "@/features/businesses/actions/run-business-action";
+import { getBusinessContext } from "@/features/businesses/data/business-context";
 import {
   cancelScheduledSchema,
   cancellationSchema,
@@ -15,6 +16,7 @@ import {
   stripe,
   type CheckoutTarget,
 } from "@/features/platform-billing/stripe";
+import { syncStripeSubscriptions } from "@/features/platform-billing/sync";
 import { getPublicEnv } from "@/lib/env/public";
 import { getStripeEnv } from "@/lib/env/server";
 import { AppException, toAppError, type ActionResult } from "@/lib/errors";
@@ -24,7 +26,8 @@ import { createServerSupabaseClient } from "@/lib/supabase/server";
 import type { AppSupabaseClient } from "@/lib/supabase/types";
 
 // Her SaaS plan and billing (docs/PLATFORM_BILLING_CONTRACT.md). Paid
-// through Stripe when its keys are set, simulated otherwise; either way no
+// through Stripe when its keys are set, simulated otherwise (`simulated` in
+// the summary and the quote says which); either way no
 // right moves without a verified payment event. Members read; the owner acts.
 
 type Dto = Record<string, unknown>;
@@ -56,9 +59,17 @@ export async function listOffersAction(): Promise<ActionResult<Dto>> {
   }
 }
 
+/** The database cannot know whether Stripe is connected: the server says. */
+const withMode = async (dto: Promise<Dto>) => ({
+  ...(await dto),
+  simulated: getStripeEnv() === null,
+});
+
 export async function getBillingSummaryAction() {
   return runBusinessAction(z.undefined(), undefined, ({ client, businessId }) =>
-    rpc(client, "platform_billing_summary", { p_business_id: businessId }),
+    withMode(
+      rpc(client, "platform_billing_summary", { p_business_id: businessId }),
+    ),
   );
 }
 
@@ -67,14 +78,37 @@ export async function quotePlanChangeAction(input: unknown) {
     quoteChangeSchema,
     input,
     ({ client, businessId }, data) =>
-      rpc(client, "platform_quote_change", {
-        p_business_id: businessId,
-        p_target_plan: data.targetPlan,
-        p_target_cadence: data.targetCadence,
-        p_expected_revision: data.expectedSubscriptionRevision,
-        p_promo_code: data.promoCode ?? null,
-      }),
+      withMode(
+        rpc(client, "platform_quote_change", {
+          p_business_id: businessId,
+          p_target_plan: data.targetPlan,
+          p_target_cadence: data.targetCadence,
+          p_expected_revision: data.expectedSubscriptionRevision,
+          p_promo_code: data.promoCode ?? null,
+        }),
+      ),
   );
+}
+
+/**
+ * After her change: her Stripe subscription follows (a downgrade's renewal
+ * price, a cancellation). Best effort: the hourly clock catches up.
+ */
+async function followInStripe(result: ActionResult<unknown>) {
+  const env = getStripeEnv();
+  if (!result.ok || !env) return;
+  try {
+    const { businessId } = await getBusinessContext(
+      await createServerSupabaseClient(),
+    );
+    await syncStripeSubscriptions(
+      env,
+      createAdminSupabaseClient() as AppSupabaseClient,
+      businessId,
+    );
+  } catch {
+    console.error("Stripe subscription not synced; the clock retries.");
+  }
 }
 
 export async function confirmPlanChangeAction(input: unknown) {
@@ -90,6 +124,7 @@ export async function confirmPlanChangeAction(input: unknown) {
       }),
   );
   if (result.ok) revalidatePath("/app", "layout");
+  await followInStripe(result);
   return result;
 }
 
@@ -105,6 +140,7 @@ export async function cancelScheduledChangeAction(input: unknown) {
       }),
   );
   if (result.ok) revalidatePath("/app", "layout");
+  await followInStripe(result);
   return result;
 }
 
@@ -120,6 +156,7 @@ export async function requestCancellationAction(input: unknown) {
       }),
   );
   if (result.ok) revalidatePath("/app", "layout");
+  await followInStripe(result);
   return result;
 }
 
@@ -135,6 +172,7 @@ export async function undoCancellationAction(input: unknown) {
       }),
   );
   if (result.ok) revalidatePath("/app", "layout");
+  await followInStripe(result);
   return result;
 }
 
@@ -254,7 +292,18 @@ export async function getPaymentCardAction() {
       }>(env, "GET", `customers/${customerId}`, {
         "expand[]": "invoice_settings.default_payment_method",
       });
-      const card = customer.invoice_settings?.default_payment_method?.card;
+      // Else her latest subscription's (Checkout sets it there).
+      let card = customer.invoice_settings?.default_payment_method?.card;
+      if (!card) {
+        const subscriptions = await stripe<{
+          data: { default_payment_method?: { card?: typeof card } | null }[];
+        }>(env, "GET", "subscriptions", {
+          customer: customerId,
+          limit: 1,
+          "expand[]": "data.default_payment_method",
+        });
+        card = subscriptions.data[0]?.default_payment_method?.card;
+      }
       return card?.brand && card.last4
         ? { brand: card.brand, last4: card.last4 }
         : null;

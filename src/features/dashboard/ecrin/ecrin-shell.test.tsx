@@ -94,6 +94,7 @@ describe("the Écrin frame", () => {
       expect([...reachable].sort()).toEqual(
         [
           "/app",
+          "/app/abonnement",
           "/app/clients",
           "/app/loyalty",
           "/app/services",

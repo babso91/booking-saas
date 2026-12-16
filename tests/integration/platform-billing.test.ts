@@ -317,7 +317,8 @@ describe("plan change", () => {
         amountMinor,
         sourceVersion,
       });
-    expect(await renewal(4900, 1)).toBe("rejected");
+    // Neither her price nor the downgrade's: nothing granted.
+    expect(await renewal(1234, 1)).toBe("rejected");
     expect(await sitePlan()).toBe("signature");
     expect(await renewal(2900, 2)).toBe("applied");
     expect(await sitePlan()).toBe("core");
@@ -378,8 +379,16 @@ describe("plan change", () => {
     const waiting = await ok<{ commandId: string }>(
       confirm(third.quoteId, s.revision),
     );
+    // The clock closes it an hour after its lapse (a payment made in time
+    // may still be on its way).
     await db.query(
-      "update private.platform_change_commands set expires_at = now() - interval '1 second' where id = $1",
+      "update private.platform_change_commands set expires_at = now() - interval '59 minutes' where id = $1",
+      [waiting.commandId],
+    );
+    await ok(call(service, "platform_run_due", {}));
+    expect((await summary()).pending).not.toBeNull();
+    await db.query(
+      "update private.platform_change_commands set expires_at = now() - interval '61 minutes' where id = $1",
       [waiting.commandId],
     );
     await ok(call(service, "platform_run_due", {}));

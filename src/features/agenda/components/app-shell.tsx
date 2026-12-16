@@ -18,6 +18,7 @@ import { BrandMark } from "@/components/shared/brand-mark";
 import {
   CalendarIcon,
   CalendarSyncIcon,
+  CardIcon,
   ChevronRightIcon,
   ClockIcon,
   GiftIcon,
@@ -30,6 +31,8 @@ import {
 import { Sheet } from "@/components/ui/sheet";
 import { useDashboardStyle } from "@/features/appearance/components/appearance-provider";
 import { SignOutButton } from "@/features/auth/components/sign-out-button";
+import { ReportProblem } from "@/features/support/components/report-problem";
+import { SectionTip } from "@/features/dashboard/section-tip";
 import { StudioShell } from "@/features/dashboard/components/studio-shell";
 import {
   areaIdentityKey,
@@ -98,6 +101,7 @@ export function AppShell({
         owner={owner}
         instant={props.instantRoom}
       />
+      <SectionTip section={props.current ?? "agenda"} />
     </NavigationOwner>
   );
 }
@@ -243,12 +247,22 @@ function AreaFrame({ business, current = "agenda", children }: ShellProps) {
           >
             <PaletteIcon size={18} /> Apparence
           </RoomLink>
+          <RoomLink
+            section="subscription"
+            current={current}
+            lane="classique-rail"
+            href="/app/abonnement"
+            className={item("subscription")}
+          >
+            <CardIcon size={18} /> Abonnement
+          </RoomLink>
         </nav>
         <div className="mt-auto flex flex-col gap-3 rounded-2xl border border-line bg-paper p-4">
           <p className="truncate font-display text-[20px] leading-tight text-ink">
             {business.name}
           </p>
           <PublicLink slug={business.slug} />
+          <ReportProblem tone="app" where="Espace pro · menu" />
           <SignOutButton />
         </div>
       </aside>
@@ -389,7 +403,17 @@ function AreaFrame({ business, current = "agenda", children }: ShellProps) {
             <span className="flex-1">Apparence</span>
             <ChevronRightIcon size={18} className="text-ink-muted" />
           </Link>
+          <Link
+            href="/app/abonnement"
+            onClick={() => setAccountOpen(false)}
+            className="flex min-h-14 items-center gap-3 rounded-2xl border border-line bg-paper px-4 text-[15px] font-medium text-ink transition-colors hover:border-line-strong"
+          >
+            <CardIcon size={20} className="text-ink-soft" />
+            <span className="flex-1">Abonnement</span>
+            <ChevronRightIcon size={18} className="text-ink-muted" />
+          </Link>
           <PublicLink slug={business.slug} />
+          <ReportProblem tone="app" where="Espace pro · menu" />
           <SignOutButton />
         </div>
       </Sheet>

@@ -10,6 +10,7 @@ import { useState, type ReactNode } from "react";
 import { PublicLink } from "@/components/shared/public-link";
 import { Sheet } from "@/components/ui/sheet";
 import { SignOutButton } from "@/features/auth/components/sign-out-button";
+import { ReportProblem } from "@/features/support/components/report-problem";
 
 import type { DashboardSection } from "../sections";
 import { sectionHref } from "../sections";
@@ -36,6 +37,7 @@ const settings: { section: DashboardSection; label: string }[] = [
   { section: "calendar", label: "Google Calendar" },
   { section: "site", label: "Mon site" },
   { section: "appearance", label: "Apparence" },
+  { section: "subscription", label: "Abonnement" },
 ];
 
 /** A new appointment, from anywhere: the agenda's own form opens there. */
@@ -173,6 +175,7 @@ export function CarnetShell({
             ))}
           </ul>
           <PublicLink slug={business.slug} className="mt-2" />
+          <ReportProblem tone="app" where="Espace pro · menu" />
           <SignOutButton />
         </div>
       </Sheet>
