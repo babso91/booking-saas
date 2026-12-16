@@ -2,7 +2,10 @@
 
 import { useEffect, useState } from "react";
 
+import { Notice } from "@/components/ui/notice";
+
 import { extractHashToken } from "../presets";
+import { waitlistPublicErrorMessage } from "../request-id";
 
 type ConfirmState =
   | { kind: "loading" }
@@ -29,15 +32,15 @@ export function WaitlistConfirmClient() {
       .then(async (res) => {
         const body = (await res.json().catch(() => ({}))) as {
           activeUntil?: string;
-          error?: { message?: string };
+          error?: { code?: string };
         };
         if (!active) return;
         if (!res.ok) {
           setState({
             kind: "error",
-            message:
-              body.error?.message ||
-              "Ce lien de confirmation est invalide ou a expiré.",
+            message: waitlistPublicErrorMessage(
+              body.error?.code ?? "waitlist_request_not_found",
+            ),
           });
           return;
         }
@@ -50,7 +53,7 @@ export function WaitlistConfirmClient() {
         if (!active) return;
         setState({
           kind: "error",
-          message: "Impossible de confirmer pour le moment. Réessayez.",
+          message: waitlistPublicErrorMessage(),
         });
       });
 
@@ -86,14 +89,14 @@ export function WaitlistConfirmClient() {
               minutes).
             </p>
             {state.activeUntil ? (
-              <p className="rounded-xl bg-success-soft px-3 py-2 text-[13px] font-medium text-success-strong">
+              <Notice tone="success">
                 Demande active jusqu’au{" "}
                 {new Intl.DateTimeFormat("fr-FR", {
                   day: "numeric",
                   month: "long",
                 }).format(new Date(state.activeUntil))}
                 .
-              </p>
+              </Notice>
             ) : null}
           </>
         ) : state.kind === "missing_token" ? (
@@ -110,12 +113,7 @@ export function WaitlistConfirmClient() {
             <h1 className="font-display text-[24px] text-ink">
               Lien non valide
             </h1>
-            <p
-              role="alert"
-              className="rounded-xl bg-danger-soft px-3 py-2 text-[13.5px] font-medium text-danger-strong"
-            >
-              {state.message}
-            </p>
+            <Notice tone="error">{state.message}</Notice>
           </>
         )}
       </section>

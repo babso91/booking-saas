@@ -23,7 +23,7 @@ export default async function AutofillPage() {
     <AppShell
       identity={areaIdentityOf({ user, business })}
       business={{ name: business.name, slug: business.slug }}
-      current="loyalty"
+      current="autofill"
     >
       <AutofillStudio
         key={`${user.id}:${business.id}`}

@@ -2,7 +2,12 @@
 
 import { useMemo, useState, useTransition } from "react";
 
+import { Button, type ButtonState } from "@/components/ui/button";
+import { Notice } from "@/components/ui/notice";
+import { SelectField } from "@/components/ui/select-field";
+import { Switch } from "@/components/ui/switch";
 import { setWaitlistEnabledAction } from "@/features/booking-policy/actions";
+import { useClientWords } from "@/features/experience/studio/wording";
 import {
   estimateCampaignAction,
   scheduleCampaignAction,
@@ -13,6 +18,7 @@ import {
   estimateAutofillMonthlyRoi,
   type RetentionPreset,
 } from "../presets";
+import { autofillErrorMessage, createIdempotencyKey } from "../request-id";
 
 type EstimateResult = {
   estimateId?: string;
@@ -21,15 +27,12 @@ type EstimateResult = {
   simulated?: boolean;
 };
 
-function newUuid() {
-  if (
-    typeof crypto !== "undefined" &&
-    typeof crypto.randomUUID === "function"
-  ) {
-    return crypto.randomUUID();
-  }
-  return "00000000-0000-4000-8000-000000000000";
-}
+type ActiveEstimate = {
+  estimateId: string;
+  eligibleCount: number;
+  estimatedUnits: number;
+  requestId: string;
+};
 
 export function AutofillStudio({
   businessName,
@@ -38,6 +41,8 @@ export function AutofillStudio({
   businessName: string;
   initialWaitlistEnabled: boolean;
 }) {
+  const { client, clients, Clients } = useClientWords();
+
   const [waitlistEnabled, setWaitlistEnabled] = useState(
     initialWaitlistEnabled,
   );
@@ -65,28 +70,27 @@ export function AutofillStudio({
   );
   const [channel, setChannel] = useState<"email" | "sms">("email");
   const [message, setMessage] = useState(RETENTION_PRESETS[0]!.message);
-  const [estimate, setEstimate] = useState<EstimateResult | null>(null);
+  const [activeEstimate, setActiveEstimate] = useState<ActiveEstimate | null>(
+    null,
+  );
   const [campaignFeedback, setCampaignFeedback] = useState<string | null>(null);
   const [campaignError, setCampaignError] = useState<string | null>(null);
-  const [campaignPending, startCampaignTransition] = useTransition();
+  const [estimateState, setEstimateState] = useState<ButtonState>("idle");
+  const [scheduleState, setScheduleState] = useState<ButtonState>("idle");
 
-  function handleToggleWaitlist() {
-    const next = !waitlistEnabled;
+  function handleToggleWaitlist(next: boolean) {
     setWaitlistError(null);
     setWaitlistFeedback(null);
     startWaitlistTransition(async () => {
       const res = await setWaitlistEnabledAction({ enabled: next });
       if (!res.ok) {
-        setWaitlistError(
-          res.error.message ||
-            "Impossible de mettre à jour la liste d’attente.",
-        );
+        setWaitlistError(autofillErrorMessage(res.error.code));
         return;
       }
       setWaitlistEnabled(next);
       setWaitlistFeedback(
         next
-          ? "Liste d’attente activée : vos clients peuvent s’inscrire quand votre agenda est complet."
+          ? `Liste d’attente activée : tes ${clients} peuvent s’inscrire dès que ton agenda est complet.`
           : "Liste d’attente mise en pause.",
       );
     });
@@ -96,51 +100,75 @@ export function AutofillStudio({
     setSelectedPreset(preset);
     setInactiveDays(preset.inactiveDays);
     setMessage(preset.message);
-    setEstimate(null);
+    setActiveEstimate(null);
     setCampaignFeedback(null);
     setCampaignError(null);
+    setEstimateState("idle");
+    setScheduleState("idle");
   }
 
-  function handleEstimate() {
+  async function handleEstimate() {
     setCampaignError(null);
     setCampaignFeedback(null);
-    startCampaignTransition(async () => {
+    setEstimateState("loading");
+    try {
       const res = await estimateCampaignAction({
         criteria: { kind: "reactivation", inactiveDays },
         channel,
         message,
       });
       if (!res.ok) {
-        setCampaignError(
-          res.error.message || "Impossible de calculer l’audience éligible.",
-        );
+        setCampaignError(autofillErrorMessage(res.error.code));
+        setEstimateState("idle");
         return;
       }
-      setEstimate(res.data as EstimateResult);
-    });
+      const data = res.data as EstimateResult;
+      if (!data.estimateId) {
+        setCampaignError(autofillErrorMessage());
+        setEstimateState("idle");
+        return;
+      }
+      // Generate ONE stable requestId bound to this estimate so retries stay idempotent.
+      setActiveEstimate({
+        estimateId: data.estimateId,
+        eligibleCount: data.eligibleCount ?? 0,
+        estimatedUnits: data.estimatedUnits ?? 0,
+        requestId: createIdempotencyKey(),
+      });
+      setEstimateState("success");
+      window.setTimeout(() => setEstimateState("idle"), 900);
+    } catch {
+      setCampaignError(autofillErrorMessage());
+      setEstimateState("idle");
+    }
   }
 
-  function handleSchedule() {
-    if (!estimate?.estimateId) return;
+  async function handleSchedule() {
+    if (!activeEstimate) return;
     setCampaignError(null);
     setCampaignFeedback(null);
-    startCampaignTransition(async () => {
+    setScheduleState("loading");
+    try {
       const res = await scheduleCampaignAction({
-        estimateId: estimate.estimateId,
-        maxUnits: Math.max(1, estimate.estimatedUnits ?? 1),
-        requestId: newUuid(),
+        estimateId: activeEstimate.estimateId,
+        maxUnits: Math.max(1, activeEstimate.estimatedUnits),
+        requestId: activeEstimate.requestId,
       });
       if (!res.ok) {
-        setCampaignError(
-          res.error.message || "Impossible de planifier la relance.",
-        );
+        setCampaignError(autofillErrorMessage(res.error.code));
+        setScheduleState("idle");
         return;
       }
+      setScheduleState("success");
       setCampaignFeedback(
-        "Relance douce planifiée (envois actuellement en mode test simulé sans dépense tant que le canal marketing n’est pas activé).",
+        "Relance douce planifiée (envois en mode simulation sans frais tant que le canal marketing réel n’est pas activé).",
       );
-      setEstimate(null);
-    });
+      setActiveEstimate(null);
+      window.setTimeout(() => setScheduleState("idle"), 1200);
+    } catch {
+      setCampaignError(autofillErrorMessage());
+      setScheduleState("idle");
+    }
   }
 
   return (
@@ -150,12 +178,12 @@ export function AutofillStudio({
           Remplissage automatique · {businessName}
         </p>
         <h1 className="font-display text-[28px] leading-tight text-ink sm:text-[32px]">
-          Combler les annulations & faire revenir vos clients
+          Comble les annulations & fais revenir tes {clients}
         </h1>
         <p className="max-w-2xl text-[14.5px] text-ink-soft">
-          Chaque créneau annulé est automatiquement proposé au premier client
-          inscrit en liste d’attente, et vos relances douces rappellent vos
-          clients réguliers au bon rythme.
+          Chaque créneau annulé est automatiquement proposé au premier {client}{" "}
+          inscrit en liste d’attente, et tes relances douces rappellent tes{" "}
+          {clients} réguliers au bon rythme.
         </p>
       </header>
 
@@ -171,52 +199,42 @@ export function AutofillStudio({
                 risque de double réservation.
               </p>
             </div>
-            <button
-              type="button"
-              role="switch"
-              aria-checked={waitlistEnabled}
-              disabled={waitlistPending}
-              onClick={handleToggleWaitlist}
-              className={`h-11 rounded-xl px-4 text-[13.5px] font-semibold transition-colors disabled:opacity-50 ${
-                waitlistEnabled
-                  ? "bg-signature text-on-signature"
-                  : "border border-line bg-paper text-ink hover:bg-sand"
-              }`}
-            >
-              {waitlistEnabled ? "Activée ✓" : "Activer la liste d’attente"}
-            </button>
+            <label className="inline-flex cursor-pointer items-center gap-3 text-[14px] font-semibold text-ink">
+              <span>
+                {waitlistEnabled ? "Activée" : "Activer la liste d’attente"}
+              </span>
+              <Switch
+                aria-label="Activer la liste d’attente"
+                checked={waitlistEnabled}
+                disabled={waitlistPending}
+                onChange={(e) => handleToggleWaitlist(e.target.checked)}
+              />
+            </label>
           </div>
 
           <ul className="grid gap-2.5 text-[13px] text-ink-soft sm:grid-cols-3">
             <li className="rounded-xl bg-paper p-3">
               <strong className="block text-ink">1. Inscription simple</strong>
-              Quand votre planning est plein, le client choisit ses créneaux
-              souhaités sur votre page.
+              Quand ton planning est plein, chaque {client} choisit ses créneaux
+              souhaités depuis ta page.
             </li>
             <li className="rounded-xl bg-paper p-3">
               <strong className="block text-ink">2. Alerte automatique</strong>
-              Dès qu’un RDV s’annule ou se décale, le premier client compatible
-              reçoit un lien en 1 clic.
+              Dès qu’un rendez-vous s’annule ou se décale, le premier {
+                client
+              }{" "}
+              compatible reçoit un lien en 1 clic.
             </li>
             <li className="rounded-xl bg-paper p-3">
               <strong className="block text-ink">3. Créneau rempli</strong>
-              S’il ne réserve pas sous 20 min, le créneau passe au suivant
-              automatiquement.
+              Sans réservation sous 20 min, le créneau passe automatiquement au
+              suivant.
             </li>
           </ul>
 
-          {waitlistError ? (
-            <p
-              role="alert"
-              className="rounded-xl bg-danger-soft px-3.5 py-2 text-[13px] font-medium text-danger-strong"
-            >
-              {waitlistError}
-            </p>
-          ) : null}
+          {waitlistError ? <Notice tone="error">{waitlistError}</Notice> : null}
           {waitlistFeedback ? (
-            <p className="rounded-xl bg-success-soft px-3.5 py-2 text-[13px] font-medium text-success-strong">
-              {waitlistFeedback}
-            </p>
+            <Notice tone="success">{waitlistFeedback}</Notice>
           ) : null}
         </div>
 
@@ -257,7 +275,7 @@ export function AutofillStudio({
               +{roi.monthlyRevenueEuros} € / mois
             </p>
             <p className="mt-0.5 text-[12.5px] text-ink-soft">
-              Soit <strong>{roi.paybackMultiplier}×</strong> votre abonnement
+              Soit <strong>{roi.paybackMultiplier}×</strong> ton abonnement
               Higani (29 €) rentabilisé automatiquement.
             </p>
           </div>
@@ -267,12 +285,12 @@ export function AutofillStudio({
       <section className="liquid-card flex flex-col gap-4 rounded-2xl border border-line bg-paper-raised p-5">
         <div>
           <h2 className="text-[17px] font-semibold text-ink">
-            2. Relances douces & clients qui n’ont pas repris rendez-vous
+            2. Relances douces & {clients} qui n’ont pas repris rendez-vous
           </h2>
           <p className="mt-0.5 text-[13.5px] text-ink-soft">
-            Exclut automatiquement les clients déjà bookés, les RDV annulés,
-            ceux sans accord commercial et ceux contactés depuis moins de 14
-            jours.
+            Exclut automatiquement les {clients} ayant déjà un rendez-vous à
+            venir, les visites annulées, les personnes sans accord commercial et
+            celles contactées depuis moins de 14 jours.
           </p>
         </div>
 
@@ -291,14 +309,14 @@ export function AutofillStudio({
               <span className="block text-[11px] font-semibold uppercase opacity-80">
                 {preset.craft}
               </span>
-              {preset.label}
+              {preset.label.replace("Clients", Clients)}
             </button>
           ))}
         </div>
 
-        <div className="grid gap-3 sm:grid-cols-2">
-          <label className="flex flex-col gap-1 text-[13px] font-medium text-ink-soft">
-            Absent depuis au moins (jours)
+        <div className="grid gap-4 sm:grid-cols-2">
+          <label className="flex flex-col gap-2 text-[15px] font-medium text-ink">
+            Sans rendez-vous depuis au moins (jours)
             <input
               type="number"
               min={7}
@@ -306,90 +324,78 @@ export function AutofillStudio({
               value={inactiveDays}
               onChange={(e) => {
                 setInactiveDays(Math.max(7, Number(e.target.value) || 21));
-                setEstimate(null);
+                setActiveEstimate(null);
               }}
-              className="h-11 rounded-xl border border-line bg-paper px-3 text-[14.5px] text-ink tabular-nums"
+              className="h-14 rounded-2xl border border-line bg-paper-raised px-4 text-[16px] text-ink tabular-nums"
             />
           </label>
-          <label className="flex flex-col gap-1 text-[13px] font-medium text-ink-soft">
-            Canal d’envoi
-            <select
-              value={channel}
-              onChange={(e) => {
-                setChannel(e.target.value as "email" | "sms");
-                setEstimate(null);
-              }}
-              className="h-11 rounded-xl border border-line bg-paper px-3 text-[14.5px] text-ink"
-            >
-              <option value="email">
-                E-mail (avec lien de désinscription)
-              </option>
-              <option value="sms">SMS court</option>
-            </select>
-          </label>
-          <label className="flex flex-col gap-1 text-[13px] font-medium text-ink-soft sm:col-span-2">
+          <SelectField
+            label="Canal d’envoi"
+            value={channel}
+            onChange={(e) => {
+              setChannel(e.target.value as "email" | "sms");
+              setActiveEstimate(null);
+            }}
+          >
+            <option value="email">E-mail (avec lien de désinscription)</option>
+            <option value="sms">SMS court</option>
+          </SelectField>
+          <label className="flex flex-col gap-2 text-[15px] font-medium text-ink sm:col-span-2">
             Message de relance
             <textarea
               rows={3}
               value={message}
               onChange={(e) => {
                 setMessage(e.target.value);
-                setEstimate(null);
+                setActiveEstimate(null);
               }}
-              className="rounded-xl border border-line bg-paper p-3 text-[14px] text-ink"
+              className="rounded-2xl border border-line bg-paper p-3.5 text-[15px] text-ink"
             />
           </label>
         </div>
 
-        {campaignError ? (
-          <p
-            role="alert"
-            className="rounded-xl bg-danger-soft px-3.5 py-2 text-[13px] font-medium text-danger-strong"
-          >
-            {campaignError}
-          </p>
-        ) : null}
-
+        {campaignError ? <Notice tone="error">{campaignError}</Notice> : null}
         {campaignFeedback ? (
-          <p className="rounded-xl bg-success-soft px-3.5 py-2 text-[13px] font-medium text-success-strong">
-            {campaignFeedback}
-          </p>
+          <Notice tone="success">{campaignFeedback}</Notice>
         ) : null}
 
-        {estimate ? (
+        {activeEstimate ? (
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-paper p-4">
             <div className="text-[13.5px]">
               <p className="font-semibold text-ink">
-                {estimate.eligibleCount ?? 0} client(s) éligible(s) ·{" "}
-                {estimate.estimatedUnits ?? 0} envoi(s) estimé(s)
+                {activeEstimate.eligibleCount}{" "}
+                {activeEstimate.eligibleCount > 1 ? clients : client} éligible
+                {activeEstimate.eligibleCount > 1 ? "s" : ""} ·{" "}
+                {activeEstimate.estimatedUnits} envoi(s) estimé(s)
               </p>
               <p className="text-[12.5px] text-ink-soft">
                 Estimation valable 15 minutes · Envois en mode simulation sans
-                frais tant que le marketing réel n’est pas activé.
+                frais tant que le canal marketing réel n’est pas activé.
               </p>
             </div>
-            <button
-              type="button"
-              disabled={campaignPending || (estimate.eligibleCount ?? 0) === 0}
-              onClick={handleSchedule}
-              className="h-11 rounded-xl bg-signature px-5 text-[14px] font-semibold text-on-signature hover:opacity-95 disabled:opacity-50"
+            <Button
+              size="md"
+              state={scheduleState}
+              loadingLabel="Planification…"
+              successLabel="Planifiée"
+              disabled={activeEstimate.eligibleCount === 0}
+              onClick={() => void handleSchedule()}
             >
               Planifier la relance
-            </button>
+            </Button>
           </div>
         ) : null}
 
         <div className="flex justify-end">
-          <button
-            type="button"
-            disabled={campaignPending}
-            onClick={handleEstimate}
-            className="h-11 rounded-xl bg-signature px-5 text-[14px] font-semibold text-on-signature hover:opacity-95 disabled:opacity-50"
+          <Button
+            size="md"
+            state={estimateState}
+            loadingLabel="Calcul en cours…"
+            successLabel="Calculé"
+            onClick={() => void handleEstimate()}
           >
-            {campaignPending
-              ? "Calcul en cours…"
-              : "Voir combien de clients sont éligibles"}
-          </button>
+            Voir combien de {clients} sont éligibles
+          </Button>
         </div>
       </section>
     </div>

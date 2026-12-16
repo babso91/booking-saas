@@ -1,15 +1,21 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useState } from "react";
 
+import { Button, type ButtonState } from "@/components/ui/button";
+import { Notice } from "@/components/ui/notice";
 import type { WaitlistOffer } from "@/features/waitlist-server/data";
 
 import { extractHashToken } from "../presets";
+import {
+  createIdempotencyKey,
+  waitlistPublicErrorMessage,
+} from "../request-id";
 
 type LoadState =
   | { kind: "loading" }
   | { kind: "missing_token" }
-  | { kind: "ready"; offer: WaitlistOffer; token: string }
+  | { kind: "ready"; offer: WaitlistOffer; token: string; requestId: string }
   | { kind: "error"; message: string };
 
 function formatMoney(cents: number, currency: string) {
@@ -21,20 +27,10 @@ function formatMoney(cents: number, currency: string) {
   }).format(cents / 100);
 }
 
-function newUuid() {
-  if (
-    typeof crypto !== "undefined" &&
-    typeof crypto.randomUUID === "function"
-  ) {
-    return crypto.randomUUID();
-  }
-  return "00000000-0000-4000-8000-000000000000";
-}
-
 export function WaitlistOfferClient({ offerId }: { offerId: string }) {
   const [state, setState] = useState<LoadState>({ kind: "loading" });
   const [claimError, setClaimError] = useState<string | null>(null);
-  const [pending, startTransition] = useTransition();
+  const [claimState, setClaimState] = useState<ButtonState>("idle");
 
   useEffect(() => {
     const token = extractHashToken(window.location.hash);
@@ -51,25 +47,31 @@ export function WaitlistOfferClient({ offerId }: { offerId: string }) {
     })
       .then(async (res) => {
         const body = (await res.json().catch(() => ({}))) as WaitlistOffer & {
-          error?: { message?: string };
+          error?: { code?: string };
         };
         if (!active) return;
         if (!res.ok) {
           setState({
             kind: "error",
-            message:
-              body.error?.message ||
-              "Cette proposition de créneau est introuvable ou a expiré.",
+            message: waitlistPublicErrorMessage(
+              body.error?.code ?? "waitlist_offer_not_found",
+            ),
           });
           return;
         }
-        setState({ kind: "ready", offer: body, token });
+        // Generate ONE stable requestId for this displayed offer snapshot so retries are idempotent.
+        setState({
+          kind: "ready",
+          offer: body,
+          token,
+          requestId: createIdempotencyKey(),
+        });
       })
       .catch(() => {
         if (!active) return;
         setState({
           kind: "error",
-          message: "Impossible de charger le créneau pour le moment.",
+          message: waitlistPublicErrorMessage(),
         });
       });
 
@@ -78,45 +80,43 @@ export function WaitlistOfferClient({ offerId }: { offerId: string }) {
     };
   }, [offerId]);
 
-  function handleClaim() {
+  async function handleClaim() {
     if (state.kind !== "ready") return;
-    const { offer, token } = state;
+    const { offer, token, requestId } = state;
     setClaimError(null);
-    startTransition(async () => {
-      try {
-        const res = await fetch(
-          `/api/waitlist/offers/${encodeURIComponent(offer.id)}/claim`,
-          {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-              "X-Waitlist-Token": token,
-            },
-            body: JSON.stringify({
-              requestId: newUuid(),
-              expectedVersion: offer.version,
-              expectedQuoteRevision: offer.quoteRevision,
-            }),
+    setClaimState("loading");
+    try {
+      const res = await fetch(
+        `/api/waitlist/offers/${encodeURIComponent(offer.id)}/claim`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "X-Waitlist-Token": token,
           },
-        );
-        const body = (await res.json().catch(() => ({}))) as WaitlistOffer & {
-          offer?: WaitlistOffer;
-          error?: { code?: string; message?: string };
-        };
-        if (!res.ok) {
-          setClaimError(
-            body.error?.code === "offer_unavailable"
-              ? "Ce créneau vient tout juste d’être réservé par quelqu’un d’autre. Votre demande reste active pour le prochain désistement."
-              : body.error?.message || "Impossible de réserver ce créneau.",
-          );
-          return;
-        }
-        const nextOffer = body.offer ?? body;
-        setState({ kind: "ready", offer: nextOffer, token });
-      } catch {
-        setClaimError("Erreur réseau. Veuillez réessayer.");
+          body: JSON.stringify({
+            requestId,
+            expectedVersion: offer.version,
+            expectedQuoteRevision: offer.quoteRevision,
+          }),
+        },
+      );
+      const body = (await res.json().catch(() => ({}))) as WaitlistOffer & {
+        offer?: WaitlistOffer;
+        error?: { code?: string };
+      };
+      if (!res.ok) {
+        setClaimError(waitlistPublicErrorMessage(body.error?.code));
+        setClaimState("idle");
+        return;
       }
-    });
+      const nextOffer = body.offer ?? body;
+      setClaimState("success");
+      setState({ kind: "ready", offer: nextOffer, token, requestId });
+    } catch {
+      setClaimError(waitlistPublicErrorMessage());
+      setClaimState("idle");
+    }
   }
 
   return (
@@ -136,12 +136,7 @@ export function WaitlistOfferClient({ offerId }: { offerId: string }) {
             créneau.
           </p>
         ) : state.kind === "error" ? (
-          <p
-            role="alert"
-            className="rounded-xl bg-danger-soft px-3.5 py-2.5 text-[13.5px] font-medium text-danger-strong"
-          >
-            {state.message}
-          </p>
+          <Notice tone="error">{state.message}</Notice>
         ) : (
           <>
             <div>
@@ -180,36 +175,28 @@ export function WaitlistOfferClient({ offerId }: { offerId: string }) {
               </div>
             </div>
 
-            {claimError ? (
-              <p
-                role="alert"
-                className="rounded-xl bg-danger-soft px-3.5 py-2.5 text-[13px] font-medium text-danger-strong"
-              >
-                {claimError}
-              </p>
-            ) : null}
+            {claimError ? <Notice tone="error">{claimError}</Notice> : null}
 
             {state.offer.state === "booked" ? (
-              <p className="rounded-2xl bg-success-soft px-4 py-3 text-[14px] font-semibold text-success-strong">
+              <Notice tone="success">
                 C’est réservé ! Vous allez recevoir la confirmation par e-mail.
-              </p>
+              </Notice>
             ) : state.offer.state === "offered" ? (
-              <button
-                type="button"
-                disabled={pending}
-                onClick={handleClaim}
-                className="h-12 w-full rounded-xl bg-signature px-5 text-[15px] font-semibold text-on-signature hover:opacity-95 disabled:opacity-50"
+              <Button
+                fullWidth
+                state={claimState}
+                loadingLabel="Confirmation en cours…"
+                successLabel="Créneau réservé"
+                onClick={() => void handleClaim()}
               >
-                {pending
-                  ? "Confirmation en cours…"
-                  : "Réserver ce créneau en 1 clic"}
-              </button>
+                Réserver ce créneau en 1 clic
+              </Button>
             ) : (
-              <p className="rounded-2xl bg-warning-soft px-4 py-3 text-[13.5px] font-medium text-warning-strong">
+              <Notice tone="warning">
                 {state.offer.state === "expired"
                   ? "Le délai de 20 minutes pour cette proposition est écoulé."
                   : "Ce créneau n’est plus disponible. Votre demande reste active pour le prochain désistement."}
-              </p>
+              </Notice>
             )}
           </>
         )}
