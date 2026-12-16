@@ -7,6 +7,8 @@
       "claude-cloud/lot-2": false,
       "claude-cloud/wording": false,
       "claude-cloud/stripe": false,
+      "claude-cloud/invoices-real": false,
+      "claude-cloud/stripe-subscriptions": false,
       "claude-cloud/e2e-appearance-flake": false,
       "claude-cloud/problem-report": false,
       "ui/higani-split-a-telephone": false,

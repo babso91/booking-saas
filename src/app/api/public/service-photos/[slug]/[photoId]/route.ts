@@ -1,9 +1,13 @@
-import { NextResponse } from "next/server";
 import { z } from "zod";
 
 import { businessSlugSchema } from "@/features/businesses/schemas/slug";
 import { resolvePublicServicePhoto } from "@/features/service-photos/data/service-photos";
 import { SERVICE_PHOTO_BUCKET } from "@/features/service-photos/lib/photo-bytes";
+import {
+  NO_STORE,
+  PUBLIC_PHOTO_CACHE,
+  photoNotFound,
+} from "@/features/sites/photos/http";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import type { AppSupabaseClient } from "@/lib/supabase/types";
 
@@ -21,7 +25,7 @@ export async function GET(
   const parsedId = photoIdSchema.safeParse(photoId);
 
   if (!parsedSlug.success || !parsedId.success) {
-    return new NextResponse(null, { status: 404 });
+    return photoNotFound();
   }
 
   try {
@@ -33,7 +37,7 @@ export async function GET(
     );
 
     if (!resolved) {
-      return new NextResponse(null, { status: 404 });
+      return photoNotFound();
     }
 
     const download = await adminClient.storage
@@ -41,20 +45,25 @@ export async function GET(
       .download(resolved.storagePath);
 
     if (download.error || !download.data) {
-      return new NextResponse(null, { status: 404 });
+      return photoNotFound();
     }
 
     const body = await download.data.arrayBuffer();
-    return new NextResponse(body, {
+    return new Response(body, {
       status: 200,
       headers: {
         "Content-Type": resolved.mimeType,
         "Content-Length": String(body.byteLength),
+        "Cache-Control": PUBLIC_PHOTO_CACHE,
         "X-Content-Type-Options": "nosniff",
-        "Cache-Control": "public, max-age=3600, stale-while-revalidate=86400",
+        "Content-Security-Policy": "default-src 'none'; sandbox",
+        "Cross-Origin-Resource-Policy": "same-site",
       },
     });
   } catch {
-    return new NextResponse(null, { status: 500 });
+    return new Response(null, {
+      status: 500,
+      headers: { "Cache-Control": NO_STORE },
+    });
   }
 }
