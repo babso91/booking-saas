@@ -432,7 +432,7 @@ describe("published booking formats", () => {
     expect(await slotButton("09:30")).toBeTruthy();
   });
 
-  it("her photo of a service sits in its card, only where she gave one (Higani point 38)", () => {
+  it("her photo of a service sits in its card, only where she gave one, and follows it to the slots (Higani point 38)", async () => {
     render(
       <PublicBooking
         business={business}
@@ -447,6 +447,8 @@ describe("published booking formats", () => {
     expect(photos[0]!.closest("button")?.textContent).toContain(
       services.find((service) => service.id === SERVICE_A)!.name,
     );
+    await chooseService();
+    expect(screen.getAllByTestId("photo")).toHaveLength(1);
   });
 
   it("guided follows the selected category and offers completed steps for editing", async () => {

@@ -63,7 +63,7 @@ export function PublicBooking({
   business: PublicBusiness;
   format?: BookingFormat;
   gallery?: ReactNode;
-  /** Her photo of a service on her mini-site, beside its name at step 1. */
+  /** Her photo of a service on her mini-site, beside its name. */
   servicePhoto?: (serviceId: string) => ReactNode;
   preview?: boolean;
   /** As get_public_catalog projects it: services, categories, options. */
@@ -261,7 +261,11 @@ export function PublicBooking({
                   servicePhoto={servicePhoto}
                 />
               ) : flow.step === "options" ? (
-                <OptionsStep flow={flow} headingRef={heading} />
+                <OptionsStep
+                  flow={flow}
+                  headingRef={heading}
+                  servicePhoto={servicePhoto}
+                />
               ) : flow.step === "slot" ? (
                 <SlotStep
                   flow={flow}
@@ -272,6 +276,7 @@ export function PublicBooking({
                   filter={filter}
                   onFilter={setFilter}
                   place={place}
+                  servicePhoto={servicePhoto}
                 />
               ) : flow.step === "contact" ? (
                 <ContactStep flow={flow} headingRef={heading} />
