@@ -1,6 +1,11 @@
 import { createHmac } from "node:crypto";
 import { expect, it, vi } from "vitest";
-import { signedEvent, connectTransport, consumeConnect } from "./stripe";
+import {
+  signedEvent,
+  connectTransport,
+  consumeConnect,
+  dispatchPayment,
+} from "./stripe";
 import { paymentRuleSchema } from "./contracts";
 import type { AppSupabaseClient } from "@/lib/supabase/types";
 const now = 1700000000000;
@@ -71,4 +76,75 @@ it.each([0, 31, -1, 1.5, 30])("checks delay %s", (delayDays) => {
       delayDays,
     }).success,
   ).toBe([0, 30].includes(delayDays));
+});
+
+const fee = {
+  checkoutId: "90febd5e-2b46-4413-b92b-b44ec5fb2800",
+  action: "charge",
+  account: "acct_A",
+  amount: 1200,
+  intent: "seti_1",
+  customer: "cus_A",
+  method: "pm_A",
+};
+const refund = {
+  ...fee,
+  checkoutId: "90febd5e-2b46-4413-b92b-b44ec5fb2801",
+  action: "refund",
+  intent: "pi_1",
+  customer: null,
+  method: null,
+};
+
+it.each([
+  [fee, refund, 402],
+  [refund, fee, 400],
+] as const)(
+  "sends a refusal to review and continues the queue (case %#)",
+  async (first, next, status) => {
+    const jobs = [first, next];
+    const rpc = vi.fn(async (name: string) => ({
+      data: name === "client_payment_claim" ? (jobs.shift() ?? null) : true,
+    }));
+    const admin = { rpc } as unknown as AppSupabaseClient;
+    const http = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(new Response(null, { status }))
+      .mockResolvedValueOnce(
+        Response.json({ id: "next_ref", status: "succeeded" }),
+      );
+    const send = connectTransport("fake", http);
+    expect(await dispatchPayment(admin, send)).toBe(true);
+    expect(rpc).toHaveBeenLastCalledWith("client_payment_settle", {
+      p_id: first.checkoutId,
+      p_ref: null,
+      p_success: false,
+    });
+    expect(await dispatchPayment(admin, send)).toBe(true);
+    expect(rpc).toHaveBeenLastCalledWith("client_payment_settle", {
+      p_id: next.checkoutId,
+      p_ref: "next_ref",
+      p_success: true,
+    });
+    expect(await dispatchPayment(admin, send)).toBe(false);
+    expect(http).toHaveBeenCalledTimes(2);
+    expect(rpc).toHaveBeenCalledTimes(5);
+  },
+);
+
+it("does not hide a failed settlement after a transport timeout", async () => {
+  const rpc = vi
+    .fn()
+    .mockResolvedValueOnce({ data: fee })
+    .mockResolvedValueOnce({ data: false });
+  const send = vi.fn().mockRejectedValue(new Error("timeout"));
+  await expect(
+    dispatchPayment({ rpc } as unknown as AppSupabaseClient, send),
+  ).rejects.toMatchObject({ code: "internal" });
+  expect(rpc).toHaveBeenLastCalledWith("client_payment_settle", {
+    p_id: fee.checkoutId,
+    p_ref: null,
+    p_success: false,
+  });
+  expect(send).toHaveBeenCalledTimes(1);
 });

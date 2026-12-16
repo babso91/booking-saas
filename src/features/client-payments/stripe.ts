@@ -174,29 +174,47 @@ export async function dispatchPayment(
     "metadata[client_payment]": j.checkoutId,
     amount: String(j.amount),
   };
-  let result;
+  let request: Parameters<Transport>;
   if (j.action === "refund") {
-    result = await send(j.account, "refunds", j.checkoutId + ":refund", {
-      ...meta,
-      payment_intent: j.intent,
-    });
+    request = [
+      j.account,
+      "refunds",
+      j.checkoutId + ":refund",
+      {
+        ...meta,
+        payment_intent: j.intent,
+      },
+    ];
   } else {
     if (!j.customer || !j.method) throw new AppException("internal");
-    result = await send(j.account, "payment_intents", j.checkoutId + ":fee", {
-      ...meta,
-      customer: j.customer,
-      payment_method: j.method,
-      off_session: "true",
-      confirm: "true",
-      currency: "eur",
-      application_fee_amount: "0",
-      "payment_method_types[]": "card",
-    });
+    request = [
+      j.account,
+      "payment_intents",
+      j.checkoutId + ":fee",
+      {
+        ...meta,
+        customer: j.customer,
+        payment_method: j.method,
+        off_session: "true",
+        confirm: "true",
+        currency: "eur",
+        application_fee_amount: "0",
+        "payment_method_types[]": "card",
+      },
+    ];
+  }
+  let result;
+  try {
+    result = await send(...request);
+  } catch {
+    // Refused or uncertain outcome: reconcile manually, never auto-replay.
+    result = null;
   }
   const settled = await admin.rpc("client_payment_settle", {
     p_id: j.checkoutId,
-    p_ref: result.id,
-    p_success: result.status === "succeeded",
+    // SQL accepts NULL for an unknown reference. Generated RPC types omit nullability.
+    p_ref: (result?.id ?? null) as string,
+    p_success: result?.status === "succeeded",
   });
   if (settled.error || !settled.data) throw new AppException("internal");
   return true;
