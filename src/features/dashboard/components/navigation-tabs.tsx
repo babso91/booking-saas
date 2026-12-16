@@ -11,6 +11,7 @@ import {
 import { PublicLink } from "@/components/shared/public-link";
 import {
   CalendarIcon,
+  CardIcon,
   ClockIcon,
   UsersIcon,
   SparkIcon,
@@ -25,6 +26,7 @@ import { useDashboardStyle } from "@/features/appearance/components/appearance-p
 import { useFinish } from "@/features/appearance/components/finish-provider";
 import type { Finish } from "@/features/appearance/finish";
 import { SignOutButton } from "@/features/auth/components/sign-out-button";
+import { ReportProblem } from "@/features/support/components/report-problem";
 import { sectionHref, type DashboardSection } from "../sections";
 
 const main = [
@@ -39,6 +41,7 @@ const more = [
   { section: "loyalty", label: "Fidélité", Icon: GiftIcon },
   { section: "calendar", label: "Google Calendar", Icon: CalendarSyncIcon },
   { section: "site", label: "Mon site", Icon: GlobeIcon },
+  { section: "subscription", label: "Abonnement", Icon: CardIcon },
 ] as const;
 
 export function TabShape({ kind }: { kind: Finish["tabs"] }) {
@@ -268,6 +271,7 @@ export function NavigationTabs({
             </Link>
           ))}
           <PublicLink slug={business.slug} />
+          <ReportProblem tone="app" where="Espace pro · menu" />
           <SignOutButton />
         </div>
       </Sheet>

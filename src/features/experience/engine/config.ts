@@ -147,6 +147,14 @@ export type SiteConfig = {
   infoSections?: InfoSection[];
   /** She asked search engines not to list her page (Higani point 26). */
   unlisted?: boolean;
+  /** Her categories folded on her page, each opened from its heading (Higani point 24). */
+  foldCategories?: boolean;
+  /** false: her long texts shown whole, not folded after a few lines (Higani point 21). */
+  foldTexts?: boolean;
+  /** Her reviews show their first ones, the rest unfolded in place (Higani point 21). */
+  foldReviews?: boolean;
+  /** Her questions show their first ones, the rest unfolded in place (Higani point 21). */
+  foldQuestions?: boolean;
 };
 
 /** One of her informative sections: « Avant votre rendez-vous »… */

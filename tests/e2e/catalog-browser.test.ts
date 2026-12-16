@@ -179,7 +179,7 @@ describe.each(VARIANTS)(
         })
         .click();
       const simulation = page.getByRole("dialog", {
-        name: "Simulation du parcours cliente",
+        name: "Simulation du parcours client",
       });
       await simulation.getByText(/Exemple de page/).waitFor();
       await page
