@@ -140,11 +140,12 @@ export type SiteConfig = {
   sections: Section[];
   presentation?: SitePresentation;
   /**
-   * Scenes she chose not to show (her content, so every plan keeps it):
-   * no portrait yet, no manifesto. The opening and her services always
-   * show: one is her name, the other the way to book.
+   * Sections she chose not to show (her content, so every plan keeps it):
+   * no portrait yet, no manifesto, no practical infos. The
+   * opening and her services always show: one is her name, the other the
+   * way to book, with her prices (shown by law, Higani point 197).
    */
-  hidden?: SceneKind[];
+  hidden?: (SceneKind | "practical")[];
   /** How booking enters: a full page or a sheet from the bottom. */
   booking: "page" | "sheet";
   bookingFormat?: BookingFormat;

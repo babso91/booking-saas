@@ -260,6 +260,17 @@ describe("siteConfigSchema", () => {
       siteConfigSchema.safeParse(sampleSiteConfig({ hidden: ["services"] }))
         .success,
     ).toBe(false);
+    // Higani point 197: her practical infos may be hidden, once.
+    expect(
+      siteConfigSchema.safeParse(
+        sampleSiteConfig({ hidden: ["practical", "portrait"] }),
+      ).success,
+    ).toBe(true);
+    for (const hidden of [["practical", "practical"], ["reviews"]])
+      expect(
+        siteConfigSchema.safeParse(sampleSiteConfig({ hidden } as never))
+          .success,
+      ).toBe(false);
   });
 
   it("plain text, bounded; colours #rrggbb; photos are her assets, never URLs", () => {

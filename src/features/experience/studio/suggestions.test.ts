@@ -71,8 +71,9 @@ describe("suggestionsFor", () => {
     expect(
       ids({
         ...complete,
-        hidden: ["portrait", "work", "intro"],
+        hidden: ["portrait", "work", "intro", "practical"],
         brand: { ...complete.brand, intro: "" },
+        practical: undefined,
         content: {
           ...complete.content,
           works: [],

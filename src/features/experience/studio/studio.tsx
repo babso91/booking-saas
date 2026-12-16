@@ -979,6 +979,13 @@ export function Studio({
                             sommaire.
                           </p>
                         )}
+                        {/* Higani point 197: what she may hide, and what the law keeps. */}
+                        <p className="text-[13.5px] text-black/60">
+                          Tu choisis ce que tes {clients} voient. Ton ouverture
+                          et tes prestations restent toujours visibles : tes
+                          prix doivent être affichés, et tes conditions
+                          d’annulation apparaissent dans chaque réservation.
+                        </p>
                         <LongContents
                           config={config}
                           reviewCount={reviewCount}
@@ -1107,7 +1114,8 @@ export function Studio({
                           const switchable =
                             kind === "intro" ||
                             kind === "work" ||
-                            kind === "portrait";
+                            kind === "portrait" ||
+                            kind === "practical";
                           const name = sectionNames[kind];
                           return (
                             <div
