@@ -1,35 +1,76 @@
-# Contrat technique — Devis groupes & multi-prestations (`#210`)
+# Contrat technique — Devis groupes & multi-prestations (`#210`) — Proposition pour validation Cloud
 
-## Périmètre
+> **Statut : proposition de contrat uniquement.** Aucune migration SQL n’est incluse dans la PR `#210` et aucune entrée de menu n’est exposée tant que ce contrat n’est pas validé par Cloud et posé lors d’une prochaine pose groupée.
 
-Permet à une professionnelle (mariage, événementiel, duo animaux, grosse pièce tatouage, detailing SUV, intervention terrain) de préparer un devis multi-lignes à partir de son catalogue de prestations, de le persister côté serveur, de le partager via un lien à jeton opaque (`/devis/[token]`), de suivre son statut (`Envoyé`, `Accepté`, `Retiré`, `Expiré`), et de le retirer tant qu’il n’est pas accepté.
+## 1. Tables proposées (schéma `private`)
 
-## Sécurité & données personnelles
+Deux tables dans le schéma `private` (inaccessibles aux rôles `public`, `anon`, `authenticated`, zéro impact sur les tables existantes et les empreintes `tests/upgrade`) :
 
-- **Zéro donnée personnelle dans l’URL ni dans les journaux** : le lien `/devis/[token]` porte uniquement un jeton aléatoire opaque de 32 octets (64 caractères hexadécimaux). Seul son condensat SHA-256 (`token_hash`) est stocké dans `private.group_quotes`.
-- **Aucune clé partagée ni repli dangereux** : le fichier `signing.ts` est supprimé (aucun recours à `CLIENT_HUB_SESSION_SECRET` ni à `SUPABASE_SERVICE_ROLE_KEY` pour signer).
-- **Schéma privé & zéro exposition `anon`** :
-  - `private.group_quotes` et `private.group_quote_accept_log` sont révoquées de `public`, `anon`, `authenticated`.
-  - Les RPC côté pro (`create_group_quote`, `list_group_quotes`, `revoke_group_quote`) sont `SECURITY DEFINER`, `SET search_path = ''`, accordées uniquement à `authenticated` et protégées par `private.assert_group_quotes_access(p_business_id)` (membre `owner` ou `admin`).
-  - Les RPC publiques (`get_public_group_quote`, `accept_group_quote`) sont accordées uniquement à `service_role` et appelées exclusivement côté serveur Next.js (`src/app/(public)/devis/[token]/page.tsx` et `POST /api/public/quotes/[token]/accept`). Aucune nouvelle fonction n’est ajoutée au rôle `anon`.
-- **Anti-abus** :
-  - Plafond de 500 devis par établissement côté serveur (`quota_exceeded`).
-  - Limitation de débit sur l’acceptation publique : 20 appels/heure par réseau (`private.client_hub_network_key`), au-delà → `rate_limited`.
-  - Vérification `same-origin` sur `POST /api/public/quotes/[token]/accept` (rejet si `Origin` présent et différent de l’hôte).
+### `private.group_quotes`
 
-## Calcul serveur & catalogue
+| Colonne                                                                                      | Type / Contrainte                                                                | Rôle                                                                                                                                                                                         |
+| -------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`                                                                                         | `uuid primary key default gen_random_uuid()`                                     | Identifiant du devis                                                                                                                                                                         |
+| `business_id`                                                                                | `uuid not null references public.businesses(id) on delete cascade`               | Cloisonnement tenant                                                                                                                                                                         |
+| `token_hash`                                                                                 | `text not null unique check (token_hash ~ '^[0-9a-f]{64}$')`                     | Empreinte SHA-256 du jeton opaque (le jeton brut n’est jamais stocké)                                                                                                                        |
+| `status`                                                                                     | `text not null default 'sent' check (status in ('sent', 'accepted', 'revoked'))` | État stocké (`expired` calculé dynamiquement)                                                                                                                                                |
+| `title`                                                                                      | `text not null` (1–120 car.)                                                     | Intitulé du devis                                                                                                                                                                            |
+| `client_name`                                                                                | `text not null default ''` (≤ 80 car.)                                           | Nom du/de la client(e) (jamais dans l’URL)                                                                                                                                                   |
+| `event_date`                                                                                 | `text not null default ''` (≤ 40 car.)                                           | Date souhaitée                                                                                                                                                                               |
+| `location_note`                                                                              | `text not null default ''` (≤ 160 car.)                                          | Lieu / conditions de déplacement                                                                                                                                                             |
+| `lines`                                                                                      | `jsonb not null` (1–30 lignes)                                                   | Lignes `{ id, serviceId?, label, quantity (1–50), unitPriceCents (0–10M), unitDurationMinutes (0–1440), note? }` ; si `serviceId` présent, vérifié dans `public.services` pour `business_id` |
+| `discount_percent`                                                                           | `integer not null default 0` (0–90)                                              | Remise globale                                                                                                                                                                               |
+| `deposit_mode`                                                                               | `text not null default 'none'` (`none` / `deposit` / `arrhes`)                   | Nature du versement prévu                                                                                                                                                                    |
+| `deposit_percent`                                                                            | `integer not null default 0` (0–100 ; ≥ 5 si `deposit`/`arrhes`)                 | Pourcentage du versement                                                                                                                                                                     |
+| `subtotal_cents`, `discount_cents`, `total_cents`, `deposit_cents`, `total_duration_minutes` | `integer not null check (>= 0)`                                                  | Totaux recalculés côté PostgreSQL                                                                                                                                                            |
+| `currency`                                                                                   | `text not null default 'EUR'` (`^[A-Z]{3}$`)                                     | Devise                                                                                                                                                                                       |
+| `notes`                                                                                      | `text not null default ''` (≤ 500 car.)                                          | Notes & conditions                                                                                                                                                                           |
+| `issued_at`                                                                                  | `timestamptz not null default now()`                                             | Date d’émission                                                                                                                                                                              |
+| `expires_at`                                                                                 | `timestamptz not null`                                                           | Échéance (`issued_at + validDays`, 1 à 60 jours)                                                                                                                                             |
+| `accepted_at`                                                                                | `timestamptz`                                                                    | Horodatage d’acceptation client                                                                                                                                                              |
+| `revoked_at`                                                                                 | `timestamptz`                                                                    | Horodatage de retrait par la pro                                                                                                                                                             |
+| `created_by`                                                                                 | `uuid`                                                                           | Auteur (`auth.uid()`)                                                                                                                                                                        |
+| `request_id`                                                                                 | `uuid not null`, `unique (business_id, request_id)`                              | Idempotence à la création                                                                                                                                                                    |
 
-- Chaque ligne du devis peut référencer une prestation réelle du catalogue (`serviceId`, validé dans `public.services` pour `business_id = p_business_id`, sinon `service_not_found`).
-- Les montants (`subtotal_cents`, `discount_cents`, `total_cents`, `deposit_cents`) et `total_duration_minutes` sont recalculés côté PostgreSQL.
-- `create_group_quote` est idempotent sur `(business_id, request_id)` via verrou transactionnel (`pg_advisory_xact_lock`).
+### `private.group_quote_accept_log`
 
-## Machine à états
+- `id bigint generated always as identity primary key`
+- `network_key text not null` (via `private.client_hub_network_key(p_client_ip)`)
+- `created_at timestamptz not null default now()`
+- Sert uniquement à borner les appels publics d’acceptation (20 / heure / réseau, purge automatique > 24 h).
 
-- `sent` → `accepted` via `accept_group_quote` (atomique `FOR UPDATE`, idempotent si déjà `accepted`, refusé avec `quote_expired` après `expires_at` et `invalid_status_transition` si `revoked`).
-- `sent` → `revoked` via `revoke_group_quote` (idempotent si déjà `revoked`, refusé avec `invalid_status_transition` si `accepted`).
-- `expired` est calculé dynamiquement dès que `status = 'sent' AND expires_at <= now()`.
+## 2. Droits & surface RPC
 
-## Écarts connus (hors lot)
+- `revoke all on private.group_quotes, private.group_quote_accept_log from public, anon, authenticated;`
+- Toutes les RPC sont `SECURITY DEFINER`, `SET search_path = ''`, révoquées de `public`.
+- **Surface `anon` : 0 nouvelle fonction** (`tests/integration/schema.test.ts` inchangé).
+- **RPC côté pro (`GRANT EXECUTE TO authenticated` uniquement)**, gardées par `private.assert_group_quotes_access(p_business_id)` (membre actif `owner` ou `admin`) :
+  - `public.create_group_quote(p_business_id, p_request_id, p_token_hash, p_draft)` — plafond 500 devis / établissement (`quota_exceeded`), verrou transactionnel sur `(business_id, request_id)` pour l’idempotence, vérification de chaque `serviceId` dans `public.services`, recalcul serveur des totaux.
+  - `public.list_group_quotes(p_business_id)` — renvoie les 50 derniers devis triés par `issued_at desc`.
+  - `public.revoke_group_quote(p_business_id, p_quote_id)` — verrou `FOR UPDATE`, retrait d’un devis `sent`.
+- **RPC publiques (`GRANT EXECUTE TO service_role` uniquement)**, appelées exclusivement côté serveur Next.js (`src/app/(public)/devis/[token]/page.tsx` et `POST /api/public/quotes/[token]/accept` avec contrôle `same-origin`) :
+  - `public.get_public_group_quote(p_token_hash)` — lecture lecture-seule par `token_hash`.
+  - `public.accept_group_quote(p_token_hash, p_client_ip)` — limite de débit 20/h par réseau (`rate_limited`), verrou `FOR UPDATE`, transition atomique `sent` → `accepted`.
 
-- Le devis accepté n’encaisse pas automatiquement les arrhes/acompte en ligne (le paiement en ligne Stripe Connect vit dans la PR Codex `#196`) et ne bloque pas automatiquement un créneau dans l’agenda : l’écran public distingue explicitement la validation du devis (« Accepter ce devis ») puis propose ensuite un lien secondaire vers la page de prise de rendez-vous (`/b/[slug]`).
-- L’envoi d’e-mail automatique à la pro lors de l’acceptation est hors périmètre de cette PR.
+## 3. Durée de vie du jeton
+
+- **Format :** jeton aléatoire CSPRNG de 32 octets (`64` caractères hexadécimaux minuscules dans `/devis/[token]`). Aucune donnée personnelle (nom, lieu, prix) dans l’URL ni dans les journaux HTTP. Aucune clé secrète partagée (`signing.ts` supprimé).
+- **Validité :** choisie par la pro entre **1 et 60 jours** (défaut **14 jours**), traduite en `expires_at` côté PostgreSQL.
+- **Expiration :** dès que `status = 'sent' AND expires_at <= now()`, le statut effectif renvoyé est `expired` et `accept_group_quote` refuse avec `quote_expired`. Le lien reste lisible en mode expiré (sans bouton d’acceptation) afin que le client sache contacter l’établissement.
+- **Rétention / purge (question ouverte pour Cloud) :** faut-il purger ou anonymiser automatiquement les devis `expired` / `revoked` après un délai (ex. 12 mois) ?
+
+## 4. Retrait du devis & machine à états
+
+- `sent` → `revoked` via `revoke_group_quote` (action pro **Retirer**) :
+  - Atomique sous `FOR UPDATE`, renseigne `revoked_at = now()`.
+  - Idempotent si déjà `revoked`.
+  - Refusé avec `invalid_status_transition` si le devis est déjà `accepted` (un devis accepté reste traçable pour les deux parties).
+  - Côté client (`/devis/[token]`), un devis `revoked` affiche un bandeau d’avertissement sans bouton d’acceptation, et `accept_group_quote` rejette avec `invalid_status_transition`.
+- `sent` → `accepted` via `accept_group_quote` (bouton client **Accepter ce devis**) :
+  - Idempotent si déjà `accepted` (double-clic sans erreur).
+  - Uniquement après acceptation confirmée, un lien secondaire propose de consulter les créneaux sur `/b/[slug]` (aucune promesse de réservation automatique).
+
+## 5. Écarts hors lot
+
+- Pas d’encaissement en ligne des arrhes/acompte dans ce lot (couvert par Stripe Connect `#196`).
+- Pas de blocage automatique de créneau agenda ni d’e-mail automatique de notification à la pro dans ce lot.

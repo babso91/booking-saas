@@ -35,7 +35,7 @@ export default async function GroupQuotesPage() {
     <AppShell
       identity={areaIdentityOf({ user, business })}
       business={{ name: business.name, slug: business.slug }}
-      current="quotes"
+      current="services"
     >
       <GroupQuotesStudio
         key={`${user.id}:${business.id}`}

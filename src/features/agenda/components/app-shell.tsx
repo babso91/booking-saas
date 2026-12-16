@@ -23,7 +23,6 @@ import {
   ClockIcon,
   GiftIcon,
   GlobeIcon,
-  NoteIcon,
   PaletteIcon,
   SparkIcon,
   UserIcon,
@@ -52,7 +51,6 @@ const CLIENTS = "/app/clients";
 const SERVICES = "/app/services";
 const HOURS = "/app/settings/hours";
 const LOYALTY = "/app/loyalty";
-const QUOTES = "/app/quotes";
 const SITE = "/app/site";
 const APPEARANCE = "/app/settings/appearance";
 
@@ -124,7 +122,6 @@ function AreaFrame({ business, current = "agenda", children }: ShellProps) {
 
   const inAccount =
     current === "calendar" ||
-    current === "quotes" ||
     current === "hours" ||
     current === "loyalty" ||
     current === "site" ||
@@ -213,15 +210,6 @@ function AreaFrame({ business, current = "agenda", children }: ShellProps) {
             className={item("loyalty")}
           >
             <GiftIcon size={18} /> Fidélité
-          </RoomLink>
-          <RoomLink
-            section="quotes"
-            current={current}
-            lane="classique-rail"
-            href={QUOTES}
-            className={item("quotes")}
-          >
-            <NoteIcon size={18} /> Devis
           </RoomLink>
           <RoomLink
             section="hours"
@@ -373,16 +361,6 @@ function AreaFrame({ business, current = "agenda", children }: ShellProps) {
           >
             <GiftIcon size={20} className="text-ink-soft" />
             <span className="flex-1">Fidélité</span>
-            <ChevronRightIcon size={18} className="text-ink-muted" />
-          </Link>
-          <Link
-            href={QUOTES}
-            onClick={() => setAccountOpen(false)}
-            aria-current={current === "quotes" ? "page" : undefined}
-            className="flex min-h-14 items-center gap-3 rounded-2xl border border-line bg-paper px-4 text-[15px] font-medium text-ink transition-colors hover:border-line-strong"
-          >
-            <NoteIcon size={20} className="text-ink-soft" />
-            <span className="flex-1">Devis</span>
             <ChevronRightIcon size={18} className="text-ink-muted" />
           </Link>
           <Link

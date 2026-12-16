@@ -9,7 +9,6 @@ export type DashboardSection =
   | "clients"
   | "services"
   | "loyalty"
-  | "quotes"
   | "hours"
   | "calendar"
   | "site"
@@ -22,7 +21,6 @@ export const sectionHref: Record<DashboardSection, Route> = {
   clients: "/app/clients",
   services: "/app/services",
   loyalty: "/app/loyalty",
-  quotes: "/app/quotes",
   hours: "/app/settings/hours",
   calendar: "/app/settings/calendar",
   site: "/app/site",
