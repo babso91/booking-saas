@@ -469,6 +469,9 @@ describe("point 100: who changed an appointment, and what", () => {
       // body moved to private once wrapped for the reviews (20261122220000).
       "public.privacy_erase_client": "member",
       "private.privacy_erase_client_base": "member",
+      // Field/mobile mode: attaches validated client travel address or pro 1-tap en-route timestamp.
+      "public.attach_appointment_travel_details": "client (service role)",
+      "public.mark_appointment_en_route": "member",
     };
     const writers = rows.map((r) => r.name);
     expect(writers.filter((name) => !(name in known))).toEqual([]);
