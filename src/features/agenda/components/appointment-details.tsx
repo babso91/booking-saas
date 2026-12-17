@@ -26,6 +26,7 @@ import type { Zone } from "../client/zone";
 import { AgendaError, TextAction } from "./agenda-error";
 import { AppointmentHistory } from "./appointment-history";
 import { StatusBadge } from "./status-badge";
+import { FieldQuickActions } from "@/features/travel-zones/components/field-quick-actions";
 
 type Transition = "completed" | "no_show" | "confirmed" | "cancelled";
 
@@ -65,6 +66,7 @@ const confirmCopy: Record<
 export function AppointmentDetails({
   appointment,
   zone,
+  businessName,
   onEdit,
   onUpdated,
   onRefresh,
@@ -74,6 +76,8 @@ export function AppointmentDetails({
   preview?: boolean;
   /** The business zone sent by the server, or null (labels without offsets). */
   zone: Zone | null;
+  /** Optional business display name used in 1-tap WhatsApp/SMS templates. */
+  businessName?: string;
   onEdit: () => void;
   onUpdated: (appointment: AgendaAppointmentDto) => void;
   onRefresh: () => Promise<UiError | null>;
@@ -203,6 +207,17 @@ export function AppointmentDetails({
           </Detail>
         ) : null}
       </div>
+
+      <FieldQuickActions
+        appointmentId={appointment.id}
+        businessName={businessName ?? "votre prestataire"}
+        clientDisplayName={appointment.client.displayName}
+        serviceName={appointment.service.name}
+        dateLabel={formatFullDate(date)}
+        startTimeLabel={timeOf(appointment.localStartsAt)}
+        status={status}
+        lazyLoad={!preview}
+      />
 
       <div className="flex flex-col gap-2.5">
         <Button variant="secondary" size="md" fullWidth onClick={onEdit}>

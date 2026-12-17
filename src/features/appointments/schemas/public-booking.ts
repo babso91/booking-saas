@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import { businessSlugSchema } from "@/features/businesses/schemas/slug";
 import { optionChoiceIdsSchema } from "@/features/catalog/schemas";
+import { serviceAddressInputSchema } from "@/features/travel-zones/schemas/travel";
 
 const optionalText = <T extends z.ZodType<string | undefined>>(schema: T) =>
   z.preprocess(
@@ -81,6 +82,8 @@ export const createPublicBookingSchema = z.object({
       .regex(/^\+?[0-9 ().-]{6,30}$/, "Numéro de téléphone invalide.")
       .optional(),
   ),
+  /** Optional field/mobile intervention address (validated against day tour zones server-side). */
+  travel: serviceAddressInputSchema.optional(),
 });
 
 /** Without `optionChoiceIds`: none (the shape callers had before options). */
