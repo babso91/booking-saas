@@ -105,6 +105,25 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"business_ical_feeds": {
+                  Row: {
+                    "business_id": string,"enabled": boolean,"last_fetched_at": string | null,"rotated_at": string,"rotated_by": string | null,"token_hash": string
+                  }
+                  Insert: {
+                    "business_id": string,"enabled"?: boolean,"last_fetched_at"?: string | null,"rotated_at"?: string,"rotated_by"?: string | null,"token_hash": string
+                  }
+                  Update: {
+                    "business_id"?: string,"enabled"?: boolean,"last_fetched_at"?: string | null,"rotated_at"?: string,"rotated_by"?: string | null,"token_hash"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "business_ical_feeds_business_id_fkey"
+      columns: ["business_id"]
+isOneToOne: true
+      referencedRelation: "businesses"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"business_members": {
                   Row: {
                     "business_id": string,"created_at": string,"id": string,"role": Database["public"]['Enums']["business_member_role"],"user_id": string
@@ -1656,6 +1675,9 @@ isOneToOne: false
 "get_catalog":
 { Args: { "p_business_id": string,"p_service_id"?: string }; Returns: Json
                            },
+"get_ical_feed_appointments":
+{ Args: { "p_token_hash": string }; Returns: Json
+                           },
 "get_public_availability":
 { Args: { "p_date": string,"p_option_choice_ids"?: (string)[],"p_service_id": string,"p_slug": string }; Returns: Json
                            },
@@ -1993,6 +2015,9 @@ isOneToOne: false
 "revoke_beta_invitation":
 { Args: { "p_invitation_id": string }; Returns: undefined
                            },
+"revoke_business_ical_feed":
+{ Args: { "p_business_id": string }; Returns: Json
+                           },
 "revoke_site_asset":
 { Args: { "p_actor": string,"p_asset_id": string,"p_business_id": string }; Returns: undefined
                            },
@@ -2004,6 +2029,9 @@ isOneToOne: false
                            },
 "revoke_visit_form":
 { Args: { "p_assignment_id": string,"p_business_id": string,"p_expected_version": number,"p_request_id": string }; Returns: Json
+                           },
+"rotate_business_ical_feed":
+{ Args: { "p_business_id": string,"p_token_hash": string }; Returns: Json
                            },
 "rotate_team_invitation_token":
 { Args: { "p_business_id": string,"p_operation_id": string,"p_token_hash": string }; Returns: boolean
