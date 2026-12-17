@@ -85,6 +85,35 @@ it.skipIf(process.env.DASHBOARD_PREVIEW !== "1")(
         .first()
         .waitFor({ state: "detached" });
       expect(await cards.first().isVisible()).toBe(true);
+      // The shell paints the wallpaper even before the first WebGL frame.
+      // No card should repeat it when the fallback is visible.
+      expect(
+        await page
+          .locator(".glass-ground")
+          .evaluate((ground) => getComputedStyle(ground).backgroundImage),
+      ).toContain("gradient");
+      expect(
+        await cards.evaluateAll((items) =>
+          items.every(
+            (item) =>
+              getComputedStyle(item, "::before").backgroundImage === "none" &&
+              getComputedStyle(item)
+                .getPropertyValue("--liquid-fill")
+                .trim() === "5%",
+          ),
+        ),
+      ).toBe(true);
+      await page.emulateMedia({
+        reducedMotion: "reduce",
+        forcedColors: "active",
+      });
+      expect(
+        await cards
+          .first()
+          .evaluate((el) =>
+            getComputedStyle(el).getPropertyValue("--liquid-fill").trim(),
+          ),
+      ).toBe("100%");
     } finally {
       await browser.close();
     }

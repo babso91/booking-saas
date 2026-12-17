@@ -34,6 +34,17 @@
   );
 }
 
+/* Paint the artwork once on the shell. Before WebGL's first frame and
+   on fallback, let that same artwork show through instead of tiling it. */
+[data-glass][data-scenery="universe"] {
+  --liquid-surface-scene: none;
+}
+[data-glass][data-scenery="universe"]
+  .glass-ground
+  :is(.glass-surface, .liquid-card):not(.glass-tinted) {
+  --liquid-fill: var(--liquid-card-fill, 22%);
+  --liquid-control-sheen: none;
+}
 [data-glass][data-scenery="universe"][data-style="studio"] {
   --liquid-scene:
     linear-gradient(
@@ -355,6 +366,7 @@
     --liquid-decoration: none;
   }
   [data-glass][data-scenery] .glass-ground {
+    --liquid-card-fill: 100%;
     background: var(--paper);
   }
   [data-glass] :where(.glass-dock, .glass-studio-dock, .liquid-rail) {

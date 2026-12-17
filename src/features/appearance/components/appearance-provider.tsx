@@ -137,7 +137,13 @@ function AppearanceFrame({
             : undefined
         }
         style={
-          image ? ({ "--liquid-wallpaper": image } as CSSProperties) : undefined
+          {
+            "--liquid-wallpaper": image,
+            "--liquid-card-fill": `${Math.max(
+              finish.material === "tinted" ? 52 : 0,
+              100 - (finish.transparency ?? 78),
+            )}%`,
+          } as CSSProperties
         }
         data-glass={appearance.mode === "glass" ? "" : undefined}
         data-motion={appearance.motion}
