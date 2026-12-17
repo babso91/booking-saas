@@ -22,7 +22,8 @@
       "ui/higani-photos-prestations": false,
       "ui/higani-domaine": false,
       "ui/higani-qr-adresse": false,
-      "ui/higani-me-contacter": false
+      "ui/higani-me-contacter": false,
+      "gemini/travel-lot1-quick-actions-guard": false
     }
   }
 }

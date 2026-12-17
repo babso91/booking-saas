@@ -32,15 +32,17 @@ export type FieldQuickActionsProps = {
   etaMinutes?: number;
   status: string;
   enRouteNotifiedAt?: string | null;
-  /** When true, loads client phone & travel details from the server on mount. */
+  /** True only when the business has activated home visits. */
+  travelEnabled?: boolean;
+  /** When true (and travelEnabled is true), loads travel details on mount. */
   lazyLoad?: boolean;
 };
 
 /**
- * Zero-cost 1-tap pro actions in the appointment drawer:
- * - "Je suis en route (~15 min)" via WhatsApp or native SMS (0€ SMS credit)
- * - "Rappel RDV" via WhatsApp or native SMS (0€ SMS credit)
- * - "Itinéraire GPS" (Google Maps universal link) when an address is attached
+ * 1-tap pro actions in the appointment drawer for home visits only:
+ * - GPS directions link, arrival window & access notes
+ * - "En route" / "Rappel RDV" via WhatsApp or native SMS when a service
+ *   address is attached to the appointment
  */
 export function FieldQuickActions({
   appointmentId,
@@ -56,6 +58,7 @@ export function FieldQuickActions({
   etaMinutes = 15,
   status,
   enRouteNotifiedAt: initialEnRouteAt,
+  travelEnabled = false,
   lazyLoad = false,
 }: FieldQuickActionsProps) {
   const [clientPhone, setClientPhone] = useState<string | null | undefined>(
@@ -75,7 +78,7 @@ export function FieldQuickActions({
   );
 
   useEffect(() => {
-    if (!lazyLoad) return;
+    if (!lazyLoad || !travelEnabled) return;
     let cancelled = false;
     void callAction(() =>
       getAppointmentTravelDetailsAction({ appointmentId }),
@@ -90,7 +93,14 @@ export function FieldQuickActions({
     return () => {
       cancelled = true;
     };
-  }, [appointmentId, lazyLoad]);
+  }, [appointmentId, lazyLoad, travelEnabled]);
+
+  const hasAddress = Boolean(serviceAddress?.trim());
+
+  // Never show travel actions for in-studio appointments without an address.
+  if (!hasAddress) {
+    return null;
+  }
 
   const firstName = clientDisplayName.trim().split(/\s+/)[0] ?? "";
   const formattedTime =
@@ -118,13 +128,7 @@ export function FieldQuickActions({
   const reminderWa = buildWhatsAppUrl(clientPhone, reminderText);
   const reminderSms = buildSmsUri(clientPhone, reminderText);
   const mapsUrl = buildMapsDirectionsUrl(serviceAddress);
-
-  const hasAddress = Boolean(serviceAddress?.trim());
   const hasPhone = Boolean(enRouteWa || enRouteSms);
-
-  if (!hasAddress && !hasPhone) {
-    return null;
-  }
 
   async function recordEnRouteTap() {
     if (status !== "confirmed") return;
@@ -140,7 +144,7 @@ export function FieldQuickActions({
     <div className="flex flex-col gap-3 rounded-2xl border border-line bg-paper p-4">
       <div className="flex items-center justify-between gap-2">
         <p className="text-[12.5px] font-semibold tracking-wide text-ink-muted uppercase">
-          Terrain & contact rapide (0 €)
+          Déplacement à domicile
         </p>
         {enRouteAt ? (
           <span className="text-[12px] font-medium text-success-strong">
@@ -149,31 +153,29 @@ export function FieldQuickActions({
         ) : null}
       </div>
 
-      {hasAddress ? (
-        <div className="flex flex-col gap-1 text-[14.5px]">
-          <p className="font-medium text-ink">{serviceAddress}</p>
-          {arrivalWindowMinutes > 0 ? (
-            <p className="text-[13.5px] text-ink-soft">
-              Fenêtre d’arrivée : {formattedTime}
-            </p>
-          ) : null}
-          {accessNotes ? (
-            <p className="whitespace-pre-line text-[13.5px] text-ink-muted">
-              Accès : {accessNotes}
-            </p>
-          ) : null}
-          {mapsUrl ? (
-            <a
-              href={mapsUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="mt-1 inline-flex w-fit items-center text-[13.5px] font-medium text-ink underline decoration-line-strong underline-offset-4 hover:text-ink-soft"
-            >
-              Ouvrir l’itinéraire GPS →
-            </a>
-          ) : null}
-        </div>
-      ) : null}
+      <div className="flex flex-col gap-1 text-[14.5px]">
+        <p className="font-medium text-ink">{serviceAddress}</p>
+        {arrivalWindowMinutes > 0 ? (
+          <p className="text-[13.5px] text-ink-soft">
+            Fenêtre d’arrivée : {formattedTime}
+          </p>
+        ) : null}
+        {accessNotes ? (
+          <p className="whitespace-pre-line text-[13.5px] text-ink-muted">
+            Accès : {accessNotes}
+          </p>
+        ) : null}
+        {mapsUrl ? (
+          <a
+            href={mapsUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex min-h-11 w-fit items-center text-[14px] font-medium text-ink underline decoration-line-strong underline-offset-4 hover:text-ink-soft"
+          >
+            Ouvrir l’itinéraire GPS →
+          </a>
+        ) : null}
+      </div>
 
       {hasPhone && status === "confirmed" ? (
         <div className="flex flex-col gap-2 pt-1">
@@ -184,7 +186,7 @@ export function FieldQuickActions({
                 target="_blank"
                 rel="noopener noreferrer"
                 onClick={() => void recordEnRouteTap()}
-                className="flex-1"
+                className="min-w-0 flex-1"
               >
                 <Button variant="secondary" size="md" fullWidth>
                   En route ~{etaMinutes} min (WhatsApp)
@@ -206,7 +208,7 @@ export function FieldQuickActions({
                 href={reminderWa}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex-1"
+                className="min-w-0 flex-1"
               >
                 <Button variant="ghost" size="md" fullWidth>
                   Rappel RDV (WhatsApp)

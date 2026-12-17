@@ -544,6 +544,7 @@ export function AgendaView({
           key={`${shown.appointment.id}:${shown.appointment.version}`}
           appointment={shown.appointment}
           zone={zone}
+          travelEnabled={Boolean(loaded?.data.travelEnabled)}
           onEdit={() => openEdit(shown.appointment)}
           onUpdated={showAppointment}
           onRefresh={() => refreshAppointment(shown.appointment, false)}

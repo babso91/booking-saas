@@ -67,6 +67,7 @@ export function AppointmentDetails({
   appointment,
   zone,
   businessName,
+  travelEnabled = false,
   onEdit,
   onUpdated,
   onRefresh,
@@ -78,6 +79,8 @@ export function AppointmentDetails({
   zone: Zone | null;
   /** Optional business display name used in 1-tap WhatsApp/SMS templates. */
   businessName?: string;
+  /** True only when the business has activated home visits. */
+  travelEnabled?: boolean;
   onEdit: () => void;
   onUpdated: (appointment: AgendaAppointmentDto) => void;
   onRefresh: () => Promise<UiError | null>;
@@ -210,13 +213,14 @@ export function AppointmentDetails({
 
       <FieldQuickActions
         appointmentId={appointment.id}
-        businessName={businessName ?? "votre prestataire"}
+        businessName={businessName ?? "ton établissement"}
         clientDisplayName={appointment.client.displayName}
         serviceName={appointment.service.name}
         dateLabel={formatFullDate(date)}
         startTimeLabel={timeOf(appointment.localStartsAt)}
         status={status}
-        lazyLoad={!preview}
+        travelEnabled={travelEnabled}
+        lazyLoad={!preview && travelEnabled}
       />
 
       <div className="flex flex-col gap-2.5">

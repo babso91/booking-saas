@@ -128,6 +128,8 @@ export type AgendaDto = {
   appointments: AgendaAppointmentDto[];
   blocks: AgendaBlockDto[];
   workingHours: { weekly: BusinessHourDto[]; days: AgendaDayDto[] };
+  /** True when the business has activated home/mobile visits. */
+  travelEnabled?: boolean;
 };
 
 export const APPOINTMENT_COLUMNS = `
@@ -313,7 +315,7 @@ export async function getAgenda(
     appointmentsQuery = appointmentsQuery.neq("status", "cancelled");
   }
 
-  const [appointments, exceptions, hours] = await Promise.all([
+  const [appointments, exceptions, hours, travelSettings] = await Promise.all([
     appointmentsQuery,
     client
       .from("availability_exceptions")
@@ -331,11 +333,17 @@ export async function getAgenda(
       .order("weekday")
       .order("starts_at")
       .limit(MAX_WEEKLY_RANGES + 1),
+    client
+      .from("business_travel_settings")
+      .select("enabled")
+      .eq("business_id", businessId)
+      .maybeSingle(),
   ]);
 
   if (appointments.error) throw databaseException(appointments.error);
   if (exceptions.error) throw databaseException(exceptions.error);
   if (hours.error) throw databaseException(hours.error);
+  if (travelSettings.error) throw databaseException(travelSettings.error);
 
   if (appointments.data.length > MAX_AGENDA_APPOINTMENTS) {
     throw tooMany("Trop de rendez-vous sur cette période : réduisez-la.");
@@ -387,6 +395,7 @@ export async function getAgenda(
         openRanges: calendar.openRanges(date),
       })),
     },
+    travelEnabled: Boolean(travelSettings.data?.enabled),
   };
 }
 
