@@ -21,7 +21,8 @@
       "ui/higani-personnalisation": false,
       "ui/higani-photos-prestations": false,
       "ui/higani-domaine": false,
-      "ui/higani-qr-adresse": false
+      "ui/higani-qr-adresse": false,
+      "ui/higani-me-contacter": false
     }
   }
 }
