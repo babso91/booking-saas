@@ -11,6 +11,7 @@ import { showcaseOf } from "@/features/experience/catalog/model";
 import { siteFontClasses } from "@/features/experience/fonts";
 import { SiteStudio } from "@/features/experience/studio/site-studio";
 import { ClientTermProvider } from "@/features/experience/studio/wording";
+import { readPublicAddress } from "@/features/public-address/data";
 import { publicReviews } from "@/features/reviews/data";
 import { listSitePhotos } from "@/features/sites/data/photos";
 import { getSite, getSiteVersion } from "@/features/sites/data/sites";
@@ -40,14 +41,21 @@ export default async function SiteStudioPage({
   ]);
   // Her booking rules, summed up in the Studio's advanced settings: read
   // only by whom may change them (owner, admin), as on her Horaires page.
-  const settings =
-    business.role === "owner" || business.role === "admin"
-      ? await client
-          .from("business_settings")
-          .select("cancellation_lead_minutes, maximum_booking_advance_days")
-          .eq("business_id", business.id)
-          .maybeSingle()
-      : null;
+  const manages = business.role === "owner" || business.role === "admin";
+  // Her permanent code, printed in her QR: owner or admin only (RPC).
+  const publicCode = manages
+    ? await readPublicAddress(client, business.id).then(
+        ({ code }) => code,
+        () => null,
+      )
+    : null;
+  const settings = manages
+    ? await client
+        .from("business_settings")
+        .select("cancellation_lead_minutes, maximum_booking_advance_days")
+        .eq("business_id", business.id)
+        .maybeSingle()
+    : null;
   const online = site?.published
     ? await getSiteVersion(client, business.id, site.published.versionId)
     : null;
@@ -85,6 +93,7 @@ export default async function SiteStudioPage({
         openShare={["partager", "naissance"].includes(
           String((await searchParams).ouvrir),
         )}
+        publicCode={publicCode}
         bookingRules={
           settings?.data
             ? {
