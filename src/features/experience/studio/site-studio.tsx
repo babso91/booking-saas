@@ -23,7 +23,13 @@ import type {
 } from "@/features/sites/data/sites";
 
 import type { ShowcaseGroup } from "../catalog/model";
-import type { PhotoSlot, SiteConfig } from "../engine/config";
+import {
+  isServiceSlot,
+  serviceOfSlot,
+  serviceSlot,
+  type PhotoSlot,
+  type SiteConfig,
+} from "../engine/config";
 import { renderConfigOf } from "../engine/from-site";
 import { ensureReadable } from "../engine/harmony";
 import { MiniSite } from "../mini-site";
@@ -400,8 +406,16 @@ export function SiteStudio({
                     setPhotoSlot(slot);
                   },
                   selected: photoSlot,
-                  service: () => undefined,
-                  selectedService: null,
+                  // Her catalogue is edited in Prestations; here, a service
+                  // opens its photo (Higani point 38).
+                  service: (id) => {
+                    setOpen(true);
+                    setPhotoSlot(serviceSlot(id));
+                  },
+                  selectedService:
+                    photoSlot !== null && isServiceSlot(photoSlot)
+                      ? serviceOfSlot(photoSlot)
+                      : null,
                   section: (kind) => {
                     // Her informative sections are written in Sections.
                     const tab = isInfoKey(kind)

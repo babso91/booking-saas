@@ -28,6 +28,7 @@ import {
   Note,
   type EngineEdit,
   euros,
+  GradedPhoto,
   minutes,
   price,
   useEngine,
@@ -346,6 +347,28 @@ function editMark(
   };
 }
 
+/** Her photo of this service (Higani point 38), when she chose one. */
+export function ServicePhoto({
+  id: serviceId,
+  className,
+  sizes,
+}: {
+  /** The service's id. */
+  id: string;
+  className: string;
+  sizes: string;
+}) {
+  const { config } = useEngine();
+  const id = config.content.servicePhotos?.[serviceId];
+  if (!id) return null;
+  return (
+    // Its name is right beside it: the photo illustrates, it says nothing more.
+    <span className={`relative block overflow-hidden ${className}`}>
+      <GradedPhoto id={id} alt="" sizes={sizes} />
+    </span>
+  );
+}
+
 /** "Avez-vous besoin d’une dépose ?": the questions asked when booking. */
 function OptionsNote({ service }: { service: CatalogService }) {
   if (!service.options.length) return null;
@@ -459,7 +482,11 @@ function PriceIndex({ index }: { index: number }) {
               <ol>
                 {group.services.map((service) => {
                   const number = numbers.get(service.id)!;
-                  const expanded = open.has(service.id);
+                  // In her studio, the service whose photo she is editing
+                  // opens: she sees it as her clients will (point 38).
+                  const expanded = edit
+                    ? edit.selectedService === service.id
+                    : open.has(service.id);
                   return (
                     <li
                       key={service.id}
@@ -504,6 +531,11 @@ function PriceIndex({ index }: { index: number }) {
                             <div className="grid grid-cols-[2.2rem_1fr] gap-x-2 pb-6">
                               <span />
                               <div className="flex flex-col gap-4">
+                                <ServicePhoto
+                                  id={service.id}
+                                  sizes="(min-width: 768px) 480px, 82vw"
+                                  className="aspect-[4/3] w-full max-w-[480px] rounded-[var(--s-radius)]"
+                                />
                                 {service.description ? (
                                   <p className="max-w-[40ch] text-[16px] leading-relaxed whitespace-pre-line">
                                     {service.description}
@@ -630,10 +662,15 @@ function Shelf() {
                   {...reveal(position)}
                 >
                   <article
-                    className="flex h-full flex-col justify-between gap-10 bg-[var(--u-card)] p-6 text-[var(--u-ink-card)]"
+                    className="flex h-full flex-col justify-between gap-10 overflow-hidden bg-[var(--u-card)] p-6 text-[var(--u-ink-card)]"
                     style={{ borderRadius: "var(--s-radius)" }}
                   >
                     <div>
+                      <ServicePhoto
+                        id={service.id}
+                        sizes="340px"
+                        className="-mx-6 -mt-6 mb-6 aspect-[4/3]"
+                      />
                       <span className="text-[var(--u-soft-card)]">
                         <Note>{minutesOf(service)} pour vous</Note>
                       </span>
@@ -784,6 +821,11 @@ function Tiles() {
                           {priceOf(service)}
                         </span>
                       </span>
+                      <ServicePhoto
+                        id={service.id}
+                        sizes="(min-width: 768px) 520px, 90vw"
+                        className="aspect-[16/10] w-full rounded-[calc(var(--s-radius)/2)]"
+                      />
                       <span>
                         <Display
                           className={`block hyphens-auto [overflow-wrap:anywhere] ${long(service.name) ? "text-[26px] leading-[0.95]" : dense ? "text-[34px] leading-[0.9]" : "text-[40px] leading-[0.9]"}`}

@@ -340,4 +340,28 @@ describe("her descriptions (point 35)", () => {
     expect(text.className).toContain("whitespace-pre-line");
     expect(text.className).not.toContain("line-clamp");
   });
+
+  it("shows her photo of a service where she gave one, nowhere else (point 38)", () => {
+    const config = renderConfigOf(sampleSite("mila"));
+    config.content.servicePhotos = { s2: "photo-s2" };
+    for (const variant of ["shelf", "tiles"] as const) {
+      const { container, unmount } = render(
+        <EngineProvider
+          value={{
+            config,
+            photos: (id) => `/p/${id}`,
+            catalog: showcaseOf(long),
+            book: vi.fn(),
+          }}
+        >
+          <Services variant={variant} index={3} />
+        </EngineProvider>,
+      );
+      const shown = [...container.querySelectorAll("img")].map((img) =>
+        img.getAttribute("src"),
+      );
+      expect(shown).toEqual(["/p/photo-s2"]);
+      unmount();
+    }
+  });
 });

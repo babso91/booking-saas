@@ -31,17 +31,20 @@ import { durationLabel } from "@/features/services/client/service-form";
 import { ReportProblem } from "@/features/support/components/report-problem";
 
 import { startingAt, type ShowcaseGroup } from "../catalog/model";
-import type {
-  GradeId,
-  InfoSection,
-  MotionId,
-  Palette,
-  PhotoSlot,
-  Practical,
-  Section,
-  ShapeId,
-  SiteConfig,
-  TypePairId,
+import {
+  isServiceSlot,
+  serviceOfSlot,
+  serviceSlot,
+  type GradeId,
+  type InfoSection,
+  type MotionId,
+  type Palette,
+  type PhotoSlot,
+  type Practical,
+  type Section,
+  type ShapeId,
+  type SiteConfig,
+  type TypePairId,
 } from "../engine/config";
 import {
   PILL_CLASS,
@@ -464,18 +467,28 @@ export function Studio({
 
   /** Her photo in a place (null: none yet; a new work has none yet). */
   const slotPhoto = (slot: PhotoSlot): string | null =>
-    (slot === "logo"
-      ? config.content.logo
-      : slot === "cover"
-        ? config.content.cover
-        : slot === "portrait"
-          ? config.content.portrait.photo
-          : config.content.works[slot]?.photo) || null;
+    (isServiceSlot(slot)
+      ? config.content.servicePhotos?.[serviceOfSlot(slot)]
+      : slot === "logo"
+        ? config.content.logo
+        : slot === "cover"
+          ? config.content.cover
+          : slot === "portrait"
+            ? config.content.portrait.photo
+            : config.content.works[slot]?.photo) || null;
 
   /** Takes a photo out of its place; a work goes with its photo. */
   function removePhoto(slot: PhotoSlot) {
-    const content =
-      slot === "logo"
+    const content = isServiceSlot(slot)
+      ? {
+          ...config.content,
+          servicePhotos: Object.fromEntries(
+            Object.entries(config.content.servicePhotos ?? {}).filter(
+              ([service]) => service !== serviceOfSlot(slot),
+            ),
+          ),
+        }
+      : slot === "logo"
         ? { ...config.content, logo: null }
         : slot === "cover"
           ? { ...config.content, cover: null }
@@ -784,6 +797,16 @@ export function Studio({
                 photoSlot !== null ? (
                   <PhotoEditor
                     slot={photoSlot}
+                    title={
+                      isServiceSlot(photoSlot)
+                        ? (catalog
+                            .flatMap((group) => group.services)
+                            .find(
+                              (service) =>
+                                service.id === serviceOfSlot(photoSlot),
+                            )?.name ?? "Photo de la prestation")
+                        : undefined
+                    }
                     id={slotPhoto(photoSlot)}
                     library={library}
                     onUpload={(file) =>
@@ -956,6 +979,13 @@ export function Studio({
                             sommaire.
                           </p>
                         )}
+                        {/* Higani point 197: what she may hide, and what the law keeps. */}
+                        <p className="text-[13.5px] text-black/60">
+                          Tu choisis ce que tes {clients} voient. Ton ouverture
+                          et tes prestations restent toujours visibles : tes
+                          prix doivent être affichés, et tes conditions
+                          d’annulation apparaissent dans chaque réservation.
+                        </p>
                         <LongContents
                           config={config}
                           reviewCount={reviewCount}
@@ -1084,7 +1114,8 @@ export function Studio({
                           const switchable =
                             kind === "intro" ||
                             kind === "work" ||
-                            kind === "portrait";
+                            kind === "portrait" ||
+                            kind === "practical";
                           const name = sectionNames[kind];
                           return (
                             <div
@@ -1361,7 +1392,7 @@ export function Studio({
                                       ? "Couverture"
                                       : slot === "portrait"
                                         ? "Ton portrait"
-                                        : `Réalisation ${slot + 1}`}
+                                        : `Réalisation ${Number(slot) + 1}`}
                                 </span>
                               </button>
                             );
@@ -1371,6 +1402,69 @@ export function Studio({
                           <SmallButton onClick={addWork}>
                             Ajouter une réalisation
                           </SmallButton>
+                        ) : null}
+                        {/* Higani point 38: a photo per service, shown
+                            with it on her site and when booking it. */}
+                        {catalog.length ? (
+                          <section className="flex flex-col gap-2 pt-2">
+                            <h3 className="text-[15px] font-semibold">
+                              Tes prestations
+                            </h3>
+                            <p className="text-[13.5px] text-black/60">
+                              Une photo par prestation, si tu veux : tes{" "}
+                              {clients} la voient avec elle.
+                            </p>
+                            <div className="grid grid-cols-3 gap-2">
+                              {catalog
+                                .flatMap((group) => group.services)
+                                .map((service) => {
+                                  const id =
+                                    config.content.servicePhotos?.[
+                                      service.id
+                                    ] ?? null;
+                                  const focal = (id &&
+                                    config.content.focals[id]) || {
+                                    x: 50,
+                                    y: 50,
+                                  };
+                                  return (
+                                    <button
+                                      key={service.id}
+                                      type="button"
+                                      onClick={() =>
+                                        onPhotoSlot(serviceSlot(service.id))
+                                      }
+                                      className="flex cursor-pointer flex-col gap-1 text-left"
+                                    >
+                                      <span className="relative block aspect-[4/5] overflow-hidden rounded-xl bg-black/10">
+                                        {id ? (
+                                          // eslint-disable-next-line @next/next/no-img-element
+                                          <img
+                                            crossOrigin="anonymous"
+                                            src={photo(id, 480)}
+                                            alt=""
+                                            className="absolute inset-0 h-full w-full object-cover"
+                                            style={{
+                                              objectPosition: `${focal.x}% ${focal.y}%`,
+                                            }}
+                                          />
+                                        ) : (
+                                          <span
+                                            aria-hidden="true"
+                                            className="absolute inset-0 flex items-center justify-center text-[26px] text-black/35"
+                                          >
+                                            +
+                                          </span>
+                                        )}
+                                      </span>
+                                      <span className="line-clamp-2 text-[12.5px] text-black/60">
+                                        {service.name}
+                                      </span>
+                                    </button>
+                                  );
+                                })}
+                            </div>
+                          </section>
                         ) : null}
                       </>
                     ) : current === "texts" ? (
@@ -2557,8 +2651,15 @@ export function withPhoto(
   slot: PhotoSlot,
   id: string,
 ): SiteConfig {
-  const content =
-    slot === "logo"
+  const content = isServiceSlot(slot)
+    ? {
+        ...config.content,
+        servicePhotos: {
+          ...config.content.servicePhotos,
+          [serviceOfSlot(slot)]: id,
+        },
+      }
+    : slot === "logo"
       ? { ...config.content, logo: id }
       : slot === "cover"
         ? { ...config.content, cover: id }
