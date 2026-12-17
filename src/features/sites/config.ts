@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { siteLinkNetworks } from "./links";
+import { contactKinds, siteLinkNetworks } from "./links";
 import { pageSectionKinds } from "./presentation";
 
 import { bookingFormats } from "@/features/public-booking/formats";
@@ -360,6 +360,13 @@ export const siteConfigSchema = z
     /** Absent on versions published before it: no block of hers. */
     practical: practical.optional(),
     links: links.optional(),
+    /** « Me contacter »: her channels in her order, the first is her main one. */
+    contact: z
+      .array(z.enum(contactKinds))
+      .min(1)
+      .max(contactKinds.length)
+      .refine((kinds) => new Set(kinds).size === kinds.length)
+      .optional(),
     infoSections: infoSections.optional(),
     /** She asked search engines not to list her page (Higani point 26). */
     unlisted: z.boolean().optional(),

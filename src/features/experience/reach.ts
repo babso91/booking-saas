@@ -1,4 +1,8 @@
-import type { SiteLink, SiteLinkNetwork } from "@/features/sites/links";
+import type {
+  ContactKind,
+  SiteLink,
+  SiteLinkNetwork,
+} from "@/features/sites/links";
 
 import type { Practical } from "./engine/config";
 import { telHref, whatsappHref } from "./practical";
@@ -86,41 +90,108 @@ export function shownLinks(links: readonly SiteLink[] | undefined) {
 }
 
 export type ContactChannel = {
-  kind: "phone" | "whatsapp" | "email";
+  kind: ContactKind;
   /** What the link says. */
   label: string;
-  /** Her number or address, for assistive technologies. */
+  /** The channel's name, beside « Me contacter ». */
+  name: string;
+  /** Her number, address or @name, for assistive technologies. */
   text: string;
   href: string;
 };
 
-/** Her channels, those she filled in: call, WhatsApp, write. */
-export function contactChannels(practical: Practical | undefined) {
-  const channels: ContactChannel[] = [];
-  const phone = practical?.phone.trim();
-  if (phone)
-    channels.push({
-      kind: "phone",
-      label: "Appeler",
-      text: phone,
-      href: telHref(phone),
-    });
+/**
+ * Her Instagram name, when her first Instagram link leads to a profile:
+ * the same address her page links to, read back. Instagram's own rule
+ * (letters, digits, « . » and « _ », 30 at most), else null: a message
+ * link to a name Instagram cannot have would open nothing.
+ */
+export function instagramHandle(links: readonly SiteLink[] | undefined) {
+  const link = links?.find((item) => item.network === "instagram");
+  const href = link ? linkHref(link) : null;
+  if (!href) return null;
+  const url = new URL(href);
+  const profile = /^\/([A-Za-z0-9._]{1,30})\/?$/.exec(url.pathname);
+  return /^(www\.|m\.)?instagram\.com$/.test(url.hostname) && profile
+    ? profile[1]!
+    : null;
+}
+
+/** Her channels she filled in, by kind (Instagram messages from her profile link). */
+function filledChannels(
+  practical: Practical | undefined,
+  links?: readonly SiteLink[],
+): Partial<Record<ContactKind, ContactChannel>> {
+  const filled: Partial<Record<ContactKind, ContactChannel>> = {};
+  const handle = instagramHandle(links);
+  if (handle)
+    filled.instagram = {
+      kind: "instagram",
+      label: "Message Instagram",
+      name: "Instagram",
+      text: `@${handle}`,
+      href: `https://ig.me/m/${handle}`,
+    };
   const whatsapp = practical?.whatsapp?.trim();
   const chat = whatsappHref(whatsapp);
   if (whatsapp && chat)
-    channels.push({
+    filled.whatsapp = {
       kind: "whatsapp",
       label: "WhatsApp",
+      name: "WhatsApp",
       text: whatsapp,
       href: chat,
-    });
+    };
+  const phone = practical?.phone.trim();
+  if (phone)
+    filled.phone = {
+      kind: "phone",
+      label: "Appeler",
+      name: "Téléphone",
+      text: phone,
+      href: telHref(phone),
+    };
   const email = practical?.email.trim();
   if (email)
-    channels.push({
+    filled.email = {
       kind: "email",
       label: "Écrire",
+      name: "E-mail",
       text: email,
       href: `mailto:${email}`,
-    });
-  return channels;
+    };
+  return filled;
+}
+
+/** Her channels, those she filled in: call, WhatsApp, write. */
+export function contactChannels(practical: Practical | undefined) {
+  const filled = filledChannels(practical);
+  return (["phone", "whatsapp", "email"] as const).flatMap((kind) =>
+    filled[kind] ? [filled[kind]] : [],
+  );
+}
+
+/** Which of her channels can be offered in « Me contacter » (her studio). */
+export function availableContactKinds(
+  practical: Practical | undefined,
+  links: readonly SiteLink[] | undefined,
+) {
+  return new Set(
+    Object.keys(filledChannels(practical, links)) as ContactKind[],
+  );
+}
+
+/**
+ * « Me contacter »: the channels she chose, in her order (the first is her
+ * main one), those still filled in only. Empty: no button.
+ */
+export function chosenContacts(config: {
+  practical?: Practical;
+  links?: readonly SiteLink[];
+  contact?: readonly ContactKind[];
+}) {
+  const filled = filledChannels(config.practical, config.links);
+  return (config.contact ?? []).flatMap((kind) =>
+    filled[kind] ? [filled[kind]] : [],
+  );
 }
