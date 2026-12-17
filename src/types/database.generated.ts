@@ -67,6 +67,62 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"booking_request_photos": {
+                  Row: {
+                    "booking_request_id": string,"business_id": string,"created_at": string,"expires_at": string,"id": string,"mime_type": string,"position": number,"size_bytes": number,"storage_path": string
+                  }
+                  Insert: {
+                    "booking_request_id": string,"business_id": string,"created_at"?: string,"expires_at"?: string,"id"?: string,"mime_type": string,"position"?: number,"size_bytes": number,"storage_path": string
+                  }
+                  Update: {
+                    "booking_request_id"?: string,"business_id"?: string,"created_at"?: string,"expires_at"?: string,"id"?: string,"mime_type"?: string,"position"?: number,"size_bytes"?: number,"storage_path"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "booking_request_photos_booking_request_id_fkey"
+      columns: ["booking_request_id"]
+isOneToOne: false
+      referencedRelation: "booking_requests"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "booking_request_photos_business_id_fkey"
+      columns: ["business_id"]
+isOneToOne: false
+      referencedRelation: "businesses"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"booking_requests": {
+                  Row: {
+                    "appointment_id": string | null,"approved_duration_minutes": number | null,"approved_price_cents": number | null,"approved_starts_at": string | null,"business_id": string,"client_email": string,"client_first_name": string,"client_last_name": string | null,"client_phone": string | null,"created_at": string,"currency": string,"decided_at": string | null,"decided_by": string | null,"decline_reason": string | null,"id": string,"pro_response_note": string | null,"project_brief": string | null,"request_id": string,"requested_duration_minutes": number,"requested_price_cents": number,"requested_starts_at": string,"service_id": string,"service_name_snapshot": string,"status": string,"updated_at": string
+                  }
+                  Insert: {
+                    "appointment_id"?: string | null,"approved_duration_minutes"?: number | null,"approved_price_cents"?: number | null,"approved_starts_at"?: string | null,"business_id": string,"client_email": string,"client_first_name": string,"client_last_name"?: string | null,"client_phone"?: string | null,"created_at"?: string,"currency"?: string,"decided_at"?: string | null,"decided_by"?: string | null,"decline_reason"?: string | null,"id"?: string,"pro_response_note"?: string | null,"project_brief"?: string | null,"request_id": string,"requested_duration_minutes": number,"requested_price_cents": number,"requested_starts_at": string,"service_id": string,"service_name_snapshot": string,"status"?: string,"updated_at"?: string
+                  }
+                  Update: {
+                    "appointment_id"?: string | null,"approved_duration_minutes"?: number | null,"approved_price_cents"?: number | null,"approved_starts_at"?: string | null,"business_id"?: string,"client_email"?: string,"client_first_name"?: string,"client_last_name"?: string | null,"client_phone"?: string | null,"created_at"?: string,"currency"?: string,"decided_at"?: string | null,"decided_by"?: string | null,"decline_reason"?: string | null,"id"?: string,"pro_response_note"?: string | null,"project_brief"?: string | null,"request_id"?: string,"requested_duration_minutes"?: number,"requested_price_cents"?: number,"requested_starts_at"?: string,"service_id"?: string,"service_name_snapshot"?: string,"status"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "booking_requests_appointment_id_fkey"
+      columns: ["appointment_id"]
+isOneToOne: false
+      referencedRelation: "appointments"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "booking_requests_business_id_fkey"
+      columns: ["business_id"]
+isOneToOne: false
+      referencedRelation: "businesses"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "booking_requests_service_id_business_id_fkey"
+      columns: ["service_id","business_id"]
+isOneToOne: false
+      referencedRelation: "services"
+      referencedColumns: ["id","business_id"]
+    }
+                  ]
                 },"business_date_hours": {
                   Row: {
                     "business_id": string,"date": string,"ends_at": string,"starts_at": string
@@ -918,15 +974,46 @@ isOneToOne: false
       referencedColumns: ["id","business_id"]
     }
                   ]
-                },"services": {
+                },"service_photos": {
                   Row: {
-                    "active": boolean,"business_id": string,"category_id": string | null,"created_at": string,"description": string | null,"display_order": number,"duration_minutes": number,"id": string,"is_mobile": boolean,"name": string,"options_revision": number,"price_cents": number,"updated_at": string,"version": number
+                    "alt_text": string | null,"business_id": string,"created_at": string,"created_by": string | null,"id": string,"mime_type": string,"position": number,"service_id": string,"size_bytes": number,"storage_path": string
                   }
                   Insert: {
-                    "active"?: boolean,"business_id": string,"category_id"?: string | null,"created_at"?: string,"description"?: string | null,"display_order"?: number,"duration_minutes": number,"id"?: string,"is_mobile"?: boolean,"name": string,"options_revision"?: number,"price_cents": number,"updated_at"?: string,"version"?: number
+                    "alt_text"?: string | null,"business_id": string,"created_at"?: string,"created_by"?: string | null,"id"?: string,"mime_type": string,"position"?: number,"service_id": string,"size_bytes": number,"storage_path": string
                   }
                   Update: {
-                    "active"?: boolean,"business_id"?: string,"category_id"?: string | null,"created_at"?: string,"description"?: string | null,"display_order"?: number,"duration_minutes"?: number,"id"?: string,"is_mobile"?: boolean,"name"?: string,"options_revision"?: number,"price_cents"?: number,"updated_at"?: string,"version"?: number
+                    "alt_text"?: string | null,"business_id"?: string,"created_at"?: string,"created_by"?: string | null,"id"?: string,"mime_type"?: string,"position"?: number,"service_id"?: string,"size_bytes"?: number,"storage_path"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "service_photos_business_id_fkey"
+      columns: ["business_id"]
+isOneToOne: false
+      referencedRelation: "businesses"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "service_photos_created_by_fkey"
+      columns: ["created_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "service_photos_service_id_fkey"
+      columns: ["service_id"]
+isOneToOne: false
+      referencedRelation: "services"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"services": {
+                  Row: {
+                    "active": boolean,"allow_photo_upload": boolean,"business_id": string,"category_id": string | null,"created_at": string,"description": string | null,"display_order": number,"duration_minutes": number,"id": string,"is_mobile": boolean,"name": string,"options_revision": number,"photo_prompt": string | null,"price_cents": number,"requires_approval": boolean,"updated_at": string,"version": number
+                  }
+                  Insert: {
+                    "active"?: boolean,"allow_photo_upload"?: boolean,"business_id": string,"category_id"?: string | null,"created_at"?: string,"description"?: string | null,"display_order"?: number,"duration_minutes": number,"id"?: string,"is_mobile"?: boolean,"name": string,"options_revision"?: number,"photo_prompt"?: string | null,"price_cents": number,"requires_approval"?: boolean,"updated_at"?: string,"version"?: number
+                  }
+                  Update: {
+                    "active"?: boolean,"allow_photo_upload"?: boolean,"business_id"?: string,"category_id"?: string | null,"created_at"?: string,"description"?: string | null,"display_order"?: number,"duration_minutes"?: number,"id"?: string,"is_mobile"?: boolean,"name"?: string,"options_revision"?: number,"photo_prompt"?: string | null,"price_cents"?: number,"requires_approval"?: boolean,"updated_at"?: string,"version"?: number
                   }
                   Relationships: [
                     {
@@ -1174,6 +1261,9 @@ isOneToOne: false
 "appointment_history":
 { Args: { "p_appointment_id": string,"p_business_id": string }; Returns: Json
                            },
+"approve_booking_request":
+{ Args: { "p_booking_request_id": string,"p_business_id": string,"p_duration_minutes"?: number,"p_price_cents"?: number,"p_pro_response_note"?: string,"p_starts_at"?: string }; Returns: Json
+                           },
 "assign_visit_form":
 { Args: { "p_appointment_id": string,"p_business_id": string,"p_request_id": string,"p_template_version_id": string }; Returns: Json
                            },
@@ -1200,6 +1290,9 @@ isOneToOne: false
                            },
 "attach_appointment_travel_details":
 { Args: { "p_access_notes"?: string,"p_appointment_id": string,"p_service_address": string,"p_service_city": string,"p_service_lat"?: number,"p_service_lng"?: number,"p_service_postal_code": string }; Returns: undefined
+                           },
+"attach_service_photo":
+{ Args: { "p_alt_text"?: string,"p_business_id": string,"p_mime_type": string,"p_service_id": string,"p_size_bytes": number,"p_storage_path": string }; Returns: Json
                            },
 "begin_site_photo_conversion":
 { Args: { "p_actor": string,"p_asset_id": string,"p_business_id": string }; Returns: string
@@ -1519,6 +1612,9 @@ isOneToOne: false
 "create_beta_invitation":
 { Args: { "p_email": string,"p_expires_at": string,"p_note"?: string,"p_token_hash": string }; Returns: string
                            },
+"create_booking_request":
+{ Args: { "p_client_ip"?: unknown,"p_email": string,"p_first_name": string,"p_last_name"?: string,"p_phone"?: string,"p_photos"?: Json,"p_project_brief"?: string,"p_request_id": string,"p_requested_starts_at": string,"p_service_id": string,"p_slug": string }; Returns: Json
+                           },
 "create_form_template":
 { Args: { "p_business_id": string,"p_draft": Json,"p_request_id": string }; Returns: Json
                            },
@@ -1629,8 +1725,14 @@ isOneToOne: false
               "note_id": string,"status": string
             }[]
                            },
+"decline_booking_request":
+{ Args: { "p_booking_request_id": string,"p_business_id": string,"p_reason"?: string }; Returns: Json
+                           },
 "delete_service_category":
 { Args: { "p_business_id": string,"p_category_id": string }; Returns: undefined
+                           },
+"delete_service_photo":
+{ Args: { "p_business_id": string,"p_photo_id": string }; Returns: Json
                            },
 "delete_site_asset":
 { Args: { "p_actor": string,"p_asset_id": string,"p_business_id": string }; Returns: string
@@ -1703,6 +1805,11 @@ isOneToOne: false
 "get_public_next_slots":
 { Args: { "p_slug": string }; Returns: {
               "ends_at": string,"local_ends_at": string,"local_starts_at": string,"service_id": string,"starts_at": string
+            }[]
+                           },
+"get_public_service_photos":
+{ Args: { "p_slug": string }; Returns: {
+              "alt_text": string,"id": string,"position": number,"service_id": string
             }[]
                            },
 "get_public_services":
@@ -1979,6 +2086,9 @@ isOneToOne: false
 "reorder_service_categories":
 { Args: { "p_business_id": string,"p_category_ids": (string)[] }; Returns: undefined
                            },
+"reorder_service_photos":
+{ Args: { "p_business_id": string,"p_photo_ids": (string)[],"p_service_id": string }; Returns: undefined
+                           },
 "reorder_services":
 { Args: { "p_business_id": string,"p_service_ids": (string)[] }; Returns: undefined
                            },
@@ -2004,6 +2114,11 @@ isOneToOne: false
 "resolve_public_code":
 { Args: { "p_code": string }; Returns: {
               "hostname": string,"slug": string
+            }[]
+                           },
+"resolve_public_service_photo":
+{ Args: { "p_photo_id": string,"p_slug": string }; Returns: {
+              "mime_type": string,"size_bytes": number,"storage_path": string
             }[]
                            },
 "restore_site_version":
