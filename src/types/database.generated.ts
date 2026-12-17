@@ -155,6 +155,25 @@ isOneToOne: true
       referencedColumns: ["id"]
     }
                   ]
+                },"business_review_settings": {
+                  Row: {
+                    "business_id": string,"custom_message": string | null,"delay_hours": number,"enabled": boolean,"google_review_url": string | null,"updated_at": string
+                  }
+                  Insert: {
+                    "business_id": string,"custom_message"?: string | null,"delay_hours"?: number,"enabled"?: boolean,"google_review_url"?: string | null,"updated_at"?: string
+                  }
+                  Update: {
+                    "business_id"?: string,"custom_message"?: string | null,"delay_hours"?: number,"enabled"?: boolean,"google_review_url"?: string | null,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "business_review_settings_business_id_fkey"
+      columns: ["business_id"]
+isOneToOne: true
+      referencedRelation: "businesses"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"business_settings": {
                   Row: {
                     "automatic_reactivation_enabled": boolean,"buffer_minutes": number,"business_id": string,"cancellation_lead_minutes": number | null,"client_term": string,"created_at": string,"currency": string,"maximum_booking_advance_days": number,"minimum_booking_notice_minutes": number,"reactivation_after_days": number,"reschedule_lead_minutes": number | null,"slot_interval_minutes": number,"updated_at": string,"waitlist_enabled": boolean
@@ -535,6 +554,56 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "calendar_connections"
       referencedColumns: ["id","business_id"]
+    }
+                  ]
+                },"gift_card_redemptions": {
+                  Row: {
+                    "amount_cents": number,"appointment_id": string | null,"business_id": string,"created_at": string,"gift_card_id": string,"id": string,"note": string | null,"redeemed_by": string | null,"request_id": string
+                  }
+                  Insert: {
+                    "amount_cents": number,"appointment_id"?: string | null,"business_id": string,"created_at"?: string,"gift_card_id": string,"id"?: string,"note"?: string | null,"redeemed_by"?: string | null,"request_id": string
+                  }
+                  Update: {
+                    "amount_cents"?: number,"appointment_id"?: string | null,"business_id"?: string,"created_at"?: string,"gift_card_id"?: string,"id"?: string,"note"?: string | null,"redeemed_by"?: string | null,"request_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "gift_card_redemptions_appointment_id_fkey"
+      columns: ["appointment_id"]
+isOneToOne: false
+      referencedRelation: "appointments"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "gift_card_redemptions_business_id_fkey"
+      columns: ["business_id"]
+isOneToOne: false
+      referencedRelation: "businesses"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "gift_card_redemptions_gift_card_id_fkey"
+      columns: ["gift_card_id"]
+isOneToOne: false
+      referencedRelation: "gift_cards"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"gift_cards": {
+                  Row: {
+                    "business_id": string,"buyer_name": string,"code": string,"created_at": string,"created_by": string | null,"currency": string,"expires_at": string,"id": string,"initial_amount_cents": number,"personal_message": string | null,"recipient_email": string | null,"recipient_name": string,"remaining_amount_cents": number,"status": string,"updated_at": string
+                  }
+                  Insert: {
+                    "business_id": string,"buyer_name": string,"code": string,"created_at"?: string,"created_by"?: string | null,"currency"?: string,"expires_at": string,"id"?: string,"initial_amount_cents": number,"personal_message"?: string | null,"recipient_email"?: string | null,"recipient_name": string,"remaining_amount_cents": number,"status"?: string,"updated_at"?: string
+                  }
+                  Update: {
+                    "business_id"?: string,"buyer_name"?: string,"code"?: string,"created_at"?: string,"created_by"?: string | null,"currency"?: string,"expires_at"?: string,"id"?: string,"initial_amount_cents"?: number,"personal_message"?: string | null,"recipient_email"?: string | null,"recipient_name"?: string,"remaining_amount_cents"?: number,"status"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "gift_cards_business_id_fkey"
+      columns: ["business_id"]
+isOneToOne: false
+      referencedRelation: "businesses"
+      referencedColumns: ["id"]
     }
                   ]
                 },"loyalty_events": {
@@ -1664,6 +1733,9 @@ isOneToOne: false
 "is_business_member":
 { Args: { "target_business_id": string }; Returns: boolean
                            },
+"issue_gift_card":
+{ Args: { "p_amount_cents": number,"p_business_id": string,"p_buyer_name": string,"p_code": string,"p_personal_message"?: string,"p_recipient_email"?: string,"p_recipient_name": string,"p_valid_months"?: number }; Returns: Json
+                           },
 "issue_unsubscribe_link":
 { Args: { "p_business_id": string,"p_channel": string,"p_client_id": string,"p_token_hash": string }; Returns: string
                            },
@@ -1870,6 +1942,9 @@ isOneToOne: false
 "record_team_invitation_signup":
 { Args: { "p_email": string,"p_token_hash": string,"p_user_id": string }; Returns: string
                            },
+"redeem_gift_card":
+{ Args: { "p_amount_cents": number,"p_appointment_id"?: string,"p_business_id": string,"p_gift_card_id": string,"p_note"?: string,"p_request_id": string }; Returns: Json
+                           },
 "referral_claim":
 { Args: { "p_appointment_id": string,"p_code": string }; Returns: string
                            },
@@ -2051,6 +2126,12 @@ isOneToOne: false
                            },
 "update_staff_member":
 { Args: { "p_bookable": boolean,"p_business_id": string,"p_display_name": string,"p_expected_revision": number,"p_operation_id": string,"p_service_ids": (string)[],"p_staff_id": string }; Returns: Json
+                           },
+"upsert_business_review_settings":
+{ Args: { "p_business_id": string,"p_custom_message": string,"p_delay_hours": number,"p_enabled": boolean,"p_google_review_url": string }; Returns: Json
+                           },
+"void_gift_card":
+{ Args: { "p_business_id": string,"p_gift_card_id": string }; Returns: Json
                            },
 "waitlist_claim":
 { Args: { "p_client_ip": unknown,"p_expected_quote_revision": string,"p_expected_version": number,"p_offer_id": string,"p_request_id": string,"p_token_hash": string }; Returns: Json
