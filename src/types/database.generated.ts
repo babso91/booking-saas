@@ -393,6 +393,56 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"crm_import_jobs": {
+                  Row: {
+                    "business_id": string,"commit_request_id": string | null,"committed_at": string | null,"created_at": string,"created_by": string | null,"created_count": number,"file_name": string,"id": string,"mapping_version": string,"status": string,"total_rows": number
+                  }
+                  Insert: {
+                    "business_id": string,"commit_request_id"?: string | null,"committed_at"?: string | null,"created_at"?: string,"created_by"?: string | null,"created_count"?: number,"file_name": string,"id"?: string,"mapping_version": string,"status"?: string,"total_rows"?: number
+                  }
+                  Update: {
+                    "business_id"?: string,"commit_request_id"?: string | null,"committed_at"?: string | null,"created_at"?: string,"created_by"?: string | null,"created_count"?: number,"file_name"?: string,"id"?: string,"mapping_version"?: string,"status"?: string,"total_rows"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "crm_import_jobs_business_id_fkey"
+      columns: ["business_id"]
+isOneToOne: false
+      referencedRelation: "businesses"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"crm_import_rows": {
+                  Row: {
+                    "business_id": string,"display_name": string,"email": string | null,"first_name": string | null,"id": string,"imported_client_id": string | null,"job_id": string,"last_name": string | null,"phone": string | null,"reason": string | null,"row_digest": string,"row_number": number,"state": string,"tags": string | null
+                  }
+                  Insert: {
+                    "business_id": string,"display_name"?: string,"email"?: string | null,"first_name"?: string | null,"id"?: string,"imported_client_id"?: string | null,"job_id": string,"last_name"?: string | null,"phone"?: string | null,"reason"?: string | null,"row_digest": string,"row_number": number,"state": string,"tags"?: string | null
+                  }
+                  Update: {
+                    "business_id"?: string,"display_name"?: string,"email"?: string | null,"first_name"?: string | null,"id"?: string,"imported_client_id"?: string | null,"job_id"?: string,"last_name"?: string | null,"phone"?: string | null,"reason"?: string | null,"row_digest"?: string,"row_number"?: number,"state"?: string,"tags"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "crm_import_rows_business_id_fkey"
+      columns: ["business_id"]
+isOneToOne: false
+      referencedRelation: "businesses"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "crm_import_rows_imported_client_id_fkey"
+      columns: ["imported_client_id"]
+isOneToOne: false
+      referencedRelation: "clients"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "crm_import_rows_job_id_fkey"
+      columns: ["job_id"]
+isOneToOne: false
+      referencedRelation: "crm_import_jobs"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"email_delivery_attempts": {
                   Row: {
                     "attempt_number": number,"business_id": string,"claim_id": string,"email_event_id": string,"error_code": string | null,"finished_at": string | null,"id": number,"outcome": string | null,"provider_message_id": string | null,"started_at": string
@@ -1334,6 +1384,9 @@ isOneToOne: false
 "commit_appointment_series":
 { Args: { "p_business_id": string,"p_preview_version": string,"p_request_id": string,"p_selected": Json }; Returns: Json
                            },
+"commit_crm_import":
+{ Args: { "p_business_id": string,"p_job_id": string,"p_mapping_version": string,"p_request_id": string }; Returns: Json
+                           },
 "complete_onboarding":
 { Args: { "p_buffer_minutes"?: number,"p_business_name": string,"p_cancellation_policy"?: string,"p_contact_email"?: string,"p_description"?: string,"p_first_name": string,"p_last_name": string,"p_location"?: string,"p_maximum_booking_advance_days"?: number,"p_minimum_booking_notice_minutes"?: number,"p_phone"?: string,"p_slug": string,"p_timezone"?: string }; Returns: {
               "business_id": string,"business_name": string,"slug": string,"timezone": string
@@ -1760,6 +1813,9 @@ isOneToOne: false
                            },
 "preview_appointment_series":
 { Args: { "p_business_id": string,"p_client_id": string,"p_count": number,"p_first_local_start": string,"p_option_choice_ids": (string)[],"p_repeat_every_weeks": number,"p_service_id": string,"p_until_local_date": string }; Returns: Json
+                           },
+"preview_crm_import":
+{ Args: { "p_business_id": string,"p_file_name": string,"p_mapping_version": string,"p_rows": Json }; Returns: Json
                            },
 "privacy_erase_client":
 { Args: { "p_business_id": string,"p_client_id": string,"p_expected_version": number }; Returns: Json
