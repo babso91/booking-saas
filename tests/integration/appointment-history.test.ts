@@ -472,6 +472,8 @@ describe("point 100: who changed an appointment, and what", () => {
       // Field/mobile mode: attaches validated client travel address or pro 1-tap en-route timestamp.
       "public.attach_appointment_travel_details": "client (service role)",
       "public.mark_appointment_en_route": "member",
+      // Manual approval mode: promotes a pending booking request to a confirmed appointment.
+      "public.approve_booking_request": "member",
     };
     const writers = rows.map((r) => r.name);
     expect(writers.filter((name) => !(name in known))).toEqual([]);

@@ -16,6 +16,7 @@ import { NavigationTabs } from "@/features/dashboard/components/navigation-tabs"
 import { PublicLink } from "@/components/shared/public-link";
 import { BrandMark } from "@/components/shared/brand-mark";
 import {
+  BellIcon,
   CalendarIcon,
   CalendarSyncIcon,
   CardIcon,
@@ -23,6 +24,7 @@ import {
   ClockIcon,
   GiftIcon,
   GlobeIcon,
+  NoteIcon,
   PaletteIcon,
   SparkIcon,
   UserIcon,
@@ -51,6 +53,8 @@ const CLIENTS = "/app/clients";
 const SERVICES = "/app/services";
 const HOURS = "/app/settings/hours";
 const LOYALTY = "/app/loyalty";
+const FORMS = "/app/forms";
+const AUTOFILL = "/app/autofill";
 const SITE = "/app/site";
 const APPEARANCE = "/app/settings/appearance";
 
@@ -122,8 +126,10 @@ function AreaFrame({ business, current = "agenda", children }: ShellProps) {
 
   const inAccount =
     current === "calendar" ||
+    current === "forms" ||
     current === "hours" ||
     current === "loyalty" ||
+    current === "autofill" ||
     current === "site" ||
     current === "appearance";
   const [accountOpen, setAccountOpen] = useState(false);
@@ -210,6 +216,24 @@ function AreaFrame({ business, current = "agenda", children }: ShellProps) {
             className={item("loyalty")}
           >
             <GiftIcon size={18} /> Fidélité
+          </RoomLink>
+          <RoomLink
+            section="forms"
+            current={current}
+            lane="classique-rail"
+            href={FORMS}
+            className={item("forms")}
+          >
+            <NoteIcon size={18} /> Fiches pré-RDV
+          </RoomLink>
+          <RoomLink
+            section="autofill"
+            current={current}
+            lane="classique-rail"
+            href={AUTOFILL}
+            className={item("autofill")}
+          >
+            <BellIcon size={18} /> Remplissage
           </RoomLink>
           <RoomLink
             section="hours"
@@ -361,6 +385,26 @@ function AreaFrame({ business, current = "agenda", children }: ShellProps) {
           >
             <GiftIcon size={20} className="text-ink-soft" />
             <span className="flex-1">Fidélité</span>
+            <ChevronRightIcon size={18} className="text-ink-muted" />
+          </Link>
+          <Link
+            href={FORMS}
+            onClick={() => setAccountOpen(false)}
+            aria-current={current === "forms" ? "page" : undefined}
+            className="flex min-h-14 items-center gap-3 rounded-2xl border border-line bg-paper px-4 text-[15px] font-medium text-ink transition-colors hover:border-line-strong"
+          >
+            <NoteIcon size={20} className="text-ink-soft" />
+            <span className="flex-1">Fiches pré-RDV</span>
+            <ChevronRightIcon size={18} className="text-ink-muted" />
+          </Link>
+          <Link
+            href={AUTOFILL}
+            onClick={() => setAccountOpen(false)}
+            aria-current={current === "autofill" ? "page" : undefined}
+            className="flex min-h-14 items-center gap-3 rounded-2xl border border-line bg-paper px-4 text-[15px] font-medium text-ink transition-colors hover:border-line-strong"
+          >
+            <BellIcon size={20} className="text-ink-soft" />
+            <span className="flex-1">Remplissage</span>
             <ChevronRightIcon size={18} className="text-ink-muted" />
           </Link>
           <Link
