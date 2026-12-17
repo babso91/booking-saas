@@ -8,6 +8,7 @@ import {
   type ReactNode,
 } from "react";
 
+import { PinIcon } from "@/components/ui/icons";
 import { formatDuration, timeOf } from "@/features/agenda/client/dates";
 import { timeWithOccurrence } from "@/features/agenda/client/occurrence";
 import { zoneOf } from "@/features/agenda/client/zone";
@@ -17,6 +18,7 @@ import type {
   AgendaBlockDto,
   AgendaDto,
 } from "@/features/agenda/data/agenda";
+import { formatHomeLocation } from "@/features/travel-zones/lib/travel-matching";
 import { cn } from "@/lib/cn";
 
 import {
@@ -331,6 +333,7 @@ function VisitCapsule({
   const end = timeOf(appointment.localEndsAt);
   const minutes = Math.round((visit.end - visit.start) / MINUTE);
   const behind = lookId !== "now" && lookId !== "ahead";
+  const homeLocation = formatHomeLocation(appointment.travel);
   const progress =
     lookId === "now" && nowMs !== null
       ? Math.min(
@@ -369,6 +372,15 @@ function VisitCapsule({
         {appointment.client.displayName}
       </span>
       <span className="truncate text-[14px]">{appointment.service.name}</span>
+      {homeLocation ? (
+        <span
+          title={appointment.travel?.address}
+          className="inline-flex min-w-0 items-center gap-1.5 text-[13px] font-medium"
+        >
+          <PinIcon size={13} className="shrink-0" />
+          <span className="truncate">{homeLocation}</span>
+        </span>
+      ) : null}
       <span className="text-[13px] tabular-nums">
         {start}
         {visit.endsAfter ? "" : ` → ${end}`} · {formatDuration(minutes)}

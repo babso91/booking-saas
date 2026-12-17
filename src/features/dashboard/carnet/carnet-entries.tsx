@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
+import { PinIcon } from "@/components/ui/icons";
 import { formatDuration, timeOf } from "@/features/agenda/client/dates";
 import { timeWithOccurrence } from "@/features/agenda/client/occurrence";
 import { zoneOf, type Zone } from "@/features/agenda/client/zone";
@@ -12,6 +13,7 @@ import type {
   AgendaBlockDto,
 } from "@/features/agenda/data/agenda";
 import type { AgendaDto } from "@/features/agenda/data/agenda";
+import { formatHomeLocation } from "@/features/travel-zones/lib/travel-matching";
 import { cn } from "@/lib/cn";
 
 import {
@@ -281,6 +283,7 @@ function Entry({
   );
   const end = timeOf(appointment.localEndsAt);
   const stamp = stampOf[look];
+  const homeLocation = formatHomeLocation(appointment.travel);
 
   // Pressed in front of her: a status she just gave lands like a stamp.
   const [lastStamp, setLastStamp] = useState(stamp);
@@ -320,6 +323,18 @@ function Entry({
             </>
           ) : null}
         </span>
+        {homeLocation ? (
+          <span
+            title={appointment.travel?.address}
+            className={cn(
+              styles.annotation,
+              "inline-flex min-w-0 items-center gap-1",
+            )}
+          >
+            <PinIcon size={12} className="shrink-0" />
+            <span className="truncate">{homeLocation}</span>
+          </span>
+        ) : null}
         {look === "now" && nowMs !== null ? (
           <span className={styles.annotation}>
             {visit.endsAfter

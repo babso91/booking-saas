@@ -78,7 +78,7 @@ describe("FieldQuickActions", () => {
     expect(screen.queryByText(/En route/i)).toBeNull();
   });
 
-  it("renders GPS link, arrival window, access notes, and En route buttons for a home appointment", () => {
+  it("renders address, arrival window, travel fee, access notes, GPS link, and exact En route buttons for a home appointment", () => {
     render(
       <FieldQuickActions
         appointmentId="00000000-0000-4000-8000-000000000001"
@@ -91,6 +91,8 @@ describe("FieldQuickActions", () => {
         serviceAddress="12 Rue de la Paix, 35000 Rennes"
         accessNotes="Interphone B12, 2e étage"
         arrivalWindowMinutes={30}
+        travelFeeCents={1000}
+        currency="EUR"
         etaMinutes={15}
         status="confirmed"
         travelEnabled
@@ -100,6 +102,7 @@ describe("FieldQuickActions", () => {
     expect(screen.getByText("Déplacement à domicile")).toBeTruthy();
     expect(screen.getByText("12 Rue de la Paix, 35000 Rennes")).toBeTruthy();
     expect(screen.getByText(/14h00 – 14h30/)).toBeTruthy();
+    expect(screen.getByText(/Frais de déplacement : \+ 10/)).toBeTruthy();
     expect(screen.getByText(/Interphone B12/)).toBeTruthy();
 
     const mapsLink = screen.getByRole("link", {

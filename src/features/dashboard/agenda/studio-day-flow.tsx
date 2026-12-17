@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef } from "react";
 
+import { PinIcon } from "@/components/ui/icons";
 import { formatDuration, timeOf } from "@/features/agenda/client/dates";
 import { timeWithOccurrence } from "@/features/agenda/client/occurrence";
 import { zoneOf } from "@/features/agenda/client/zone";
@@ -11,6 +12,7 @@ import type {
   AgendaBlockDto,
   AgendaDto,
 } from "@/features/agenda/data/agenda";
+import { formatHomeLocation } from "@/features/travel-zones/lib/travel-matching";
 import { cn } from "@/lib/cn";
 
 import {
@@ -288,6 +290,7 @@ function VisitCard({
   const behind = lookId !== "now" && lookId !== "ahead";
   const height = behind ? 0 : heightOf(minutes, roomy);
   const hasNote = Boolean(appointment.internalNotes?.trim());
+  const homeLocation = formatHomeLocation(appointment.travel);
   const progress =
     lookId === "now" && nowMs !== null
       ? Math.min(
@@ -334,6 +337,15 @@ function VisitCard({
           {appointment.client.displayName}
         </span>
         <span className="truncate text-[14px]">{appointment.service.name}</span>
+        {homeLocation ? (
+          <span
+            title={appointment.travel?.address}
+            className="inline-flex min-w-0 items-center gap-1.5 text-[13px] font-semibold"
+          >
+            <PinIcon size={13} className="shrink-0" />
+            <span className="truncate">{homeLocation}</span>
+          </span>
+        ) : null}
         <span className="text-[13px] font-semibold tabular-nums">
           {formatDuration(minutes)}
           {visit.endsAfter ? "" : ` · jusqu’à ${end}`}

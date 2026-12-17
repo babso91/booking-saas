@@ -18,7 +18,7 @@ import type { Tables, TablesUpdate } from "@/types/database.generated";
 // database).
 
 const SERVICE_COLUMNS =
-  "id, name, description, duration_minutes, price_cents, active, display_order, version, category_id";
+  "id, name, description, duration_minutes, price_cents, active, is_mobile, display_order, version, category_id";
 
 type ServiceRow = Pick<
   Tables<"services">,
@@ -28,6 +28,7 @@ type ServiceRow = Pick<
   | "duration_minutes"
   | "price_cents"
   | "active"
+  | "is_mobile"
   | "display_order"
   | "version"
   | "category_id"
@@ -40,6 +41,7 @@ export type ServiceDto = {
   durationMinutes: number;
   priceCents: number;
   active: boolean;
+  isMobile?: boolean;
   displayOrder: number;
   /** null: not in a category (shown last, without a heading). */
   categoryId: string | null;
@@ -58,6 +60,7 @@ function toServiceDto(row: ServiceRow): ServiceDto {
     durationMinutes: row.duration_minutes,
     priceCents: row.price_cents,
     active: row.active,
+    isMobile: row.is_mobile,
     displayOrder: row.display_order,
     categoryId: row.category_id,
     version: row.version,
@@ -142,6 +145,15 @@ export async function createService(
   }
 
   try {
+    if (input.isMobile) {
+      return await writeService(
+        client,
+        businessId,
+        data.service_id,
+        { isMobile: true },
+        undefined,
+      );
+    }
     return await getService(client, businessId, data.service_id);
   } catch (error) {
     // A replay answered just before a concurrent deletion committed.
@@ -202,6 +214,7 @@ function servicePatch(changes: ServiceChanges): TablesUpdate<"services"> {
     patch.duration_minutes = changes.durationMinutes;
   if (changes.priceCents !== undefined) patch.price_cents = changes.priceCents;
   if (changes.active !== undefined) patch.active = changes.active;
+  if (changes.isMobile !== undefined) patch.is_mobile = changes.isMobile;
   if (changes.displayOrder !== undefined)
     patch.display_order = changes.displayOrder;
   if (changes.categoryId !== undefined) patch.category_id = changes.categoryId;
@@ -307,6 +320,34 @@ export function setServiceActive(
     { active },
     expectedVersion,
   );
+}
+
+/** Toggles whether a service is performed at the client's address. */
+export function setServiceMobile(
+  client: AppSupabaseClient,
+  businessId: string,
+  serviceId: string,
+  isMobile: boolean,
+): Promise<ServiceDto> {
+  return writeService(client, businessId, serviceId, { isMobile }, undefined);
+}
+
+/** Marks all services of a business as mobile or in-studio. */
+export async function setAllServicesMobile(
+  client: AppSupabaseClient,
+  businessId: string,
+  isMobile: boolean,
+): Promise<ServiceDto[]> {
+  const { error } = await client
+    .from("services")
+    .update({ is_mobile: isMobile })
+    .eq("business_id", businessId);
+
+  if (error) {
+    throw databaseException(error);
+  }
+
+  return listServices(client, businessId);
 }
 
 export async function reorderServices(

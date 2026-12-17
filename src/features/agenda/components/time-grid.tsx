@@ -2,11 +2,13 @@
 
 import { useEffect, useMemo, useRef, type MouseEvent } from "react";
 
+import { PinIcon } from "@/components/ui/icons";
 import type {
   AgendaAppointmentDto,
   AgendaBlockDto,
   AgendaDto,
 } from "@/features/agenda/data/agenda";
+import { formatHomeLocation } from "@/features/travel-zones/lib/travel-matching";
 import { cn } from "@/lib/cn";
 
 import {
@@ -398,6 +400,7 @@ function AppointmentCard({
   );
   const cancelled = appointment.status === "cancelled";
   const price = formatPrice(appointment.priceCents, appointment.currency);
+  const homeLocation = formatHomeLocation(appointment.travel);
 
   return (
     <button
@@ -431,6 +434,15 @@ function AppointmentCard({
       >
         {appointment.client.displayName}
       </span>
+      {homeLocation ? (
+        <span
+          title={appointment.travel?.address}
+          className="inline-flex min-w-0 items-center gap-1 truncate text-[11.5px] font-medium text-accent-strong"
+        >
+          <PinIcon size={11} className="shrink-0" />
+          <span className="truncate">{homeLocation}</span>
+        </span>
+      ) : null}
       {heightPx >= 56 ? (
         <span className="truncate text-[12px] leading-tight text-ink-soft">
           {appointment.service.name}
@@ -443,6 +455,7 @@ function AppointmentCard({
       ) : null}
       <span className="sr-only">
         , {start}, {appointment.client.displayName}, {appointment.service.name},{" "}
+        {homeLocation ? `${homeLocation}, ` : ""}
         {meta.label}
       </span>
     </button>
