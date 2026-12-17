@@ -57,6 +57,8 @@ import {
 import { euros, minutes } from "../engine/engine";
 import { advise, ensureReadable } from "../engine/harmony";
 import { emptyPractical, whatsappHref } from "../practical";
+import { availableContactKinds } from "../reach";
+import { ContactFields } from "./contact-fields";
 import { LinksFields } from "./links-fields";
 import { OWN_VISIT_HASH } from "@/features/public-booking/components/booking-mode";
 import { foldsAt } from "../engine/folded-text";
@@ -1582,6 +1584,19 @@ export function Studio({
                         <LinksFields
                           value={config.links ?? []}
                           onChange={(links) => set({ links }, "links")}
+                        />
+                        <ContactFields
+                          value={config.contact ?? []}
+                          available={availableContactKinds(
+                            config.practical,
+                            config.links,
+                          )}
+                          onChange={(contact) =>
+                            set(
+                              { contact: contact.length ? contact : undefined },
+                              "contact",
+                            )
+                          }
                         />
                         <Toggle
                           on={!config.unlisted}

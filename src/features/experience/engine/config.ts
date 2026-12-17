@@ -6,7 +6,7 @@
 // the engine composes them and feeds them tokens and content, so a new
 // universe is configuration while each scene keeps its own art.
 
-import type { SiteLink } from "@/features/sites/links";
+import type { ContactKind, SiteLink } from "@/features/sites/links";
 import type { SitePresentation } from "@/features/sites/presentation";
 import type { BookingFormat } from "@/features/public-booking/formats";
 
@@ -155,6 +155,11 @@ export type SiteConfig = {
   practical?: Practical;
   /** Her links elsewhere (Higani point 3), as she typed them. */
   links?: SiteLink[];
+  /**
+   * « Me contacter »: the channels she chose, in her order, the first her
+   * main one. Absent: no button, her channels listed as before.
+   */
+  contact?: ContactKind[];
   /**
    * Her informative sections (Higani point 16), added to her scenes: a
    * title and her text each. Absent on versions published before them.
