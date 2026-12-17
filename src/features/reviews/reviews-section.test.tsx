@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, it } from "vitest";
 
 import { ReviewsSection } from "./reviews-section";
@@ -38,4 +38,25 @@ it("with one, or unreadable (said, with a retry), it shows", () => {
   expect(title()).toBeTruthy();
   expect(screen.getByText("Les avis n’ont pas pu être chargés.")).toBeTruthy();
   expect(screen.queryByText("Aucun avis pour le moment.")).toBeNull();
+});
+
+it("folded as she chose: her first three, the others unfolded in place, « Replier » at hand (Higani 21)", () => {
+  const reviews = Array.from({ length: 8 }, (_, at) => ({
+    stars: 5,
+    comment: `Avis ${at + 1}`,
+    date: "2026-11-01",
+  }));
+  render(
+    <ReviewsSection
+      slug="mila"
+      readOnly
+      folded
+      initial={{ count: 8, average: 5, reviews }}
+    />,
+  );
+  expect(screen.getAllByRole("listitem")).toHaveLength(3);
+  fireEvent.click(screen.getByRole("button", { name: "Voir les 8 avis" }));
+  expect(screen.getAllByRole("listitem")).toHaveLength(8);
+  fireEvent.click(screen.getByRole("button", { name: /Replier les avis/ }));
+  expect(screen.getAllByRole("listitem")).toHaveLength(3);
 });

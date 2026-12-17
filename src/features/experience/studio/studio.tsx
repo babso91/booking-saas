@@ -28,19 +28,23 @@ import {
 } from "@/features/sites/presentation";
 import { siteLimits } from "@/features/sites/config";
 import { durationLabel } from "@/features/services/client/service-form";
+import { ReportProblem } from "@/features/support/components/report-problem";
 
 import { startingAt, type ShowcaseGroup } from "../catalog/model";
-import type {
-  GradeId,
-  InfoSection,
-  MotionId,
-  Palette,
-  PhotoSlot,
-  Practical,
-  Section,
-  ShapeId,
-  SiteConfig,
-  TypePairId,
+import {
+  isServiceSlot,
+  serviceOfSlot,
+  serviceSlot,
+  type GradeId,
+  type InfoSection,
+  type MotionId,
+  type Palette,
+  type PhotoSlot,
+  type Practical,
+  type Section,
+  type ShapeId,
+  type SiteConfig,
+  type TypePairId,
 } from "../engine/config";
 import {
   PILL_CLASS,
@@ -53,9 +57,12 @@ import {
 import { euros, minutes } from "../engine/engine";
 import { advise, ensureReadable } from "../engine/harmony";
 import { emptyPractical, whatsappHref } from "../practical";
+import { availableContactKinds } from "../reach";
+import { ContactFields } from "./contact-fields";
 import { LinksFields } from "./links-fields";
 import { OWN_VISIT_HASH } from "@/features/public-booking/components/booking-mode";
-import { isInfoComplete } from "../sections";
+import { foldsAt } from "../engine/folded-text";
+import { isAnswered, isInfoComplete } from "../sections";
 import { newQuestion, QuestionsFields } from "./questions-fields";
 import { FAQ_IDEA, ideaHint, sectionIdeas } from "./section-ideas";
 import { suggestionsFor } from "./suggestions";
@@ -72,6 +79,7 @@ import { PhotoEditor, type UploadOutcome } from "./photo-editor";
 import { useStudioPhoto } from "./photos";
 import { can, dormant, plans, type Plan } from "./plans";
 import { universes, type Universe, type UniverseId } from "./universes";
+import { useClientWords } from "./wording";
 
 /** Her draft, with undo and redo (history.ts). */
 type Part<T> = {
@@ -135,10 +143,12 @@ const variants: {
   ],
 };
 
-const universeMoods: Record<UniverseId, string> = {
-  mila: "Éditorial · noir et blanc, grandes lettres",
-  alma: "Sensoriel · lent, doux, chaleureux",
-  "nail-lab": "Expressif · couleur franche, mouvement vif",
+// Named by their style, never by a person: the pros are women and men.
+// Their demo salons are only the example content she replaces.
+const universeLabels: Record<UniverseId, { name: string; mood: string }> = {
+  mila: { name: "Éditorial", mood: "Noir et blanc, grandes lettres" },
+  alma: { name: "Sensoriel", mood: "Lent, doux, chaleureux" },
+  "nail-lab": { name: "Expressif", mood: "Couleur franche, mouvement vif" },
 };
 
 /** Where each section of her page is edited (Higani point 120). */
@@ -196,7 +206,10 @@ export function Studio({
   bookingRules = null,
   tabRequest = null,
   onClientView,
+  reviewCount = null,
 }: {
+  /** Her published reviews (null: not known here), for « Contenus longs ». */
+  reviewCount?: number | null;
   /** Her booking rules, summed up in the advanced settings (null: not hers to change, or not known here). */
   bookingRules?: BookingRules | null;
   /** Opens « Comme mes clientes » (points 122, 123). */
@@ -246,6 +259,7 @@ export function Studio({
   /** On her links out of the studio: her draft is saved first. */
   onLeave: (event: MouseEvent<HTMLAnchorElement>) => void;
 }) {
+  const { client, clients } = useClientWords();
   const photo = useStudioPhoto();
   const [tab, setTab] = useState<Tab>("universe");
   // A section's « Modifier » on her page: its tab, each time it is asked.
@@ -455,18 +469,28 @@ export function Studio({
 
   /** Her photo in a place (null: none yet; a new work has none yet). */
   const slotPhoto = (slot: PhotoSlot): string | null =>
-    (slot === "logo"
-      ? config.content.logo
-      : slot === "cover"
-        ? config.content.cover
-        : slot === "portrait"
-          ? config.content.portrait.photo
-          : config.content.works[slot]?.photo) || null;
+    (isServiceSlot(slot)
+      ? config.content.servicePhotos?.[serviceOfSlot(slot)]
+      : slot === "logo"
+        ? config.content.logo
+        : slot === "cover"
+          ? config.content.cover
+          : slot === "portrait"
+            ? config.content.portrait.photo
+            : config.content.works[slot]?.photo) || null;
 
   /** Takes a photo out of its place; a work goes with its photo. */
   function removePhoto(slot: PhotoSlot) {
-    const content =
-      slot === "logo"
+    const content = isServiceSlot(slot)
+      ? {
+          ...config.content,
+          servicePhotos: Object.fromEntries(
+            Object.entries(config.content.servicePhotos ?? {}).filter(
+              ([service]) => service !== serviceOfSlot(slot),
+            ),
+          ),
+        }
+      : slot === "logo"
         ? { ...config.content, logo: null }
         : slot === "cover"
           ? { ...config.content, cover: null }
@@ -563,27 +587,17 @@ export function Studio({
                 aria-hidden="true"
               />
               <div className="flex items-center gap-2 px-4 pt-2 md:pt-[max(env(safe-area-inset-top),14px)]">
+                {/* Her way back, said in words: a lone arrow beside the
+                    close cross read as the same thing (boss, 04/12). */}
                 <Link
                   href="/app"
                   onClick={onLeave}
-                  aria-label="Revenir à mon espace"
-                  className="-ml-2 flex size-11 shrink-0 items-center justify-center rounded-full text-[18px] hover:bg-black/5"
+                  className="-ml-1 flex h-11 shrink-0 items-center gap-1.5 rounded-full bg-[#141414] pr-4 pl-3 text-[14px] font-semibold whitespace-nowrap text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#141414] active:scale-[0.97]"
                 >
-                  ←
+                  <span aria-hidden="true">←</span>
+                  Tableau de bord
                 </Link>
-                <div className="min-w-0 flex-1">
-                  <p className="text-[15px] font-semibold">Studio</p>
-                  <p className="truncate text-[12px] text-black/55">
-                    Mode édition · tes clientes ne voient pas ce panneau
-                  </p>
-                </div>
-                {/* Her plan, as the server keeps it: never switched from here. */}
-                <span
-                  className="shrink-0 rounded-full bg-black/5 px-3 py-2 text-[13px] font-semibold"
-                  title={plans[plan].promise}
-                >
-                  Mode {plans[plan].mode}
-                </span>
+                <span className="flex-1" />
                 <button
                   type="button"
                   onClick={() => {
@@ -597,6 +611,16 @@ export function Studio({
                   ✕
                 </button>
               </div>
+              <p className="truncate px-4 pt-1 text-[12px] text-black/55">
+                {/* Her plan, as the server keeps it: never switched from here. */}
+                <span
+                  className="font-semibold text-black/75"
+                  title={plans[plan].promise}
+                >
+                  Mode {plans[plan].mode}
+                </span>{" "}
+                · tes {clients} ne voient pas ce panneau
+              </p>
 
               {/* Wraps on the narrowest phones (320 px): publish goes below. */}
               <div className="flex flex-wrap items-center gap-2 px-4 py-2">
@@ -633,7 +657,7 @@ export function Studio({
                         onView(id);
                         onPhotoSlot(null);
                       }}
-                      className={`h-9 flex-1 cursor-pointer rounded-full px-2 text-[13px] font-semibold whitespace-nowrap ${view === id ? "bg-white shadow-sm" : "text-black/55"}`}
+                      className={`${REACH} h-9 flex-1 cursor-pointer rounded-full px-2 text-[13px] font-semibold whitespace-nowrap ${view === id ? "bg-white shadow-sm" : "text-black/55"}`}
                     >
                       {label}
                       {id === "draft" && changed ? (
@@ -660,21 +684,21 @@ export function Studio({
               </div>
               {/* Where her draft stands: saved, saving, a conflict… */}
               <div className="px-4 pb-2">{status}</div>
-              <div className="flex flex-wrap items-center gap-x-1 gap-y-1 px-3 pb-2">
+              <div className="flex flex-wrap items-center gap-x-1 gap-y-2 px-3 pb-2">
                 {onClientView ? (
                   <button
                     type="button"
                     onClick={onClientView}
-                    className="h-9 shrink-0 cursor-pointer rounded-full bg-[#141414] px-3.5 text-[13px] font-semibold text-white"
+                    className={`${REACH} h-9 shrink-0 cursor-pointer rounded-full bg-[#141414] px-3.5 text-[13px] font-semibold text-white`}
                   >
-                    Simuler le parcours cliente
+                    Simuler le parcours {client}
                   </button>
                 ) : null}
                 {published ? <LiveLink path={publicPath} /> : null}
                 <button
                   type="button"
                   onClick={onShare}
-                  className="h-9 shrink-0 cursor-pointer rounded-full bg-black/5 px-3.5 text-[13px] font-semibold hover:bg-black/10"
+                  className={`${REACH} h-9 shrink-0 cursor-pointer rounded-full bg-black/5 px-3.5 text-[13px] font-semibold hover:bg-black/10`}
                 >
                   Partager
                 </button>
@@ -747,7 +771,7 @@ export function Studio({
                       {published ? (
                         <>
                           Tu vois ton site{" "}
-                          <strong>tel que tes clientes le voient</strong> :
+                          <strong>tel que tes {clients} le voient</strong> :
                           version {published.number}, publiée le{" "}
                           {new Date(published.publishedAt).toLocaleString(
                             "fr-FR",
@@ -764,7 +788,7 @@ export function Studio({
                             : ""}
                         </>
                       ) : (
-                        "Ton site n’est pas encore publié : tes clientes voient ta page de réservation. Publie ton brouillon quand il te plaît."
+                        `Ton site n’est pas encore publié : tes ${clients} voient ta page de réservation. Publie ton brouillon quand il te plaît.`
                       )}
                     </p>
                     <SmallButton onClick={() => onView("draft")}>
@@ -775,6 +799,16 @@ export function Studio({
                 photoSlot !== null ? (
                   <PhotoEditor
                     slot={photoSlot}
+                    title={
+                      isServiceSlot(photoSlot)
+                        ? (catalog
+                            .flatMap((group) => group.services)
+                            .find(
+                              (service) =>
+                                service.id === serviceOfSlot(photoSlot),
+                            )?.name ?? "Photo de la prestation")
+                        : undefined
+                    }
                     id={slotPhoto(photoSlot)}
                     library={library}
                     onUpload={(file) =>
@@ -819,7 +853,17 @@ export function Studio({
                 ) : current === "history" ? (
                   history
                 ) : current === "catalog" ? (
-                  <CatalogPanel catalog={catalog} onLeave={onLeave} />
+                  <CatalogPanel
+                    catalog={catalog}
+                    folded={Boolean(config.foldCategories)}
+                    onFold={(on) =>
+                      set(
+                        { foldCategories: on ? true : undefined },
+                        "foldCategories",
+                      )
+                    }
+                    onLeave={onLeave}
+                  />
                 ) : (
                   <div className="flex flex-col gap-4">
                     {!creative && dormant(config) ? (
@@ -834,7 +878,7 @@ export function Studio({
                         items={problems}
                         tone="problem"
                         title="Lisibilité"
-                        note="Corrigé automatiquement à la publication : tes clientes doivent pouvoir lire et réserver."
+                        note={`Corrigé automatiquement à la publication : tes ${clients} doivent pouvoir lire et réserver.`}
                         onFix={(fix) => draft.set(fix(config))}
                       />
                     ) : null}
@@ -912,10 +956,10 @@ export function Studio({
                             />
                             <span className="min-w-0 flex-1">
                               <span className="block text-[15px] font-semibold">
-                                {universes[id].config.brand.name}
+                                {universeLabels[id].name}
                               </span>
                               <span className="block text-[13px] text-black/55">
-                                {universeMoods[id]}
+                                {universeLabels[id].mood}
                               </span>
                             </span>
                             {design === id ? (
@@ -937,6 +981,20 @@ export function Studio({
                             sommaire.
                           </p>
                         )}
+                        {/* Higani point 197: what she may hide, and what the law keeps. */}
+                        <p className="text-[13.5px] text-black/60">
+                          Tu choisis ce que tes {clients} voient. Ton ouverture
+                          et tes prestations restent toujours visibles : tes
+                          prix doivent être affichés, et tes conditions
+                          d’annulation apparaissent dans chaque réservation.
+                        </p>
+                        <LongContents
+                          config={config}
+                          reviewCount={reviewCount}
+                          onChange={(patch) =>
+                            set(patch, Object.keys(patch)[0])
+                          }
+                        />
                         {sectionOrder.map((kind, index) => {
                           const arrows = (name: string) =>
                             creative && (
@@ -1058,7 +1116,8 @@ export function Studio({
                           const switchable =
                             kind === "intro" ||
                             kind === "work" ||
-                            kind === "portrait";
+                            kind === "portrait" ||
+                            kind === "practical";
                           const name = sectionNames[kind];
                           return (
                             <div
@@ -1335,7 +1394,7 @@ export function Studio({
                                       ? "Couverture"
                                       : slot === "portrait"
                                         ? "Ton portrait"
-                                        : `Réalisation ${slot + 1}`}
+                                        : `Réalisation ${Number(slot) + 1}`}
                                 </span>
                               </button>
                             );
@@ -1345,6 +1404,69 @@ export function Studio({
                           <SmallButton onClick={addWork}>
                             Ajouter une réalisation
                           </SmallButton>
+                        ) : null}
+                        {/* Higani point 38: a photo per service, shown
+                            with it on her site and when booking it. */}
+                        {catalog.length ? (
+                          <section className="flex flex-col gap-2 pt-2">
+                            <h3 className="text-[15px] font-semibold">
+                              Tes prestations
+                            </h3>
+                            <p className="text-[13.5px] text-black/60">
+                              Une photo par prestation, si tu veux : tes{" "}
+                              {clients} la voient avec elle.
+                            </p>
+                            <div className="grid grid-cols-3 gap-2">
+                              {catalog
+                                .flatMap((group) => group.services)
+                                .map((service) => {
+                                  const id =
+                                    config.content.servicePhotos?.[
+                                      service.id
+                                    ] ?? null;
+                                  const focal = (id &&
+                                    config.content.focals[id]) || {
+                                    x: 50,
+                                    y: 50,
+                                  };
+                                  return (
+                                    <button
+                                      key={service.id}
+                                      type="button"
+                                      onClick={() =>
+                                        onPhotoSlot(serviceSlot(service.id))
+                                      }
+                                      className="flex cursor-pointer flex-col gap-1 text-left"
+                                    >
+                                      <span className="relative block aspect-[4/5] overflow-hidden rounded-xl bg-black/10">
+                                        {id ? (
+                                          // eslint-disable-next-line @next/next/no-img-element
+                                          <img
+                                            crossOrigin="anonymous"
+                                            src={photo(id, 480)}
+                                            alt=""
+                                            className="absolute inset-0 h-full w-full object-cover"
+                                            style={{
+                                              objectPosition: `${focal.x}% ${focal.y}%`,
+                                            }}
+                                          />
+                                        ) : (
+                                          <span
+                                            aria-hidden="true"
+                                            className="absolute inset-0 flex items-center justify-center text-[26px] text-black/35"
+                                          >
+                                            +
+                                          </span>
+                                        )}
+                                      </span>
+                                      <span className="line-clamp-2 text-[12.5px] text-black/60">
+                                        {service.name}
+                                      </span>
+                                    </button>
+                                  );
+                                })}
+                            </div>
+                          </section>
                         ) : null}
                       </>
                     ) : current === "texts" ? (
@@ -1463,6 +1585,19 @@ export function Studio({
                           value={config.links ?? []}
                           onChange={(links) => set({ links }, "links")}
                         />
+                        <ContactFields
+                          value={config.contact ?? []}
+                          available={availableContactKinds(
+                            config.practical,
+                            config.links,
+                          )}
+                          onChange={(contact) =>
+                            set(
+                              { contact: contact.length ? contact : undefined },
+                              "contact",
+                            )
+                          }
+                        />
                         <Toggle
                           on={!config.unlisted}
                           label="Apparaître dans les moteurs de recherche"
@@ -1571,11 +1706,16 @@ export function Studio({
                           </li>
                           <li>✦ Toute ta palette</li>
                         </ul>
-                        {/* No billing yet: her plan is set with her, never here. */}
                         <p className="mt-2 rounded-xl bg-white/10 p-3 text-[13.5px] text-white/85">
                           Le mode Créatif s’ouvre avec le forfait Signature. Tes
                           réglages actuels seront conservés.
                         </p>
+                        <Link
+                          href="/app/abonnement"
+                          className="flex h-12 items-center justify-center rounded-full bg-white text-[15px] font-semibold text-[#141414] transition-transform active:scale-[0.97]"
+                        >
+                          Passer en Signature
+                        </Link>
                       </div>
                     ) : (
                       <>
@@ -1735,6 +1875,9 @@ export function Studio({
                   </div>
                 )}
               </div>
+              <ReportProblem
+                where={`Studio · ${tabs.find((item) => item.id === place)?.label ?? (place === "photo" ? "Photo" : "En ligne")}`}
+              />
             </div>
           </motion.aside>
         ) : null}
@@ -1755,19 +1898,37 @@ export function Studio({
  */
 function CatalogPanel({
   catalog,
+  folded,
+  onFold,
   onLeave,
 }: {
   catalog: ShowcaseGroup[];
+  /** Her categories folded on her page (point 24): her design, published. */
+  folded: boolean;
+  onFold: (on: boolean) => void;
   onLeave: (event: MouseEvent<HTMLAnchorElement>) => void;
 }) {
+  const { clients } = useClientWords();
   const count = catalog.reduce((sum, group) => sum + group.services.length, 0);
   return (
     <div className="flex flex-col gap-3">
       <p className="text-[13.5px] text-black/60">
-        Tes prestations, comme tes clientes les voient. Elles sont les mêmes
+        Tes prestations, comme tes {clients} les voient. Elles sont les mêmes
         dans tous les univers et se modifient dans Prestations : un changement y
         est en ligne tout de suite, sans publier ton site.
       </p>
+      {catalog.some((group) => group.category) ? (
+        <Toggle
+          on={folded}
+          label="Replier les catégories"
+          note={
+            folded
+              ? "Sur ta page, chaque catégorie s’ouvre d’un geste : une longue liste reste courte. Publie pour l’appliquer."
+              : "Toutes tes prestations s’affichent d’un coup. Utile quand tu en as beaucoup : publie pour l’appliquer."
+          }
+          onChange={onFold}
+        />
+      ) : null}
       {count === 0 ? (
         <p className="rounded-xl bg-black/5 p-3 text-[13.5px]">
           Aucune prestation réservable en ligne pour l’instant : ton site dira «
@@ -1925,6 +2086,91 @@ function Advice({
   );
 }
 
+/**
+ * Higani point 21: what can grow long on her page, folded or whole as she
+ * chooses; recommended once it is long (her 30 reviews, a long portrait).
+ */
+function LongContents({
+  config,
+  reviewCount,
+  onChange,
+}: {
+  config: SiteConfig;
+  reviewCount: number | null;
+  onChange: (patch: Partial<SiteConfig>) => void;
+}) {
+  const longText = [
+    ["« Quelques mots sur toi »", config.content.portrait.text, 32] as const,
+    ...(config.infoSections ?? []).map(
+      (info) =>
+        [`« ${info.title.trim() || "Section"} »`, info.text, 40] as const,
+    ),
+  ].find(([, text, perLine]) => foldsAt(text ?? "", 6, perLine))?.[0];
+  const questions = Math.max(
+    0,
+    ...(config.infoSections ?? []).map(
+      (info) => (info.questions ?? []).filter(isAnswered).length,
+    ),
+  );
+  const texts = config.foldTexts !== false;
+  const many = (count: number | null) => (count ?? 0) > 6;
+  return (
+    <div
+      role="group"
+      aria-labelledby="long-contents"
+      className="mb-2 flex flex-col gap-2"
+    >
+      <p id="long-contents" className="text-[15px] font-semibold">
+        Contenus longs
+      </p>
+      <Toggle
+        on={texts}
+        label="Replier les textes longs"
+        note={
+          texts
+            ? "Un long texte montre ses premières lignes, puis « Lire la suite »."
+            : longText
+              ? `Recommandé : ${longText} est long. Replié, il ne noie pas ta page.`
+              : "Tes textes s’affichent en entier."
+        }
+        onChange={(on) => onChange({ foldTexts: on ? undefined : false })}
+      />
+      {reviewCount ? (
+        <Toggle
+          on={Boolean(config.foldReviews)}
+          label="Replier les avis"
+          note={
+            config.foldReviews
+              ? "Tes 3 premiers avis, puis « Voir les avis » qui déplie le reste."
+              : many(reviewCount)
+                ? `Recommandé : tu as ${reviewCount} avis. Repliés, ils ne noient pas ta page.`
+                : "Tous tes avis s’affichent."
+          }
+          onChange={(on) => onChange({ foldReviews: on ? true : undefined })}
+        />
+      ) : null}
+      {questions ? (
+        <Toggle
+          on={Boolean(config.foldQuestions)}
+          label="Replier les questions"
+          note={
+            config.foldQuestions
+              ? "Tes 4 premières questions, puis « Voir les questions » qui déplie le reste."
+              : many(questions)
+                ? `Recommandé : une section a ${questions} questions. Repliées, elles ne noient pas ta page.`
+                : "Toutes tes questions s’affichent."
+          }
+          onChange={(on) => onChange({ foldQuestions: on ? true : undefined })}
+        />
+      ) : null}
+      <p className="text-[12.5px] leading-snug text-black/55">
+        Déplié et long, « Replier » reste en bas de l’écran jusqu’à la fin.
+        Publie pour l’appliquer.
+      </p>
+    </div>
+  );
+}
+
 function Toggle({
   on,
   label,
@@ -1974,6 +2220,7 @@ function PracticalFields({
   value: Practical;
   onChange: (value: Practical, key: keyof Practical) => void;
 }) {
+  const { clients } = useClientWords();
   const field = (key: Exclude<keyof Practical, "showHours">) => ({
     value: value[key] ?? "",
     onChange: (text: string) => onChange({ ...value, [key]: text }, key),
@@ -1981,7 +2228,7 @@ function PracticalFields({
   return (
     <>
       <p className="text-[13.5px] text-black/60">
-        Ce que tes clientes doivent savoir avant de réserver ou de venir. Tout
+        Ce que tes {clients} doivent savoir avant de réserver ou de venir. Tout
         est facultatif : un champ vide n’apparaît pas sur ton site.
       </p>
       <Text
@@ -2027,7 +2274,7 @@ function PracticalFields({
         Conditions
       </p>
       <p className="text-[12.5px] leading-snug text-black/55">
-        Lues par tes clientes avant de confirmer. Tes conditions d’annulation,
+        Lues par tes {clients} avant de confirmer. Tes conditions d’annulation,
         saisies à ton inscription, s’affichent aussi.
       </p>
       <Text
@@ -2349,6 +2596,10 @@ function Choice<T extends string>({
   );
 }
 
+// A compact 36px control still answers a 44px fingertip (Higani 75).
+const REACH =
+  "relative after:absolute after:inset-x-0 after:-inset-y-1 after:content-['']";
+
 /** Her site online, as her clients open it. */
 function LiveLink({ path }: { path: string }) {
   return (
@@ -2357,7 +2608,7 @@ function LiveLink({ path }: { path: string }) {
       href={`${path}${OWN_VISIT_HASH}`}
       target="_blank"
       rel="noopener"
-      className="flex h-9 min-w-0 items-center gap-1.5 rounded-full px-2 text-[13px] font-semibold text-[#2B3BFF] underline-offset-4 hover:underline"
+      className={`${REACH} flex h-9 min-w-0 items-center gap-1.5 rounded-full px-2 text-[13px] font-semibold text-[#2B3BFF] underline-offset-4 hover:underline`}
     >
       <span className="truncate">Voir le site publié</span>
       <span aria-hidden="true">↗</span>
@@ -2415,8 +2666,15 @@ export function withPhoto(
   slot: PhotoSlot,
   id: string,
 ): SiteConfig {
-  const content =
-    slot === "logo"
+  const content = isServiceSlot(slot)
+    ? {
+        ...config.content,
+        servicePhotos: {
+          ...config.content.servicePhotos,
+          [serviceOfSlot(slot)]: id,
+        },
+      }
+    : slot === "logo"
       ? { ...config.content, logo: id }
       : slot === "cover"
         ? { ...config.content, cover: id }

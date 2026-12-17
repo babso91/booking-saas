@@ -90,6 +90,9 @@ const instrumentSerif = localFont({
   display: "swap",
   fallback: ["serif"],
   adjustFontFallback: "Times New Roman",
+  // Her mini-site never uses it, its booking neither (measured): not
+  // preloaded on every page, downloaded where a heading asks for it.
+  preload: false,
 });
 
 // The professional area's Studio style, with its width axis. Not
