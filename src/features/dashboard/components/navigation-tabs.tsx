@@ -10,6 +10,7 @@ import {
 } from "react";
 import { PublicLink } from "@/components/shared/public-link";
 import {
+  BellIcon,
   CalendarIcon,
   CardIcon,
   ClockIcon,
@@ -41,6 +42,7 @@ const more = [
   { section: "hours", label: "Horaires", Icon: ClockIcon },
   { section: "loyalty", label: "Fidélité", Icon: GiftIcon },
   { section: "forms", label: "Fiches pré-RDV", Icon: NoteIcon },
+  { section: "autofill", label: "Remplissage", Icon: BellIcon },
   { section: "calendar", label: "Google Calendar", Icon: CalendarSyncIcon },
   { section: "site", label: "Mon site", Icon: GlobeIcon },
   { section: "subscription", label: "Abonnement", Icon: CardIcon },

@@ -34,6 +34,7 @@ const ribbon = tabs.slice(0, 3);
 
 const settings: { section: DashboardSection; label: string }[] = [
   { section: "forms", label: "Fiches pré-RDV" },
+  { section: "autofill", label: "Remplissage" },
   { section: "hours", label: "Horaires" },
   { section: "calendar", label: "Google Calendar" },
   { section: "site", label: "Mon site" },
