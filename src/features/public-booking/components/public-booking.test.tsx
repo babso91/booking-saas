@@ -432,6 +432,25 @@ describe("published booking formats", () => {
     expect(await slotButton("09:30")).toBeTruthy();
   });
 
+  it("her photo of a service sits in its card, only where she gave one, and follows it to the slots (Higani point 38)", async () => {
+    render(
+      <PublicBooking
+        business={business}
+        catalog={catalogOf(services)}
+        servicePhoto={(id) =>
+          id === SERVICE_A ? <span data-testid="photo" /> : null
+        }
+      />,
+    );
+    const photos = screen.getAllByTestId("photo");
+    expect(photos).toHaveLength(1);
+    expect(photos[0]!.closest("button")?.textContent).toContain(
+      services.find((service) => service.id === SERVICE_A)!.name,
+    );
+    await chooseService();
+    expect(screen.getAllByTestId("photo")).toHaveLength(1);
+  });
+
   it("guided follows the selected category and offers completed steps for editing", async () => {
     const catalog = catalogOf(services);
     const [a, b] = catalog.groups[0]!.services;
@@ -973,6 +992,18 @@ describe("contact details", () => {
       screen.getByRole("heading", { name: "Vos coordonnées" }),
     ).toBeTruthy();
     expect(api.booking).not.toHaveBeenCalled();
+  });
+
+  it("a phone's « Suivant » goes to the next field, no error flagged ahead (point 75)", async () => {
+    renderPage();
+    await chooseService();
+    fireEvent.click(await slotButton("09:30"));
+    await screen.findByRole("heading", { name: "Vos coordonnées" });
+    type(/^Prénom/, "Inès");
+    fireEvent.keyDown(field(/^Prénom/), { key: "Enter" });
+    expect(document.activeElement).toBe(field(/^Email/));
+    expect(field(/^Email/).getAttribute("aria-invalid")).toBeNull();
+    expect(field(/^Email/).getAttribute("enterkeyhint")).toBe("go");
   });
 });
 

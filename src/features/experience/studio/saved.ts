@@ -19,8 +19,17 @@ export function savedConfigOf(config: SiteConfig): SavedConfig {
   const portrait = own(config.content.portrait.photo);
   // A work is a photo of hers: without one, it is not saved.
   const works = config.content.works.filter((work) => own(work.photo));
+  const servicePhotos = config.content.servicePhotos
+    ? Object.entries(config.content.servicePhotos).filter(([, id]) => own(id))
+    : null;
   const kept = new Set(
-    [cover, portrait, logo, ...works.map((work) => work.photo)].filter(Boolean),
+    [
+      cover,
+      portrait,
+      logo,
+      ...works.map((work) => work.photo),
+      ...(servicePhotos ?? []).map(([, id]) => id),
+    ].filter(Boolean),
   );
   return {
     ...config,
@@ -35,6 +44,13 @@ export function savedConfigOf(config: SiteConfig): SavedConfig {
         photo: portrait ? { asset: portrait } : null,
       },
       works: works.map((work) => ({ ...work, photo: { asset: work.photo } })),
+      ...(servicePhotos
+        ? {
+            servicePhotos: Object.fromEntries(
+              servicePhotos.map(([service, id]) => [service, { asset: id }]),
+            ),
+          }
+        : {}),
       // Only the focal points of her photos still in the site.
       focals: Object.fromEntries(
         Object.entries(config.content.focals).filter(([id]) => kept.has(id)),

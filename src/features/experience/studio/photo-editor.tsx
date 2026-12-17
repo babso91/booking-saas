@@ -42,9 +42,12 @@ export function PhotoEditor({
   onUpload,
   onDelete,
   onBack,
+  title,
   children,
 }: {
   slot: PhotoSlot;
+  /** What this place is called, when its slot does not say (a service). */
+  title?: string;
   /** Her photo in this place; null: none yet. */
   id: string | null;
   focal: Focal;
@@ -146,13 +149,14 @@ export function PhotoEditor({
           ← Réglages
         </button>
         <span className="text-[14px] font-semibold">
-          {slot === "logo"
-            ? "Logo"
-            : slot === "cover"
-              ? "Photo de couverture"
-              : slot === "portrait"
-                ? "Ton portrait"
-                : `Réalisation ${slot + 1}`}
+          {title ??
+            (slot === "logo"
+              ? "Logo"
+              : slot === "cover"
+                ? "Photo de couverture"
+                : slot === "portrait"
+                  ? "Ton portrait"
+                  : `Réalisation ${Number(slot) + 1}`)}
         </span>
       </div>
 

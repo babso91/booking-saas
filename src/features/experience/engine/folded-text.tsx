@@ -5,6 +5,7 @@ import { useId, useRef, useState, type ReactNode } from "react";
 import { useHeightTween } from "@/components/ui/motion";
 
 import { Note } from "./engine";
+import { FoldBack } from "./fold-back";
 
 // Higani point 18: the essentials first, the details at hand without being
 // imposed. A long text of hers (her portrait, a practical detail, one of
@@ -42,6 +43,7 @@ export function FoldedText({
   lines,
   perLine,
   long,
+  fold = true,
   className = "",
   align = "start",
   children,
@@ -57,12 +59,17 @@ export function FoldedText({
   perLine?: number;
   /** Decided by the caller (her services' rule); else from the length. */
   long?: boolean;
+  /** Her choice (Higani 21): false, her text is shown whole. */
+  fold?: boolean;
   className?: string;
 }) {
   const [open, setOpen] = useState(false);
   const id = useId();
-  const folds = long ?? foldsAt(text, lines, perLine ?? 40);
+  const folds = fold && (long ?? foldsAt(text, lines, perLine ?? 40));
+  // Several screens of it: « Replier » follows her down (point 21).
+  const deep = folds && foldsAt(text, 24, perLine ?? 40);
   const box = useRef<HTMLParagraphElement>(null);
+  const toggle = useRef<HTMLButtonElement>(null);
   useHeightTween(box, open);
   return (
     <>
@@ -73,8 +80,16 @@ export function FoldedText({
       >
         {children ?? text}
       </p>
-      {folds ? (
+      {deep && open ? (
+        <FoldBack
+          label="Replier"
+          onFold={() => setOpen(false)}
+          start={() => box.current}
+          focus={() => toggle.current}
+        />
+      ) : folds ? (
         <button
+          ref={toggle}
           type="button"
           aria-expanded={open}
           aria-controls={id}

@@ -16,6 +16,7 @@ import styles from "./site-booking.module.css";
 import { Detail, Display, GradedPhoto, useEngine } from "./engine/engine";
 import { SitePortal, useModal } from "./engine/modal";
 import { FULL_INSET, insetOf } from "./engine/origin";
+import { ServicePhoto } from "./scenes/services";
 
 /**
  * Booking from her mini-site: the real public booking (useBookingFlow, the
@@ -226,6 +227,13 @@ export function SiteBooking({
                 gallery={
                   format === "showcase" ? <BookingShowcase /> : undefined
                 }
+                servicePhoto={(id) => (
+                  <ServicePhoto
+                    id={id}
+                    sizes="80px"
+                    className="size-20 shrink-0 rounded-2xl"
+                  />
+                )}
                 backRef={backRef}
                 embedded
                 initialServiceId={initialServiceId}

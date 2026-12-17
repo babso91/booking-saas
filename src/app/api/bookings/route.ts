@@ -1,10 +1,17 @@
 import { createPublicBooking } from "@/features/appointments/data/public-booking";
 import { createPublicBookingSchema } from "@/features/appointments/schemas/public-booking";
+import { getPublicBusiness } from "@/features/businesses/data/public-business";
 import { kickCalendarOutbound } from "@/features/calendar/data/outbound-kick";
 import { requestBookingConsent } from "@/features/marketing-consent/data";
 import { claimReferral } from "@/features/loyalty/growth/data";
 import { kickEmailOutbox } from "@/features/notifications/data/kick";
-import { validationException } from "@/lib/errors";
+import {
+  attachAppointmentTravelDetails,
+  getPublicTravelConfig,
+} from "@/features/travel-zones/data/travel";
+import { evaluatePostalCodeForWeekday } from "@/features/travel-zones/lib/travel-matching";
+import { WEEKDAY_LABELS_FR } from "@/features/travel-zones/schemas/travel";
+import { AppException, validationException } from "@/lib/errors";
 import { trustedClientIp } from "@/lib/client-identity";
 import { jsonError, jsonOk, readJsonBody } from "@/lib/http";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
@@ -32,7 +39,63 @@ export async function POST(request: Request) {
     // route is the one entry, and the address it passes (established by the
     // trusted ingress) cannot be skipped with the publishable key.
     const service = createAdminSupabaseClient() as AppSupabaseClient;
+
+    // Pre-flight tour zone validation before creating the appointment so an
+    // out-of-sector address never creates an orphaned booking.
+    if (parsed.data.travel) {
+      const [business, travelConfig] = await Promise.all([
+        getPublicBusiness(service, parsed.data.slug),
+        getPublicTravelConfig(service, parsed.data.slug),
+      ]);
+      if (business && travelConfig && travelConfig.zones.length > 0) {
+        const localWeekdayName = new Intl.DateTimeFormat("en-US", {
+          timeZone: business.timezone,
+          weekday: "short",
+        }).format(new Date(parsed.data.startsAt));
+        const weekdayMap: Record<string, number> = {
+          Sun: 0,
+          Mon: 1,
+          Tue: 2,
+          Wed: 3,
+          Thu: 4,
+          Fri: 5,
+          Sat: 6,
+        };
+        const weekday = weekdayMap[localWeekdayName];
+        if (typeof weekday === "number") {
+          const check = evaluatePostalCodeForWeekday(
+            parsed.data.travel.postalCode,
+            weekday,
+            travelConfig.zones,
+          );
+          if (!check.allowed) {
+            const allowedLabel = check.allowedWeekdays
+              .map((d) => WEEKDAY_LABELS_FR[d]?.toLowerCase())
+              .filter(Boolean)
+              .join(", ");
+            throw new AppException("validation_error", {
+              fieldErrors: {
+                travel: [
+                  allowedLabel
+                    ? `Ce code postal n’est pas desservi ce jour-là (jours ouverts : ${allowedLabel}).`
+                    : "Ce code postal n’est pas couvert par la zone d’intervention.",
+                ],
+              },
+            });
+          }
+        }
+      }
+    }
+
     const booking = await createPublicBooking(service, parsed.data, clientIp);
+
+    if (!booking.replayed && parsed.data.travel) {
+      await attachAppointmentTravelDetails(
+        service,
+        booking.appointmentId,
+        parsed.data.travel,
+      );
+    }
 
     // A referral link's code: claimed once for this booking (a retry says
     // the same). It never fails nor changes the booking; nothing about the

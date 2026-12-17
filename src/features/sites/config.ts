@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { siteLinkNetworks } from "./links";
+import { contactKinds, siteLinkNetworks } from "./links";
 import { pageSectionKinds } from "./presentation";
 
 import { bookingFormats } from "@/features/public-booking/formats";
@@ -41,6 +41,8 @@ export const siteLimits = {
   portraitRole: 80,
   portraitText: 1200,
   works: 24,
+  // One per service: more than any menu we have met (point 38).
+  servicePhotos: 200,
   practicalAddress: 160,
   practicalArea: 160,
   practicalAccess: 400,
@@ -301,6 +303,13 @@ export const siteConfigSchema = z
             text: plainText(siteLimits.portraitText),
           })
           .strict(),
+        /** Her services' photos (Higani point 38), by service id. */
+        servicePhotos: z
+          .record(z.string().regex(/^[a-z0-9-]{1,40}$/), photo)
+          .refine(
+            (photos) => Object.keys(photos).length <= siteLimits.servicePhotos,
+          )
+          .optional(),
         /** Focal point of each photo, by asset id (centre when absent). */
         focals: z.record(
           z.uuid(),
@@ -335,9 +344,11 @@ export const siteConfigSchema = z
         "L’ouverture et les prestations sont toujours présentes.",
       ),
     presentation: presentation.optional(),
+    // Her scenes and her practical infos (Higani point 197).
     hidden: z
-      .array(sceneKind)
-      .max(5)
+      .array(z.enum([...sceneKind.options, "practical"]))
+      .max(6)
+      .refine((hidden) => new Set(hidden).size === hidden.length)
       .refine(
         (hidden) => !hidden.includes("opening") && !hidden.includes("services"),
         "L’ouverture et les prestations ne se masquent pas.",
@@ -349,9 +360,22 @@ export const siteConfigSchema = z
     /** Absent on versions published before it: no block of hers. */
     practical: practical.optional(),
     links: links.optional(),
+    /** « Me contacter »: her channels in her order, the first is her main one. */
+    contact: z
+      .array(z.enum(contactKinds))
+      .min(1)
+      .max(contactKinds.length)
+      .refine((kinds) => new Set(kinds).size === kinds.length)
+      .optional(),
     infoSections: infoSections.optional(),
     /** She asked search engines not to list her page (Higani point 26). */
     unlisted: z.boolean().optional(),
+    /** Her categories folded on her page (Higani point 24). */
+    foldCategories: z.boolean().optional(),
+    /** Long contents folded or whole, as she chose (Higani point 21). */
+    foldTexts: z.boolean().optional(),
+    foldReviews: z.boolean().optional(),
+    foldQuestions: z.boolean().optional(),
   })
   .strict();
 
@@ -366,5 +390,7 @@ export function siteAssetIds(config: SiteConfig): string[] {
   if (config.content.portrait.photo)
     ids.add(config.content.portrait.photo.asset);
   for (const work of config.content.works) ids.add(work.photo.asset);
+  for (const photo of Object.values(config.content.servicePhotos ?? {}))
+    ids.add(photo.asset);
   return [...ids];
 }

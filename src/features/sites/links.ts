@@ -14,6 +14,16 @@ export const siteLinkNetworks = [
 
 export type SiteLinkNetwork = (typeof siteLinkNetworks)[number];
 
+/** Her direct channels for « Me contacter », in the order her studio offers them. */
+export const contactKinds = [
+  "instagram",
+  "whatsapp",
+  "phone",
+  "email",
+] as const;
+
+export type ContactKind = (typeof contactKinds)[number];
+
 export type SiteLink = {
   network: SiteLinkNetwork;
   /** What she typed: an address, or her @name on that network. */

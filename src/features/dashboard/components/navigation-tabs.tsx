@@ -10,7 +10,9 @@ import {
 } from "react";
 import { PublicLink } from "@/components/shared/public-link";
 import {
+  BellIcon,
   CalendarIcon,
+  CardIcon,
   ClockIcon,
   UsersIcon,
   SparkIcon,
@@ -19,12 +21,14 @@ import {
   GiftIcon,
   CalendarSyncIcon,
   GlobeIcon,
+  NoteIcon,
 } from "@/components/ui/icons";
 import { Sheet } from "@/components/ui/sheet";
 import { useDashboardStyle } from "@/features/appearance/components/appearance-provider";
 import { useFinish } from "@/features/appearance/components/finish-provider";
 import type { Finish } from "@/features/appearance/finish";
 import { SignOutButton } from "@/features/auth/components/sign-out-button";
+import { ReportProblem } from "@/features/support/components/report-problem";
 import { sectionHref, type DashboardSection } from "../sections";
 
 const main = [
@@ -37,8 +41,11 @@ const more = [
   { section: "appearance", label: "Apparence", Icon: PaletteIcon },
   { section: "hours", label: "Horaires", Icon: ClockIcon },
   { section: "loyalty", label: "Fidélité", Icon: GiftIcon },
+  { section: "forms", label: "Fiches pré-RDV", Icon: NoteIcon },
+  { section: "autofill", label: "Remplissage", Icon: BellIcon },
   { section: "calendar", label: "Google Calendar", Icon: CalendarSyncIcon },
   { section: "site", label: "Mon site", Icon: GlobeIcon },
+  { section: "subscription", label: "Abonnement", Icon: CardIcon },
 ] as const;
 
 export function TabShape({ kind }: { kind: Finish["tabs"] }) {
@@ -268,6 +275,7 @@ export function NavigationTabs({
             </Link>
           ))}
           <PublicLink slug={business.slug} />
+          <ReportProblem tone="app" where="Espace pro · menu" />
           <SignOutButton />
         </div>
       </Sheet>

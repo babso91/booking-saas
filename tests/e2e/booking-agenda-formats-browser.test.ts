@@ -72,7 +72,7 @@ it("publishes the chosen Core booking format, preserves it across universes and 
       .first()
       .waitFor();
     const simulation = page.getByRole("dialog", {
-      name: "Simulation du parcours cliente",
+      name: "Simulation du parcours client",
     });
     await simulation
       .getByRole("button", { name: "Fermer", exact: true })
@@ -80,7 +80,7 @@ it("publishes the chosen Core booking format, preserves it across universes and 
     await simulation.waitFor({ state: "detached" });
     await saved.waitFor();
     await page.getByRole("button", { name: "Univers", exact: true }).click();
-    await page.getByRole("button", { name: /Maison Alma/ }).click();
+    await page.getByRole("button", { name: /^Sensoriel/ }).click();
     await settings.click();
     expect(
       await formats.getByRole("radio", { name: /^Chronologique/ }).isChecked(),

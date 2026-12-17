@@ -1,7 +1,10 @@
 "use client";
 
+import { useRef, useState } from "react";
+
 import type { InfoSection as Info } from "../engine/config";
-import { Detail, Display, useEngine, useReveal } from "../engine/engine";
+import { Detail, Display, Note, useEngine, useReveal } from "../engine/engine";
+import { FoldBack } from "../engine/fold-back";
 import { FoldedText } from "../engine/folded-text";
 import { isAnswered } from "../sections";
 
@@ -14,11 +17,19 @@ import { isAnswered } from "../sections";
 // by one; an answer stays found by a search in the page.
 
 export function InfoSection({ info, index }: { info: Info; index: number }) {
-  const { edit } = useEngine();
+  const { edit, config } = useEngine();
   const reveal = useReveal();
   const title = info.title.trim();
   const text = info.text.trim();
   const questions = (info.questions ?? []).filter(isAnswered);
+  // Her choice (point 21): her first questions, the others one tap away.
+  const [unfolded, setUnfolded] = useState(false);
+  const more = useRef<HTMLButtonElement>(null);
+  const list = useRef<HTMLDivElement>(null);
+  const folds =
+    Boolean(config.foldQuestions) && questions.length > FIRST_QUESTIONS + 1;
+  const shown =
+    folds && !unfolded ? questions.slice(0, FIRST_QUESTIONS) : questions;
   return (
     <section className="bg-[var(--u-bg)] text-[var(--u-ink)]">
       <div className="mx-auto max-w-[1100px] px-5 pt-6 pb-24 md:pb-32">
@@ -43,6 +54,7 @@ export function InfoSection({ info, index }: { info: Info; index: number }) {
                 text={text}
                 lines={6}
                 perLine={40}
+                fold={config.foldTexts !== false}
                 className="text-[17px] leading-relaxed wrap-anywhere"
               />
             ) : edit && !questions.length ? (
@@ -52,11 +64,11 @@ export function InfoSection({ info, index }: { info: Info; index: number }) {
               </p>
             ) : null}
             {questions.length ? (
-              <div className={text ? "mt-8" : undefined}>
-                {questions.map((item) => (
+              <div ref={list} className={text ? "mt-8" : undefined}>
+                {shown.map((item, at) => (
                   <details
                     key={item.id}
-                    className="group border-b border-[var(--u-line)] first:border-t"
+                    className={`group border-b border-[var(--u-line)] first:border-t ${at >= FIRST_QUESTIONS ? "motion-safe:animate-rise" : ""}`}
                   >
                     <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-4 py-3 text-[17px] leading-snug focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current [&::-webkit-details-marker]:hidden">
                       <h3 className="font-medium wrap-anywhere">
@@ -74,6 +86,24 @@ export function InfoSection({ info, index }: { info: Info; index: number }) {
                     </p>
                   </details>
                 ))}
+                {folds && !unfolded ? (
+                  <button
+                    ref={more}
+                    type="button"
+                    aria-expanded={false}
+                    onClick={() => setUnfolded(true)}
+                    className="mt-4 min-h-11 cursor-pointer underline underline-offset-4"
+                  >
+                    <Note>Voir les {questions.length} questions</Note>
+                  </button>
+                ) : folds ? (
+                  <FoldBack
+                    label="Replier les questions"
+                    onFold={() => setUnfolded(false)}
+                    start={() => list.current}
+                    focus={() => more.current}
+                  />
+                ) : null}
               </div>
             ) : null}
           </div>
@@ -82,6 +112,9 @@ export function InfoSection({ info, index }: { info: Info; index: number }) {
     </section>
   );
 }
+
+/** Folded, her questions show this many first. */
+const FIRST_QUESTIONS = 4;
 
 /**
  * Her title, its short hyphenated words kept whole: « rendez-vous » is
