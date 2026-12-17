@@ -222,6 +222,15 @@ export function StudioAgenda(props: StudioAgendaProps) {
                   Aujourd’hui
                 </button>
               )}
+              <button
+                type="button"
+                onClick={props.onNewAppointment}
+                aria-label="Nouveau rendez-vous"
+                className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-full bg-signature text-on-signature shadow-[0_16px_32px_-12px_rgb(var(--shadow-rgb)/0.7)] transition-transform active:scale-95 focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-ink motion-reduce:transition-none"
+              >
+                <Crystal kind="solid" />
+                <PlusIcon size={22} />
+              </button>
               <Options
                 includeCancelled={props.includeCancelled}
                 onIncludeCancelled={props.onIncludeCancelled}
@@ -332,19 +341,6 @@ export function StudioAgenda(props: StudioAgendaProps) {
           </SwipeDays>
         )}
       </div>
-
-      {/* Phone: create, always within the thumb's reach, above the dock. */}
-      {wide ? null : (
-        <button
-          type="button"
-          onClick={props.onNewAppointment}
-          aria-label="Nouveau rendez-vous"
-          className="fixed right-4 bottom-[calc(env(safe-area-inset-bottom)+84px)] z-30 grid size-14 cursor-pointer place-items-center rounded-full bg-signature text-on-signature shadow-[0_16px_32px_-12px_rgb(var(--shadow-rgb)/0.7)] transition-transform active:scale-95 focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-ink motion-reduce:transition-none"
-        >
-          <Crystal kind="solid" />
-          <PlusIcon size={26} />
-        </button>
-      )}
 
       {panels}
     </div>

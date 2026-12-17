@@ -256,29 +256,36 @@ const PULSE_KICK = { x: 24, y: 20 };
  */
 const PULSE_BEND = { amount: 0.5, in: 30, out: 5, even: 4, back: 12 };
 
-/**
- * Glass with room in its picture of the page (`slack`) that has come to rest away from where
- * the picture was taken takes one where it now is, `after` ms after it was last drawn. A
- * picture of the page is the most a frame of glass can cost, so none is taken while any such
- * glass still moves (a tile that has come to rest waits for the others), and no two glasses
- * take theirs on the same frame: `apart` ms lie between one and the next.
- */
-const SETTLE = { after: 120, apart: 50 };
-/** When the next of those pictures may be taken, and when glass with room in its picture last moved. */
-let settleFrom = 0;
+const preload = 480;
+const glassMargin = preload + "px 0px";
+// A viewport margin alone is clipped by internal scrollers. Expand those
+// clips where supported and use the nearest scrollport on older engines.
+export function glassObserverOptions(el: HTMLElement): IntersectionObserverInit {
+  if ("scrollMargin" in IntersectionObserver.prototype) {
+    const options = { rootMargin: glassMargin, scrollMargin: glassMargin };
+    return options;
+  }
+  for (let node = el.parentElement; node; node = node.parentElement) {
+    if (/^(auto|scroll)$/.test(getComputedStyle(node).overflowY)) {
+      return { root: node, rootMargin: glassMargin };
+    }
+  }
+  return { rootMargin: glassMargin };
+}
+export function nearViewport(el: HTMLElement) {
+  const box = el.getBoundingClientRect();
+  return box.width > 0 && box.height > 0 && box.bottom >= -preload &&
+    box.top <= window.innerHeight + preload && box.right >= 0 && box.left <= window.innerWidth;
+}
+
+// Refresh resting snapshots together, without a per-card queue.
+const SETTLE = { after: 120 };
 let movedAt = 0;
-/**
- * Asks for a picture of the page once things have come to rest (SETTLE): `take` runs when no
- * glass with room in its picture still moves and no other glass has just taken its own. `hold`
- * is given the timer each time one is set, and 0 once `take` has run: clear it to call the
- * picture off. (GlassPopup's surfaces ask through it too: one queue for the page.)
- */
 export function whenSettled(hold: (timer: number) => void, take: () => void) {
   const settle = () => {
     const wait =
-      Math.max(settleFrom, movedAt + SETTLE.after) - performance.now();
+      movedAt + SETTLE.after - performance.now();
     if (wait > 0) return hold(window.setTimeout(settle, wait));
-    settleFrom = performance.now() + SETTLE.apart;
     hold(0);
     take();
   };
@@ -644,13 +651,16 @@ export function GlassLayer({
     pulseRef.current?.();
   }, [pulse]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const canvas = canvasRef.current;
     const host = canvas?.parentElement;
     const ctx = canvas?.getContext("2d");
     const engine = disabled ? null : getGlassEngine();
     if (!canvas || !host || !ctx || !engine) return;
 
+    // A Sheet is a portal, outside the dashboard backdrop.
+    const backdropRoot = () => (backdrop ? host.closest(backdrop) ??
+      (host.closest("[data-sheet]") ? document.querySelector(backdrop) : null) : null) ?? document.body;
     const clear = material === "clear";
     let w = 0;
     let h = 0;
@@ -782,7 +792,7 @@ export function GlassLayer({
       canvas,
       ctx,
       dirty: true,
-      visible: false,
+      visible: nearViewport(host),
       // What this glass is, for the light of a press (see GLOW in engine.ts): one that swells is a
       // button and takes the flash of a press; one that holds still (a card) is a surface.
       button: swell,
@@ -1365,8 +1375,7 @@ export function GlassLayer({
                     };
                     drawAround(
                       around,
-                      (backdrop ? host.closest(backdrop) : null) ??
-                        document.body,
+                      backdropRoot(),
                       box,
                       reach,
                       {
@@ -1394,7 +1403,7 @@ export function GlassLayer({
                     h + padTop + padBottom,
                   );
                   const root =
-                    (backdrop ? host.closest(backdrop) : null) ?? document.body;
+                    backdropRoot();
                   const r = host.getBoundingClientRect();
                   const lx = r.left + (r.width - w) / 2;
                   const ly = r.top + (r.height - h) / 2;
@@ -1598,7 +1607,7 @@ export function GlassLayer({
                   back.restore();
                   // Away from where the picture was taken, or asked to draw again with one that has
                   // aged: once the glass has been still for a moment it takes a picture of its own,
-                  // where it rests. One glass at a time (SETTLE). A scroll is no reason for glass with
+                  // where it rests. A scroll is no reason for glass with
                   // room in its picture (the page is still by its own word); other glass that a scroll
                   // carried along takes one picture after it.
                   if (
@@ -1718,7 +1727,7 @@ export function GlassLayer({
     const io = new IntersectionObserver(([entry]) => {
       view.visible = entry.isIntersecting;
       dirty();
-    });
+    }, glassObserverOptions(host));
     io.observe(host);
     const ro = new ResizeObserver(dirty);
     ro.observe(host);
@@ -1752,8 +1761,12 @@ export function GlassLayer({
         engine.wake();
         return;
       }
+      if (!view.visible) {
+        page.stale = true;
+        return;
+      }
       if (box.contains(host)) {
-        if (roomY > 0 && view.visible) {
+        if (roomY > 0) {
           // Keep the cached picture valid. The renderer shifts the sample
           // within it and only recaptures when the glass runs out of room.
           view.repaint = true;

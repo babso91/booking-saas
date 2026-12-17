@@ -212,3 +212,14 @@
     border-radius: 12px;
   }
 }
+
+.format-tabs[data-instant] {
+  transition: none;
+}
+/* Exclude outgoing tips from the root screenshot during room changes. */
+[data-section-tip] {
+  view-transition-name: pro-section-tip;
+}
+::view-transition-old(pro-section-tip) {
+  display: none;
+}

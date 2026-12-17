@@ -40,7 +40,7 @@ function normalMap(shape: Shape) {
   canvas.width = w;
   canvas.height = h;
   if (typeof CanvasRenderingContext2D === "undefined") return "";
-  const ctx = canvas.getContext("2d");
+  const ctx = canvas.getContext("2d", { willReadFrequently: true });
   if (!ctx) return "";
   const image = ctx.createImageData(w, h);
   for (let y = 0; y < h; y++)

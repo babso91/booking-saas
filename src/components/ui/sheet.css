@@ -1,13 +1,13 @@
 [data-sheet][data-from-control] {
-  animation: none;
+  animation: none !important;
   transform-origin: center;
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  [data-sheet][data-from-control=""] > * {
+  [data-sheet][data-from-control=""] > :not([data-crystal]) {
     animation: pro-sheet-content 220ms ease-out both;
   }
-  [data-sheet][data-from-control="closing"] > * {
+  [data-sheet][data-from-control="closing"] > :not([data-crystal]) {
     opacity: 0;
     transition: opacity 70ms ease-out;
   }

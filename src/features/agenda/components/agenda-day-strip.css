@@ -33,10 +33,11 @@
 }
 .agenda-days .agenda-day-indicator {
   position: absolute;
+  grid-row: 1;
+  border-radius: var(--day-radius);
   inset: 0;
   z-index: 0;
   pointer-events: none;
-  border-radius: inherit;
   background: var(--day-fill);
   box-shadow: inset 0 0 0 1px var(--line-strong);
 }
@@ -210,6 +211,7 @@
   }
 }
 .agenda-days[data-rolling] {
+  --cell: 20%;
   display: flex;
   overflow-x: auto;
   scroll-snap-type: x mandatory;
@@ -219,11 +221,27 @@
   padding-inline: 0;
 }
 .agenda-days[data-rolling] > button {
-  flex: 0 0 44px;
+  flex: 0 0 var(--cell);
   scroll-snap-align: center;
 }
 .agenda-days[data-rolling]::before,
 .agenda-days[data-rolling]::after {
   content: "";
-  flex: 0 0 max(0px, calc(50% - 22px));
+  flex: 0 0 max(0px, calc(50% - var(--cell) / 2));
+}
+
+@media (min-width: 480px) {
+  .agenda-days[data-rolling] {
+    --cell: calc(100% / 7);
+  }
+}
+/* 14 days precede the anchor. The spacer centers the first day. */
+.agenda-days[data-rolling] .agenda-day-indicator {
+  left: calc(50% + (var(--agenda-radius) - 0.5) * var(--cell));
+  right: auto;
+  width: var(--cell);
+}
+.agenda-days[data-rolling][data-agenda-days="ecrin"] .agenda-day-indicator {
+  left: calc(50% + var(--agenda-radius) * var(--cell));
+  width: min(var(--cell), 36px);
 }

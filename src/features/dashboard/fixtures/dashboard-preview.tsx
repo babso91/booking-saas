@@ -1,6 +1,7 @@
 "use client";
 
 import { Crystal } from "@/features/appearance/optics/crystal";
+import { PreviewAdd, type PreviewItem } from "./preview-add";
 import { DateJump } from "@/features/agenda/components/date-jump";
 import { startTransition, useEffect, useState, type MouseEvent } from "react";
 import Link from "next/link";
@@ -72,6 +73,7 @@ export function DashboardPreview() {
   }, []);
   const { appearance } = useAppearance();
   const { finish } = useFinish();
+  const [added, setAdded] = useState<PreviewItem[]>([]);
   const [detail, setDetail] = useState<string | null>(null);
   const current =
     (Object.keys(rooms) as Room[]).find(
@@ -260,6 +262,29 @@ export function DashboardPreview() {
                   <h1 className="font-display text-4xl">
                     {current === "clients" ? "Clientes" : "Prestations"}
                   </h1>
+                  <PreviewAdd
+                    key={current}
+                    section={current}
+                    onAdd={(item) => setAdded((items) => [item, ...items])}
+                  />
+                  {added
+                    .filter((item) => item.section === current)
+                    .map((item) => (
+                      <button
+                        type="button"
+                        key={item.id}
+                        className="glass-surface rounded-2xl border border-line bg-paper-raised p-4 text-left wrap-anywhere"
+                        onClick={() =>
+                          setDetail(item.name + " · " + item.summary)
+                        }
+                      >
+                        <Crystal />
+                        {item.name}
+                        <span className="block text-sm text-ink-soft">
+                          {item.summary}
+                        </span>
+                      </button>
+                    ))}
                   {unique.map(([name, visit]) => {
                     const content = (
                       <>
@@ -328,7 +353,7 @@ export function DashboardPreview() {
           onClose={() => setDetail(null)}
           title="Aperçu"
         >
-          <p>{detail}</p>
+          <p className="wrap-anywhere">{detail}</p>
         </Sheet>
       </div>
     </DashboardPreviewActions>

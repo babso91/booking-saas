@@ -89,7 +89,7 @@ function AppearanceFrame({
     [appearance, finish.lighting],
   );
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const root = document.documentElement;
     root.setAttribute("data-appearance", "");
     root.toggleAttribute("data-glass", appearance.mode === "glass");

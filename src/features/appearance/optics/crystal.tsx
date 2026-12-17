@@ -1,18 +1,19 @@
 "use client";
 import {
   createContext,
-  lazy,
+  useLayoutEffect,
   useMemo,
-  Suspense,
   useContext,
-  useEffect,
   useRef,
   useState,
   type ReactNode,
 } from "react";
 import type { Finish } from "../finish";
 
-const Layer = lazy(() => import("@/components/liquid-glass/glass-layer"));
+import Layer, {
+  glassObserverOptions,
+  nearViewport,
+} from "@/components/liquid-glass/glass-layer";
 const Glass = createContext<Finish | null>(null);
 export function CrystalProvider({
   finish,
@@ -23,7 +24,7 @@ export function CrystalProvider({
 }) {
   const [supported, setSupported] = useState(false);
   const enabled = !!finish && finish.quality !== "eco";
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (
       !enabled ||
       !window.matchMedia ||
@@ -62,20 +63,24 @@ export function Crystal({ kind = "card" }: { kind?: Kind }) {
 }
 
 // A surface owns its own pixels. Preserve CSS until a frame is available,
-// including after context loss. Only visible controls register with the engine.
+// including after context loss. Prime the next screen before it enters view.
 function Surface({ kind, finish }: { kind: Kind; finish: Finish }) {
   const ref = useRef<HTMLSpanElement>(null);
   const [visible, setVisible] = useState(false);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
     // The outer material already covers embedded controls.
     if (el.parentElement?.parentElement?.closest(":has(> [data-crystal])"))
       return;
-    const observer = new IntersectionObserver(
-      ([entry]) => setVisible(!!entry?.isIntersecting),
-      { rootMargin: "112px" },
-    );
+    // Keep an already painted short list warm. Long directories must
+    // release their offscreen canvases as they grow.
+    if (nearViewport(el)) setVisible(true);
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry?.isIntersecting) setVisible(true);
+      else if ((el.parentElement?.parentElement?.childElementCount ?? 0) >= 30)
+        setVisible(false);
+    }, glassObserverOptions(el));
     observer.observe(el);
     return () => observer.disconnect();
   }, []);
@@ -125,32 +130,30 @@ function Surface({ kind, finish }: { kind: Kind; finish: Finish }) {
       data-glass-skip=""
     >
       {visible && (
-        <Suspense fallback={null}>
-          <Layer
-            material={solid ? "tinted" : "clear"}
-            tint={
-              panel
-                ? Math.max(0.94, tint)
-                : dock
-                  ? Math.max(0.8, tint)
-                  : finish.material === "tinted"
-                    ? Math.max(0.52, tint)
-                    : tint
-            }
-            blur={finish.material === "frost" ? 6 : 0}
-            swell={kind === "button"}
-            trigger={kind === "button" ? "button" : undefined}
-            pull={false}
-            slack={followBackdrop ? { y: 64 } : 0}
-            backdrop=".glass-ground"
-            except={
-              dock
-                ? ".format-tabs,.glass-dock,.glass-studio-dock,[data-sheet]"
-                : ".glass-ground > *,body > *"
-            }
-            optics={optics}
-          />
-        </Suspense>
+        <Layer
+          material={solid ? "tinted" : "clear"}
+          tint={
+            panel
+              ? Math.max(0.94, tint)
+              : dock
+                ? Math.max(0.8, tint)
+                : finish.material === "tinted"
+                  ? Math.max(0.52, tint)
+                  : tint
+          }
+          blur={finish.material === "frost" ? 6 : 0}
+          swell={kind === "button"}
+          trigger={kind === "button" ? "button" : undefined}
+          pull={false}
+          slack={followBackdrop ? { y: 160, fixedWidth: true } : 0}
+          backdrop=".glass-ground"
+          except={
+            dock
+              ? ".format-tabs,.glass-dock,.glass-studio-dock,[data-sheet]"
+              : ".glass-ground > *"
+          }
+          optics={optics}
+        />
       )}
     </span>
   );

@@ -435,7 +435,7 @@
   z-index: -1;
   pointer-events: none;
   border-radius: inherit;
-  overflow: clip;
+  overflow: visible;
   background-color: inherit;
 }
 [data-glass] [data-crystal="dial"] {
@@ -446,7 +446,11 @@
 }
 [data-glass]
   :has(> [data-crystal][data-glass-ready]):not(
-    :has(> [data-crystal="solid"], > [data-crystal="lens"])
+    :has(
+      > [data-crystal="solid"],
+      > [data-crystal="lens"],
+      > [data-crystal="panel"]
+    )
   ) {
   background-color: transparent !important;
   background-image: none !important;
@@ -502,4 +506,19 @@
 [data-glass] [data-crystal="solid"]:not([data-glass-ready]),
 [data-glass] [data-crystal="lens"]:not([data-glass-ready]) {
   background-color: inherit;
+}
+
+/* Keep the dialog readable over the navigation, including during its morph. */
+[data-glass] [data-sheet]:has(> [data-crystal="panel"]) {
+  background: var(--paper-raised);
+}
+[data-glass] button:active:has(> [data-crystal="button"][data-glass-ready]) {
+  scale: 1;
+}
+[data-glass] [data-client-moving]::before {
+  content: none;
+}
+[data-glass] [data-crystal="select"] + select {
+  appearance: none;
+  background-image: none;
 }

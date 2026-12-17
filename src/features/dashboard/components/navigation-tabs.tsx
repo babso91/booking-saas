@@ -2,13 +2,7 @@
 
 import { Crystal } from "@/features/appearance/optics/crystal";
 import Link from "next/link";
-import {
-  useId,
-  useRef,
-  useState,
-  ViewTransition,
-  type CSSProperties,
-} from "react";
+import { useId, useRef, useState, type CSSProperties } from "react";
 import { PublicLink } from "@/components/shared/public-link";
 import {
   CalendarIcon,
@@ -165,11 +159,11 @@ export function TabShape({ kind }: { kind: Finish["tabs"] }) {
       {kind === "rise" && (
         <>
           <path
-            d="M0 12 C14 12 16 -6 40 -6 S66 12 80 12 V39 Q40 51 0 39Z"
+            d="M8 12 C18 12 20 -6 40 -6 S62 12 72 12 L72 37 Q40 48 8 37Z"
             fill="var(--nav-base)"
           />
           <path
-            d="M0 12 C14 12 16 -6 40 -6 S66 12 80 12"
+            d="M8 12 C18 12 20 -6 40 -6 S62 12 72 12"
             fill="none"
             stroke="currentColor"
             strokeWidth="2"
@@ -184,12 +178,10 @@ export function TabShape({ kind }: { kind: Finish["tabs"] }) {
 export function NavigationTabs({
   current,
   business,
-  owner,
   instant,
 }: {
   current: DashboardSection;
   business: { name: string; slug: string };
-  owner: string;
   instant?: boolean;
 }) {
   const { finish } = useFinish();
@@ -209,23 +201,14 @@ export function NavigationTabs({
       <nav
         className="format-tabs"
         data-format={finish.tabs}
+        data-instant={instant ? "" : undefined}
         aria-label="Navigation principale"
         style={{ "--tab-center": slot * 20 + 10 + "%" } as CSSProperties}
       >
         <span className="tab-base liquid-rail" aria-hidden="true">
           <Crystal kind="rail" />
         </span>
-        {!instant && typeof ViewTransition !== "undefined" ? (
-          <ViewTransition
-            name={"pro-tabs-" + owner.replace(/[^a-z0-9-]/gi, "-")}
-            share="pro-room-glide"
-            default="none"
-          >
-            {marker}
-          </ViewTransition>
-        ) : (
-          marker
-        )}
+        {marker}
         {main.map(({ section, label, Icon }, i) => (
           <Link
             key={section}

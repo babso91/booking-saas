@@ -1,7 +1,7 @@
 "use client";
 
 import { Crystal } from "@/features/appearance/optics/crystal";
-import { useEffect, useMemo, useRef } from "react";
+import { useLayoutEffect, useMemo, useRef } from "react";
 
 import { formatDuration, timeOf } from "@/features/agenda/client/dates";
 import { timeWithOccurrence } from "@/features/agenda/client/occurrence";
@@ -68,19 +68,20 @@ export function StudioDayFlow({
   // next visit), once per day shown — never again under her fingers.
   const list = useRef<HTMLOListElement>(null);
   const focusedDate = useRef<string | null>(null);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!flow || focusedDate.current === date) return;
     const target = list.current?.querySelector("[data-focus]");
     const pane = list.current?.closest<HTMLElement>("[data-studio-day-scroll]");
     if (!target || !pane) return;
     focusedDate.current = date;
-    // Center the visit inside the day. Scrolling ancestor containers also
+    // Start on the focused visit with space for its top edge. Scrolling ancestor containers also
     // moves the business header and the view picker off screen on mobile.
     const row = target.getBoundingClientRect();
-    pane.scrollTop +=
-      row.top -
-      pane.getBoundingClientRect().top +
-      (row.height - pane.clientHeight) / 2;
+    const inset = Math.min(
+      12,
+      Math.max(0, (pane.clientHeight - row.height) / 2),
+    );
+    pane.scrollTop += row.top - pane.getBoundingClientRect().top - inset;
   }, [flow, date]);
 
   if (!flow) return null;

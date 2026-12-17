@@ -1767,6 +1767,12 @@ void main() {
 
 function createEngine(): GlassEngine | null {
   const glCanvas = document.createElement("canvas");
+  // Resizing an active drawing buffer between the first control and the
+  // first card forces a synchronous GPU wait. Reserve a card including
+  // its bevels before creating the context. Grow for larger panels on demand.
+  const scale = Math.min(window.devicePixelRatio || 1, 2);
+  glCanvas.width = Math.ceil(Math.min(1280, window.innerWidth + 96) * scale);
+  glCanvas.height = Math.ceil(256 * scale);
   const gl = glCanvas.getContext("webgl2", {
     alpha: true,
     premultipliedAlpha: true,
@@ -3736,10 +3742,8 @@ function createEngine(): GlassEngine | null {
       return;
     on.sent = sent.slice();
     // The shared GL canvas only grows; each view is drawn into its bottom-left corner.
-    if (glCanvas.width < devW || glCanvas.height < devH) {
-      glCanvas.width = Math.max(glCanvas.width, devW);
-      glCanvas.height = Math.max(glCanvas.height, devH);
-    }
+    if (glCanvas.width < devW) glCanvas.width = devW;
+    if (glCanvas.height < devH) glCanvas.height = devH;
     gl.viewport(0, 0, devW, devH);
     // What lies beneath, what rides on top and what surrounds the glass: the pictures taken on
     // this frame are uploaded, the others are the ones this view already has.

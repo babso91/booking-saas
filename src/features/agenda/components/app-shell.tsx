@@ -99,10 +99,9 @@ export function AppShell({
       <NavigationTabs
         current={props.current ?? "agenda"}
         business={props.business}
-        owner={owner}
         instant={props.instantRoom}
       />
-      <SectionTip section={props.current ?? "agenda"} />
+      <SectionTip key={props.current} section={props.current ?? "agenda"} />
     </NavigationOwner>
   );
 }

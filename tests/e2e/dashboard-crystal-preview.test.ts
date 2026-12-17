@@ -120,3 +120,88 @@ it.skipIf(process.env.DASHBOARD_PREVIEW !== "1")(
   },
   120_000,
 );
+
+it.skipIf(process.env.DASHBOARD_PREVIEW !== "1")(
+  "adds sample entries only in memory and keeps the agenda lens mounted",
+  async () => {
+    const browser = await chromium.launch({
+      args: ["--enable-unsafe-swiftshader", "--use-angle=swiftshader"],
+    });
+    try {
+      const page = await browser.newPage({
+        viewport: { width: 390, height: 844 },
+        hasTouch: true,
+      });
+      const url = new URL("/apercu/dashboard", inject("e2e").appUrl);
+      url.search = new URLSearchParams({
+        apparence: "atelier.glass.standard.-.studio",
+        fond: "universe",
+        onglets: "rise",
+        vue: "prestations",
+        verre: JSON.stringify({ material: "clear", dateNavigation: "reel" }),
+      }).toString();
+      const writes: string[] = [];
+      await page.route("**/*", (route) => {
+        const request = route.request();
+        if (request.method() === "POST" && !request.url().includes("/_next/"))
+          writes.push(new URL(request.url()).pathname);
+        return new URL(request.url()).origin === url.origin
+          ? route.continue()
+          : route.abort();
+      });
+      await page.goto(url.href);
+      const nav = page.locator(".format-tabs");
+      const dialog = page.getByRole("dialog");
+      const submit = dialog.getByRole("button", { name: "Ajouter à l’aperçu" });
+      await page
+        .getByRole("button", { name: "Ajouter une prestation" })
+        .click();
+      await submit.click();
+      await dialog.getByText("Donne un nom à la prestation.").waitFor();
+      await dialog.getByLabel("Nom de la prestation").fill("Coupe démo");
+      await dialog.getByLabel("Durée (min)").fill("45");
+      await dialog.getByLabel("Prix (€)").fill("32,50");
+      await submit.click();
+      const item = page.getByRole("button", {
+        name: /Coupe démo.*45 min.*32,50/,
+      });
+      await item.waitFor();
+      await nav.getByText("Clientes").click();
+      await page.getByRole("button", { name: "Ajouter une cliente" }).click();
+      await dialog.getByLabel("Prénom").fill("Démo Lucie");
+      await submit.click();
+      await page.getByRole("button", { name: /Démo Lucie/ }).waitFor();
+      await nav.getByText("Prestations").click();
+      await item.waitFor();
+      await nav.getByText("Agenda").click();
+      const strip = page.locator(".agenda-days[data-rolling]");
+      const lens = strip.locator('[data-crystal="lens"] canvas');
+      await lens.waitFor();
+      const before = await lens.elementHandle();
+      await strip.locator("[aria-pressed=true] + button").click();
+      expect(
+        await lens.evaluate((node, initial) => node === initial, before),
+      ).toBe(true);
+      for (let i = 0; i < 3; i++) {
+        await nav.getByText("Plus").click();
+        await dialog.waitFor();
+        await page.keyboard.press("Escape");
+        await dialog.waitFor({ state: "detached" });
+        expect(
+          await page.evaluate(() => document.body.style.overflow),
+        ).not.toBe("hidden");
+      }
+      await nav.getByText("Prestations").click();
+      await item.waitFor();
+      expect(writes).toEqual([]);
+      await page.reload();
+      await page
+        .getByRole("button", { name: "Ajouter une prestation" })
+        .waitFor();
+      expect(await item.count()).toBe(0);
+    } finally {
+      await browser.close();
+    }
+  },
+  120000,
+);
