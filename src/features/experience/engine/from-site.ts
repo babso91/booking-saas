@@ -16,12 +16,23 @@ export function renderConfigOf(
   const gone = new Set(unavailable);
   const shown = (photo: { asset: string } | null) =>
     photo && !gone.has(photo.asset) ? photo.asset : null;
-  const { logo, ...content } = saved.content;
+  const { logo, servicePhotos, ...content } = saved.content;
   return {
     ...saved,
     content: {
       ...content,
       ...(logo !== undefined ? { logo: shown(logo) } : {}),
+      // A service whose photo can no longer be shown is drawn without one.
+      ...(servicePhotos !== undefined
+        ? {
+            servicePhotos: Object.fromEntries(
+              Object.entries(servicePhotos).flatMap(([service, photo]) => {
+                const asset = shown(photo);
+                return asset ? [[service, asset]] : [];
+              }),
+            ),
+          }
+        : {}),
       cover: shown(saved.content.cover),
       portrait: {
         ...saved.content.portrait,

@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useRef, type Ref } from "react";
+import { useId, useRef, type ReactNode, type Ref } from "react";
 
 import { Button } from "@/components/ui/button";
 import { carryFrom, useCarryTo } from "@/components/ui/motion";
@@ -25,7 +25,10 @@ import {
 export function OptionsStep({
   flow,
   headingRef,
+  servicePhoto,
 }: {
+  /** Her photo of a service on her mini-site (PublicBooking). */
+  servicePhoto?: (serviceId: string) => ReactNode;
   flow: BookingFlow;
   headingRef: Ref<HTMLHeadingElement>;
 }) {
@@ -51,21 +54,24 @@ export function OptionsStep({
       <div
         ref={summary}
         data-carry={carryKey}
-        className="flex flex-col gap-1 rounded-2xl border border-line bg-paper-raised px-4 py-3"
+        className="flex items-start gap-3 rounded-2xl border border-line bg-paper-raised px-4 py-3"
       >
-        <p className="text-[15px] font-semibold wrap-anywhere text-ink">
-          {service.name}
-        </p>
-        <button
-          type="button"
-          className={cn(linkAction, "mt-1 self-start")}
-          onClick={() => {
-            carryFrom(carryKey, summary.current);
-            flow.actions.goTo("service");
-          }}
-        >
-          Changer de prestation
-        </button>
+        <div className="flex min-w-0 flex-1 flex-col gap-1">
+          <p className="text-[15px] font-semibold wrap-anywhere text-ink">
+            {service.name}
+          </p>
+          <button
+            type="button"
+            className={cn(linkAction, "mt-1 self-start")}
+            onClick={() => {
+              carryFrom(carryKey, summary.current);
+              flow.actions.goTo("service");
+            }}
+          >
+            Changer de prestation
+          </button>
+        </div>
+        {servicePhoto?.(service.id)}
       </div>
 
       {notice === "options_changed" ? (

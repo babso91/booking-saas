@@ -127,7 +127,7 @@ describe.each(VARIANTS)(
       await capture(page, `studio ${name}`);
 
       // A change, saved a moment later on the next revision.
-      await chooseUniverse(page, /Maison Alma/);
+      await chooseUniverse(page, /^Sensoriel/);
       await saved(page);
       let draft = await draftOf(pro.businessId);
       expect(draft.revision).toBe(2);
@@ -140,9 +140,11 @@ describe.each(VARIANTS)(
       await page.getByText("En ligne · version 1").waitFor();
       await page.getByRole("button", { name: "Publié ✓" }).waitFor();
 
-      // « Partager » (point 179), from the Studio and by its own address.
-      await page.getByRole("button", { name: "Partager", exact: true }).click();
+      // Her first publication: « Partager » opens by itself, her tree is
+      // born and becomes her QR code, said (point 30); then by its own
+      // address (point 179).
       const sharing = page.getByRole("dialog", { name: "Partager mon site" });
+      await sharing.getByText(/Voici ton QR code/).waitFor();
       await sharing.getByText("réservent sans compte").waitFor();
       expect(await noSideScroll(page)).toBe(true);
       await expectAccessible(page, "share");
@@ -190,7 +192,7 @@ describe.each(VARIANTS)(
           }),
         ],
       );
-      await chooseUniverse(page, /Nail Lab/);
+      await chooseUniverse(page, /^Expressif/);
       await page
         .getByRole("alert")
         .filter({ hasText: "modifié ailleurs" })
@@ -436,7 +438,7 @@ describe("her studio — her photos and her plan", () => {
     // No wait for the autosave: she leaves at once, by the studio's link.
     await page.getByRole("button", { name: "Textes", exact: true }).click();
     await page.getByLabel("Ville", { exact: true }).fill("Nantes");
-    await page.getByRole("link", { name: "Revenir à mon espace" }).click();
+    await page.getByRole("link", { name: "Tableau de bord" }).click();
     await page.waitForURL(`${APP}/app`);
     expect(await location()).toBe("Nantes");
 
@@ -505,6 +507,11 @@ describe("her studio — her photos and her plan", () => {
     await saved(page);
     await tab("Publier");
     await studio.getByText("En ligne · version 1").waitFor();
+    // Her first publication opens « Partager », her tree born: closed.
+    await page.keyboard.press("Escape");
+    await page
+      .getByRole("dialog", { name: "Partager mon site" })
+      .waitFor({ state: "detached" });
     const visitor = await page
       .context()
       .browser()!
@@ -665,12 +672,12 @@ describe("Studio: find, keep, check (points 120 to 124)", () => {
     // « Comme mes clientes » on a phone: its title on its own line, and
     // Escape from inside her page closes it.
     await page
-      .getByRole("button", { name: "Simuler le parcours cliente" })
+      .getByRole("button", { name: "Simuler le parcours client" })
       .click();
     const view = page.getByRole("dialog", {
-      name: "Simulation du parcours cliente",
+      name: "Simulation du parcours client",
     });
-    const title = view.getByText("Simulation du parcours cliente", {
+    const title = view.getByText("Simulation du parcours client", {
       exact: true,
     });
     expect((await title.boundingBox())!.width).toBeGreaterThan(300);
@@ -717,7 +724,7 @@ describe("Studio: find, keep, check (points 120 to 124)", () => {
       "@studio.test",
     );
 
-    await chooseUniverse(page, /Maison Alma/);
+    await chooseUniverse(page, /^Sensoriel/);
     await saved(page);
     expect((await draftOf(pro.businessId)).config).toMatchObject({
       universe: "alma",
@@ -743,10 +750,10 @@ describe("Studio: find, keep, check (points 120 to 124)", () => {
     await page.goto(`${APP}/app/site`);
     await saved(page);
     await page
-      .getByRole("button", { name: "Simuler le parcours cliente" })
+      .getByRole("button", { name: "Simuler le parcours client" })
       .click();
     const dialog = page.getByRole("dialog", {
-      name: "Simulation du parcours cliente",
+      name: "Simulation du parcours client",
     });
     await dialog.waitFor();
     const iframe = page.locator('iframe[title^="Ta page"]');
@@ -841,7 +848,7 @@ describe("the simulation's document cannot write, whatever its code does (point 
         sent.push(new URL(response.url()).pathname);
     });
     await page
-      .getByRole("button", { name: "Simuler le parcours cliente" })
+      .getByRole("button", { name: "Simuler le parcours client" })
       .click();
     const box = page.locator('iframe[title^="Ta page"]');
     await page

@@ -41,7 +41,7 @@ const future = (days: number, hour: number) => {
 
 async function hash() {
   const { rows } = await db.query(
-    `select md5(string_agg(to_jsonb(a)::text, '|' order by a.id)) as hash
+    `select md5(string_agg((to_jsonb(a) - 'service_address' - 'service_postal_code' - 'service_city' - 'service_lat' - 'service_lng' - 'access_notes' - 'arrival_window_minutes_snapshot' - 'travel_fee_cents_snapshot' - 'en_route_notified_at')::text, '|' order by a.id)) as hash
      from public.appointments a where a.business_id = $1`,
     [business.id],
   );

@@ -9,18 +9,22 @@ import { useState, type ReactNode } from "react";
 
 import { PublicLink } from "@/components/shared/public-link";
 import {
+  BellIcon,
   CalendarIcon,
+  CardIcon,
   CalendarSyncIcon,
   ChevronRightIcon,
   ClockIcon,
   GiftIcon,
   GlobeIcon,
+  NoteIcon,
   PaletteIcon,
   SparkIcon,
   UsersIcon,
 } from "@/components/ui/icons";
 import { Sheet } from "@/components/ui/sheet";
 import { SignOutButton } from "@/features/auth/components/sign-out-button";
+import { ReportProblem } from "@/features/support/components/report-problem";
 import { cn } from "@/lib/cn";
 
 import type { DashboardSection } from "../sections";
@@ -78,10 +82,13 @@ const more: {
     phoneOnly: true,
   },
   { section: "loyalty", label: "Fidélité", icon: GiftIcon, phoneOnly: true },
+  { section: "forms", label: "Fiches pré-RDV", icon: NoteIcon },
+  { section: "autofill", label: "Remplissage", icon: BellIcon },
   { section: "hours", label: "Horaires", icon: ClockIcon },
   { section: "calendar", label: "Google Calendar", icon: CalendarSyncIcon },
   { section: "site", label: "Mon site", icon: GlobeIcon },
   { section: "appearance", label: "Apparence", icon: PaletteIcon },
+  { section: "subscription", label: "Abonnement", icon: CardIcon },
 ];
 
 export function EcrinShell({
@@ -208,6 +215,7 @@ export function EcrinShell({
             </Link>
           ))}
           <PublicLink slug={business.slug} className="mt-2" />
+          <ReportProblem tone="app" where="Espace pro · menu" />
           <SignOutButton />
         </div>
       </Sheet>

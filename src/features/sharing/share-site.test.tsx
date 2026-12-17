@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { renderConfigOf } from "@/features/experience/engine/from-site";
 import { sampleSite } from "@/features/experience/fixtures/sample-sites";
+import { ClientTermProvider } from "@/features/experience/studio/wording";
 
 import { ShareSite } from "./share-site";
 
@@ -110,6 +111,23 @@ describe("« Partager mon site » (Higani 179)", () => {
     expect(screen.getByText(/pas encore publié/)).toBeTruthy();
   });
 
+  it("names her clients as she chose: « clientes » or « clients »", () => {
+    open();
+    expect(screen.getByText(/Tes clients arrivent/)).toBeTruthy();
+    render(
+      <ClientTermProvider term="cliente">
+        <ShareSite
+          slug="studio-mila"
+          config={config}
+          published
+          fontClasses=""
+          onClose={vi.fn()}
+        />
+      </ClientTermProvider>,
+    );
+    expect(screen.getByText(/Tes clientes arrivent/)).toBeTruthy();
+  });
+
   it("closes by its button and by Escape", () => {
     const onClose = open();
     fireEvent.click(screen.getByRole("button", { name: "Fermer" }));
@@ -118,5 +136,46 @@ describe("« Partager mon site » (Higani 179)", () => {
       new Event("cancel", { cancelable: true }),
     );
     expect(onClose).toHaveBeenCalledTimes(2);
+  });
+
+  it("downloads her permanent QR code, never one on her changeable address (point 30)", async () => {
+    open();
+    expect(
+      screen.queryByRole("button", { name: /Télécharger le QR code/ }),
+    ).toBeNull();
+
+    const fillRect = vi.fn();
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({
+      fillRect,
+    } as never);
+    vi.spyOn(HTMLCanvasElement.prototype, "toBlob").mockImplementation((done) =>
+      done(new Blob(["png"], { type: "image/png" })),
+    );
+    URL.createObjectURL = vi.fn().mockReturnValue("blob:qr");
+    URL.revokeObjectURL = vi.fn();
+    const click = vi
+      .spyOn(HTMLAnchorElement.prototype, "click")
+      .mockImplementation(() => {});
+    render(
+      <ShareSite
+        slug="studio-mila"
+        config={config}
+        published
+        publicCode="ABCDEFGHJK"
+        fontClasses=""
+        onClose={vi.fn()}
+      />,
+    );
+    fireEvent.click(
+      screen.getByRole("button", { name: /Télécharger le QR code/ }),
+    );
+    expect(await screen.findByText("QR code téléchargé")).toBeTruthy();
+    expect(click).toHaveBeenCalledTimes(1);
+    expect((click.mock.contexts[0] as HTMLAnchorElement).download).toBe(
+      "qr-code-studio-mila.png",
+    );
+    // White paper, then its dark modules.
+    expect(fillRect.mock.calls.length).toBeGreaterThan(1);
+    vi.restoreAllMocks();
   });
 });

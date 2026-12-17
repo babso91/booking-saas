@@ -73,6 +73,8 @@ export function StudioPreview({
       businessId="00000000-0000-4000-8000-000000000000"
       photos={[]}
       fontClasses={fontClasses}
+      // A sample permanent code: her QR and its download, as an owner sees them.
+      publicCode="ABCDEFGHJK"
       actions={actions}
     />
   );
