@@ -10,7 +10,11 @@ import {
   triggerOf,
 } from "@/features/experience/engine/origin";
 import { typePairs } from "@/features/experience/engine/tokens";
+import { permanentAddress } from "@/features/public-address/address";
 
+import { qrModules } from "./qr";
+
+import { QrTree } from "./qr-tree";
 import {
   defaultMessage,
   profileNetworks,
@@ -18,6 +22,7 @@ import {
   shareChannels,
   siteAddress,
 } from "./share";
+import { useClientWords } from "@/features/experience/studio/wording";
 
 const row =
   "flex min-h-12 w-full cursor-pointer items-center justify-between gap-3 border-b border-black/10 text-left text-[16px] font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current";
@@ -32,6 +37,8 @@ export function ShareSite({
   slug,
   config,
   published,
+  born = false,
+  publicCode = null,
   fontClasses,
   onClose,
 }: {
@@ -39,11 +46,18 @@ export function ShareSite({
   config: SiteConfig;
   /** Not yet: her address shows her booking page. */
   published: boolean;
+  /** Just published for the first time: her tree is born here. */
+  born?: boolean;
+  /** Her permanent code (owner, admin): her QR leads there for life. */
+  publicCode?: string | null;
   fontClasses: string;
   onClose: () => void;
 }) {
+  const { clients } = useClientWords();
   const name = config.brand.name.trim() || "mon établissement";
   const url = siteAddress(slug, window.location.origin);
+  // Printed, her code must outlive a new address: only /Q/<code> does.
+  const qrAddress = publicCode ? permanentAddress(publicCode) : url;
   const [message, setMessage] = useState(() => defaultMessage(name));
   const [said, setSaid] = useState("");
   const [profile, setProfile] = useState<string | null>(null);
@@ -95,6 +109,23 @@ export function ShareSite({
     }
   }
 
+  function download() {
+    const blob = publicCode ? qrPng(qrAddress) : null;
+    if (!blob) {
+      setSaid("Le QR code n’a pas pu être préparé.");
+      return;
+    }
+    void blob.then((png) => {
+      if (!png) return setSaid("Le QR code n’a pas pu être préparé.");
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(png);
+      link.download = `qr-code-${slug}.png`;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+      setSaid("QR code téléchargé");
+    });
+  }
+
   const { palette, type } = config.tokens;
   const face = typePairs[type];
 
@@ -110,13 +141,24 @@ export function ShareSite({
       style={{ fontFamily: "var(--font-lab-sans)" }}
     >
       <div className="grid min-h-full md:grid-cols-2">
-        {/* Her site as an object to show: where her tree will stand
-            (point 30), without touching the ways to share beside it. */}
+        {/* Her site as an object to show: her tree, which is her QR code
+            (point 30), beside the ways to share it. */}
         <section
           aria-label="Ton site"
           className="flex min-h-[34dvh] flex-col justify-end gap-3 px-6 pt-20 pb-8 md:min-h-dvh md:justify-center md:px-12"
           style={{ background: palette.bg, color: palette.ink }}
         >
+          <div className="mx-auto w-full max-w-[min(100%,44dvh)] md:max-w-[min(100%,58dvh)]">
+            <QrTree
+              address={qrAddress}
+              born={born}
+              colors={{
+                paper: palette.paper,
+                ink: palette.inkOnPaper,
+                accent: palette.accent,
+              }}
+            />
+          </div>
           <p
             className="text-[clamp(40px,11vw,84px)] leading-[0.98] break-words hyphens-auto md:text-[clamp(48px,6vw,96px)]"
             style={{
@@ -147,7 +189,7 @@ export function ShareSite({
             </h2>
             <p className="text-[15px] text-black/65">
               {published
-                ? "Tes clientes arrivent sur ton site et réservent sans compte."
+                ? `Tes ${clients} arrivent sur ton site et réservent sans compte.`
                 : "Ton site n’est pas encore publié : ce lien montre ta page de réservation en attendant."}
             </p>
           </div>
@@ -193,6 +235,15 @@ export function ShareSite({
               className="w-full resize-none rounded-xl border border-black/25 bg-white px-3.5 py-3 text-[16px] leading-snug"
             />
           </div>
+
+          {publicCode ? (
+            <button type="button" onClick={download} className={row}>
+              Télécharger le QR code
+              <span className="text-[14px] font-normal text-black/65">
+                pour imprimer
+              </span>
+            </button>
+          ) : null}
 
           <ul aria-label="Envoyer par" className="flex flex-col">
             {shareChannels({ url, message, subject: name }).map((channel) => (
@@ -253,4 +304,23 @@ export function ShareSite({
       </button>
     </dialog>
   );
+}
+
+/** Her code, flat, black on white, big enough for any print (PNG). */
+function qrPng(address: string): Promise<Blob | null> | null {
+  const modules = qrModules(address, "H");
+  const canvas = document.createElement("canvas");
+  const context = canvas.getContext("2d");
+  if (!modules || !context) return null;
+  const scale = 24;
+  canvas.width = canvas.height = (modules.length + 8) * scale;
+  context.fillStyle = "#FFFFFF";
+  context.fillRect(0, 0, canvas.width, canvas.height);
+  context.fillStyle = "#000000";
+  modules.forEach((line, y) =>
+    line.forEach((on, x) => {
+      if (on) context.fillRect((x + 4) * scale, (y + 4) * scale, scale, scale);
+    }),
+  );
+  return new Promise((done) => canvas.toBlob(done, "image/png"));
 }

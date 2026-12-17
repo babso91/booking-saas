@@ -36,6 +36,31 @@ describe("her draft, as the server keeps it", () => {
     expect(siteAssetIds(savedConfigOf(draft))).toEqual([]);
   });
 
+  it("her services' photos round-trip like her other photos (Higani point 38)", () => {
+    const draft = firstDraft(universes.mila, "Studio");
+    draft.content.servicePhotos = {
+      "s-1": A,
+      "s-2": demo("1548902378-2ec44c906391"),
+    };
+    draft.content.focals = { [A]: { x: 20, y: 80 } };
+    const saved = siteConfigSchema.parse(savedConfigOf(draft));
+    // A demo photo never reaches her draft.
+    expect(saved.content.servicePhotos).toEqual({ "s-1": { asset: A } });
+    expect(saved.content.focals).toEqual({ [A]: { x: 20, y: 80 } });
+    expect(siteAssetIds(saved)).toEqual([A]);
+    expect(renderConfigOf(saved).content.servicePhotos).toEqual({ "s-1": A });
+    // Revoked since: the service is drawn without it.
+    expect(renderConfigOf(saved, [A]).content.servicePhotos).toEqual({});
+    expect(
+      siteConfigSchema.safeParse(
+        savedConfigOf({
+          ...draft,
+          content: { ...draft.content, servicePhotos: { "S 1": A } },
+        }),
+      ).success,
+    ).toBe(false);
+  });
+
   it("her photos become { asset }; demo photos never leave the studio", () => {
     const draft = {
       ...firstDraft(universes.mila, "Studio"),

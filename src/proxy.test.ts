@@ -54,3 +54,41 @@ describe("search engines (Higani point 26)", () => {
     expect(await robots("/desinscription")).toBe("noindex");
   });
 });
+
+describe("the QR's host, higani.com (Higani point 30)", () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  const on = async (host: string, path: string) => {
+    vi.stubEnv("NEXT_PUBLIC_APP_URL", "https://app.higani.com");
+    vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "https://db.higani.test");
+    vi.stubEnv("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY", "publishable");
+    return proxy(
+      new NextRequest(`https://${host}${path}`, { headers: { host } }),
+    );
+  };
+
+  it.each(["higani.com", "WWW.Higani.com:443"])(
+    "serves her permanent address there, without a session: %s",
+    async (host) => {
+      const response = await on(host, "/Q/ABCDEFGH23");
+      expect(response.headers.get("location")).toBe(null);
+      expect(response.headers.get("X-Robots-Tag")).toBe("noindex");
+      expect(vi.mocked(customHostResponse)).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([
+    ["/", "https://app.higani.com/"],
+    ["/login?next=%2Fapp", "https://app.higani.com/login?next=%2Fapp"],
+    ["/b/studio-mila", "https://app.higani.com/b/studio-mila"],
+  ])("sends everything else to the app's host: %s", async (path, to) => {
+    const response = await on("higani.com", path);
+    expect(response.status).toBe(307);
+    expect(response.headers.get("location")).toBe(to);
+  });
+
+  it("leaves the app alone on its own host", async () => {
+    const response = await on("app.higani.com", "/login");
+    expect(response.headers.get("location")).toBe(null);
+  });
+});

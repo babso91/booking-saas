@@ -6,7 +6,7 @@
 // the engine composes them and feeds them tokens and content, so a new
 // universe is configuration while each scene keeps its own art.
 
-import type { SiteLink } from "@/features/sites/links";
+import type { ContactKind, SiteLink } from "@/features/sites/links";
 import type { SitePresentation } from "@/features/sites/presentation";
 import type { BookingFormat } from "@/features/public-booking/formats";
 
@@ -19,8 +19,20 @@ export type Work = { id: string; photo: string; title: string; note: string };
  */
 export type Focal = { x: number; y: number };
 
-/** A photo spot of the site: the cover, her portrait, or a work by position. */
-export type PhotoSlot = "cover" | "portrait" | "logo" | number;
+/** One of her services' photo (Higani point 38), by service id. */
+export type ServiceSlot = `service:${string}`;
+
+/**
+ * A photo spot of the site: the cover, her portrait, a work by position,
+ * or one of her services.
+ */
+export type PhotoSlot = "cover" | "portrait" | "logo" | number | ServiceSlot;
+
+export const serviceSlot = (id: string): ServiceSlot => `service:${id}`;
+export const isServiceSlot = (slot: PhotoSlot): slot is ServiceSlot =>
+  typeof slot === "string" && slot.startsWith("service:");
+export const serviceOfSlot = (slot: ServiceSlot) =>
+  slot.slice("service:".length);
 
 /** Who she is: the person behind the work. */
 export type Portrait = {
@@ -107,6 +119,8 @@ export type SiteConfig = {
     logo?: string | null;
     works: Work[];
     portrait: Portrait;
+    /** Her services' photos (Higani point 38): asset id by service id. */
+    servicePhotos?: Record<string, string>;
     /** Focal point of each photo, by photo id (centre when absent). */
     focals: Record<string, Focal>;
   };
@@ -126,11 +140,12 @@ export type SiteConfig = {
   sections: Section[];
   presentation?: SitePresentation;
   /**
-   * Scenes she chose not to show (her content, so every plan keeps it):
-   * no portrait yet, no manifesto. The opening and her services always
-   * show: one is her name, the other the way to book.
+   * Sections she chose not to show (her content, so every plan keeps it):
+   * no portrait yet, no manifesto, no practical infos. The
+   * opening and her services always show: one is her name, the other the
+   * way to book, with her prices (shown by law, Higani point 197).
    */
-  hidden?: SceneKind[];
+  hidden?: (SceneKind | "practical")[];
   /** How booking enters: a full page or a sheet from the bottom. */
   booking: "page" | "sheet";
   bookingFormat?: BookingFormat;
@@ -141,12 +156,25 @@ export type SiteConfig = {
   /** Her links elsewhere (Higani point 3), as she typed them. */
   links?: SiteLink[];
   /**
+   * « Me contacter »: the channels she chose, in her order, the first her
+   * main one. Absent: no button, her channels listed as before.
+   */
+  contact?: ContactKind[];
+  /**
    * Her informative sections (Higani point 16), added to her scenes: a
    * title and her text each. Absent on versions published before them.
    */
   infoSections?: InfoSection[];
   /** She asked search engines not to list her page (Higani point 26). */
   unlisted?: boolean;
+  /** Her categories folded on her page, each opened from its heading (Higani point 24). */
+  foldCategories?: boolean;
+  /** false: her long texts shown whole, not folded after a few lines (Higani point 21). */
+  foldTexts?: boolean;
+  /** Her reviews show their first ones, the rest unfolded in place (Higani point 21). */
+  foldReviews?: boolean;
+  /** Her questions show their first ones, the rest unfolded in place (Higani point 21). */
+  foldQuestions?: boolean;
 };
 
 /** One of her informative sections: « Avant votre rendez-vous »… */
