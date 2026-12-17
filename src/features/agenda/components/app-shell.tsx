@@ -225,6 +225,8 @@ function AreaFrame({ business, current = "agenda", children }: ShellProps) {
             className={item("forms")}
           >
             <NoteIcon size={18} /> Fiches pré-RDV
+          </RoomLink>
+          <RoomLink
             section="autofill"
             current={current}
             lane="classique-rail"
@@ -393,6 +395,9 @@ function AreaFrame({ business, current = "agenda", children }: ShellProps) {
           >
             <NoteIcon size={20} className="text-ink-soft" />
             <span className="flex-1">Fiches pré-RDV</span>
+            <ChevronRightIcon size={18} className="text-ink-muted" />
+          </Link>
+          <Link
             href={AUTOFILL}
             onClick={() => setAccountOpen(false)}
             aria-current={current === "autofill" ? "page" : undefined}
