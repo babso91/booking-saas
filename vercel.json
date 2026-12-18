@@ -24,7 +24,8 @@
       "claude-cloud/fusion-gemini-1712": false,
       "ui/higani-qr-adresse": false,
       "ui/higani-qr-adresse": false,
-      "ui/higani-me-contacter": false
+      "ui/higani-me-contacter": false,
+      "gemini/travel-lot1-quick-actions-guard": false
     }
   }
 }
