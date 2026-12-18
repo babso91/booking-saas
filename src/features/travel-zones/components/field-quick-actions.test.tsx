@@ -109,11 +109,19 @@ describe("FieldQuickActions", () => {
       "https://www.google.com/maps/dir/?api=1&destination=",
     );
 
+    const expectedEnRouteMessage =
+      "Bonjour Camille, c’est Atelier Maëlys. Je suis en route pour votre rendez-vous (Rehaussement de cils), j’arrive dans environ 15 min.";
+
     const enRouteWa = screen.getByRole("link", {
       name: /En route ~15 min \(WhatsApp\)/i,
     });
-    expect(enRouteWa.getAttribute("href")).toContain(
-      "https://wa.me/33612345678?text=",
+    expect(enRouteWa.getAttribute("href")).toBe(
+      `https://wa.me/33612345678?text=${encodeURIComponent(expectedEnRouteMessage)}`,
+    );
+
+    const enRouteSms = screen.getByRole("link", { name: /^SMS$/i });
+    expect(enRouteSms.getAttribute("href")).toBe(
+      `sms:+33612345678?body=${encodeURIComponent(expectedEnRouteMessage)}`,
     );
 
     const reminderSms = screen.getByRole("link", { name: /Rappel SMS/i });

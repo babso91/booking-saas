@@ -211,17 +211,19 @@ export function AppointmentDetails({
         ) : null}
       </div>
 
-      <FieldQuickActions
-        appointmentId={appointment.id}
-        businessName={businessName ?? "ton établissement"}
-        clientDisplayName={appointment.client.displayName}
-        serviceName={appointment.service.name}
-        dateLabel={formatFullDate(date)}
-        startTimeLabel={timeOf(appointment.localStartsAt)}
-        status={status}
-        travelEnabled={travelEnabled}
-        lazyLoad={!preview && travelEnabled}
-      />
+      {businessName?.trim() ? (
+        <FieldQuickActions
+          appointmentId={appointment.id}
+          businessName={businessName.trim()}
+          clientDisplayName={appointment.client.displayName}
+          serviceName={appointment.service.name}
+          dateLabel={formatFullDate(date)}
+          startTimeLabel={timeOf(appointment.localStartsAt)}
+          status={status}
+          travelEnabled={travelEnabled}
+          lazyLoad={!preview && travelEnabled}
+        />
+      ) : null}
 
       <div className="flex flex-col gap-2.5">
         <Button variant="secondary" size="md" fullWidth onClick={onEdit}>
