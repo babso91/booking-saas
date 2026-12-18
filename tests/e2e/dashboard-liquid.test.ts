@@ -241,17 +241,29 @@ it.skipIf(process.env.DASHBOARD_PREVIEW !== "1")(
           const saturday = strip.getByRole("button", {
             name: /samedi 31 octobre 2026/,
           });
-          const from = () =>
-            strip.locator(".agenda-day-indicator").evaluate((indicator) => {
-              const effect = indicator
-                .getAnimations()
-                .find((a) => a.id === "agenda-day-indicator")?.effect;
-              const frame = (
-                effect as KeyframeEffect | undefined
-              )?.getKeyframes()[0];
-              return frame ? new DOMMatrix(String(frame.transform)).e : null;
-            });
           await wednesday.waitFor();
+          // Capture the actual starting transform at launch. On slow GPUs the
+          // 340ms motion can finish before Playwright returns from click().
+          const moves = await strip
+            .locator(".agenda-day-indicator")
+            .evaluateHandle((indicator) => {
+              const offsets: number[] = [];
+              const animate = indicator.animate.bind(indicator);
+              indicator.animate = (frames, options) => {
+                const animation = animate(frames, options);
+                if (animation.id === "agenda-day-indicator") {
+                  const frame = (
+                    animation.effect as KeyframeEffect
+                  ).getKeyframes()[0];
+                  if (frame)
+                    offsets.push(new DOMMatrix(String(frame.transform)).e);
+                }
+                return animation;
+              };
+              return offsets;
+            });
+          const from = () =>
+            moves.evaluate((offsets) => offsets.shift() ?? null);
           await saturday.press("Enter");
           expect(await saturday.getAttribute("aria-pressed")).toBe("true");
           expect(await from()).toBeLessThan(-50);
