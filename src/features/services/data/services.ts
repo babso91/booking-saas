@@ -109,6 +109,45 @@ export async function getService(
 }
 
 /**
+ * Whether the business is currently in "À domicile" mode (travel enabled and
+ * no other service performed at a local studio). When true, newly created
+ * services default to `is_mobile = true` unless explicitly set otherwise.
+ */
+async function isAllServicesMobileMode(
+  client: AppSupabaseClient,
+  businessId: string,
+  excludeServiceId: string,
+): Promise<boolean> {
+  const { data: settings, error: settingsError } = await client
+    .from("business_travel_settings")
+    .select("enabled")
+    .eq("business_id", businessId)
+    .maybeSingle();
+
+  if (settingsError) {
+    throw databaseException(settingsError);
+  }
+  if (!settings?.enabled) {
+    return false;
+  }
+
+  const { data: localService, error: servicesError } = await client
+    .from("services")
+    .select("id")
+    .eq("business_id", businessId)
+    .neq("id", excludeServiceId)
+    .eq("is_mobile", false)
+    .limit(1)
+    .maybeSingle();
+
+  if (servicesError) {
+    throw databaseException(servicesError);
+  }
+
+  return localService === null;
+}
+
+/**
  * Creates a service, once per `requestId`: a retry of the same command (a
  * lost answer, a double submission) answers the service it created, as it
  * is now. Two requests create two services, even with the same name.
@@ -145,7 +184,17 @@ export async function createService(
   }
 
   try {
-    if (input.isMobile) {
+    const shouldMarkMobile =
+      data.status === "created" &&
+      (input.isMobile === true ||
+        (input.isMobile === undefined &&
+          (await isAllServicesMobileMode(
+            client,
+            businessId,
+            data.service_id,
+          ))));
+
+    if (shouldMarkMobile) {
       return await writeService(
         client,
         businessId,
@@ -187,6 +236,27 @@ export async function duplicateService(
   if (data.status === "deleted") throw serviceDeleted();
 
   try {
+    if (data.status === "created") {
+      const { data: sourceRow, error: sourceError } = await client
+        .from("services")
+        .select("is_mobile")
+        .eq("business_id", businessId)
+        .eq("id", input.serviceId)
+        .maybeSingle();
+
+      if (sourceError) {
+        throw databaseException(sourceError);
+      }
+      if (sourceRow?.is_mobile) {
+        return await writeService(
+          client,
+          businessId,
+          data.service_id,
+          { isMobile: true },
+          undefined,
+        );
+      }
+    }
     return await getService(client, businessId, data.service_id);
   } catch (error) {
     if (error instanceof AppException && error.code === "not_found") {

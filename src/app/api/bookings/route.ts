@@ -143,12 +143,27 @@ export async function POST(request: Request) {
 
     const booking = await createPublicBooking(service, parsed.data, clientIp);
 
-    if (!booking.replayed && isMobileBooking && parsed.data.travel) {
-      await attachAppointmentTravelDetails(
-        service,
-        booking.appointmentId,
-        parsed.data.travel,
-      );
+    if (isMobileBooking && parsed.data.travel) {
+      let shouldAttachTravel = !booking.replayed;
+      if (booking.replayed) {
+        const { data: appointmentRow, error: appointmentError } = await service
+          .from("appointments")
+          .select("service_address")
+          .eq("id", booking.appointmentId)
+          .maybeSingle();
+        if (appointmentError) {
+          throw databaseException(appointmentError);
+        }
+        shouldAttachTravel = !appointmentRow?.service_address;
+      }
+
+      if (shouldAttachTravel) {
+        await attachAppointmentTravelDetails(
+          service,
+          booking.appointmentId,
+          parsed.data.travel,
+        );
+      }
     }
 
     // A referral link's code: claimed once for this booking (a retry says

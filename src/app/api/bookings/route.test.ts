@@ -6,12 +6,14 @@ const {
   getPublicTravelConfigMock,
   attachAppointmentTravelDetailsMock,
   serviceRowMock,
+  appointmentRowMock,
 } = vi.hoisted(() => ({
   createPublicBookingMock: vi.fn(),
   getPublicBusinessMock: vi.fn(),
   getPublicTravelConfigMock: vi.fn(),
   attachAppointmentTravelDetailsMock: vi.fn(),
   serviceRowMock: vi.fn(),
+  appointmentRowMock: vi.fn(),
 }));
 
 vi.mock("@/lib/client-identity", () => ({
@@ -20,10 +22,11 @@ vi.mock("@/lib/client-identity", () => ({
 
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminSupabaseClient: () => ({
-    from: () => ({
+    from: (table: string) => ({
       select: () => ({
         eq: () => ({
-          maybeSingle: () => serviceRowMock(),
+          maybeSingle: () =>
+            table === "appointments" ? appointmentRowMock() : serviceRowMock(),
         }),
       }),
     }),
@@ -112,6 +115,10 @@ beforeEach(() => {
   createPublicBookingMock.mockResolvedValue(BOOKING_RESULT);
   attachAppointmentTravelDetailsMock.mockResolvedValue(undefined);
   serviceRowMock.mockResolvedValue({ data: { is_mobile: false }, error: null });
+  appointmentRowMock.mockResolvedValue({
+    data: { service_address: null },
+    error: null,
+  });
 });
 
 describe("POST /api/bookings — LOT 3 server travel guarantees", () => {
@@ -308,5 +315,82 @@ describe("POST /api/bookings — LOT 3 server travel guarantees", () => {
       BOOKING_RESULT.appointmentId,
       travel,
     );
+  });
+
+  it("attaches travel details on a replayed mobile booking when the first attempt failed before saving service_address", async () => {
+    getPublicTravelConfigMock.mockResolvedValue({
+      enabled: true,
+      travelBufferMinutes: 15,
+      arrivalWindowMinutes: 30,
+      travelFeeCents: 1000,
+      requireAccessNotes: false,
+      zones: [],
+      mobileServiceIds: [MOBILE_SERVICE_ID],
+    });
+
+    const travel = {
+      address: "14 Rue de Nemours, 35000 Rennes",
+      postalCode: "35000",
+      city: "Rennes",
+      lat: 48.1106,
+      lng: -1.68,
+    };
+
+    createPublicBookingMock
+      .mockResolvedValueOnce({ ...BOOKING_RESULT, replayed: false })
+      .mockResolvedValueOnce({ ...BOOKING_RESULT, replayed: true });
+    attachAppointmentTravelDetailsMock
+      .mockRejectedValueOnce(new Error("transient attach failure"))
+      .mockResolvedValueOnce(undefined);
+    appointmentRowMock.mockResolvedValueOnce({
+      data: { service_address: null },
+      error: null,
+    });
+
+    const firstResponse = await postJson({ ...BASE_BODY, travel });
+    expect(firstResponse.status).toBe(500);
+    expect(attachAppointmentTravelDetailsMock).toHaveBeenCalledTimes(1);
+
+    const retryResponse = await postJson({ ...BASE_BODY, travel });
+    expect(retryResponse.status).toBe(200);
+    expect(appointmentRowMock).toHaveBeenCalledTimes(1);
+    expect(attachAppointmentTravelDetailsMock).toHaveBeenCalledTimes(2);
+    expect(attachAppointmentTravelDetailsMock).toHaveBeenLastCalledWith(
+      expect.anything(),
+      BOOKING_RESULT.appointmentId,
+      travel,
+    );
+  });
+
+  it("does not re-attach travel details on a replayed mobile booking when service_address is already saved", async () => {
+    getPublicTravelConfigMock.mockResolvedValue({
+      enabled: true,
+      travelBufferMinutes: 15,
+      arrivalWindowMinutes: 30,
+      travelFeeCents: 1000,
+      requireAccessNotes: false,
+      zones: [],
+      mobileServiceIds: [MOBILE_SERVICE_ID],
+    });
+
+    const travel = {
+      address: "14 Rue de Nemours, 35000 Rennes",
+      postalCode: "35000",
+      city: "Rennes",
+    };
+
+    createPublicBookingMock.mockResolvedValueOnce({
+      ...BOOKING_RESULT,
+      replayed: true,
+    });
+    appointmentRowMock.mockResolvedValueOnce({
+      data: { service_address: travel.address },
+      error: null,
+    });
+
+    const response = await postJson({ ...BASE_BODY, travel });
+    expect(response.status).toBe(200);
+    expect(appointmentRowMock).toHaveBeenCalledTimes(1);
+    expect(attachAppointmentTravelDetailsMock).not.toHaveBeenCalled();
   });
 });
