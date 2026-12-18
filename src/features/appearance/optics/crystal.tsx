@@ -10,11 +10,10 @@ import {
 } from "react";
 import type { Finish } from "../finish";
 
-import Layer, {
-  glassObserverOptions,
-  nearViewport,
-} from "@/components/liquid-glass/glass-layer";
-const Glass = createContext<Finish | "initial" | null>(null);
+type Runtime = typeof import("@/components/liquid-glass/glass-layer");
+type GlassState = { runtime: Runtime; finish: Finish } | "initial" | null;
+const Glass = createContext<GlassState>(null);
+
 export function CrystalProvider({
   finish,
   children,
@@ -22,7 +21,7 @@ export function CrystalProvider({
   finish: Finish | null;
   children: ReactNode;
 }) {
-  const [supported, setSupported] = useState<boolean | "initial">("initial");
+  const [runtime, setRuntime] = useState<Runtime | "initial" | null>("initial");
   const enabled = !!finish && finish.quality !== "eco";
   useLayoutEffect(() => {
     if (
@@ -35,18 +34,36 @@ export function CrystalProvider({
     const media = window.matchMedia(
       "(prefers-reduced-motion: reduce), (prefers-reduced-transparency: reduce), (forced-colors: active)",
     );
-    const sync = () => setSupported(!media.matches);
+    // Load once per provider, never from individual cards. Keep the same
+    // CSS first frame during the fetch and until the canvas has painted.
+    let active = true;
+    const sync = () => {
+      if (media.matches) {
+        setRuntime(null);
+        return;
+      }
+      void import("@/components/liquid-glass/glass-layer").then(
+        (layer) => {
+          if (active && !media.matches) setRuntime(layer);
+        },
+        () => {
+          // A missing chunk must not take down the dashboard.
+          if (active) setRuntime(null);
+        },
+      );
+    };
     sync();
     media.addEventListener("change", sync);
-    return () => media.removeEventListener("change", sync);
+    return () => {
+      active = false;
+      media.removeEventListener("change", sync);
+    };
   }, [enabled]);
-  // The server can paint card edges without waiting for a WebGL context.
-  const material = supported === "initial" ? "initial" : finish;
-  return (
-    <Glass.Provider value={enabled && supported ? material : null}>
-      {children}
-    </Glass.Provider>
-  );
+  const value = useMemo<GlassState>(() => {
+    if (!enabled || !finish) return null;
+    return runtime && runtime !== "initial" ? { runtime, finish } : runtime;
+  }, [enabled, finish, runtime]);
+  return <Glass.Provider value={value}>{children}</Glass.Provider>;
 }
 
 type Kind =
@@ -60,17 +77,26 @@ type Kind =
   | "lens"
   | "select";
 export function Crystal({ kind = "card" }: { kind?: Kind }) {
-  const finish = useContext(Glass);
-  if (finish === "initial")
+  const glass = useContext(Glass);
+  if (glass === "initial")
     return kind === "card" ? (
       <span hidden aria-hidden="true" data-crystal-initial="" />
     ) : null;
-  return finish ? <Surface kind={kind} finish={finish} /> : null;
+  return glass ? <Surface kind={kind} {...glass} /> : null;
 }
 
 // A surface owns its own pixels. Preserve CSS until a frame is available,
 // including after context loss. Prime the next screen before it enters view.
-function Surface({ kind, finish }: { kind: Kind; finish: Finish }) {
+function Surface({
+  kind,
+  finish,
+  runtime,
+}: {
+  kind: Kind;
+  finish: Finish;
+  runtime: Runtime;
+}) {
+  const { default: Layer, nearViewport, glassObserverOptions } = runtime;
   const ref = useRef<HTMLSpanElement>(null);
   const [visible, setVisible] = useState(false);
   useLayoutEffect(() => {
@@ -89,7 +115,7 @@ function Surface({ kind, finish }: { kind: Kind; finish: Finish }) {
     }, glassObserverOptions(el));
     observer.observe(el);
     return () => observer.disconnect();
-  }, []);
+  }, [nearViewport, glassObserverOptions]);
   const dock = kind === "dock" || kind === "rail";
   const panel = kind === "panel";
   const solid = kind === "solid" || kind === "lens";
