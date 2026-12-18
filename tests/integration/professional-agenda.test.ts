@@ -505,6 +505,7 @@ describe("reading a range", () => {
         internalNotes: "Allergie colle",
         cancellationReason: null,
         source: "manual",
+        travel: null,
         createdAt: expect.any(String),
         updatedAt: expect.any(String),
       },

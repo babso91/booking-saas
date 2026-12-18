@@ -16,6 +16,7 @@ const serviceFields = {
   // Money is always an integer number of cents, never a float.
   priceCents: z.number().int().min(0).max(10_000_000),
   active: z.boolean(),
+  isMobile: z.boolean(),
   displayOrder: z.number().int().min(0).max(10_000),
   /** null: not in a category. */
   categoryId: z.uuid().nullable(),
@@ -32,6 +33,7 @@ export const createServiceSchema = z.object({
   durationMinutes: serviceFields.durationMinutes,
   priceCents: serviceFields.priceCents,
   active: serviceFields.active.default(true),
+  isMobile: serviceFields.isMobile.optional(),
   displayOrder: serviceFields.displayOrder.optional(),
   categoryId: serviceFields.categoryId.optional(),
   /** One per creation form: a retry of the same command creates nothing more. */
@@ -58,6 +60,7 @@ export const updateServiceSchema = z.object({
       durationMinutes: serviceFields.durationMinutes.optional(),
       priceCents: serviceFields.priceCents.optional(),
       active: serviceFields.active.optional(),
+      isMobile: serviceFields.isMobile.optional(),
       displayOrder: serviceFields.displayOrder.optional(),
       categoryId: serviceFields.categoryId.optional(),
     })
@@ -71,6 +74,15 @@ export const setServiceActiveSchema = z.object({
   serviceId: serviceIdSchema,
   active: z.boolean(),
   expectedVersion: versionSchema.optional(),
+});
+
+export const setServiceMobileSchema = z.object({
+  serviceId: serviceIdSchema,
+  isMobile: z.boolean(),
+});
+
+export const setAllServicesMobileSchema = z.object({
+  isMobile: z.boolean(),
 });
 
 export const reorderServicesSchema = z.object({

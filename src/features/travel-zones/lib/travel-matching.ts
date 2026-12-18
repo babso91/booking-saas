@@ -185,3 +185,24 @@ export function parsePostalCodeList(raw: string): string[] {
     ),
   ];
 }
+
+/**
+ * Short, scannable location label for home appointments inside agenda cards
+ * (mobile 375 px first): "À domicile · Rennes" or "À domicile · 12 rue des Lilas".
+ */
+export function formatHomeLocation(
+  travel:
+    | {
+        address?: string | null;
+        city?: string | null;
+        postalCode?: string | null;
+      }
+    | null
+    | undefined,
+): string | null {
+  const address = travel?.address?.trim();
+  if (!address) return null;
+  const city = travel?.city?.trim();
+  if (city) return `À domicile · ${city}`;
+  return `À domicile · ${address}`;
+}

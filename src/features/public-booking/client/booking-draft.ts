@@ -1,3 +1,5 @@
+import type { ServiceAddressInput } from "@/features/travel-zones/schemas/travel";
+
 import type { Contact } from "./contact";
 
 // Her booking in progress, for one business page and this browser tab
@@ -10,7 +12,8 @@ import type { Contact } from "./contact";
 // Like the unconfirmed request (pending-booking.ts), it holds what she
 // typed (name, email, phone), only in this tab.
 
-export type DraftStep = "service" | "options" | "slot" | "contact" | "review";
+export type DraftStep =
+  "service" | "options" | "slot" | "address" | "contact" | "review";
 
 export type BookingDraft = {
   serviceId: string;
@@ -20,6 +23,8 @@ export type BookingDraft = {
   startsAt: string | null;
   step: DraftStep;
   contact: Contact;
+  /** Her home address draft when booking an at-home service. */
+  travelAddress?: Partial<ServiceAddressInput>;
   savedAt: number;
 };
 
@@ -31,6 +36,7 @@ const STEPS: readonly DraftStep[] = [
   "service",
   "options",
   "slot",
+  "address",
   "contact",
   "review",
 ];

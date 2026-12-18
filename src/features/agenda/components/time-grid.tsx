@@ -2,11 +2,13 @@
 
 import { useEffect, useMemo, useRef, type MouseEvent } from "react";
 
+import { PinIcon } from "@/components/ui/icons";
 import type {
   AgendaAppointmentDto,
   AgendaBlockDto,
   AgendaDto,
 } from "@/features/agenda/data/agenda";
+import { formatHomeLocation } from "@/features/travel-zones/lib/travel-matching";
 import { cn } from "@/lib/cn";
 
 import {
@@ -398,6 +400,7 @@ function AppointmentCard({
   );
   const cancelled = appointment.status === "cancelled";
   const price = formatPrice(appointment.priceCents, appointment.currency);
+  const homeLocation = formatHomeLocation(appointment.travel);
 
   return (
     <button
@@ -410,7 +413,7 @@ function AppointmentCard({
       )}
       style={style}
     >
-      <span className="flex items-center justify-between gap-1">
+      <span className="flex shrink-0 items-center justify-between gap-1">
         <span
           className={cn(
             "shrink-0 text-[11.5px] font-semibold text-ink-soft tabular-nums",
@@ -425,24 +428,42 @@ function AppointmentCard({
       </span>
       <span
         className={cn(
-          "truncate text-[13px] leading-tight font-semibold text-ink",
+          "shrink-0 truncate text-[13px] leading-tight font-semibold text-ink",
           cancelled && "line-through",
         )}
       >
         {appointment.client.displayName}
       </span>
-      {heightPx >= 56 ? (
-        <span className="truncate text-[12px] leading-tight text-ink-soft">
+      {homeLocation ? (
+        <span
+          title={appointment.travel?.address}
+          className="inline-flex min-w-0 shrink-0 items-center gap-1 truncate text-[11.5px] leading-tight font-medium text-accent-strong"
+        >
+          <PinIcon size={11} className="shrink-0" />
+          <span className="truncate">
+            {homeLocation}
+            {heightPx >= 56 && heightPx < 76 ? (
+              <span className="font-normal text-ink-soft">
+                {" "}
+                · {appointment.service.name}
+              </span>
+            ) : null}
+          </span>
+        </span>
+      ) : null}
+      {heightPx >= (homeLocation ? 76 : 56) ? (
+        <span className="shrink-0 truncate text-[12px] leading-tight text-ink-soft">
           {appointment.service.name}
         </span>
       ) : null}
-      {heightPx >= 76 ? (
-        <span className="truncate text-[11.5px] text-ink-muted">
+      {heightPx >= (homeLocation ? 94 : 76) ? (
+        <span className="shrink-0 truncate text-[11.5px] leading-tight text-ink-muted">
           {formatDuration(appointment.durationMinutes)} · {price}
         </span>
       ) : null}
       <span className="sr-only">
         , {start}, {appointment.client.displayName}, {appointment.service.name},{" "}
+        {homeLocation ? `${homeLocation}, ` : ""}
         {meta.label}
       </span>
     </button>
