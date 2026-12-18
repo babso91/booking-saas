@@ -6,6 +6,7 @@ import {
 } from "@/features/businesses/data/public-business";
 import { businessSlugSchema } from "@/features/businesses/schemas/slug";
 import { getPublicCatalog } from "@/features/catalog/data/catalog";
+import { getPublicTravelConfig } from "@/features/travel-zones/data/travel";
 import { AppException, validationException } from "@/lib/errors";
 import { jsonError, jsonOk } from "@/lib/http";
 import { createPublicSupabaseClient } from "@/lib/supabase/public";
@@ -29,14 +30,15 @@ export async function GET(
       throw new AppException("business_not_found");
     }
 
-    const [services, catalog] = await Promise.all([
+    const [services, catalog, travelConfig] = await Promise.all([
       listPublicServices(client, parsed.data),
       getPublicCatalog(client, parsed.data),
+      getPublicTravelConfig(client, parsed.data).catch(() => null),
     ]);
 
     // `services`: the former flat list, unchanged for existing clients.
     // `catalog`: categories, services and options, as the mini-site shows them.
-    return jsonOk({ business, services, catalog });
+    return jsonOk({ business, services, catalog, travelConfig });
   } catch (error) {
     return jsonError(error);
   }

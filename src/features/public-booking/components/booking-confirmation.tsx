@@ -6,6 +6,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Notice } from "@/components/ui/notice";
 import { formatPrice } from "@/features/agenda/client/money";
 import { durationLabel } from "@/features/services/client/service-form";
+import { formatArrivalWindow } from "@/features/travel-zones/lib/travel-matching";
 
 import type { Booking } from "../client/api";
 import {
@@ -49,6 +50,7 @@ export function BookingConfirmation({
   cancellationPolicy,
   place,
   location = null,
+  travel = null,
   onAnother,
   headingRef,
 }: {
@@ -62,12 +64,29 @@ export function BookingConfirmation({
   place?: BookingPlace;
   /** Her general location, when she publishes no address. */
   location?: string | null;
+  /** Home-visit details when this booking takes place at the client's address. */
+  travel?: {
+    address: string;
+    accessNotes?: string | null;
+    arrivalWindowMinutes?: number;
+    travelFeeCents?: number;
+  } | null;
   onAnother: () => void;
   headingRef: Ref<HTMLHeadingElement>;
 }) {
   const confirmed = booking.status === "confirmed";
-  const lieu = placeLine(place, location);
-  const address = place?.address.trim();
+  const homeAddress = travel?.address?.trim() || null;
+  const lieu = homeAddress
+    ? `À votre domicile · ${homeAddress}`
+    : placeLine(place, location);
+  const address = homeAddress ? null : place?.address.trim();
+  const travelFeeCents = travel?.travelFeeCents ?? 0;
+  const arrivalWindowMinutes = travel?.arrivalWindowMinutes ?? 0;
+  const localTimeLabel = local
+    ? arrivalWindowMinutes > 0
+      ? formatArrivalWindow(wallTime(local), arrivalWindowMinutes)
+      : wallTime(local)
+    : null;
   const instructions = place?.instructions.trim();
   const phone = place?.phone.trim();
   const email = place?.email.trim();
@@ -140,7 +159,7 @@ export function BookingConfirmation({
                 ],
                 [
                   "Heure",
-                  `${wallTime(local)} (heure de ${zoneCity(booking.timezone)})`,
+                  `${localTimeLabel} (heure de ${zoneCity(booking.timezone)})`,
                 ],
               ] as [string, React.ReactNode][])
             : ([
@@ -151,6 +170,14 @@ export function BookingConfirmation({
               ] as [string, React.ReactNode][])),
           ["Durée", durationLabel(booking.durationMinutes)],
           ["Prix", formatPrice(booking.priceCents, booking.currency)],
+          ...(travelFeeCents > 0
+            ? [
+                [
+                  "Frais de déplacement",
+                  `+ ${formatPrice(travelFeeCents, booking.currency)} de déplacement`,
+                ] as [string, ReactNode],
+              ]
+            : []),
           ["Statut", statusLabel(booking.status)],
         ]}
       />

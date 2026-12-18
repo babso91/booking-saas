@@ -43,7 +43,7 @@ const SAMPLE_SERVICES = [
 ];
 
 describe("TravelSettingsEditor", () => {
-  it("asks where she receives her clientes (using ClientTermProvider), hides travel buffer, and lets her manage postal code chips + 1-tap days", async () => {
+  it("asks where she receives her clientes (using ClientTermProvider), configures travel buffer, and lets her manage postal code chips + 1-tap days", async () => {
     saveSpy.mockResolvedValueOnce({
       ok: true,
       data: {
@@ -89,11 +89,14 @@ describe("TravelSettingsEditor", () => {
       screen.getByRole("heading", { name: /Où reçois-tu tes clientes/i }),
     ).toBeTruthy();
 
-    // Travel buffer field must remain hidden until Cloud wires it into slot calculation
-    expect(screen.queryByText(/Temps de trajet tampon/i)).toBeNull();
-
     // Select "À domicile"
     fireEvent.click(screen.getByRole("radio", { name: /^À domicile/i }));
+
+    // Travel buffer field is now wired in #219 and configurable
+    const bufferSelect = screen.getByLabelText(
+      /Temps de trajet après un rendez-vous/i,
+    );
+    fireEvent.change(bufferSelect, { target: { value: "30" } });
 
     // Add a day tour, pick Mercredi in 1 tap, add postal codes as chips, leave sector name empty
     fireEvent.click(screen.getByRole("button", { name: /Ajouter un jour/i }));
@@ -125,7 +128,7 @@ describe("TravelSettingsEditor", () => {
     expect(saveSpy).toHaveBeenCalledWith(
       expect.objectContaining({
         enabled: true,
-        travelBufferMinutes: 20,
+        travelBufferMinutes: 30,
         arrivalWindowMinutes: 30,
         travelFeeCents: 1500,
         zones: [

@@ -53,6 +53,7 @@ const DISPLAY_WEEKDAYS = [
 ] as const;
 
 const POSTAL_PATTERN = /^\d{2,5}$/;
+const TRAVEL_BUFFER_OPTIONS = [0, 10, 15, 20, 30, 45, 60] as const;
 
 function initialModeOf(
   settings: BusinessTravelSettingsDto,
@@ -83,6 +84,9 @@ export function TravelSettingsEditor({
     useState<TravelServiceItem[]>(initialServices);
   const [mode, setMode] = useState<ReceptionMode>(() =>
     initialModeOf(initialSettings, initialServices),
+  );
+  const [travelBufferMinutes, setTravelBufferMinutes] = useState<number>(
+    initialSettings.travelBufferMinutes,
   );
   const [arrivalWindowMinutes, setArrivalWindowMinutes] =
     useState<ArrivalWindowMinutes>(initialSettings.arrivalWindowMinutes);
@@ -287,8 +291,7 @@ export function TravelSettingsEditor({
     const result = await callAction(() =>
       saveTravelSettingsAction({
         enabled: isTravelActive,
-        // Keep existing DB value untouched until Cloud wires travel buffer into slot calculation.
-        travelBufferMinutes: initialSettings.travelBufferMinutes,
+        travelBufferMinutes,
         arrivalWindowMinutes,
         travelFeeCents: Math.round(parsedFee * 100),
         requireAccessNotes,
@@ -500,6 +503,27 @@ export function TravelSettingsEditor({
                   }}
                   hint="0 € si le déplacement est inclus dans tes tarifs."
                 />
+                <SelectField
+                  label="Temps de trajet après un rendez-vous"
+                  value={String(travelBufferMinutes)}
+                  onChange={(e) => {
+                    markDirty();
+                    setTravelBufferMinutes(Number(e.target.value));
+                  }}
+                  hint="Temps libre gardé automatiquement sur ton agenda après une prestation à domicile."
+                >
+                  {Array.from(
+                    new Set([...TRAVEL_BUFFER_OPTIONS, travelBufferMinutes]),
+                  )
+                    .sort((a, b) => a - b)
+                    .map((minutes) => (
+                      <option key={minutes} value={minutes}>
+                        {minutes === 0
+                          ? "Aucun temps ajouté"
+                          : `${minutes} min`}
+                      </option>
+                    ))}
+                </SelectField>
                 <SelectField
                   label="Fenêtre d’arrivée"
                   value={String(arrivalWindowMinutes)}

@@ -38,6 +38,7 @@ type RawTravelConfig = {
   require_access_notes: boolean;
   en_route_eta_minutes?: number;
   zones?: RawZone[];
+  mobile_service_ids?: string[];
 };
 
 // The generated Database types are regenerated when migrations are applied
@@ -199,6 +200,9 @@ export async function getPublicTravelConfig(
     travelFeeCents: row.travel_fee_cents ?? 0,
     requireAccessNotes: Boolean(row.require_access_notes),
     zones: mapZones(row.zones),
+    mobileServiceIds: Array.isArray(row.mobile_service_ids)
+      ? row.mobile_service_ids
+      : [],
   };
 }
 

@@ -19,6 +19,7 @@ export function AddressAutocompleteField({
   travelConfig,
   selectedWeekday,
   error,
+  accessNotesError,
 }: {
   value: Partial<ServiceAddressInput>;
   onChange: (next: Partial<ServiceAddressInput>) => void;
@@ -26,6 +27,7 @@ export function AddressAutocompleteField({
   /** Optional local weekday (0..6) of the chosen slot to verify tour zone fit. */
   selectedWeekday?: number;
   error?: string;
+  accessNotesError?: string;
 }) {
   const listId = useId();
   const [query, setQuery] = useState(value.address ?? "");
@@ -36,7 +38,10 @@ export function AddressAutocompleteField({
 
   useEffect(() => {
     const trimmed = query.trim();
-    if (trimmed.length < 3 || trimmed === value.address) {
+    if (
+      trimmed.length < 3 ||
+      (Boolean(value.postalCode) && trimmed === value.address)
+    ) {
       return;
     }
 
@@ -101,7 +106,7 @@ export function AddressAutocompleteField({
     <div className="flex flex-col gap-3">
       <div className="relative">
         <TextField
-          label="Adresse d’intervention"
+          label="Votre adresse"
           placeholder="Ex. 12 rue de la Paix, Rennes"
           autoComplete="street-address"
           value={query}
@@ -142,7 +147,7 @@ export function AddressAutocompleteField({
               >
                 <button
                   type="button"
-                  className="flex w-full flex-col px-4 py-2.5 text-left hover:bg-sand/60"
+                  className="flex min-h-11 w-full cursor-pointer flex-col justify-center px-4 py-2.5 text-left hover:bg-sand/60"
                   onClick={() => selectSuggestion(item)}
                 >
                   <span className="text-[14.5px] font-medium text-ink">
@@ -190,7 +195,8 @@ export function AddressAutocompleteField({
       <TextAreaField
         label="Consignes d’accès"
         optional={!travelConfig.requireAccessNotes}
-        placeholder="Digicode, étage, stationnement, point d’eau ou d’électricité…"
+        placeholder="Digicode, étage, interphone ou stationnement…"
+        error={accessNotesError}
         maxLength={500}
         value={value.accessNotes ?? ""}
         onChange={(event) =>

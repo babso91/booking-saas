@@ -12,11 +12,13 @@ import {
 import { Notice } from "@/components/ui/notice";
 
 import type { PublicCatalog } from "@/features/catalog/model";
+import type { PublicTravelConfigDto } from "@/features/travel-zones/schemas/travel";
 
 import type { PublicBusiness } from "../client/api";
 import { readPendingBooking } from "../client/pending-booking";
 import { useBookingFlow, type BookingStep } from "../client/use-booking-flow";
 import type { BookingFormat } from "../formats";
+import { AddressStep } from "./address-step";
 import { GuidedProgress } from "./guided-progress";
 import { BookingConfirmation } from "./booking-confirmation";
 import { ContactStep } from "./contact-step";
@@ -33,6 +35,7 @@ const STEPS: readonly BookingStep[] = [
   "service",
   "options",
   "slot",
+  "address",
   "contact",
   "review",
   "done",
@@ -49,6 +52,7 @@ import { SlotStep, type CalendarPosition } from "./slot-step";
 export function PublicBooking({
   business,
   catalog,
+  travelConfig = null,
   embedded = false,
   format = "classic",
   gallery,
@@ -68,6 +72,8 @@ export function PublicBooking({
   preview?: boolean;
   /** As get_public_catalog projects it: services, categories, options. */
   catalog: PublicCatalog;
+  /** Public home-visit settings & mobile service ids (get_public_travel_config). */
+  travelConfig?: PublicTravelConfigDto | null;
   /**
    * Inside her mini-site's booking sheet: the steps only (the site already
    * says who she is), in a <div> rather than the page's <main>.
@@ -83,7 +89,13 @@ export function PublicBooking({
   /** Her published place and contact ("Infos pratiques" of her site). */
   place?: BookingPlace;
 }) {
-  const flow = useBookingFlow({ business, catalog, preview, initialDate });
+  const flow = useBookingFlow({
+    business,
+    catalog,
+    travelConfig,
+    preview,
+    initialDate,
+  });
   // Each step slides in the way she travels: forward from the right, back
   // from the left (« où suis-je ? » answered by the motion itself).
   const [travel, setTravel] = useState({
@@ -159,7 +171,9 @@ export function PublicBooking({
       return true;
     }
     if (flow.step === "review") flow.actions.goTo("contact");
-    else if (flow.step === "contact") flow.actions.goTo("slot");
+    else if (flow.step === "contact")
+      flow.actions.goTo(flow.isMobileService ? "address" : "slot");
+    else if (flow.step === "address") flow.actions.goTo("slot");
     else if (flow.step === "slot" && flow.service?.options.length)
       flow.actions.goTo("options");
     else if (onlyService || initialServiceId) return false;
@@ -278,6 +292,8 @@ export function PublicBooking({
                   place={place}
                   servicePhoto={servicePhoto}
                 />
+              ) : flow.step === "address" ? (
+                <AddressStep flow={flow} headingRef={heading} />
               ) : flow.step === "contact" ? (
                 <ContactStep flow={flow} headingRef={heading} />
               ) : flow.step === "review" ? (
@@ -295,6 +311,18 @@ export function PublicBooking({
                   cancellationPolicy={business.cancellationPolicy}
                   place={place}
                   location={business.location}
+                  travel={
+                    flow.isMobileService && flow.travelAddress.address
+                      ? {
+                          address: flow.travelAddress.address,
+                          accessNotes: flow.travelAddress.accessNotes ?? null,
+                          arrivalWindowMinutes:
+                            flow.travelConfig?.arrivalWindowMinutes ?? 0,
+                          travelFeeCents:
+                            flow.travelConfig?.travelFeeCents ?? 0,
+                        }
+                      : null
+                  }
                   onAnother={flow.actions.restart}
                   headingRef={heading}
                 />

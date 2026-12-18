@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Notice } from "@/components/ui/notice";
 import { formatPrice } from "@/features/agenda/client/money";
 import { durationLabel } from "@/features/services/client/service-form";
+import { formatArrivalWindow } from "@/features/travel-zones/lib/travel-matching";
 
 import {
   dayLabel,
@@ -46,6 +47,9 @@ export function ReviewStep({
     slot,
     slotQuote: quote,
     contact,
+    isMobileService,
+    travelConfig,
+    travelAddress,
     submit,
     isSending,
     pending,
@@ -53,7 +57,19 @@ export function ReviewStep({
   } = flow;
   if (!service || !slot || !quote) return null;
   const details = canonicalContact(contact);
-  const lieu = placeLine(place, business.location);
+  const homeAddress = isMobileService ? travelAddress.address?.trim() : null;
+  const lieu = homeAddress
+    ? `À votre domicile · ${homeAddress}`
+    : placeLine(place, business.location);
+  const arrivalWindowMinutes =
+    isMobileService && travelConfig ? travelConfig.arrivalWindowMinutes : 0;
+  const travelFeeCents =
+    isMobileService && travelConfig ? travelConfig.travelFeeCents : 0;
+  const startWall = wallTime(slot.localStartsAt);
+  const timeText =
+    arrivalWindowMinutes > 0
+      ? formatArrivalWindow(startWall, arrivalWindowMinutes)
+      : startWall;
   const conditions = conditionRows(business.cancellationPolicy, place);
   const failure = submit.status === "failed" ? submit.error : null;
 
@@ -83,6 +99,14 @@ export function ReviewStep({
           ["Établissement", business.name],
           // Where, before she commits (Higani 56, 69).
           ...(lieu ? [["Lieu", lieu] as [string, string]] : []),
+          ...(homeAddress && travelAddress.accessNotes?.trim()
+            ? [
+                ["Consignes d’accès", travelAddress.accessNotes.trim()] as [
+                  string,
+                  string,
+                ],
+              ]
+            : []),
           ["Prestation", quote.serviceName],
           ...answerRows(quote.options, quote.currency),
           [
@@ -91,13 +115,18 @@ export function ReviewStep({
               {dayLabel(wallDate(slot.localStartsAt), true)}
             </span>,
           ],
-          [
-            "Heure",
-            `${wallTime(slot.localStartsAt)} (heure de ${zoneCity(business.timezone)})`,
-          ],
+          ["Heure", `${timeText} (heure de ${zoneCity(business.timezone)})`],
           // The server's quote: what is booked, and sent as expected.
           ["Durée", durationLabel(quote.durationMinutes)],
           ["Prix", formatPrice(quote.priceCents, quote.currency)],
+          ...(travelFeeCents > 0
+            ? [
+                [
+                  "Frais de déplacement",
+                  `+ ${formatPrice(travelFeeCents, quote.currency)} de déplacement`,
+                ] as [string, string],
+              ]
+            : []),
           [
             "Vos coordonnées",
             [
@@ -129,6 +158,16 @@ export function ReviewStep({
         >
           Changer de créneau
         </button>
+        {isMobileService ? (
+          <button
+            type="button"
+            className={linkAction}
+            disabled={isSending}
+            onClick={() => flow.actions.goTo("address")}
+          >
+            Modifier l’adresse
+          </button>
+        ) : null}
         <button
           type="button"
           className={linkAction}
