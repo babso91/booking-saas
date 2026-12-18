@@ -1,5 +1,6 @@
 "use client";
 
+import { Crystal } from "@/features/appearance/optics/crystal";
 import { DashboardLogo } from "@/features/appearance/components/dashboard-media-provider";
 import { NotificationBell } from "./booking-notifications";
 
@@ -119,6 +120,7 @@ export function StudioShell({
         aria-label="Navigation principale"
         className="glass-studio-dock fixed bottom-[calc(env(safe-area-inset-bottom)+12px)] left-1/2 z-30 flex max-w-[calc(100vw-20px)] -translate-x-1/2 items-center gap-0.5 rounded-full bg-ink p-1.5 shadow-[0_18px_40px_-12px_rgb(var(--shadow-rgb)/0.55)]"
       >
+        <Crystal kind="rail" />
         {dock.map((item) => (
           <RoomLink
             key={item.section}

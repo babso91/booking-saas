@@ -1,5 +1,6 @@
 "use client";
 
+import { Crystal } from "@/features/appearance/optics/crystal";
 import Link from "next/link";
 import { useMemo } from "react";
 import { Button } from "@/components/ui/button";
@@ -303,6 +304,7 @@ export function AgendaOverview({
         ) : null}
         {calendar && flow ? (
           <div className="rounded-xl border border-line bg-paper-raised p-4 glass-surface">
+            <Crystal kind="card" />
             <h2 className="mb-2 font-semibold capitalize text-ink">
               {formatFullDate(selected)}
             </h2>

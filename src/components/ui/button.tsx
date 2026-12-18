@@ -1,3 +1,4 @@
+import { Crystal } from "@/features/appearance/optics/crystal";
 import type { ButtonHTMLAttributes, ReactNode } from "react";
 
 import { cn } from "@/lib/cn";
@@ -95,6 +96,9 @@ export function Button({
       {...props}
       onClick={handleClick}
     >
+      {!disabled && !busy && variant !== "ghost" && (
+        <Crystal kind={variant === "secondary" ? "button" : "solid"} />
+      )}
       <span
         className={cn(
           "inline-flex items-center gap-[inherit] transition-[opacity,transform] duration-200 ease-soft",

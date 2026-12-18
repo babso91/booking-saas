@@ -1,3 +1,4 @@
+import { Crystal } from "@/features/appearance/optics/crystal";
 import type { ReactNode } from "react";
 
 import { cn } from "@/lib/cn";
@@ -57,6 +58,7 @@ export function Notice({
         className,
       )}
     >
+      <Crystal kind="solid" />
       <span className="mt-px shrink-0">{config.icon}</span>
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
         {title ? <p className="font-semibold">{title}</p> : null}

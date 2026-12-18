@@ -1,5 +1,6 @@
 "use client";
 
+import { Crystal } from "@/features/appearance/optics/crystal";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
@@ -361,10 +362,12 @@ function Entry({
       data-look={look}
       onClick={() => onOpen(appointment)}
     >
+      <Crystal kind="card" />
       {content}
     </button>
   ) : (
     <Link href={visitHref(appointment)} className={className} data-look={look}>
+      <Crystal />
       {content}
     </Link>
   );

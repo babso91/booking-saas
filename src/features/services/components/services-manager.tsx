@@ -1,5 +1,6 @@
 "use client";
 
+import { Crystal } from "@/features/appearance/optics/crystal";
 import Link from "next/link";
 import { createPortal } from "react-dom";
 import {
@@ -902,6 +903,7 @@ function ServiceRow({
         !service.active && "bg-paper",
       )}
     >
+      <Crystal />
       <div className="flex min-w-0 items-start justify-between gap-3">
         <div className="flex min-w-0 flex-col gap-0.5">
           <Heading className="text-[16px] font-semibold wrap-anywhere text-ink">

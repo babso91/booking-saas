@@ -1,5 +1,6 @@
 "use client";
 
+import { Crystal } from "@/features/appearance/optics/crystal";
 import {
   useEffect,
   useLayoutEffect,
@@ -230,7 +231,7 @@ function Item({
               aria-hidden="true"
               className="ecrin-object grid size-9 place-items-center rounded-full text-[18px] leading-none text-ink transition-transform group-hover:scale-105"
             >
-              +
+              <Crystal kind="card" />+
             </span>
           </button>
         ) : (
@@ -355,6 +356,7 @@ function VisitCapsule({
           : Math.round(Math.min(220, Math.max(72, 46 + minutes * 0.75))),
       }}
     >
+      <Crystal kind={lookId === "now" ? "solid" : "card"} />
       <span className="text-[11px] tracking-[0.05em] uppercase">
         {isNext && nowMs !== null
           ? `Prochain · dans ${formatDuration(minutesUntil(visit.start, nowMs))}`

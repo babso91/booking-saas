@@ -1,5 +1,6 @@
 "use client";
 
+import { Crystal } from "@/features/appearance/optics/crystal";
 import { DashboardLogo } from "@/features/appearance/components/dashboard-media-provider";
 import { NotificationBell } from "../components/booking-notifications";
 
@@ -122,6 +123,7 @@ export function CarnetShell({
         aria-label="Navigation principale"
         className={`glass-dock ${styles.ribbon}`}
       >
+        <Crystal kind="dock" />
         {ribbon.map((tab) => (
           <RoomLink
             key={tab.section}
