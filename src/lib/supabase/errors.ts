@@ -14,6 +14,9 @@ type DatabaseError = {
 const domainMessages: Record<string, AppErrorCode> = {
   business_not_found: "business_not_found",
   service_not_found: "service_not_found",
+  payment_required: "payment_required",
+  checkout_closed: "slot_unavailable",
+  connect_unavailable: "booking_unavailable",
   slot_unavailable: "slot_unavailable",
   schedule_conflict: "schedule_conflict",
   appointment_not_found: "appointment_not_found",
