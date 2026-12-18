@@ -60,9 +60,10 @@ export function AddressAutocompleteField({
           return;
         }
         const payload = (await res.json()) as {
+          data?: { suggestions?: AddressSuggestion[] };
           suggestions?: AddressSuggestion[];
         };
-        setSuggestions(payload.suggestions ?? []);
+        setSuggestions(payload.data?.suggestions ?? payload.suggestions ?? []);
         setOpen(true);
       } catch {
         // Ignore abort/network hiccups; manual fallback remains available.
@@ -75,7 +76,7 @@ export function AddressAutocompleteField({
       clearTimeout(timer);
       abortRef.current?.abort();
     };
-  }, [query, value.address]);
+  }, [query, value.address, value.postalCode]);
 
   function selectSuggestion(item: AddressSuggestion) {
     setQuery(item.label);

@@ -413,7 +413,7 @@ function AppointmentCard({
       )}
       style={style}
     >
-      <span className="flex items-center justify-between gap-1">
+      <span className="flex shrink-0 items-center justify-between gap-1">
         <span
           className={cn(
             "shrink-0 text-[11.5px] font-semibold text-ink-soft tabular-nums",
@@ -428,7 +428,7 @@ function AppointmentCard({
       </span>
       <span
         className={cn(
-          "truncate text-[13px] leading-tight font-semibold text-ink",
+          "shrink-0 truncate text-[13px] leading-tight font-semibold text-ink",
           cancelled && "line-through",
         )}
       >
@@ -437,19 +437,27 @@ function AppointmentCard({
       {homeLocation ? (
         <span
           title={appointment.travel?.address}
-          className="inline-flex min-w-0 items-center gap-1 truncate text-[11.5px] font-medium text-accent-strong"
+          className="inline-flex min-w-0 shrink-0 items-center gap-1 truncate text-[11.5px] leading-tight font-medium text-accent-strong"
         >
           <PinIcon size={11} className="shrink-0" />
-          <span className="truncate">{homeLocation}</span>
+          <span className="truncate">
+            {homeLocation}
+            {heightPx >= 56 && heightPx < 76 ? (
+              <span className="font-normal text-ink-soft">
+                {" "}
+                · {appointment.service.name}
+              </span>
+            ) : null}
+          </span>
         </span>
       ) : null}
-      {heightPx >= 56 ? (
-        <span className="truncate text-[12px] leading-tight text-ink-soft">
+      {heightPx >= (homeLocation ? 76 : 56) ? (
+        <span className="shrink-0 truncate text-[12px] leading-tight text-ink-soft">
           {appointment.service.name}
         </span>
       ) : null}
-      {heightPx >= 76 ? (
-        <span className="truncate text-[11.5px] text-ink-muted">
+      {heightPx >= (homeLocation ? 94 : 76) ? (
+        <span className="shrink-0 truncate text-[11.5px] leading-tight text-ink-muted">
           {formatDuration(appointment.durationMinutes)} · {price}
         </span>
       ) : null}
