@@ -170,6 +170,8 @@ export type GlassLayerProps = {
    * `tinted`: glass painted in the host's own CSS background colour, with light and shadow.
    */
   material?: GlassMaterial;
+  /** Blend the first painted frame over the CSS surface, in milliseconds. */
+  revealMs?: number;
   /**
    * The host's `[data-glass-drop]` child as a gooey droplet: `apart` (separated; it melts in
    * while pressed) or `merged` (one body). Changing it animates the split or the merge. Default `none`.
@@ -599,6 +601,7 @@ export function GlassStyles() {
 
 export function GlassLayer({
   material = "clear",
+  revealMs = 0,
   droplet = "none",
   tint = 0.6,
   blur = 0,
@@ -688,6 +691,16 @@ export function GlassLayer({
     let pressed = false;
     let hovered = false;
     let ready = false;
+    let revealFrame = 0;
+    const restoreFallback = () => {
+      ready = false;
+      if (revealFrame) {
+        cancelAnimationFrame(revealFrame);
+        revealFrame = 0;
+        canvas.style.opacity = "";
+      }
+      delete host.dataset.glassReady;
+    };
     const page = {
       canvas: document.createElement("canvas"),
       ctx: null as CanvasRenderingContext2D | null,
@@ -1089,10 +1102,7 @@ export function GlassLayer({
         }
         if (w < 2 || h < 2) return null;
         if (unpaintable) {
-          if (ready) {
-            ready = false;
-            delete host.dataset.glassReady;
-          }
+          if (ready) restoreFallback();
           return null;
         }
         // The host itself is scaled; the glass inside the canvas is divided by that scale.
@@ -1655,10 +1665,33 @@ export function GlassLayer({
       drawn: () => {
         if (ready) return;
         ready = true;
-        host.dataset.glassReady = "";
+        // Leave the fallback in place until the canvas actually covers it.
+        // Never animate the host, which may contain text or controls.
+        if (!revealMs || matchMedia("(prefers-reduced-motion: reduce)").matches) {
+          host.dataset.glassReady = "";
+          return;
+        }
+        // Shader compilation can stall a cold reload for longer than the
+        // fade. Advance by at most 1/8 per painted frame, even after a stall.
+        let previous: number | undefined;
+        let progress = 0;
+        canvas.style.opacity = "0";
+        const blend = (now: number) => {
+          progress += Math.min((now - (previous ?? now)) / revealMs, 1 / 8);
+          previous = now;
+          if (progress >= 1) {
+            revealFrame = 0;
+            canvas.style.opacity = "";
+            host.dataset.glassReady = "";
+            return;
+          }
+          canvas.style.opacity = String(progress * progress * (3 - 2 * progress));
+          revealFrame = requestAnimationFrame(blend);
+        };
+        revealFrame = requestAnimationFrame(blend);
       },
       lost: () => {
-        delete host.dataset.glassReady;
+        restoreFallback();
         view.grow = 1;
       },
     };
@@ -1830,7 +1863,7 @@ export function GlassLayer({
       target.removeEventListener("pointercancel", onUp);
       target.removeEventListener("pointerenter", onEnter);
       target.removeEventListener("pointerleave", onLeave);
-      delete host.dataset.glassReady;
+      restoreFallback();
       delete host.dataset.glassTone;
       host.style.removeProperty("--glass-bend");
       for (const b of buds)
@@ -1848,6 +1881,7 @@ export function GlassLayer({
     };
   }, [
     material,
+    revealMs,
     backdrop,
     live,
     roomX,

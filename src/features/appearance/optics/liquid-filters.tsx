@@ -129,7 +129,9 @@ export function LiquidFilters({ bend = 1.2 }: { bend?: number }) {
             <feDisplacementMap
               in="SourceGraphic"
               in2="normals"
-              scale={shape === "card" ? bend * 0.4 : lenses[shape].displacement}
+              scale={
+                shape === "card" ? bend * 0.19 : lenses[shape].displacement
+              }
               xChannelSelector="R"
               yChannelSelector="G"
             />

@@ -69,6 +69,29 @@ it.skipIf(process.env.DASHBOARD_PREVIEW !== "1")(
       ).toBe("none");
       await initial.close();
 
+      // Observe real frames without pausing the browser or the renderer.
+      await page.addInitScript(() => {
+        const sample = () => {
+          const card = document.querySelector(
+            "section:has(>h1) > .glass-surface",
+          );
+          const canvas = card?.querySelector("[data-crystal=card] canvas");
+          if (canvas?.closest("[data-glass-ready]")) return;
+          if (card && canvas) {
+            const opacity = Number(getComputedStyle(canvas).opacity);
+            if (opacity > 0 && opacity < 1)
+              performance.mark("card-blend", {
+                detail: {
+                  opacity,
+                  content: getComputedStyle(card).opacity,
+                  backdrop: getComputedStyle(card).backdropFilter,
+                },
+              });
+          }
+          requestAnimationFrame(sample);
+        };
+        requestAnimationFrame(sample);
+      });
       await page.goto(url.href);
       const cards = page.locator("section:has(>h1) > .glass-surface");
       for (const [index, title] of [
@@ -91,6 +114,18 @@ it.skipIf(process.env.DASHBOARD_PREVIEW !== "1")(
             .first()
             .evaluate((el) => getComputedStyle(el).backdropFilter),
         ).toBe("none");
+        if (index === 0) {
+          const frames = await page.evaluate(() =>
+            performance
+              .getEntriesByName("card-blend")
+              .map((entry) => (entry as PerformanceMark).detail),
+          );
+          expect(new Set(frames.map((f) => f.opacity)).size).toBeGreaterThan(2);
+          for (const frame of frames) {
+            expect(frame.content).toBe("1");
+            expect(frame.backdrop).toContain("#hg-liquid-card");
+          }
+        }
         expect(await cards.count()).toBeGreaterThan(1);
         expect(
           await cards.evaluateAll((items) =>

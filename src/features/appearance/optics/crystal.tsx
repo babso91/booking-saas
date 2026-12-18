@@ -137,6 +137,7 @@ function Surface({ kind, finish }: { kind: Kind; finish: Finish }) {
     >
       {visible && (
         <Layer
+          revealMs={kind === "card" ? 340 : kind === "solid" ? 220 : 0}
           material={solid ? "tinted" : "clear"}
           tint={
             panel
