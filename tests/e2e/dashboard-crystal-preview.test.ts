@@ -31,6 +31,44 @@ it.skipIf(process.env.DASHBOARD_PREVIEW !== "1")(
           ? route.continue()
           : route.abort(),
       );
+      // A test that waits for the canvas misses the flat frame on reload.
+      // Keep scripts disabled for the whole first render, including reload.
+      const initial = await browser.newPage({
+        viewport: { width: 390, height: 844 },
+        javaScriptEnabled: false,
+        reducedMotion: "no-preference",
+      });
+      await initial.route("**/*", (route) =>
+        new URL(route.request().url()).origin === url.origin
+          ? route.continue()
+          : route.abort(),
+      );
+      for (const view of ["clientes", "prestations"]) {
+        const firstUrl = new URL(url);
+        firstUrl.searchParams.set("vue", view);
+        await initial.goto(firstUrl.href);
+        await initial.reload();
+        const card = initial
+          .locator("section:has(>h1) > .glass-surface")
+          .first();
+        expect(await card.isVisible()).toBe(true);
+        expect((await card.innerText()).trim()).not.toBe("");
+        expect(
+          await card.evaluate((el) => getComputedStyle(el).backdropFilter),
+        ).toContain("#hg-liquid-card");
+        expect(
+          await initial.locator("#hg-liquid-card feImage").getAttribute("href"),
+        ).toMatch(/^data:image\//);
+      }
+      await initial.emulateMedia({ reducedMotion: "reduce" });
+      expect(
+        await initial
+          .locator("section:has(>h1) > .glass-surface")
+          .first()
+          .evaluate((el) => getComputedStyle(el).backdropFilter),
+      ).toBe("none");
+      await initial.close();
+
       await page.goto(url.href);
       const cards = page.locator("section:has(>h1) > .glass-surface");
       for (const [index, title] of [
@@ -48,6 +86,11 @@ it.skipIf(process.env.DASHBOARD_PREVIEW !== "1")(
           .first()
           .locator(":scope > [data-crystal=card][data-glass-ready] canvas")
           .waitFor();
+        expect(
+          await cards
+            .first()
+            .evaluate((el) => getComputedStyle(el).backdropFilter),
+        ).toBe("none");
         expect(await cards.count()).toBeGreaterThan(1);
         expect(
           await cards.evaluateAll((items) =>

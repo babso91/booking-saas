@@ -422,6 +422,38 @@
   }
 }
 
+/* The first frame uses the actual wallpaper, never a repeated copy. The
+   first successful canvas paint switches off both the filter and the rim. */
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) and (not (prefers-reduced-transparency: reduce)) {
+  [data-glass]:is([data-scenery="universe"], [data-scenery="photo"])
+    .glass-ground
+    :is(.glass-surface, .liquid-card):not(.glass-tinted):has(
+      > [data-crystal-initial],
+      > [data-crystal="card"]:not([data-glass-ready])
+    ) {
+    backdrop-filter: url("#hg-liquid-card");
+
+    --liquid-edge:
+      inset 0 2px 3px #17132d30, inset 0 -3px 2px var(--liquid-ray),
+      inset 2px 0 2px var(--liquid-reflection),
+      inset -2px 0 2px var(--liquid-ray), 0 0 0 1px var(--liquid-rim),
+      0 10px 21px -18px rgb(var(--shadow-rgb) / 0.72);
+
+    &::before {
+      background: linear-gradient(
+        to bottom,
+        light-dark(#27274b1f, #eef1ff0b),
+        light-dark(#27274b1b, #eef1ff09) 48%,
+        light-dark(#27274b07, #eef1ff03) 80%,
+        #fff1
+      );
+      opacity: 1;
+      filter: none;
+      box-shadow: inset 0 0 12px 1px #24204816;
+    }
+  }
+}
+
 /* The native canvas occupies a decorative sibling of the content. */
 @layer base {
   :where(:has(> [data-crystal])) {

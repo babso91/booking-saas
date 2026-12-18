@@ -150,7 +150,7 @@ function AppearanceFrame({
         data-style={appearance.style}
         className="contents"
       >
-        {appearance.mode === "glass" && <LiquidFilters />}
+        {appearance.mode === "glass" && <LiquidFilters bend={finish.bend} />}
         <CrystalProvider
           finish={
             appearance.mode === "glass" && appearance.motion !== "none"

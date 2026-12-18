@@ -14,7 +14,7 @@ import Layer, {
   glassObserverOptions,
   nearViewport,
 } from "@/components/liquid-glass/glass-layer";
-const Glass = createContext<Finish | null>(null);
+const Glass = createContext<Finish | "initial" | null>(null);
 export function CrystalProvider({
   finish,
   children,
@@ -22,7 +22,7 @@ export function CrystalProvider({
   finish: Finish | null;
   children: ReactNode;
 }) {
-  const [supported, setSupported] = useState(false);
+  const [supported, setSupported] = useState<boolean | "initial">("initial");
   const enabled = !!finish && finish.quality !== "eco";
   useLayoutEffect(() => {
     if (
@@ -40,8 +40,10 @@ export function CrystalProvider({
     media.addEventListener("change", sync);
     return () => media.removeEventListener("change", sync);
   }, [enabled]);
+  // The server can paint card edges without waiting for a WebGL context.
+  const material = supported === "initial" ? "initial" : finish;
   return (
-    <Glass.Provider value={enabled && supported ? finish : null}>
+    <Glass.Provider value={enabled && supported ? material : null}>
       {children}
     </Glass.Provider>
   );
@@ -59,6 +61,10 @@ type Kind =
   | "select";
 export function Crystal({ kind = "card" }: { kind?: Kind }) {
   const finish = useContext(Glass);
+  if (finish === "initial")
+    return kind === "card" ? (
+      <span hidden aria-hidden="true" data-crystal-initial="" />
+    ) : null;
   return finish ? <Surface kind={kind} finish={finish} /> : null;
 }
 
