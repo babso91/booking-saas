@@ -2026,6 +2026,15 @@ isOneToOne: false
 "offer_quote":
 { Args: { "p_client_ip": unknown,"p_coupon": string,"p_option_choice_ids": (string)[],"p_service_id": string,"p_slug": string,"p_starts_at": string }; Returns: Json
                            },
+"package_book":
+{ Args: { "p_business_id": string,"p_package_id": string,"p_request_id": string,"p_starts_at": string }; Returns: Json
+                           },
+"package_issue":
+{ Args: { "p_business_id": string,"p_client_id": string,"p_request_id": string,"p_service_id": string,"p_sessions": number,"p_title": string }; Returns: string
+                           },
+"package_list":
+{ Args: { "p_business_id": string,"p_client_id": string }; Returns: Json
+                           },
 "pending_site_photo_purges":
 { Args: { "p_before": string,"p_limit": number }; Returns: {
               "asset_id": string,"attempts": number,"business_id": string,"scope": string
@@ -2256,6 +2265,9 @@ isOneToOne: false
                            },
 "send_team_invitation":
 { Args: { "p_business_id": string,"p_email": string,"p_expected_revision": number,"p_operation_id": string,"p_role": string,"p_staff_id": string,"p_token_hash": string }; Returns: Json
+                           },
+"service_processing":
+{ Args: { "p_business_id": string,"p_phases"?: Json,"p_service_id": string }; Returns: Json
                            },
 "set_booking_policy":
 { Args: { "p_business_id": string,"p_cancellation_lead_minutes": number,"p_reschedule_lead_minutes": number }; Returns: Json
