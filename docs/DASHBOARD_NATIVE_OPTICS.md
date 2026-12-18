@@ -1,6 +1,17 @@
 # Verre du dashboard professionnel
 
-La branche locale part de fdbca64d. Le moteur, le rendu des surfaces et la capture du décor proviennent de 363e299, la roulette de 5dca4ea. La [bibliothèque](https://liquidglass.onemorethink.dev/docs) est sous licence MIT, reproduite dans src/components/liquid-glass/LICENSE. Les dépendances @ui-sdk/core et @ui-sdk/react sont épinglées à 0.1.0-beta.13, sous licence Apache-2.0. Les quatre fichiers de bibliothèque gardent leurs directives de typage d’origine et sont exclus du formatage et du lint applicatifs.
+## Provenance et licences
+
+Le dashboard part de `fdbca64d` et intègre `integration/backend-1611` à `c106a80b`. Les deux points de distribution ci-dessous appartiennent au même projet. Les notices reproduisent la licence MIT complète de Bilal Abdullah Gürşen (2026), également conservée [avec le code](../src/components/liquid-glass/LICENSE).
+
+- [bilalgursen/liquid-glass](https://github.com/bilalgursen/liquid-glass) fournit le moteur, le rendu des surfaces et la capture du décor (`engine.ts`, `glass-layer.tsx`, `dom-snapshot.ts`, reprise depuis `363e299`). [Licence MIT du dépôt](../licenses/bilalgursen-liquid-glass-MIT.txt).
+- Le [site de la bibliothèque](https://liquidglass.onemorethink.dev/docs) distribue les composants, dont la roulette de date et d’heure (`glass-date-reel.tsx`, reprise depuis `5dca4ea`). [Licence MIT des composants](../licenses/liquidglass.onemorethink.dev-MIT.txt).
+
+Les dépendances directes `@ui-sdk/core` et `@ui-sdk/react` sont épinglées à `0.1.0-beta.13`, sous licence Apache-2.0. Les quatre fichiers de bibliothèque gardent leurs directives de typage d’origine et sont exclus du formatage et du lint applicatifs.
+
+## Navigation
+
+Relief soulève le contour autour de l’icône active. Orbite creuse une encoche sous la sphère et atténue les icônes qu’elle survole. Les deux modes partagent le tracé du bord et de la découpe, y compris aux extrémités. Vérifier les cinq positions au clavier, le trajet de Plus à Aujourd’hui, la zone tactile au-dessus de la barre et les actions flottantes dans Carnet et Écrin.
 
 ## Rendu
 
