@@ -126,33 +126,22 @@ export function TabShape({ kind }: { kind: Finish["tabs"] }) {
       {kind === "orbit" && (
         <>
           <defs>
-            <linearGradient id={id} x2="0.75" y2="1">
-              <stop stopColor="var(--nav-orbit-light, var(--signature))" />
-              <stop offset="1" stopColor="var(--signature)" />
-            </linearGradient>
+            <radialGradient id={id} cx=".32" cy=".2" r=".78">
+              <stop stopColor="white" />
+              <stop offset=".5" stopColor="var(--signature)" />
+              <stop offset="1" stopColor="currentColor" />
+            </radialGradient>
           </defs>
-          <path
-            d="M7 7 Q15 7 19 18 C25 34 55 34 61 18 Q65 7 73 7"
-            fill="none"
-            stroke="currentColor"
-            opacity=".65"
-            strokeWidth="1.15"
-          />
-          <circle
+          <circle cx="40" cy="5" r="20" fill={`url(#${id})`} />
+          <ellipse
             cx="40"
-            cy="9"
-            r="17"
-            fill={`url(#${id})`}
+            cy="5"
+            rx="29"
+            ry="10"
+            transform="rotate(-24 40 5)"
             stroke="currentColor"
-            strokeWidth="1.5"
-          />
-          <path
-            d="M29 3 Q34 -4 41 -4"
+            strokeWidth="2"
             fill="none"
-            stroke="white"
-            strokeOpacity=".76"
-            strokeWidth="1.4"
-            strokeLinecap="round"
           />
         </>
       )}
@@ -188,12 +177,25 @@ export function TabShape({ kind }: { kind: Finish["tabs"] }) {
 
 // A single outline clips both the live glass and the opaque rail. At the
 // outer tabs the shoulder flows straight into the corner instead of crossing it.
-function ReliefRail({ slot }: { slot: number }) {
-  const id = useId().replace(/[^a-zA-Z0-9_-]/g, "");
+function railContour(slot: number, orbit: boolean) {
   const center = 43 + 86 * slot;
   const left = slot === 0;
   const right = slot === 4;
-  const contour = [
+  // Keep the command sequence identical across all positions so the clip
+  // and its specular edge can interpolate even on a jump from Plus to Today.
+  if (orbit) {
+    return [
+      "M1 39",
+      left
+        ? "C1 28 4 21 8 21 H8 C17 21 13 47 43 47"
+        : `C1 26 11 17 23 17 H${center - 44} C${center - 25} 17 ${center - 32} 47 ${center} 47`,
+      right
+        ? "C417 47 413 21 422 21 H422 C426 21 429 28 429 39"
+        : `C${center + 32} 47 ${center + 25} 17 ${center + 44} 17 H407 C419 17 429 26 429 39`,
+      "V51 A22 22 0 0 1 407 73 H23 A22 22 0 0 1 1 51 Z",
+    ].join(" ");
+  }
+  return [
     "M1 39",
     left
       ? "C1 30 4 23 10 17 H10 C19 8 29 1 43 1"
@@ -203,6 +205,11 @@ function ReliefRail({ slot }: { slot: number }) {
       : `C${center + 23} 1 ${center + 24} 17 ${center + 46} 17 H407 C419 17 429 26 429 39`,
     "V51 A22 22 0 0 1 407 73 H23 A22 22 0 0 1 1 51 Z",
   ].join(" ");
+}
+
+function ContouredRail({ slot, orbit }: { slot: number; orbit: boolean }) {
+  const id = useId().replace(/[^a-zA-Z0-9_-]/g, "");
+  const contour = railContour(slot, orbit);
   return (
     <>
       <span
@@ -213,7 +220,7 @@ function ReliefRail({ slot }: { slot: number }) {
         <Crystal kind="rail" />
       </span>
       <svg
-        className="rise-shell"
+        className="rail-shell"
         viewBox="0 0 430 74"
         preserveAspectRatio="none"
         aria-hidden="true"
@@ -241,6 +248,8 @@ function ReliefRail({ slot }: { slot: number }) {
   );
 }
 
+const tabCenter = (index: number) => `${index * 20 + 10}%`;
+
 export function NavigationTabs({
   current,
   business,
@@ -257,10 +266,19 @@ export function NavigationTabs({
   if (finish.tabs === "original") return null;
   const position = main.findIndex((item) => item.section === current);
   const slot = position === -1 || open ? main.length : position;
+  const OrbitIcon = main[slot]?.Icon ?? MenuIcon;
   const marker = (
     <span aria-hidden="true" className="tab-marker">
       {finish.tabs === "rise" ? (
         <span className="rise-lens" />
+      ) : finish.tabs === "orbit" ? (
+        <span
+          className="orbit-sphere"
+          style={{ "--orbit-angle": `${-30 + slot * 4}deg` } as CSSProperties}
+        >
+          <OrbitIcon size={20} />
+          <span className="orbit-ring" />
+        </span>
       ) : (
         <TabShape kind={finish.tabs} />
       )}
@@ -273,10 +291,10 @@ export function NavigationTabs({
         data-format={finish.tabs}
         data-instant={instant ? "" : undefined}
         aria-label="Navigation principale"
-        style={{ "--tab-center": slot * 20 + 10 + "%" } as CSSProperties}
+        style={{ "--tab-center": tabCenter(slot) } as CSSProperties}
       >
-        {finish.tabs === "rise" ? (
-          <ReliefRail slot={slot} />
+        {finish.tabs === "rise" || finish.tabs === "orbit" ? (
+          <ContouredRail slot={slot} orbit={finish.tabs === "orbit"} />
         ) : (
           <span className="tab-base liquid-rail" aria-hidden="true">
             <Crystal kind="rail" />
@@ -292,6 +310,7 @@ export function NavigationTabs({
                 : sectionHref[section]
             }
             aria-current={current === section ? "page" : undefined}
+            style={{ "--tab-spot": tabCenter(i) } as CSSProperties}
             data-selected={slot === i ? "" : undefined}
           >
             <Icon size={19} />
@@ -305,7 +324,8 @@ export function NavigationTabs({
           aria-expanded={open}
           aria-haspopup="dialog"
           aria-current={position === -1 ? "page" : undefined}
-          data-selected={slot === 4 ? "" : undefined}
+          style={{ "--tab-spot": tabCenter(main.length) } as CSSProperties}
+          data-selected={slot === main.length ? "" : undefined}
         >
           <MenuIcon size={19} />
           <span>Plus</span>

@@ -101,7 +101,11 @@ it.skipIf(process.env.DASHBOARD_PREVIEW !== "1")(
       viewport: { width: 375, height: 812 },
     });
     try {
-      await page.goto(APP + "/apercu/dashboard?vue=apparence");
+      // Exercise the CSS fallback explicitly. Native glass retires the
+      // backdrop filter as soon as its first WebGL frame is ready.
+      const url = new URL("/apercu/dashboard?vue=apparence", APP);
+      url.searchParams.set("verre", JSON.stringify({ quality: "eco" }));
+      await page.goto(url.href);
       for (const variant of ["wave", "beam", "rise", "orbit"]) {
         await select(page, "navigation", variant);
         expect(
@@ -118,7 +122,10 @@ it.skipIf(process.env.DASHBOARD_PREVIEW !== "1")(
       for (const style of ["classique", "carnet", "ecrin", "studio"]) {
         await select(page, "style", style);
         const nav = page.locator(".format-tabs");
-        await nav.getByRole("link", { name: "Aujourd’hui" }).click();
+        // The local Next.js badge overlaps the lower left of this tab.
+        await nav
+          .getByRole("link", { name: "Aujourd’hui" })
+          .click({ position: { x: 59, y: 12 } });
         await page
           .getByRole("region", { name: "Ta journée en bref" })
           .waitFor();

@@ -284,62 +284,104 @@ it.skipIf(process.env.DASHBOARD_PREVIEW !== "1")(
   120000,
 );
 
-it.skipIf(process.env.DASHBOARD_PREVIEW !== "1")(
-  "keeps the Relief contour, icon and label aligned across all five tabs",
-  async () => {
-    const browser = await chromium.launch();
+it.skipIf(process.env.DASHBOARD_PREVIEW !== "1").each(["rise", "orbit"])(
+  "keeps the %s contour, icon and label aligned across all five tabs",
+  async (format) => {
+    const browser = await chromium.launch({
+      args: ["--enable-unsafe-swiftshader", "--use-angle=swiftshader"],
+    });
     try {
       const page = await browser.newPage({
         viewport: { width: 320, height: 800 },
         reducedMotion: "reduce",
       });
       const url = new URL("/apercu/dashboard", inject("e2e").appUrl);
-      url.search =
-        "apparence=atelier.glass.standard.b46a6c.ecrin&fond=universe&onglets=rise&lumiere=dark&vue=apparence";
+      url.search = `apparence=atelier.glass.standard.b46a6c.ecrin&fond=universe&onglets=${format}&lumiere=dark&vue=apparence`;
       await page.goto(url.href);
-      const nav = page.locator('.format-tabs[data-format="rise"]');
+      const nav = page.locator(`.format-tabs[data-format="${format}"]`);
       await nav.waitFor();
       await page.evaluate(() => document.fonts.ready);
       for (const index of [4, 0, 1, 2, 3]) {
         const tab = nav.locator(":scope > a, :scope > button").nth(index);
         if (index !== 4) await tab.press("Enter");
         await nav.locator("[data-selected]").and(tab).waitFor();
+        // Chromium directs hit-testing to <html> during the route snapshot,
+        // even with reduced motion. Check the actual tab once it is released.
+        await page.waitForFunction(
+          () => !document.documentElement.matches(":active-view-transition"),
+        );
         const layout = await nav.evaluate((bar) => {
           const selected = bar.querySelector("[data-selected]")!;
-          const icon = selected.querySelector("svg")!.getBoundingClientRect();
+          const sphere = bar.querySelector(".orbit-sphere");
+          const icon = (sphere ?? selected)
+            .querySelector("svg")!
+            .getBoundingClientRect();
           const label = selected.querySelector("span")!.getBoundingClientRect();
-          const lens = bar.querySelector(".rise-lens")!.getBoundingClientRect();
-          const edge = bar.querySelector<SVGPathElement>(".rise-shell > path")!;
+          const lens = (
+            sphere ?? bar.querySelector(".rise-lens")!
+          ).getBoundingClientRect();
+          const edge = bar.querySelector<SVGPathElement>(".rail-shell > path")!;
           const outline = bar.querySelector("clipPath path")!;
           const rail = bar.querySelector(".tab-base")!;
           const center = lens.left + lens.width / 2;
-          const above = new DOMPoint(center, lens.top - 2).matrixTransform(
-            edge.getScreenCTM()!.inverse(),
-          );
+          const point = (y: number) =>
+            new DOMPoint(center, y).matrixTransform(
+              edge.getScreenCTM()!.inverse(),
+            );
           return {
             aligned:
+              Math.abs(lens.width - lens.height) < 1 &&
+              Math.abs(
+                selected.getBoundingClientRect().left +
+                  selected.clientWidth / 2 -
+                  center,
+              ) < 1 &&
               Math.abs(icon.left + icon.width / 2 - center) < 1 &&
               Math.abs(
                 icon.top + icon.height / 2 - lens.top - lens.height / 2,
               ) < 1,
             gap: label.top - lens.bottom,
+            touchable: selected.contains(
+              document.elementFromPoint(center, lens.top + 4),
+            ),
+            contour: sphere
+              ? !edge.isPointInFill(point(lens.bottom + 2)) &&
+                edge.isPointInFill(point(label.top))
+              : edge.isPointInFill(point(lens.top - 2)),
             inside:
-              edge.isPointInFill(above) &&
               lens.left >= bar.getBoundingClientRect().left &&
               lens.right <= bar.getBoundingClientRect().right,
             clipped:
               getComputedStyle(rail).clipPath.includes("-rail") &&
               outline.getAttribute("d") === edge.getAttribute("d"),
+            visibleGlyphs: Array.from(
+              bar.querySelectorAll(
+                "a > svg, button > svg, .orbit-sphere > svg",
+              ),
+            ).filter((svg) => getComputedStyle(svg).opacity === "1").length,
             still: bar.getAnimations({ subtree: true }).length === 0,
           };
         });
         expect(layout).toMatchObject({
           aligned: true,
           inside: true,
+          touchable: true,
+          contour: true,
           clipped: true,
+          visibleGlyphs: 5,
           still: true,
         });
         expect(layout.gap).toBeGreaterThan(0);
+      }
+      if (format === "orbit") {
+        await page.emulateMedia({ reducedMotion: "no-preference" });
+        const rail = nav.locator(".tab-base");
+        await rail
+          .locator("[data-crystal=rail][data-glass-ready] canvas")
+          .waitFor();
+        expect(
+          await rail.evaluate((el) => getComputedStyle(el).backdropFilter),
+        ).toBe("none");
       }
     } finally {
       await browser.close();
