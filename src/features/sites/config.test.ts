@@ -85,6 +85,25 @@ describe("siteConfigSchema", () => {
     }
   });
 
+  it("« Me contacter »: her channels in her order, each once, known ones only", () => {
+    const contact = ["whatsapp", "instagram"];
+    expect(
+      siteConfigSchema.parse(sampleSiteConfig({ contact } as never)).contact,
+    ).toEqual(contact);
+    expect(siteConfigSchema.parse(sampleSiteConfig()).contact).toBeUndefined();
+    for (const bad of [
+      [],
+      ["whatsapp", "whatsapp"],
+      ["telegram"],
+      ["instagram", "whatsapp", "phone", "email", "phone"],
+    ]) {
+      expect(
+        siteConfigSchema.safeParse(sampleSiteConfig({ contact: bad } as never))
+          .success,
+      ).toBe(false);
+    }
+  });
+
   it("her links and WhatsApp (points 3, 4): kept as typed, plain, bounded", () => {
     const links = [
       { network: "instagram", url: "@studio.mila" },
@@ -260,6 +279,17 @@ describe("siteConfigSchema", () => {
       siteConfigSchema.safeParse(sampleSiteConfig({ hidden: ["services"] }))
         .success,
     ).toBe(false);
+    // Higani point 197: her practical infos may be hidden, once.
+    expect(
+      siteConfigSchema.safeParse(
+        sampleSiteConfig({ hidden: ["practical", "portrait"] }),
+      ).success,
+    ).toBe(true);
+    for (const hidden of [["practical", "practical"], ["reviews"]])
+      expect(
+        siteConfigSchema.safeParse(sampleSiteConfig({ hidden } as never))
+          .success,
+      ).toBe(false);
   });
 
   it("plain text, bounded; colours #rrggbb; photos are her assets, never URLs", () => {

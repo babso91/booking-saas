@@ -123,9 +123,11 @@ const isCursorError = (error: UiError) =>
  * order and content decide). The route mounts one instance per customer.
  */
 export function ClientProfile({
+  canManageInvoices = false,
   clientId,
   scope,
 }: {
+  canManageInvoices?: boolean;
   clientId: string;
   /** The signed-in identity, from the server session (pending loyalty writes). */
   scope: { userId: string; businessId: string };
@@ -489,6 +491,17 @@ export function ClientProfile({
     <Page backHref={backHref}>
       <RelationshipHeader profile={data} />
       <NextAppointment profile={data} />
+      {canManageInvoices && (
+        <Link
+          href={{
+            pathname: "/app/clients/factures",
+            query: { client: clientId },
+          }}
+          className="inline-flex min-h-11 items-center self-start text-sm font-medium text-ink underline underline-offset-4"
+        >
+          Coordonnées de facturation et PDF
+        </Link>
+      )}
       {timeline.timezone && timeline.timezone !== data.timezone ? (
         <Notice
           tone="info"

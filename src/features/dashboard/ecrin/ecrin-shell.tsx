@@ -10,6 +10,7 @@ import { useState, type ReactNode } from "react";
 
 import { PublicLink } from "@/components/shared/public-link";
 import {
+  BellIcon,
   CalendarIcon,
   CardIcon,
   CalendarSyncIcon,
@@ -17,6 +18,7 @@ import {
   ClockIcon,
   GiftIcon,
   GlobeIcon,
+  NoteIcon,
   PaletteIcon,
   SparkIcon,
   UsersIcon,
@@ -81,6 +83,8 @@ const more: {
     phoneOnly: true,
   },
   { section: "loyalty", label: "Fidélité", icon: GiftIcon, phoneOnly: true },
+  { section: "forms", label: "Fiches pré-RDV", icon: NoteIcon },
+  { section: "autofill", label: "Remplissage", icon: BellIcon },
   { section: "hours", label: "Horaires", icon: ClockIcon },
   { section: "calendar", label: "Google Calendar", icon: CalendarSyncIcon },
   { section: "site", label: "Mon site", icon: GlobeIcon },

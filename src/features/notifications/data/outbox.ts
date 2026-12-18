@@ -6,6 +6,7 @@ import { databaseException } from "@/lib/supabase/errors";
 import type { AppSupabaseClient } from "@/lib/supabase/types";
 import type { Json } from "@/types/database.generated";
 
+import { emailMessageSchema } from "../schemas/claimed-email";
 import type { EmailMessage, FailureOutcome } from "../transport/types";
 
 // The worker side of public.email_events. Every function below is
@@ -33,14 +34,7 @@ export type PreparedEmail =
 const preparedSchema = z.discriminatedUnion("action", [
   z.object({
     action: z.literal("send"),
-    message: z.object({
-      to: z.string(),
-      from: z.string(),
-      replyTo: z.string().optional(),
-      subject: z.string(),
-      text: z.string(),
-      html: z.string(),
-    }),
+    message: emailMessageSchema,
   }),
   z.object({ action: z.literal("cancelled"), code: z.string() }),
   z.object({

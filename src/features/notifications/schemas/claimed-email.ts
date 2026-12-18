@@ -16,6 +16,24 @@ export const emailTypeSchema = z.enum([
 
 export type EmailType = z.infer<typeof emailTypeSchema>;
 
+export const emailMessageSchema = z.object({
+  to: z.string(),
+  from: z.string(),
+  replyTo: z.string().optional(),
+  subject: z.string(),
+  text: z.string(),
+  html: z.string(),
+  attachments: z
+    .array(
+      z.object({
+        filename: z.string(),
+        contentType: z.string(),
+        content: z.string(),
+      }),
+    )
+    .optional(),
+});
+
 export const claimedEmailSchema = z.object({
   id: z.uuid(),
   claimId: z.uuid(),
@@ -27,16 +45,7 @@ export const claimedEmailSchema = z.object({
    * The message frozen at its first submission to the provider, when there
    * was one: sent again as is (same request, same idempotency key).
    */
-  message: z
-    .object({
-      to: z.string(),
-      from: z.string(),
-      replyTo: z.string().optional(),
-      subject: z.string(),
-      text: z.string(),
-      html: z.string(),
-    })
-    .nullable(),
+  message: emailMessageSchema.nullable(),
   /**
    * Why: an unexpected closure of the business (closure_commit), with the
    * professional's optional words to her customers. Null for any other email.

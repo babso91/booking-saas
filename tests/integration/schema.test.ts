@@ -107,9 +107,13 @@ describe("migrated schema", () => {
       // availability »: service ids and public slot times only
       // (public_next_slots).
       "get_public_next_slots",
+      // Photos attached to active services of a published business (service_photos).
+      "get_public_service_photos",
       "get_public_services",
       // The published version of a mini-site (site_publishing migration).
       "get_public_site",
+      // Non-sensitive mobile/field service settings & tour zones (field_travel_mode).
+      "get_public_travel_config",
       // The SaaS offers on sale, for the pricing page (platform_billing).
       "platform_list_offers",
       "quote_public_service",

@@ -596,6 +596,35 @@ describe("site photos: isolation between businesses", () => {
       ),
     ).toBe("site_asset_unavailable");
   });
+
+  it("nor as a service's photo; hers is kept there (Higani point 38)", async () => {
+    const assetId = await readyPhoto();
+    const config = withCover(null);
+    const withService: SiteConfig = {
+      ...config,
+      content: {
+        ...config.content,
+        servicePhotos: { "service-1": { asset: assetId } },
+      },
+    };
+    expect(
+      await codeOf(() =>
+        saveSiteDraft(writerFor(studioB, bruno), {
+          expectedRevision: 0,
+          config: withService,
+        }),
+      ),
+    ).toBe("site_asset_unavailable");
+    await saveSiteDraft(writerFor(studioA, alice), {
+      expectedRevision: await currentRevision(studioA.id),
+      config: withService,
+    });
+    const { rows } = await db.query<{ photos: unknown }>(
+      "select draft_config #> '{content,servicePhotos}' as photos from public.sites where business_id = $1",
+      [studioA.id],
+    );
+    expect(rows[0]?.photos).toEqual({ "service-1": { asset: assetId } });
+  });
 });
 
 describe("site photos: private preview and public serving", () => {

@@ -120,6 +120,7 @@ export function AgendaView({
   today: initialToday,
   todayRoom = false,
   firstName,
+  businessName,
   initialDate,
   initialAppointmentId,
   initialCreate,
@@ -128,6 +129,7 @@ export function AgendaView({
 }: {
   todayRoom?: boolean;
   firstName?: string;
+  businessName?: string;
   shareSlug?: string;
   formatSettings?: {
     membershipId: string;
@@ -546,6 +548,8 @@ export function AgendaView({
           key={`${shown.appointment.id}:${shown.appointment.version}`}
           appointment={shown.appointment}
           zone={zone}
+          businessName={businessName}
+          travelEnabled={Boolean(loaded?.data.travelEnabled)}
           onEdit={() => openEdit(shown.appointment)}
           onUpdated={showAppointment}
           onRefresh={() => refreshAppointment(shown.appointment, false)}

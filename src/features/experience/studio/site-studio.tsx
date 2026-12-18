@@ -23,7 +23,13 @@ import type {
 } from "@/features/sites/data/sites";
 
 import type { ShowcaseGroup } from "../catalog/model";
-import type { PhotoSlot, SiteConfig } from "../engine/config";
+import {
+  isServiceSlot,
+  serviceOfSlot,
+  serviceSlot,
+  type PhotoSlot,
+  type SiteConfig,
+} from "../engine/config";
 import { renderConfigOf } from "../engine/from-site";
 import { ensureReadable } from "../engine/harmony";
 import { MiniSite } from "../mini-site";
@@ -83,7 +89,10 @@ export function SiteStudio({
   reviews = null,
   bookingRules = null,
   openShare = false,
+  publicCode = null,
 }: {
+  /** Her permanent code, read for an owner or admin only (else null). */
+  publicCode?: string | null;
   /** Opened on « Partager » (/app/site?ouvrir=partager). */
   openShare?: boolean;
   /** Her booking rules, summed up in the advanced settings (owner or admin only). */
@@ -397,8 +406,16 @@ export function SiteStudio({
                     setPhotoSlot(slot);
                   },
                   selected: photoSlot,
-                  service: () => undefined,
-                  selectedService: null,
+                  // Her catalogue is edited in Prestations; here, a service
+                  // opens its photo (Higani point 38).
+                  service: (id) => {
+                    setOpen(true);
+                    setPhotoSlot(serviceSlot(id));
+                  },
+                  selectedService:
+                    photoSlot !== null && isServiceSlot(photoSlot)
+                      ? serviceOfSlot(photoSlot)
+                      : null,
                   section: (kind) => {
                     // Her informative sections are written in Sections.
                     const tab = isInfoKey(kind)
@@ -442,6 +459,7 @@ export function SiteStudio({
           config={ensureReadable(effective(online?.config ?? draft, plan))}
           published={online !== null}
           born={born}
+          publicCode={publicCode}
           fontClasses={fontClasses}
           onClose={() => {
             setSharing(false);

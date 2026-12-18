@@ -32,6 +32,11 @@ export function resendTransport(
             subject: email.subject,
             text: email.text,
             html: email.html,
+            attachments: email.attachments?.map((attachment) => ({
+              filename: attachment.filename,
+              content_type: attachment.contentType,
+              content: attachment.content,
+            })),
           }),
           signal,
         });

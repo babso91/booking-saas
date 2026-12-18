@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, type Ref } from "react";
+import { useRef, type ReactNode, type Ref } from "react";
 
 import { ChevronLeftIcon, ChevronRightIcon } from "@/components/ui/icons";
 import { Notice } from "@/components/ui/notice";
@@ -58,7 +58,10 @@ export function SlotStep({
   place,
   filter,
   onFilter,
+  servicePhoto,
 }: {
+  /** Her photo of a service on her mini-site (PublicBooking). */
+  servicePhoto?: (serviceId: string) => ReactNode;
   /** The times that suit her (point 61), kept from step to step. */
   filter: SlotFilter;
   onFilter: (next: SlotFilter) => void;
@@ -147,55 +150,58 @@ export function SlotStep({
       <div
         ref={summary}
         data-carry={carryKey}
-        className="flex flex-col gap-1 rounded-2xl border border-line bg-paper-raised px-4 py-3"
+        className="flex items-start gap-3 rounded-2xl border border-line bg-paper-raised px-4 py-3"
       >
-        <p className="text-[15px] font-semibold wrap-anywhere text-ink">
-          {service.name}
-        </p>
-        {slots.status === "ready" && slots.quote.options.length > 0 ? (
-          <ul className="text-[14px] text-ink-soft">
-            {answerRows(slots.quote.options, slots.quote.currency).map(
-              ([question, answer], position) => (
-                <li key={position} className="wrap-anywhere">
-                  {question} : {answer}
-                </li>
-              ),
-            )}
-          </ul>
-        ) : null}
-        {/* The server's quote for these answers; the slots are for it. */}
-        <div aria-live="polite">
-          <QuoteLine slots={slots} />
-        </div>
-        {/* Higani point 56: where, and her conditions, before her details. */}
-        {lieu ? (
-          <p className="text-[14px] wrap-anywhere text-ink-soft">
-            <span className="text-ink-muted">Lieu : </span>
-            {lieu}
+        <div className="flex min-w-0 flex-1 flex-col gap-1">
+          <p className="text-[15px] font-semibold wrap-anywhere text-ink">
+            {service.name}
           </p>
-        ) : null}
-        <ConditionsPeek conditions={conditions} />
-        <div className="mt-1 flex flex-wrap gap-x-5 gap-y-2">
-          {service.options.length > 0 ? (
+          {slots.status === "ready" && slots.quote.options.length > 0 ? (
+            <ul className="text-[14px] text-ink-soft">
+              {answerRows(slots.quote.options, slots.quote.currency).map(
+                ([question, answer], position) => (
+                  <li key={position} className="wrap-anywhere">
+                    {question} : {answer}
+                  </li>
+                ),
+              )}
+            </ul>
+          ) : null}
+          {/* The server's quote for these answers; the slots are for it. */}
+          <div aria-live="polite">
+            <QuoteLine slots={slots} />
+          </div>
+          {/* Higani point 56: where, and her conditions, before her details. */}
+          {lieu ? (
+            <p className="text-[14px] wrap-anywhere text-ink-soft">
+              <span className="text-ink-muted">Lieu : </span>
+              {lieu}
+            </p>
+          ) : null}
+          <ConditionsPeek conditions={conditions} />
+          <div className="mt-1 flex flex-wrap gap-x-5 gap-y-2">
+            {service.options.length > 0 ? (
+              <button
+                type="button"
+                className={linkAction}
+                onClick={() => flow.actions.goTo("options")}
+              >
+                Changer les options
+              </button>
+            ) : null}
             <button
               type="button"
               className={linkAction}
-              onClick={() => flow.actions.goTo("options")}
+              onClick={() => {
+                carryFrom(carryKey, summary.current);
+                flow.actions.goTo("service");
+              }}
             >
-              Changer les options
+              Changer de prestation
             </button>
-          ) : null}
-          <button
-            type="button"
-            className={linkAction}
-            onClick={() => {
-              carryFrom(carryKey, summary.current);
-              flow.actions.goTo("service");
-            }}
-          >
-            Changer de prestation
-          </button>
+          </div>
         </div>
+        {servicePhoto?.(service.id)}
       </div>
 
       {notice === "quote_changed" ? (

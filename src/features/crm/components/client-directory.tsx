@@ -77,9 +77,11 @@ type Request = { state: DirectoryQuery; seq: number };
  * out of date, with a retry. Rows of other criteria are never shown.
  */
 export function ClientDirectory({
+  canManageInvoices = false,
   initial,
   scope,
 }: {
+  canManageInvoices?: boolean;
   initial: DirectoryQuery;
   /** The signed-in identity, from the server session (the way back). */
   scope: DraftScope;
@@ -252,13 +254,23 @@ export function ClientDirectory({
             </p>
             <DuplicateHint />
           </div>
-          <Button
-            size="md"
-            onClick={() => setCreating(true)}
-            icon={<PlusIcon size={17} />}
-          >
-            Ajouter une cliente
-          </Button>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            {canManageInvoices && (
+              <Link
+                href="/app/clients/factures"
+                className="inline-flex min-h-11 items-center text-sm font-medium text-ink underline underline-offset-4"
+              >
+                Factures clients
+              </Link>
+            )}
+            <Button
+              size="md"
+              onClick={() => setCreating(true)}
+              icon={<PlusIcon size={17} />}
+            >
+              Ajouter une cliente
+            </Button>
+          </div>
         </header>
 
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center">

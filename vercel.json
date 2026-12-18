@@ -1,10 +1,15 @@
 {
   "git": {
     "deploymentEnabled": {
+      "codex/brevo-sms-calendar": false,
       "feat/navigation-aujourdhui-agenda": false,
+      "codex/client-payments-connect": false,
       "fix/dashboard-booking-membership": false,
+      "codex/processing-packages": false,
+      "claude-cloud/travel-buffer-public": false,
       "ui/higani-lot-127-142-160": false,
       "codex/dashboard-native-optics": false,
+      "codex/client-receipts": false,
       "claude-cloud/lot-2": false,
       "claude-cloud/wording": false,
       "claude-cloud/stripe": false,
@@ -18,7 +23,15 @@
       "ui/higani-split-d-signaler": false,
       "ui/higani-split-e-qr-arbre": false,
       "ui/higani-split-f-clientes": false,
-      "ui/higani-split-g-abonnement": false
+      "ui/higani-split-g-abonnement": false,
+      "ui/higani-personnalisation": false,
+      "ui/higani-photos-prestations": false,
+      "ui/higani-domaine": false,
+      "claude-cloud/fusion-gemini-1712": false,
+      "ui/higani-qr-adresse": false,
+      "ui/higani-qr-adresse": false,
+      "ui/higani-me-contacter": false,
+      "gemini/travel-lot1-quick-actions-guard": false
     }
   }
 }
