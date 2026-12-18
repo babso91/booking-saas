@@ -93,7 +93,24 @@ async function signInHere(account: Account) {
   if (error) throw error;
 }
 
-const AUTH_CONTAINER = "supabase_auth_booking-saas";
+// Resolve the target from the isolated project and verify its gateway before
+// stopping anything. Never fall back to the default stack on another port.
+function authContainer() {
+  const project = process.env.SUPABASE_TEST_PROJECT_ID ?? "booking-saas";
+  if (!/^[a-zA-Z0-9_-]+$/.test(project)) throw new Error("Invalid project");
+  const port = new URL(env.apiUrl).port;
+  const bindings = execFileSync(
+    "docker",
+    ["port", "supabase_kong_" + project, "8000/tcp"],
+    { encoding: "utf8" },
+  );
+  if (!port || !bindings.split(/\s+/).some((b) => b.endsWith(":" + port))) {
+    throw new Error("Test gateway mismatch. Set SUPABASE_TEST_PROJECT_ID.");
+  }
+  return "supabase_auth_" + project;
+}
+
+let stoppedContainer: string | undefined;
 
 async function authHealthy() {
   try {
@@ -130,7 +147,9 @@ const outages = {
   },
   "the Auth service down (gateway 500), the database up": {
     start: async () => {
-      execFileSync("docker", ["stop", AUTH_CONTAINER], { stdio: "ignore" });
+      const target = authContainer();
+      execFileSync("docker", ["stop", target], { stdio: "ignore" });
+      stoppedContainer = target;
       // The gateway first waits for the stopped upstream, then answers 5xx
       // at once: wait for that (bounded), not for an arbitrary delay.
       for (let attempt = 0; attempt < 120; attempt++) {
@@ -139,7 +158,9 @@ const outages = {
       throw new Error("the gateway never reported Auth down");
     },
     stop: async () => {
-      execFileSync("docker", ["start", AUTH_CONTAINER], { stdio: "ignore" });
+      if (!stoppedContainer) return;
+      execFileSync("docker", ["start", stoppedContainer], { stdio: "ignore" });
+      stoppedContainer = undefined;
       for (let attempt = 0; attempt < 120; attempt++) {
         if (await authHealthy()) return;
         await new Promise((resolve) => setTimeout(resolve, 500));
@@ -198,7 +219,7 @@ beforeAll(async () => {
 
 afterEach(async () => {
   process.env.NEXT_PUBLIC_SUPABASE_URL = env.apiUrl;
-  if (!(await authHealthy()))
+  if (stoppedContainer)
     await outages[
       "the Auth service down (gateway 500), the database up"
     ].stop();
@@ -215,8 +236,8 @@ describe.each(Object.entries(outages))(
         [...cookiesBefore.keys()].some((name) => name.startsWith("sb-")),
       ).toBe(true);
 
-      await outage.start();
       try {
+        await outage.start();
         // The proxy lets the request reach the guards; it deletes nothing.
         for (const [path, method] of [
           ["/app", "GET"],

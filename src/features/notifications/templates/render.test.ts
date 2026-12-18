@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { ClaimedEmail } from "../schemas/claimed-email";
+import { calendarAttachment } from "./calendar-attachment";
 import {
   escapeHtml,
   formatDuration,
@@ -282,5 +283,72 @@ describe("unexpected closure (point 101)", () => {
         { appUrl: APP_URL },
       ).subject,
     ).toBe("Rappel de votre rendez-vous – Studio Mila");
+  });
+});
+
+describe("iCalendar attachment", () => {
+  const now = new Date("2026-10-24T00:02:03.123Z");
+
+  function decode(message: ClaimedEmail) {
+    const attachment = calendarAttachment(message, now);
+    expect(attachment).toMatchObject({
+      filename: "rendez-vous.ics",
+      contentType: "text/calendar",
+    });
+    return Buffer.from(attachment!.content, "base64").toString("utf8");
+  }
+
+  it("uses UTC, CRLF, a stable UID and two RFC 5545 display alarms", () => {
+    const message = email();
+    const body = decode(message);
+    expect(body.split("\r\n")).toEqual(
+      expect.arrayContaining([
+        "BEGIN:VCALENDAR",
+        "VERSION:2.0",
+        "BEGIN:VEVENT",
+        "UID:" + message.appointment.id + "@higani.com",
+        "DTSTAMP:20261024T000203Z",
+        "DTSTART:20261024T083000Z",
+        "DTEND:20261024T100000Z",
+        "SEQUENCE:1",
+        "TRIGGER:-P1D",
+        "TRIGGER:-PT1H",
+        "END:VEVENT",
+        "END:VCALENDAR",
+      ]),
+    );
+    expect(
+      body.match(
+        /BEGIN:VALARM\r\nACTION:DISPLAY\r\nTRIGGER:.*\r\nDESCRIPTION:/g,
+      ),
+    ).toHaveLength(2);
+    expect(body.endsWith("\r\n")).toBe(true);
+    expect(body.replaceAll("\r\n", "")).not.toMatch(/[\r\n]/);
+  });
+
+  it("folds UTF-8 by octets, escapes calendar delimiters and increments the sequence", () => {
+    const message = email();
+    message.type = "appointment_changed";
+    message.appointment.version = 2;
+    message.appointment.serviceName =
+      "Étoiles; fleurs, 🎉".repeat(12) + "\nEND:VEVENT";
+    const body = decode(message);
+    expect(
+      body.split("\r\n").every((line) => Buffer.byteLength(line) <= 75),
+    ).toBe(true);
+    expect(body).toContain("\r\n ");
+    expect(body.replaceAll("\r\n ", "")).toContain("Étoiles\\; fleurs\\, 🎉");
+    expect(body.match(/\r\nEND:VEVENT\r\n/g)).toHaveLength(1);
+    expect(body).toContain("SEQUENCE:2\r\n");
+    expect(body).toContain("UID:" + message.appointment.id + "@higani.com\r\n");
+  });
+
+  it("omits the attachment for a reminder or a cancellation", () => {
+    expect(
+      calendarAttachment(email({ type: "appointment_reminder" }), now),
+    ).toBeUndefined();
+    expect(
+      calendarAttachment(email({ type: "appointment_cancelled" }), now),
+    ).toBeUndefined();
   });
 });

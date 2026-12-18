@@ -268,6 +268,25 @@ isOneToOne: true
       referencedColumns: ["id"]
     }
                   ]
+                },"business_sms_quotas": {
+                  Row: {
+                    "bonus_remaining": number,"business_id": string,"custom_sender": string | null,"included_used": number,"period_start": string
+                  }
+                  Insert: {
+                    "bonus_remaining"?: number,"business_id": string,"custom_sender"?: string | null,"included_used"?: number,"period_start"?: string
+                  }
+                  Update: {
+                    "bonus_remaining"?: number,"business_id"?: string,"custom_sender"?: string | null,"included_used"?: number,"period_start"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "business_sms_quotas_business_id_fkey"
+      columns: ["business_id"]
+isOneToOne: true
+      referencedRelation: "businesses"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"business_travel_settings": {
                   Row: {
                     "arrival_window_minutes": number,"business_id": string,"en_route_eta_minutes": number,"enabled": boolean,"require_access_notes": boolean,"travel_buffer_minutes": number,"travel_fee_cents": number,"updated_at": string
@@ -1161,6 +1180,44 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "site_versions"
       referencedColumns: ["id","site_id"]
+    }
+                  ]
+                },"sms_ledger": {
+                  Row: {
+                    "appointment_id": string,"bucket": string,"business_id": string,"kind": string,"outcome": string,"period_start": string,"recorded_at": string
+                  }
+                  Insert: {
+                    "appointment_id": string,"bucket": string,"business_id": string,"kind": string,"outcome"?: string,"period_start": string,"recorded_at"?: string
+                  }
+                  Update: {
+                    "appointment_id"?: string,"bucket"?: string,"business_id"?: string,"kind"?: string,"outcome"?: string,"period_start"?: string,"recorded_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "sms_ledger_appointment_id_kind_business_id_fkey"
+      columns: ["appointment_id","kind","business_id"]
+isOneToOne: false
+      referencedRelation: "sms_outbox"
+      referencedColumns: ["appointment_id","kind","business_id"]
+    }
+                  ]
+                },"sms_outbox": {
+                  Row: {
+                    "appointment_id": string,"business_id": string,"created_at": string,"finished_at": string | null,"kind": string,"provider_message_id": string | null,"reserved_at": string | null,"state": string
+                  }
+                  Insert: {
+                    "appointment_id": string,"business_id": string,"created_at"?: string,"finished_at"?: string | null,"kind"?: string,"provider_message_id"?: string | null,"reserved_at"?: string | null,"state"?: string
+                  }
+                  Update: {
+                    "appointment_id"?: string,"business_id"?: string,"created_at"?: string,"finished_at"?: string | null,"kind"?: string,"provider_message_id"?: string | null,"reserved_at"?: string | null,"state"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "sms_outbox_appointment_id_business_id_fkey"
+      columns: ["appointment_id","business_id"]
+isOneToOne: false
+      referencedRelation: "appointments"
+      referencedColumns: ["id","business_id"]
     }
                   ]
                 },"staff_members": {
@@ -2242,6 +2299,21 @@ isOneToOne: false
                            },
 "site_photo_reconciliation_status":
 { Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"sms_finish_reminder":
+{ Args: { "p_appointment_id": string,"p_outcome": string,"p_provider_message_id"?: string }; Returns: boolean
+                           },
+"sms_next_candidates":
+{ Args: { "p_business_id"?: string,"p_limit"?: number }; Returns: Json
+                           },
+"sms_reserve_reminder":
+{ Args: { "p_appointment_id": string }; Returns: Json
+                           },
+"sms_set_sender":
+{ Args: { "p_business_id": string,"p_sender"?: string }; Returns: Json
+                           },
+"sms_usage":
+{ Args: { "p_business_id": string }; Returns: Json
                            },
 "team_invitation_email":
 { Args: { "p_token_hash": string }; Returns: {

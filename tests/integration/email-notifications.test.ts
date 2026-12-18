@@ -263,6 +263,18 @@ describe("booking confirmation", () => {
     expect(message.text).toContain(`${APP_URL}/b/${business.slug}`);
     expect(message.text).toContain("(Europe/Paris)");
     expect(message.html).toContain("Volume mixte");
+    expect(message.attachments).toHaveLength(1);
+    const attachment = message.attachments![0]!;
+    expect(attachment).toMatchObject({
+      filename: "rendez-vous.ics",
+      contentType: "text/calendar",
+    });
+    const calendar = Buffer.from(attachment.content, "base64").toString("utf8");
+    expect(calendar).toContain(
+      "UID:" + booking.appointmentId + "@higani.com\r\n",
+    );
+    expect(calendar).toContain("TRIGGER:-P1D\r\n");
+    expect(calendar).toContain("TRIGGER:-PT1H\r\n");
 
     const [sent] = await emailOf(booking.appointmentId, "booking_confirmation");
     expect(sent).toMatchObject({
@@ -780,6 +792,23 @@ describe("changed appointments", () => {
       "Rendez-vous modifié – Studio Mila Lashes",
     );
     expect(transport.sent[1]!.text).toContain("à 17 h 45");
+    const original = Buffer.from(
+      transport.sent[0]!.attachments![0]!.content,
+      "base64",
+    ).toString("utf8");
+    const updated = Buffer.from(
+      transport.sent[1]!.attachments![0]!.content,
+      "base64",
+    ).toString("utf8");
+    const uid = "UID:" + booking.appointmentId + "@higani.com";
+    expect(original).toContain(uid);
+    expect(updated).toContain(uid);
+    expect(updated.match(/DTSTART:(.*)/)?.[1]).not.toBe(
+      original.match(/DTSTART:(.*)/)?.[1],
+    );
+    expect(Number(updated.match(/SEQUENCE:(\d+)/)?.[1])).toBeGreaterThan(
+      Number(original.match(/SEQUENCE:(\d+)/)?.[1]),
+    );
 
     // One reminder left, for the latest time.
     const reminders = (

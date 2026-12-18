@@ -7,6 +7,7 @@ import {
   claimIdentitySchema,
   type ClaimedEmail,
 } from "../schemas/claimed-email";
+import { calendarAttachment } from "../templates/calendar-attachment";
 import type { EmailPractical } from "../templates/practical";
 import { renderEmail } from "../templates/render";
 import {
@@ -185,6 +186,7 @@ async function deliver(
         appUrl: deps.appUrl,
         practical,
       });
+      const attachment = calendarAttachment(email);
       message = {
         to: email.recipient,
         from: deps.from,
@@ -194,6 +196,7 @@ async function deliver(
         subject: rendered.subject,
         text: rendered.text,
         html: rendered.html,
+        ...(attachment ? { attachments: [attachment] } : {}),
       };
     } catch {
       await giveUp(deps, claim, "render_failed", result);
