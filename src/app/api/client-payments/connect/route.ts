@@ -1,0 +1,32 @@
+import { getBusinessContext } from "@/features/businesses/data/business-context";
+import { connectAccount } from "@/features/client-payments/onboarding";
+import { getPublicEnv } from "@/lib/env/public";
+import { AppException } from "@/lib/errors";
+import { jsonError, jsonOk } from "@/lib/http";
+import { createAdminSupabaseClient } from "@/lib/supabase/admin";
+import { createServerSupabaseClient } from "@/lib/supabase/server";
+export async function POST(request: Request) {
+  try {
+    const origin = new URL(getPublicEnv().NEXT_PUBLIC_APP_URL).origin;
+    if (request.headers.get("origin") !== origin)
+      throw new AppException("forbidden");
+    const { businessId, role } = await getBusinessContext(
+      await createServerSupabaseClient(),
+    );
+    if (role !== "owner") throw new AppException("forbidden");
+    return jsonOk(
+      await connectAccount(
+        createAdminSupabaseClient(),
+        businessId,
+        process.env.STRIPE_CONNECT_SECRET_KEY ?? "",
+        origin,
+      ),
+    );
+  } catch (e) {
+    return jsonError(
+      e instanceof AppException && e.code !== "internal"
+        ? e
+        : new AppException("booking_unavailable"),
+    );
+  }
+}

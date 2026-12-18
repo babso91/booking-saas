@@ -102,6 +102,10 @@ export const errorCopy: Record<
     title: "Introuvable",
     message: "Cette prestation n’est pas disponible.",
   },
+  payment_required: {
+    title: "Validation nécessaire",
+    message: "Terminez le paiement ou la validation de la carte pour réserver.",
+  },
   slot_unavailable: {
     title: "Créneau indisponible",
     message: "Ce créneau n’est plus disponible.",
