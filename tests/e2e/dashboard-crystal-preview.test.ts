@@ -283,3 +283,67 @@ it.skipIf(process.env.DASHBOARD_PREVIEW !== "1")(
   },
   120000,
 );
+
+it.skipIf(process.env.DASHBOARD_PREVIEW !== "1")(
+  "keeps the Relief contour, icon and label aligned across all five tabs",
+  async () => {
+    const browser = await chromium.launch();
+    try {
+      const page = await browser.newPage({
+        viewport: { width: 320, height: 800 },
+        reducedMotion: "reduce",
+      });
+      const url = new URL("/apercu/dashboard", inject("e2e").appUrl);
+      url.search =
+        "apparence=atelier.glass.standard.b46a6c.ecrin&fond=universe&onglets=rise&lumiere=dark&vue=apparence";
+      await page.goto(url.href);
+      const nav = page.locator('.format-tabs[data-format="rise"]');
+      await nav.waitFor();
+      await page.evaluate(() => document.fonts.ready);
+      for (const index of [4, 0, 1, 2, 3]) {
+        const tab = nav.locator(":scope > a, :scope > button").nth(index);
+        if (index !== 4) await tab.press("Enter");
+        await nav.locator("[data-selected]").and(tab).waitFor();
+        const layout = await nav.evaluate((bar) => {
+          const selected = bar.querySelector("[data-selected]")!;
+          const icon = selected.querySelector("svg")!.getBoundingClientRect();
+          const label = selected.querySelector("span")!.getBoundingClientRect();
+          const lens = bar.querySelector(".rise-lens")!.getBoundingClientRect();
+          const edge = bar.querySelector<SVGPathElement>(".rise-shell > path")!;
+          const outline = bar.querySelector("clipPath path")!;
+          const rail = bar.querySelector(".tab-base")!;
+          const center = lens.left + lens.width / 2;
+          const above = new DOMPoint(center, lens.top - 2).matrixTransform(
+            edge.getScreenCTM()!.inverse(),
+          );
+          return {
+            aligned:
+              Math.abs(icon.left + icon.width / 2 - center) < 1 &&
+              Math.abs(
+                icon.top + icon.height / 2 - lens.top - lens.height / 2,
+              ) < 1,
+            gap: label.top - lens.bottom,
+            inside:
+              edge.isPointInFill(above) &&
+              lens.left >= bar.getBoundingClientRect().left &&
+              lens.right <= bar.getBoundingClientRect().right,
+            clipped:
+              getComputedStyle(rail).clipPath.includes("-rail") &&
+              outline.getAttribute("d") === edge.getAttribute("d"),
+            still: bar.getAnimations({ subtree: true }).length === 0,
+          };
+        });
+        expect(layout).toMatchObject({
+          aligned: true,
+          inside: true,
+          clipped: true,
+          still: true,
+        });
+        expect(layout.gap).toBeGreaterThan(0);
+      }
+    } finally {
+      await browser.close();
+    }
+  },
+  90_000,
+);

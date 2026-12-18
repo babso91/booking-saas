@@ -4,11 +4,24 @@
   initial-value: 10%;
 }
 
+/* Keep icon lift on the same rendering timeline as the animated SVG edge.
+   A separate composited transform can get ahead on busy Glass frames. */
+@property --rise-lift {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
+
+[data-tabs="rise"] {
+  --rail-clearance: 96px;
+}
 [data-tabs]:not([data-tabs="original"]) [data-native-navigation] {
   display: none;
 }
 [data-tabs]:not([data-tabs="original"]) .glass-ground main {
-  padding-bottom: calc(84px + env(safe-area-inset-bottom));
+  padding-bottom: calc(
+    var(--rail-clearance, 84px) + env(safe-area-inset-bottom)
+  );
 }
 [data-tabs]:not([data-tabs="original"])[data-style="classique"] .glass-ground {
   flex-direction: column;
@@ -103,12 +116,8 @@
 .format-tabs[data-format="wave"] [data-selected] svg {
   transform: translateY(-3px);
 }
-.format-tabs:is([data-format="orbit"], [data-format="rise"])
-  [data-selected]
-  svg {
-  transform: translateY(-10px);
-}
 .format-tabs[data-format="orbit"] [data-selected] svg {
+  transform: translateY(-10px);
   color: var(--on-signature);
 }
 .format-tabs[data-format="wave"] .tab-marker {
@@ -161,12 +170,114 @@
 [data-glass] .format-tabs[data-format="orbit"] .tab-shape circle {
   filter: drop-shadow(0 2px 3px #0007);
 }
-[data-glass] .format-tabs[data-format="rise"] .tab-shape {
-  filter: drop-shadow(0 -2px 3px #ffffff49);
+.format-tabs[data-format="rise"] {
+  --rise-motion: 320ms cubic-bezier(0.32, 0.1, 0.22, 1);
+  --rise-color: var(--signature);
+  --rise-ray: color-mix(in srgb, var(--rise-color) 54%, white);
+  transition: --tab-center var(--rise-motion);
+
+  & .tab-base,
+  & .rise-shell {
+    position: absolute;
+    top: -16px;
+    height: 74px;
+    width: 100%;
+    pointer-events: none;
+  }
+
+  & .tab-base {
+    border-bottom-left-radius: 5.2% 22px;
+    border-bottom-right-radius: 5.2% 22px;
+  }
+
+  & .rise-shell {
+    z-index: -1;
+    color: var(--rise-ray);
+  }
+
+  & .rise-shell path {
+    transition: d var(--rise-motion);
+  }
+
+  & .tab-marker {
+    display: flex;
+    justify-content: center;
+    top: -11px;
+    height: 40px;
+  }
+
+  & .rise-lens {
+    position: relative;
+    width: 40px;
+    border-radius: 50%;
+    background:
+      radial-gradient(ellipse at 34% 0%, #fff8, transparent 48%),
+      linear-gradient(
+        155deg,
+        color-mix(in srgb, var(--rise-color) 58%, transparent),
+        color-mix(in srgb, var(--rise-color) 22%, transparent)
+      );
+    box-shadow:
+      inset 0 1px 1px #fffd,
+      inset 0 -2px 3px color-mix(in srgb, var(--rise-ray) 62%, transparent),
+      inset 1px 0 0 #fff6,
+      inset -1px 0 0 #fff6,
+      0 4px 8px #0003,
+      0 0 15px color-mix(in srgb, var(--rise-color) 42%, transparent);
+  }
+
+  & .rise-lens::before {
+    content: "";
+    position: absolute;
+    inset: 3px;
+    border-radius: inherit;
+    border-top: 1px solid #ffffff96;
+    transform: rotate(-24deg);
+    mask-image: linear-gradient(
+      90deg,
+      transparent 10%,
+      black 38%,
+      transparent 76%
+    );
+  }
+
+  /* Include the lifted part of the selected icon in its touch target. */
+  & [data-selected]::before {
+    content: "";
+    position: absolute;
+    inset: -12px 0 100%;
+  }
+  & :is(a, button) > svg {
+    /* Center at y=9px, accounting for half the responsive label and gap. */
+    --rise-lift: 0;
+    transform: translateY(calc((0.5lh - 18.5px) * var(--rise-lift)))
+      scale(calc(1 + 0.09 * var(--rise-lift)));
+    transition: --rise-lift 165ms ease-out;
+  }
+  & [data-selected] > svg {
+    --rise-lift: 1;
+    transition: --rise-lift 320ms cubic-bezier(0.45, 0, 0.22, 1);
+  }
+  & [data-selected] span {
+    color: color-mix(in srgb, var(--rise-color) 32%, var(--nav-label));
+  }
+}
+/* Allow for Carnet’s wider serif at the rounded left edge. */
+[data-style="carnet"] .format-tabs[data-format="rise"] a:first-of-type span {
+  font-weight: 600;
+  letter-spacing: -0.035em;
+  translate: 3px 0;
+}
+[data-glass] .format-tabs[data-format="rise"] {
+  --rise-color: var(--glass-tint, var(--signature));
+  --nav-label: var(--glass-rail-ink);
+  --nav-body: var(--glass-rail-base);
+  --nav-base: color-mix(in srgb, var(--glass-rail-base) 82%, transparent);
 }
 
 @media (prefers-reduced-transparency: reduce), (forced-colors: active) {
-  [data-glass] .format-tabs {
+  [data-glass] .format-tabs,
+  [data-glass] .format-tabs[data-format="rise"] {
     --nav-base: var(--nav-body);
   }
   [data-glass] .format-tabs .tab-base {
@@ -207,13 +318,24 @@
     border: 1px solid CanvasText;
     mask: none;
   }
+  .format-tabs[data-format="rise"] .rise-shell path {
+    stroke: CanvasText;
+  }
+  .format-tabs[data-format="rise"] .rise-lens {
+    border: 2px solid Highlight;
+  }
   .format-tabs [aria-current="page"] {
     outline: 2px solid Highlight;
     border-radius: 12px;
   }
 }
 
-.format-tabs[data-instant] {
+.format-tabs[data-instant],
+.format-tabs[data-format="rise"][data-instant]
+  :is(.rise-shell path, a > svg, button > svg),
+[data-motion]:not([data-motion="standard"])
+  .format-tabs[data-format="rise"]
+  :is(.rise-shell path, a > svg, button > svg) {
   transition: none;
 }
 /* Exclude outgoing tips from the root screenshot during room changes. */

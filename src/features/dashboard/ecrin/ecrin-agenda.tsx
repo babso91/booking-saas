@@ -271,7 +271,7 @@ export function EcrinAgenda(props: StudioAgendaProps) {
 
       {/* Phone: days and "+" under the thumb, above the navigation. */}
       {wide ? null : (
-        <div className="pointer-events-none fixed inset-x-2.5 bottom-[calc(env(safe-area-inset-bottom)+80px)] z-20 flex flex-col items-end gap-2">
+        <div className="pointer-events-none fixed inset-x-2.5 bottom-[calc(env(safe-area-inset-bottom)+var(--rail-clearance,80px))] z-20 flex flex-col items-end gap-2">
           <button
             type="button"
             onClick={props.onNewAppointment}

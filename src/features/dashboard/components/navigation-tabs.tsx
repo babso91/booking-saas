@@ -159,19 +159,85 @@ export function TabShape({ kind }: { kind: Finish["tabs"] }) {
       {kind === "rise" && (
         <>
           <path
-            d="M8 12 C18 12 20 -6 40 -6 S62 12 72 12 L72 37 Q40 48 8 37Z"
-            fill="var(--nav-base)"
-          />
-          <path
-            d="M8 12 C18 12 20 -6 40 -6 S62 12 72 12"
-            fill="none"
+            d="M0 0 C19 0 19 -16 40 -16 S61 0 80 0"
+            fill="currentColor"
             stroke="currentColor"
             strokeWidth="2"
           />
-          <circle cx="40" cy="13" r="15" fill="currentColor" opacity=".16" />
+          <circle
+            cx="40"
+            cy="8"
+            r="18"
+            fill="var(--signature)"
+            stroke="currentColor"
+            strokeWidth="2"
+          />
+          <path
+            d="M28 5 Q31 -5 42 -5"
+            fill="none"
+            stroke="white"
+            strokeOpacity=".8"
+            strokeLinecap="round"
+            strokeWidth="2"
+          />
         </>
       )}
     </svg>
+  );
+}
+
+// A single outline clips both the live glass and the opaque rail. At the
+// outer tabs the shoulder flows straight into the corner instead of crossing it.
+function ReliefRail({ slot }: { slot: number }) {
+  const id = useId().replace(/[^a-zA-Z0-9_-]/g, "");
+  const center = 43 + 86 * slot;
+  const left = slot === 0;
+  const right = slot === 4;
+  const contour = [
+    "M1 39",
+    left
+      ? "C1 30 4 23 10 17 H10 C19 8 29 1 43 1"
+      : `C1 26 11 17 23 17 H${center - 46} C${center - 24} 17 ${center - 23} 1 ${center} 1`,
+    right
+      ? "C401 1 411 8 420 17 H420 C426 23 429 30 429 39"
+      : `C${center + 23} 1 ${center + 24} 17 ${center + 46} 17 H407 C419 17 429 26 429 39`,
+    "V51 A22 22 0 0 1 407 73 H23 A22 22 0 0 1 1 51 Z",
+  ].join(" ");
+  return (
+    <>
+      <span
+        className="tab-base liquid-rail"
+        aria-hidden="true"
+        style={{ clipPath: `url(#${id}-rail)` }}
+      >
+        <Crystal kind="rail" />
+      </span>
+      <svg
+        className="rise-shell"
+        viewBox="0 0 430 74"
+        preserveAspectRatio="none"
+        aria-hidden="true"
+      >
+        <defs>
+          <clipPath id={`${id}-rail`} clipPathUnits="objectBoundingBox">
+            <path d={contour} transform={`scale(${1 / 430} ${1 / 74})`} />
+          </clipPath>
+          <linearGradient id={`${id}-light`} x2="0.08" y2="1">
+            <stop stopColor="white" stopOpacity=".9" />
+            <stop offset=".46" stopColor="currentColor" stopOpacity=".32" />
+            <stop offset=".8" stopColor="white" stopOpacity=".24" />
+            <stop offset="1" stopColor="white" stopOpacity=".48" />
+          </linearGradient>
+        </defs>
+        <path
+          d={contour}
+          fill="none"
+          stroke={`url(#${id}-light)`}
+          strokeWidth="1.1"
+          vectorEffect="non-scaling-stroke"
+        />
+      </svg>
+    </>
   );
 }
 
@@ -193,7 +259,11 @@ export function NavigationTabs({
   const slot = position === -1 || open ? main.length : position;
   const marker = (
     <span aria-hidden="true" className="tab-marker">
-      <TabShape kind={finish.tabs} />
+      {finish.tabs === "rise" ? (
+        <span className="rise-lens" />
+      ) : (
+        <TabShape kind={finish.tabs} />
+      )}
     </span>
   );
   return (
@@ -205,9 +275,13 @@ export function NavigationTabs({
         aria-label="Navigation principale"
         style={{ "--tab-center": slot * 20 + 10 + "%" } as CSSProperties}
       >
-        <span className="tab-base liquid-rail" aria-hidden="true">
-          <Crystal kind="rail" />
-        </span>
+        {finish.tabs === "rise" ? (
+          <ReliefRail slot={slot} />
+        ) : (
+          <span className="tab-base liquid-rail" aria-hidden="true">
+            <Crystal kind="rail" />
+          </span>
+        )}
         {marker}
         {main.map(({ section, label, Icon }, i) => (
           <Link
