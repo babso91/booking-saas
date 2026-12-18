@@ -90,10 +90,18 @@ begin
       where a.id = appointment_id and a.service_address is null
     )
   ) then
-    perform public.attach_appointment_travel_details(
-      appointment_id, p_service_address, p_service_postal_code, p_service_city,
-      p_service_lat, p_service_lng, p_access_notes
-    );
+    begin
+      perform public.attach_appointment_travel_details(
+        appointment_id, p_service_address, p_service_postal_code, p_service_city,
+        p_service_lat, p_service_lng, p_access_notes
+      );
+    exception when sqlstate '22023' or sqlstate 'P0001' then
+      -- Same error, pointed at the address step (attach raises it without a hint).
+      if sqlerrm in ('invalid_service_address', 'invalid_service_postal_code', 'travel_zone_unavailable_for_day') then
+        raise exception using errcode = sqlstate, message = sqlerrm, hint = 'travel';
+      end if;
+      raise;
+    end;
   end if;
 
   return next;

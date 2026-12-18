@@ -118,7 +118,10 @@ describe("a home visit is booked with its address, or not at all", () => {
       ...home,
       p_service_postal_code: "75",
     });
-    expect(error?.message).toBe("invalid_service_postal_code");
+    expect(error).toMatchObject({
+      message: "invalid_service_postal_code",
+      hint: "travel",
+    });
     expect(await countAppointments()).toBe(before);
   });
 
