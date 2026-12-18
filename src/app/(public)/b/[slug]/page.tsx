@@ -55,7 +55,10 @@ const readPublicPage = cache(async (slug: string) => {
         return null;
       throw error;
     }),
-    getPublicTravelConfig(client, parsed.data).catch(() => null),
+    getPublicTravelConfig(client, parsed.data).catch((error: unknown) => {
+      console.warn("Public travel config unavailable", error);
+      return null;
+    }),
   ]);
   if (!catalog) return null;
   // Her usual hours, for her site's "Infos pratiques" only.

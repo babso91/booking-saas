@@ -231,6 +231,44 @@ describe("POST /api/bookings — LOT 3 server travel guarantees", () => {
     expect(attachAppointmentTravelDetailsMock).not.toHaveBeenCalled();
   });
 
+  it("ignores a stray travel payload on an in-studio service (no zone rejection, no address/fee attached)", async () => {
+    getPublicTravelConfigMock.mockResolvedValue({
+      enabled: true,
+      travelBufferMinutes: 15,
+      arrivalWindowMinutes: 30,
+      travelFeeCents: 1000,
+      requireAccessNotes: true,
+      zones: [
+        {
+          id: "z-thu",
+          weekday: 4,
+          label: "Rennes Centre",
+          postalCodes: ["35000"],
+        },
+      ],
+      mobileServiceIds: [MOBILE_SERVICE_ID],
+    });
+    serviceRowMock.mockResolvedValue({
+      data: { is_mobile: false },
+      error: null,
+    });
+
+    const response = await postJson({
+      ...BASE_BODY,
+      serviceId: STUDIO_SERVICE_ID,
+      travel: {
+        address: "5 Avenue Henri Fréville, 35200 Rennes",
+        postalCode: "35200",
+        city: "Rennes",
+      },
+    });
+
+    expect(response.status).toBe(201);
+    expect(createPublicBookingMock).toHaveBeenCalledTimes(1);
+    expect(getPublicBusinessMock).not.toHaveBeenCalled();
+    expect(attachAppointmentTravelDetailsMock).not.toHaveBeenCalled();
+  });
+
   it("creates the booking and attaches travel details for a valid mobile booking", async () => {
     getPublicTravelConfigMock.mockResolvedValue({
       enabled: true,

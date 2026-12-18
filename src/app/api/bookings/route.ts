@@ -65,15 +65,16 @@ export async function POST(request: Request) {
     // missing address, missing required access notes, or out-of-sector postal
     // code never creates an orphaned booking.
     const travelConfig = await getPublicTravelConfig(service, parsed.data.slug);
+    let isMobileBooking = false;
 
     if (travelConfig?.enabled) {
-      const mobile = await isMobileServiceForBooking(
+      isMobileBooking = await isMobileServiceForBooking(
         service,
         parsed.data.serviceId,
         travelConfig,
       );
 
-      if (mobile) {
+      if (isMobileBooking) {
         if (!parsed.data.travel) {
           throw new AppException("validation_error", {
             fieldErrors: {
@@ -95,45 +96,45 @@ export async function POST(request: Request) {
             },
           });
         }
-      }
 
-      if (parsed.data.travel && travelConfig.zones.length > 0) {
-        const business = await getPublicBusiness(service, parsed.data.slug);
-        if (business) {
-          const localWeekdayName = new Intl.DateTimeFormat("en-US", {
-            timeZone: business.timezone,
-            weekday: "short",
-          }).format(new Date(parsed.data.startsAt));
-          const weekdayMap: Record<string, number> = {
-            Sun: 0,
-            Mon: 1,
-            Tue: 2,
-            Wed: 3,
-            Thu: 4,
-            Fri: 5,
-            Sat: 6,
-          };
-          const weekday = weekdayMap[localWeekdayName];
-          if (typeof weekday === "number") {
-            const check = evaluatePostalCodeForWeekday(
-              parsed.data.travel.postalCode,
-              weekday,
-              travelConfig.zones,
-            );
-            if (!check.allowed) {
-              const allowedLabel = check.allowedWeekdays
-                .map((d) => WEEKDAY_LABELS_FR[d]?.toLowerCase())
-                .filter(Boolean)
-                .join(", ");
-              throw new AppException("validation_error", {
-                fieldErrors: {
-                  travel: [
-                    allowedLabel
-                      ? `Ce code postal n’est pas desservi ce jour-là (jours ouverts : ${allowedLabel}).`
-                      : "Ce code postal n’est pas couvert par la zone d’intervention.",
-                  ],
-                },
-              });
+        if (travelConfig.zones.length > 0) {
+          const business = await getPublicBusiness(service, parsed.data.slug);
+          if (business) {
+            const localWeekdayName = new Intl.DateTimeFormat("en-US", {
+              timeZone: business.timezone,
+              weekday: "short",
+            }).format(new Date(parsed.data.startsAt));
+            const weekdayMap: Record<string, number> = {
+              Sun: 0,
+              Mon: 1,
+              Tue: 2,
+              Wed: 3,
+              Thu: 4,
+              Fri: 5,
+              Sat: 6,
+            };
+            const weekday = weekdayMap[localWeekdayName];
+            if (typeof weekday === "number") {
+              const check = evaluatePostalCodeForWeekday(
+                parsed.data.travel.postalCode,
+                weekday,
+                travelConfig.zones,
+              );
+              if (!check.allowed) {
+                const allowedLabel = check.allowedWeekdays
+                  .map((d) => WEEKDAY_LABELS_FR[d]?.toLowerCase())
+                  .filter(Boolean)
+                  .join(", ");
+                throw new AppException("validation_error", {
+                  fieldErrors: {
+                    travel: [
+                      allowedLabel
+                        ? `Ce code postal n’est pas desservi ce jour-là (jours ouverts : ${allowedLabel}).`
+                        : "Ce code postal n’est pas couvert par la zone d’intervention.",
+                    ],
+                  },
+                });
+              }
             }
           }
         }
@@ -142,7 +143,7 @@ export async function POST(request: Request) {
 
     const booking = await createPublicBooking(service, parsed.data, clientIp);
 
-    if (!booking.replayed && parsed.data.travel && travelConfig?.enabled) {
+    if (!booking.replayed && isMobileBooking && parsed.data.travel) {
       await attachAppointmentTravelDetails(
         service,
         booking.appointmentId,

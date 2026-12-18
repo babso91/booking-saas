@@ -33,7 +33,10 @@ export async function GET(
     const [services, catalog, travelConfig] = await Promise.all([
       listPublicServices(client, parsed.data),
       getPublicCatalog(client, parsed.data),
-      getPublicTravelConfig(client, parsed.data).catch(() => null),
+      getPublicTravelConfig(client, parsed.data).catch((error: unknown) => {
+        console.warn("Public travel config unavailable", error);
+        return null;
+      }),
     ]);
 
     // `services`: the former flat list, unchanged for existing clients.
