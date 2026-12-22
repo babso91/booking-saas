@@ -182,9 +182,9 @@ export function SmsUsagePanel({
           action={
             <Link
               href="/app/settings/hours"
-              className="text-[14px] font-semibold text-ink underline decoration-line-strong underline-offset-4"
+              className="inline-flex min-h-11 items-center text-[14px] font-semibold text-ink underline decoration-line-strong underline-offset-4"
             >
-              Ouvrir Horaires → « Rappels automatiques »
+              Ouvrir Horaires → Rappels automatiques
             </Link>
           }
         >
@@ -201,9 +201,9 @@ export function SmsUsagePanel({
           action={
             <Link
               href="/app/settings/hours"
-              className="text-[14px] font-semibold text-ink underline decoration-line-strong underline-offset-4"
+              className="inline-flex min-h-11 items-center text-[14px] font-semibold text-ink underline decoration-line-strong underline-offset-4"
             >
-              Vérifier dans Horaires → « Rappels automatiques »
+              Vérifier dans Horaires → Rappels automatiques
             </Link>
           }
         >
