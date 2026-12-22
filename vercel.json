@@ -30,7 +30,8 @@
       "ui/higani-qr-adresse": false,
       "ui/higani-me-contacter": false,
       "gemini/travel-lot1-quick-actions-guard": false,
-      "gemini/travel-lot2-lot4-studio-agenda": false
+      "gemini/travel-lot2-lot4-studio-agenda": false,
+      "gemini/group-quotes": false
     }
   }
 }
