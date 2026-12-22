@@ -664,26 +664,45 @@ export function PackagesProcessingStudio({
               </div>
 
               {timeline ? (
-                <div className="flex flex-col gap-2 rounded-xl border border-line bg-paper p-4">
+                <div className="flex flex-col gap-3 rounded-xl border border-line bg-paper p-4">
                   <p className="text-[12.5px] font-medium tracking-wide text-ink-muted uppercase">
                     Occupation réelle de ton agenda (
                     {selectedProcService.durationMinutes} min)
                   </p>
-                  <div className="flex h-10 w-full overflow-hidden rounded-xl border border-line text-[12px] font-medium">
+                  <div className="flex h-10 w-full overflow-hidden rounded-xl border border-line text-[12px] font-semibold tabular-nums">
                     {timeline.map((seg) => (
                       <div
                         key={seg.kind}
                         style={{ width: `${seg.widthPercent}%` }}
+                        title={seg.label}
                         className={
                           seg.kind === "free_processing"
-                            ? "flex items-center justify-center bg-success-soft px-2 text-success-strong"
-                            : "flex items-center justify-center bg-ink px-2 text-paper-raised"
+                            ? "flex items-center justify-center bg-success-soft px-1.5 text-success-strong"
+                            : "flex items-center justify-center bg-ink px-1.5 text-paper-raised"
                         }
                       >
-                        <span className="truncate">{seg.label}</span>
+                        <span className="truncate">{seg.minutes} min</span>
                       </div>
                     ))}
                   </div>
+                  <ul className="flex flex-wrap gap-x-4 gap-y-1.5 text-[12.5px] text-ink-soft">
+                    {timeline.map((seg) => (
+                      <li
+                        key={seg.kind}
+                        className="inline-flex items-center gap-1.5"
+                      >
+                        <span
+                          aria-hidden="true"
+                          className={
+                            seg.kind === "free_processing"
+                              ? "size-2.5 shrink-0 rounded-full bg-success-strong"
+                              : "size-2.5 shrink-0 rounded-full bg-ink"
+                          }
+                        />
+                        <span>{seg.label}</span>
+                      </li>
+                    ))}
+                  </ul>
                 </div>
               ) : (
                 <Notice tone="warning">
