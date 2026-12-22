@@ -96,6 +96,11 @@ describe("SmsUsagePanel", () => {
 
     expect(screen.getByText(/Rappels SMS en pause/i)).toBeTruthy();
     expect(screen.getByText("En pause")).toBeTruthy();
+    expect(
+      screen
+        .getByRole("link", { name: /Ouvrir Horaires/i })
+        .getAttribute("href"),
+    ).toBe("/app/settings/hours");
     expect(screen.getByText("140 SMS")).toBeTruthy();
   });
 });

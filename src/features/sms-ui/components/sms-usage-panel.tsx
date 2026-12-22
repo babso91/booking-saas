@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -170,10 +171,21 @@ export function SmsUsagePanel({
       </header>
 
       {!smsRemindersEnabled ? (
-        <Notice tone="warning" title="Rappels SMS en pause">
-          Tu as désactivé les rappels SMS automatiques dans les réglages de ton
-          établissement. Aucun SMS J−1 ne part et ton quota n’est pas débité
-          tant que ce canal reste coupé.
+        <Notice
+          tone="warning"
+          title="Rappels SMS en pause"
+          action={
+            <Link
+              href="/app/settings/hours"
+              className="text-[14px] font-semibold text-ink underline decoration-line-strong underline-offset-4"
+            >
+              Ouvrir Horaires → « Rappels automatiques »
+            </Link>
+          }
+        >
+          Tu as désactivé les rappels SMS automatiques dans{" "}
+          <strong>Horaires</strong>. Aucun SMS J−1 ne part et ton quota n’est
+          pas débité tant que ce canal reste coupé.
         </Notice>
       ) : null}
 
