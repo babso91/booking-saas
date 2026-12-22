@@ -38,6 +38,7 @@ type RawTravelConfig = {
   require_access_notes: boolean;
   en_route_eta_minutes?: number;
   zones?: RawZone[];
+  mobile_service_ids?: string[];
 };
 
 // The generated Database types are regenerated when migrations are applied
@@ -199,6 +200,9 @@ export async function getPublicTravelConfig(
     travelFeeCents: row.travel_fee_cents ?? 0,
     requireAccessNotes: Boolean(row.require_access_notes),
     zones: mapZones(row.zones),
+    mobileServiceIds: Array.isArray(row.mobile_service_ids)
+      ? row.mobile_service_ids
+      : [],
   };
 }
 
@@ -232,6 +236,7 @@ export type AppointmentTravelDetailsDto = {
   serviceAddress: string | null;
   accessNotes: string | null;
   arrivalWindowMinutes: number;
+  travelFeeCents: number;
   enRouteNotifiedAt: string | null;
 };
 
@@ -243,7 +248,7 @@ export async function getAppointmentTravelDetails(
   const { data, error } = await client
     .from("appointments")
     .select(
-      "service_address, access_notes, arrival_window_minutes_snapshot, en_route_notified_at, clients!inner(phone)",
+      "service_address, access_notes, arrival_window_minutes_snapshot, travel_fee_cents_snapshot, en_route_notified_at, clients!inner(phone)",
     )
     .eq("id", appointmentId)
     .eq("business_id", businessId)
@@ -260,6 +265,7 @@ export async function getAppointmentTravelDetails(
     serviceAddress: data.service_address ?? null,
     accessNotes: data.access_notes ?? null,
     arrivalWindowMinutes: data.arrival_window_minutes_snapshot ?? 0,
+    travelFeeCents: data.travel_fee_cents_snapshot ?? 0,
     enRouteNotifiedAt: data.en_route_notified_at
       ? new Date(data.en_route_notified_at).toISOString()
       : null,

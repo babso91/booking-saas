@@ -79,12 +79,35 @@ async function readCatalog(
   businessId: string,
   serviceId?: string,
 ): Promise<CatalogDocument> {
-  const { data, error } = await client.rpc("get_catalog", {
-    p_business_id: businessId,
-    p_service_id: serviceId,
-  });
-  if (error) throw databaseException(error);
-  return data as CatalogDocument;
+  const mobileQuery = client
+    .from("services")
+    .select("id, is_mobile")
+    .eq("business_id", businessId);
+  const scopedMobileQuery = serviceId
+    ? mobileQuery.eq("id", serviceId)
+    : mobileQuery;
+
+  const [catalogRes, mobileRes] = await Promise.all([
+    client.rpc("get_catalog", {
+      p_business_id: businessId,
+      p_service_id: serviceId,
+    }),
+    scopedMobileQuery,
+  ]);
+  if (catalogRes.error) throw databaseException(catalogRes.error);
+  if (mobileRes.error) throw databaseException(mobileRes.error);
+
+  const mobileById = new Map(
+    (mobileRes.data ?? []).map((row) => [row.id, Boolean(row.is_mobile)]),
+  );
+  const doc = catalogRes.data as CatalogDocument;
+  return {
+    categories: doc.categories,
+    services: doc.services.map((service) => ({
+      ...service,
+      isMobile: mobileById.get(service.id) ?? Boolean(service.isMobile),
+    })),
+  };
 }
 
 /** Her categories, in her order. */

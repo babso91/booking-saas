@@ -5,6 +5,7 @@ import { bookingLabel } from "@/features/sites/presentation";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 
 import type { PublicCatalog } from "@/features/catalog/model";
+import type { PublicTravelConfigDto } from "@/features/travel-zones/schemas/travel";
 import {
   fetchPublicBusiness,
   type PublicBusiness,
@@ -35,7 +36,11 @@ export function SiteBooking({
   /** What it was opened from: as a page, it grows out of it and back. */
   from?: HTMLElement | null;
   /** null: a design preview, where no booking is ever taken. */
-  booking: { business: PublicBusiness; catalog: PublicCatalog } | null;
+  booking: {
+    business: PublicBusiness;
+    catalog: PublicCatalog;
+    travelConfig?: PublicTravelConfigDto | null;
+  } | null;
   initialServiceId?: string;
   /** The day of that service's next slot, when her site showed one. */
   initialDate?: string;
@@ -222,6 +227,7 @@ export function SiteBooking({
               <PublicBooking
                 business={source.business}
                 catalog={source.catalog}
+                travelConfig={source.travelConfig ?? null}
                 format={format}
                 preview={!booking}
                 gallery={

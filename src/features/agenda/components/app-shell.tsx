@@ -26,6 +26,7 @@ import {
   GlobeIcon,
   NoteIcon,
   PaletteIcon,
+  PinIcon,
   SparkIcon,
   UserIcon,
   UsersIcon,
@@ -52,6 +53,7 @@ const CALENDAR_SETTINGS = "/app/settings/calendar";
 const CLIENTS = "/app/clients";
 const SERVICES = "/app/services";
 const HOURS = "/app/settings/hours";
+const TRAVEL = "/app/settings/travel";
 const LOYALTY = "/app/loyalty";
 const FORMS = "/app/forms";
 const AUTOFILL = "/app/autofill";
@@ -128,6 +130,7 @@ function AreaFrame({ business, current = "agenda", children }: ShellProps) {
     current === "calendar" ||
     current === "forms" ||
     current === "hours" ||
+    current === "travel" ||
     current === "loyalty" ||
     current === "autofill" ||
     current === "site" ||
@@ -243,6 +246,15 @@ function AreaFrame({ business, current = "agenda", children }: ShellProps) {
             className={item("hours")}
           >
             <ClockIcon size={18} /> Horaires
+          </RoomLink>
+          <RoomLink
+            section="travel"
+            current={current}
+            lane="classique-rail"
+            href={TRAVEL}
+            className={item("travel")}
+          >
+            <PinIcon size={18} /> Déplacements
           </RoomLink>
           <RoomLink
             section="calendar"
@@ -415,6 +427,16 @@ function AreaFrame({ business, current = "agenda", children }: ShellProps) {
           >
             <ClockIcon size={20} className="text-ink-soft" />
             <span className="flex-1">Horaires</span>
+            <ChevronRightIcon size={18} className="text-ink-muted" />
+          </Link>
+          <Link
+            href={TRAVEL}
+            onClick={() => setAccountOpen(false)}
+            aria-current={current === "travel" ? "page" : undefined}
+            className="flex min-h-14 items-center gap-3 rounded-2xl border border-line bg-paper px-4 text-[15px] font-medium text-ink transition-colors hover:border-line-strong"
+          >
+            <PinIcon size={20} className="text-ink-soft" />
+            <span className="flex-1">Déplacements</span>
             <ChevronRightIcon size={18} className="text-ink-muted" />
           </Link>
           <Link

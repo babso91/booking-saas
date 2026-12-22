@@ -17,6 +17,9 @@ vi.mock("@/features/reviews/data", () => ({
 vi.mock("@/features/availability/data/slots", () => ({
   getNextSlots: vi.fn().mockResolvedValue([]),
 }));
+vi.mock("@/features/travel-zones/data/travel", () => ({
+  getPublicTravelConfig: vi.fn().mockResolvedValue(null),
+}));
 // next/font runs at build time only.
 vi.mock("@/features/experience/fonts", () => ({ siteFontClasses: "fonts" }));
 vi.mock("@/lib/supabase/public", () => ({

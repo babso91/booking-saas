@@ -25,6 +25,8 @@ export type ServiceView = {
   durationMinutes: number;
   priceCents: number;
   active: boolean;
+  /** True when the professional performs this service at the client's address. */
+  isMobile?: boolean;
   displayOrder: number;
   /** null: not in a category. */
   categoryId: string | null;

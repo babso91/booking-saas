@@ -10,7 +10,9 @@ import {
   duplicateService,
   listServices,
   reorderServices,
+  setAllServicesMobile,
   setServiceActive,
+  setServiceMobile,
   updateService,
 } from "@/features/services/data/services";
 import {
@@ -18,12 +20,15 @@ import {
   deleteServiceSchema,
   duplicateServiceSchema,
   reorderServicesSchema,
+  setAllServicesMobileSchema,
   setServiceActiveSchema,
+  setServiceMobileSchema,
   updateServiceSchema,
 } from "@/features/services/schemas/service";
 
 function revalidateServicePages() {
   revalidatePath("/app/services");
+  revalidatePath("/app/settings/travel");
   revalidatePath("/b/[slug]", "page");
 }
 
@@ -94,6 +99,28 @@ export async function setServiceActiveAction(input: unknown) {
         data.active,
         data.expectedVersion,
       ),
+  );
+  if (result.ok) revalidateServicePages();
+  return result;
+}
+
+export async function setServiceMobileAction(input: unknown) {
+  const result = await runBusinessAction(
+    setServiceMobileSchema,
+    input,
+    ({ client, businessId }, data) =>
+      setServiceMobile(client, businessId, data.serviceId, data.isMobile),
+  );
+  if (result.ok) revalidateServicePages();
+  return result;
+}
+
+export async function setAllServicesMobileAction(input: unknown) {
+  const result = await runBusinessAction(
+    setAllServicesMobileSchema,
+    input,
+    ({ client, businessId }, data) =>
+      setAllServicesMobile(client, businessId, data.isMobile),
   );
   if (result.ok) revalidateServicePages();
   return result;

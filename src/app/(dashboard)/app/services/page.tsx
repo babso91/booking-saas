@@ -13,6 +13,7 @@ import {
   type SitePreview,
 } from "@/features/services/components/services-manager";
 import { getSite } from "@/features/sites/data/sites";
+import { getBusinessTravelSettings } from "@/features/travel-zones/data/travel";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = {
@@ -49,11 +50,24 @@ async function sitePreview(business: {
   }
 }
 
+async function travelModeEnabled(businessId: string): Promise<boolean> {
+  try {
+    const client = await createServerSupabaseClient();
+    const settings = await getBusinessTravelSettings(client, businessId);
+    return settings.enabled;
+  } catch {
+    return false;
+  }
+}
+
 export default async function ServicesPage() {
   // Also checked here: the layout guard does not stop the page from being
   // rendered into the payload of its redirect response.
   const { user, business } = await requireReadyBusiness();
-  const site = await sitePreview(business);
+  const [site, travelEnabled] = await Promise.all([
+    sitePreview(business),
+    travelModeEnabled(business.id),
+  ]);
 
   return (
     <AppShell
@@ -66,6 +80,7 @@ export default async function ServicesPage() {
         scope={{ userId: user.id, businessId: business.id }}
         slug={business.slug}
         site={site}
+        travelEnabled={travelEnabled}
       />
     </AppShell>
   );

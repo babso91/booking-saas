@@ -12,7 +12,7 @@ import {
 
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import { PlusIcon } from "@/components/ui/icons";
+import { PinIcon, PlusIcon } from "@/components/ui/icons";
 import { Notice } from "@/components/ui/notice";
 import { Switch } from "@/components/ui/switch";
 import { formatPrice } from "@/features/agenda/client/money";
@@ -41,6 +41,7 @@ import {
   duplicateServiceAction,
   reorderServicesAction,
   setServiceActiveAction,
+  setServiceMobileAction,
 } from "@/features/services/actions/services";
 import { showcaseOf } from "@/features/experience/catalog/model";
 import type { SiteConfig } from "@/features/experience/engine/config";
@@ -94,6 +95,7 @@ async function readCatalog() {
         durationMinutes: service.durationMinutes,
         priceCents: service.priceCents,
         active: service.active,
+        isMobile: Boolean(service.isMobile),
         displayOrder: service.displayOrder,
         categoryId: service.categoryId,
         version: service.version,
@@ -108,7 +110,7 @@ async function readCatalog() {
 /** A row action in progress or refused. */
 type RowState = {
   id: string;
-  kind: "active" | "delete" | "duplicate";
+  kind: "active" | "mobile" | "delete" | "duplicate";
   error?: UiError;
 };
 
@@ -133,12 +135,15 @@ export function ServicesManager({
   scope,
   slug,
   site = null,
+  travelEnabled = false,
 }: {
   scope: DraftScope;
   /** Her public page, for each service's direct link (point 29). */
   slug: string;
   /** Her page as her clients see it, to preview a service on it (point 43). */
   site?: SitePreview | null;
+  /** True when the pro accepts at-home appointments (shows per-service toggle). */
+  travelEnabled?: boolean;
 }) {
   // One screen per identity (signed-in user and business). The page can be
   // rendered again for another identity without being unmounted (sign-in
@@ -153,6 +158,7 @@ export function ServicesManager({
       scope={scope}
       slug={slug}
       site={site}
+      travelEnabled={travelEnabled}
     />
   );
 }
@@ -168,10 +174,12 @@ function ServicesScreen({
   scope,
   slug,
   site,
+  travelEnabled,
 }: {
   scope: DraftScope;
   slug: string;
   site: SitePreview | null;
+  travelEnabled: boolean;
 }) {
   const [previewed, setPreviewed] = useState<
     | { service: string }
@@ -285,6 +293,30 @@ function ServicesScreen({
       return;
     }
     setRow({ id: service.id, kind: "active", error: result.error });
+    if (result.error.code === "not_found") reload();
+  }
+
+  async function toggleMobile(service: ServiceView) {
+    if ((row && !row.error) || ordering === "saving") return;
+    setRow({ id: service.id, kind: "mobile" });
+    const next = !service.isMobile;
+    const result = await callAction(() =>
+      setServiceMobileAction({
+        serviceId: service.id,
+        isMobile: next,
+      }),
+    );
+    if (result.ok) {
+      replace(result.data);
+      setRow(null);
+      setAnnouncement(
+        result.data.isMobile
+          ? `${result.data.name} est proposée à domicile.`
+          : `${result.data.name} se déroule à ton local.`,
+      );
+      return;
+    }
+    setRow({ id: service.id, kind: "mobile", error: result.error });
     if (result.error.code === "not_found") reload();
   }
 
@@ -548,6 +580,20 @@ function ServicesScreen({
               Une prestation désactivée n’est plus proposée pour un nouveau
               rendez-vous. Les rendez-vous déjà pris la gardent.
             </p>
+            {travelEnabled ? (
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-line bg-paper-raised px-4 py-3 text-[13.5px]">
+                <span className="flex items-center gap-2 text-ink-soft">
+                  <PinIcon size={16} className="shrink-0 text-accent" />
+                  Indique sur chaque prestation si tu te déplaces à domicile.
+                </span>
+                <Link
+                  href="/app/settings/travel"
+                  className="inline-flex min-h-11 items-center font-semibold text-ink underline decoration-line-strong underline-offset-4 hover:text-ink-soft"
+                >
+                  Régler mes déplacements
+                </Link>
+              </div>
+            ) : null}
             {typeof ordering === "object" ? (
               <Notice tone="error" title="Ordre non enregistré">
                 {ordering.code === "validation_error"
@@ -576,6 +622,7 @@ function ServicesScreen({
                     }
                     row={row?.id === service.id ? row : null}
                     locked={pending || ordering === "saving"}
+                    travelEnabled={travelEnabled}
                     onEdit={() => setSheet({ mode: "edit", service })}
                     onSimulate={
                       site
@@ -594,6 +641,7 @@ function ServicesScreen({
                       reload();
                     }}
                     onToggle={() => void toggleActive(service)}
+                    onToggleMobile={() => void toggleMobile(service)}
                     onDuplicate={() => void duplicate(service)}
                     onMove={(delta) => void move(service, delta)}
                     onDelete={() => {
@@ -850,12 +898,14 @@ function ServiceRow({
   link,
   row,
   locked,
+  travelEnabled,
   onEdit,
   onSimulate,
   readCurrent,
   onQuickSaved,
   onGone,
   onToggle,
+  onToggleMobile,
   onDuplicate,
   onMove,
   onDelete,
@@ -872,6 +922,7 @@ function ServiceRow({
   link: string | null;
   row: RowState | null;
   locked: boolean;
+  travelEnabled: boolean;
   onEdit: () => void;
   /** Its booking walked as a client, nothing booked (point 43). */
   onSimulate?: () => void;
@@ -880,11 +931,13 @@ function ServiceRow({
   onQuickSaved: (service: ServiceView) => void;
   onGone: () => void;
   onToggle: () => void;
+  onToggleMobile: () => void;
   onDuplicate: () => void;
   onMove: (delta: -1 | 1) => void;
   onDelete: () => void;
 }) {
   const switchId = `active-${service.id}`;
+  const mobileSwitchId = `mobile-${service.id}`;
   const [quick, setQuick] = useState(false);
   const opener = useRef<HTMLButtonElement>(null);
   const closeQuick = () => {
@@ -909,6 +962,11 @@ function ServiceRow({
             {!service.active ? (
               <span className="ml-2 rounded-full bg-sand px-2 py-0.5 align-middle text-[11.5px] font-medium text-ink-soft">
                 Désactivée
+              </span>
+            ) : null}
+            {travelEnabled && service.isMobile ? (
+              <span className="ml-2 inline-flex items-center gap-1 rounded-full bg-accent-soft px-2 py-0.5 align-middle text-[11.5px] font-medium text-accent-strong">
+                <PinIcon size={11} />À domicile
               </span>
             ) : null}
           </Heading>
@@ -967,11 +1025,38 @@ function ServiceRow({
         />
       ) : null}
 
+      {travelEnabled ? (
+        <div className="flex items-center justify-between gap-3 rounded-2xl border border-line/80 bg-paper px-3.5 py-2">
+          <label
+            htmlFor={mobileSwitchId}
+            className="flex min-h-11 flex-1 cursor-pointer items-center gap-2 text-[13.5px] font-medium text-ink-soft"
+          >
+            <PinIcon size={15} className="shrink-0 text-ink-muted" />
+            <span>À domicile</span>
+          </label>
+          <Switch
+            id={mobileSwitchId}
+            checked={Boolean(service.isMobile)}
+            onChange={onToggleMobile}
+            disabled={locked}
+            aria-label={`À domicile pour ${service.name}`}
+          />
+        </div>
+      ) : null}
+
       {row?.kind === "active" && row.error ? (
         <p role="alert" className="text-[13.5px] text-danger">
           {row.error.code === "not_found"
             ? "Cette prestation n’existe plus : la liste a été rechargée."
             : "Le changement n’a pas pu être enregistré. Réessaie."}
+        </p>
+      ) : null}
+
+      {row?.kind === "mobile" && row.error ? (
+        <p role="alert" className="text-[13.5px] text-danger">
+          {row.error.code === "not_found"
+            ? "Cette prestation n’existe plus : la liste a été rechargée."
+            : "Le réglage à domicile n’a pas pu être enregistré. Réessaie."}
         </p>
       ) : null}
 
