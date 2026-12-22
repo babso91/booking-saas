@@ -235,12 +235,22 @@ export function ClientLoyalty({
   const issued = redemptions.filter((item) => item.status === "issued");
   const past = redemptions.filter((item) => item.status !== "issued");
   const shownPast = showAll ? past : past.slice(0, SHOWN_PAST);
-  const eligible = summary.rewards.filter(
-    (entry) =>
-      entry.eligible &&
-      !entry.unavailableReason &&
-      rewards.some((reward) => reward.active && reward.id === entry.rewardId),
-  ).length;
+  const rewardsById = new Map(rewards.map((reward) => [reward.id, reward]));
+  const options = summary.rewards.flatMap((eligibility) => {
+    const reward = rewardsById.get(eligibility.rewardId);
+    return reward?.active && !eligibility.unavailableReason
+      ? [{ reward, eligibility }]
+      : [];
+  });
+  const eligible = options.filter(({ eligibility }) => eligibility.eligible);
+  const [firstEligible] = eligible;
+  const closest = options.reduce<(typeof options)[number] | null>(
+    (best, option) =>
+      !best || option.eligibility.missingPoints < best.eligibility.missingPoints
+        ? option
+        : best,
+    null,
+  );
   const negative = summary.balance < 0;
   const nothingYet =
     summary.pointsCredited === 0 &&
@@ -268,7 +278,7 @@ export function ClientLoyalty({
       {!summary.programActive ? (
         <Notice tone="info">
           Les visites ne rapportent pas de points pour le moment.{" "}
-          {eligible > 0
+          {eligible.length > 0
             ? "Les points déjà gagnés restent utilisables."
             : "Le solde est conservé."}{" "}
           <Link href="/app/loyalty" className="font-semibold underline">
@@ -312,7 +322,7 @@ export function ClientLoyalty({
           icon={<GiftIcon size={17} />}
           onClick={() => open("redeem")}
           disabled={
-            (!summary.programActive && eligible === 0) ||
+            (!summary.programActive && eligible.length === 0) ||
             rewards.length === 0 ||
             pending.status !== "ready"
           }
@@ -338,11 +348,32 @@ export function ClientLoyalty({
             En créer une
           </Link>
         </p>
-      ) : eligible > 0 ? (
+      ) : firstEligible ? (
+        <div className="flex flex-col gap-1">
+          <p className="text-[13.5px] text-ink-muted">
+            {eligible.length === 1
+              ? "1 récompense accessible avec ce solde."
+              : `${eligible.length} récompenses accessibles avec ce solde.`}
+          </p>
+          <p className="text-[14px] font-medium wrap-anywhere text-ink">
+            {firstEligible.reward.name} ·{" "}
+            {points(firstEligible.eligibility.pointsRequired)}
+          </p>
+        </div>
+      ) : summary.programActive && closest ? (
+        <p className="text-[13.5px] wrap-anywhere text-ink-muted">
+          Il manque{" "}
+          <strong className="text-ink">
+            {points(closest.eligibility.missingPoints)}
+          </strong>{" "}
+          pour « {closest.reward.name} ».
+        </p>
+      ) : summary.programActive ? (
         <p className="text-[13.5px] text-ink-muted">
-          {eligible === 1
-            ? "1 récompense accessible avec ce solde."
-            : `${eligible} récompenses accessibles avec ce solde.`}
+          Aucune récompense disponible pour le moment.{" "}
+          <Link href="/app/loyalty" className="font-medium underline">
+            Gérer les récompenses
+          </Link>
         </p>
       ) : null}
 

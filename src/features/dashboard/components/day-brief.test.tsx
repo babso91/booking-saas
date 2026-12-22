@@ -51,3 +51,20 @@ it("does not describe yesterday during the midnight refresh", () => {
   );
   expect(container.childElementCount).toBe(0);
 });
+
+it("shows free time on the same business date and links to that agenda", () => {
+  const model = at("14:05");
+  render(<DayBrief model={model} linkToAgenda />);
+  expect(screen.getByText("Temps libre à 14:45 · 15 min")).toBeTruthy();
+  expect(
+    screen
+      .getByRole("link", { name: "Voir dans l’agenda" })
+      .getAttribute("href"),
+  ).toBe(`/app?date=${SAMPLE_TODAY}`);
+});
+
+it("hides the free-time cue once no time remains", () => {
+  render(<DayBrief model={at("23:45")} linkToAgenda />);
+  expect(screen.queryByText(/Temps libre à/)).toBeNull();
+  expect(screen.queryByRole("link", { name: "Voir dans l’agenda" })).toBeNull();
+});
