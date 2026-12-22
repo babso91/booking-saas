@@ -36,6 +36,121 @@ describe("todayModel", () => {
     ]);
   });
 
+  describe("the next free time", () => {
+    const instant = (time: string) => sampleInstant(SAMPLE_TODAY, time);
+    const local = (time: string) => `${SAMPLE_TODAY}T${time}`;
+    const [existingVisit] = sampleWeek.appointments;
+    const [existingBlock] = sampleWeek.blocks;
+
+    const visit = (
+      id: string,
+      from: string,
+      to: string,
+      bufferMinutes: number,
+    ) => ({
+      ...existingVisit!,
+      id,
+      startsAt: instant(from),
+      endsAt: instant(to),
+      localStartsAt: local(from),
+      localEndsAt: local(to),
+      bufferMinutes,
+      status: "confirmed" as const,
+    });
+    const block = (
+      id: string,
+      from: string,
+      to: string,
+      kind: AgendaDto["blocks"][number]["kind"],
+    ) => ({
+      ...existingBlock!,
+      id,
+      startsAt: instant(from),
+      endsAt: instant(to),
+      localStartsAt: local(from),
+      localEndsAt: local(to),
+      kind,
+    });
+
+    const day: AgendaDto = {
+      ...sampleWeek,
+      workingHours: {
+        ...sampleWeek.workingHours,
+        days: sampleWeek.workingHours.days.map((item) =>
+          item.date === SAMPLE_TODAY
+            ? {
+                ...item,
+                openRanges: [
+                  {
+                    ...item.openRanges[0]!,
+                    startsAt: instant("09:00"),
+                    endsAt: instant("13:00"),
+                    localStartsAt: local("09:00"),
+                    localEndsAt: local("13:00"),
+                  },
+                ],
+              }
+            : item,
+        ),
+      },
+      appointments: [
+        visit("first", "09:00", "10:00", 15),
+        visit("second", "11:30", "12:30", 25),
+      ],
+      blocks: [
+        block("pause", "10:15", "10:45", "blocked"),
+        block("closure", "10:45", "11:15", "closed"),
+      ],
+    };
+
+    it("subtracts visits, their buffers, a pause and an exceptional closure", () => {
+      expect(todayModel(day, SAMPLE_TODAY, at("09:45")).nextFreeTime).toEqual({
+        from: "11:15",
+        minutes: 15,
+      });
+      expect(todayModel(day, SAMPLE_TODAY, at("12:20")).nextFreeTime).toEqual({
+        from: "12:55",
+        minutes: 5,
+      });
+    });
+
+    it("ignores a cancelled visit and its buffer", () => {
+      const cancelled: AgendaDto = {
+        ...day,
+        appointments: [
+          { ...day.appointments[0]!, status: "cancelled" },
+          day.appointments[1]!,
+        ],
+      };
+      expect(
+        todayModel(cancelled, SAMPLE_TODAY, at("09:45")).nextFreeTime,
+      ).toEqual({ from: "09:45", minutes: 30 });
+    });
+
+    it("returns no free time if every remaining opening is occupied or closed", () => {
+      const full = {
+        ...day,
+        blocks: [
+          ...day.blocks,
+          block("last-openings", "11:15", "13:00", "blocked"),
+        ],
+      };
+      expect(
+        todayModel(full, SAMPLE_TODAY, at("09:45")).nextFreeTime,
+      ).toBeNull();
+      const closed = {
+        ...full,
+        blocks: [block("all-day", "09:00", "13:00", "closed")],
+      };
+      expect(
+        todayModel(closed, SAMPLE_TODAY, at("09:45")).nextFreeTime,
+      ).toBeNull();
+      expect(
+        todayModel(day, SAMPLE_TODAY, at("13:00")).nextFreeTime,
+      ).toBeNull();
+    });
+  });
+
   it("during a visit: what is going on, and what comes next", () => {
     const model = todayModel(sampleWeek, SAMPLE_TODAY, at("14:05"));
     expect(model.phase).toBe("during");

@@ -59,22 +59,34 @@ export function DayBrief({
           {model.next.appointment.client.displayName}.
         </p>
       )}
-      {model.nextFreeTime && (
+      {model.nextFreeTime ? (
         <p className="mt-1 flex flex-wrap items-baseline gap-x-2 gap-y-1 text-sm text-ink">
           <span>
             Temps libre à {model.nextFreeTime.from} ·{" "}
             {formatDuration(model.nextFreeTime.minutes)}
           </span>
           {linkToAgenda && (
-            <Link
-              href={`${sectionHref.agenda}?date=${model.date}`}
-              className="text-ink-soft underline underline-offset-4"
-            >
-              Voir dans l’agenda
-            </Link>
+            <>
+              <Link
+                href={`${sectionHref.agenda}?date=${model.date}`}
+                className="text-ink-soft underline underline-offset-4"
+              >
+                Voir dans l’agenda
+              </Link>
+              <Link
+                href={`${sectionHref.agenda}?date=${model.date}&noter=1&heure=${model.nextFreeTime.from}`}
+                className="font-medium text-ink underline underline-offset-4"
+              >
+                Noter à {model.nextFreeTime.from}
+              </Link>
+            </>
           )}
         </p>
-      )}
+      ) : day && !day.closed ? (
+        <p className="mt-1 text-sm text-ink-soft">
+          Plus de temps libre aujourd’hui.
+        </p>
+      ) : null}
       {fill !== null && (
         <p className="mt-1 text-xs text-ink-soft">
           {fill} % du temps disponible réservé
