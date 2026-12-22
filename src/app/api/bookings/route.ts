@@ -10,12 +10,33 @@ import {
   getPublicTravelConfig,
 } from "@/features/travel-zones/data/travel";
 import { evaluatePostalCodeForWeekday } from "@/features/travel-zones/lib/travel-matching";
-import { WEEKDAY_LABELS_FR } from "@/features/travel-zones/schemas/travel";
+import {
+  WEEKDAY_LABELS_FR,
+  type PublicTravelConfigDto,
+} from "@/features/travel-zones/schemas/travel";
 import { AppException, validationException } from "@/lib/errors";
 import { trustedClientIp } from "@/lib/client-identity";
 import { jsonError, jsonOk, readJsonBody } from "@/lib/http";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
+import { databaseException } from "@/lib/supabase/errors";
 import type { AppSupabaseClient } from "@/lib/supabase/types";
+
+async function isMobileServiceForBooking(
+  client: AppSupabaseClient,
+  serviceId: string,
+  travelConfig: PublicTravelConfigDto,
+): Promise<boolean> {
+  if (travelConfig.mobileServiceIds?.includes(serviceId)) {
+    return true;
+  }
+  const { data, error } = await client
+    .from("services")
+    .select("is_mobile")
+    .eq("id", serviceId)
+    .maybeSingle();
+  if (error) throw databaseException(error);
+  return Boolean(data?.is_mobile);
+}
 
 // POST /api/bookings — public booking, no client account required.
 // Body: { slug, serviceId, startsAt, firstName, lastName?, email, phone?,
@@ -40,48 +61,81 @@ export async function POST(request: Request) {
     // trusted ingress) cannot be skipped with the publishable key.
     const service = createAdminSupabaseClient() as AppSupabaseClient;
 
-    // Pre-flight tour zone validation before creating the appointment so an
-    // out-of-sector address never creates an orphaned booking.
-    if (parsed.data.travel) {
-      const [business, travelConfig] = await Promise.all([
-        getPublicBusiness(service, parsed.data.slug),
-        getPublicTravelConfig(service, parsed.data.slug),
-      ]);
-      if (business && travelConfig && travelConfig.zones.length > 0) {
-        const localWeekdayName = new Intl.DateTimeFormat("en-US", {
-          timeZone: business.timezone,
-          weekday: "short",
-        }).format(new Date(parsed.data.startsAt));
-        const weekdayMap: Record<string, number> = {
-          Sun: 0,
-          Mon: 1,
-          Tue: 2,
-          Wed: 3,
-          Thu: 4,
-          Fri: 5,
-          Sat: 6,
-        };
-        const weekday = weekdayMap[localWeekdayName];
-        if (typeof weekday === "number") {
-          const check = evaluatePostalCodeForWeekday(
-            parsed.data.travel.postalCode,
-            weekday,
-            travelConfig.zones,
-          );
-          if (!check.allowed) {
-            const allowedLabel = check.allowedWeekdays
-              .map((d) => WEEKDAY_LABELS_FR[d]?.toLowerCase())
-              .filter(Boolean)
-              .join(", ");
-            throw new AppException("validation_error", {
-              fieldErrors: {
-                travel: [
-                  allowedLabel
-                    ? `Ce code postal n’est pas desservi ce jour-là (jours ouverts : ${allowedLabel}).`
-                    : "Ce code postal n’est pas couvert par la zone d’intervention.",
-                ],
-              },
-            });
+    // Pre-flight travel validation before creating the appointment so a
+    // missing address, missing required access notes, or out-of-sector postal
+    // code never creates an orphaned booking.
+    const travelConfig = await getPublicTravelConfig(service, parsed.data.slug);
+    let isMobileBooking = false;
+
+    if (travelConfig?.enabled) {
+      isMobileBooking = await isMobileServiceForBooking(
+        service,
+        parsed.data.serviceId,
+        travelConfig,
+      );
+
+      if (isMobileBooking) {
+        if (!parsed.data.travel) {
+          throw new AppException("validation_error", {
+            fieldErrors: {
+              travel: [
+                "Votre adresse est obligatoire pour réserver cette prestation à domicile.",
+              ],
+            },
+          });
+        }
+        if (
+          travelConfig.requireAccessNotes &&
+          !parsed.data.travel.accessNotes?.trim()
+        ) {
+          throw new AppException("validation_error", {
+            fieldErrors: {
+              travel: [
+                "Les consignes d’accès sont obligatoires pour cette prestation à domicile.",
+              ],
+            },
+          });
+        }
+
+        if (travelConfig.zones.length > 0) {
+          const business = await getPublicBusiness(service, parsed.data.slug);
+          if (business) {
+            const localWeekdayName = new Intl.DateTimeFormat("en-US", {
+              timeZone: business.timezone,
+              weekday: "short",
+            }).format(new Date(parsed.data.startsAt));
+            const weekdayMap: Record<string, number> = {
+              Sun: 0,
+              Mon: 1,
+              Tue: 2,
+              Wed: 3,
+              Thu: 4,
+              Fri: 5,
+              Sat: 6,
+            };
+            const weekday = weekdayMap[localWeekdayName];
+            if (typeof weekday === "number") {
+              const check = evaluatePostalCodeForWeekday(
+                parsed.data.travel.postalCode,
+                weekday,
+                travelConfig.zones,
+              );
+              if (!check.allowed) {
+                const allowedLabel = check.allowedWeekdays
+                  .map((d) => WEEKDAY_LABELS_FR[d]?.toLowerCase())
+                  .filter(Boolean)
+                  .join(", ");
+                throw new AppException("validation_error", {
+                  fieldErrors: {
+                    travel: [
+                      allowedLabel
+                        ? `Ce code postal n’est pas desservi ce jour-là (jours ouverts : ${allowedLabel}).`
+                        : "Ce code postal n’est pas couvert par la zone d’intervention.",
+                    ],
+                  },
+                });
+              }
+            }
           }
         }
       }
@@ -89,12 +143,27 @@ export async function POST(request: Request) {
 
     const booking = await createPublicBooking(service, parsed.data, clientIp);
 
-    if (!booking.replayed && parsed.data.travel) {
-      await attachAppointmentTravelDetails(
-        service,
-        booking.appointmentId,
-        parsed.data.travel,
-      );
+    if (isMobileBooking && parsed.data.travel) {
+      let shouldAttachTravel = !booking.replayed;
+      if (booking.replayed) {
+        const { data: appointmentRow, error: appointmentError } = await service
+          .from("appointments")
+          .select("service_address")
+          .eq("id", booking.appointmentId)
+          .maybeSingle();
+        if (appointmentError) {
+          throw databaseException(appointmentError);
+        }
+        shouldAttachTravel = !appointmentRow?.service_address;
+      }
+
+      if (shouldAttachTravel) {
+        await attachAppointmentTravelDetails(
+          service,
+          booking.appointmentId,
+          parsed.data.travel,
+        );
+      }
     }
 
     // A referral link's code: claimed once for this booking (a retry says

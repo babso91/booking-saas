@@ -6,6 +6,10 @@ import type {
 } from "@/features/businesses/data/public-business";
 import type { PublicQuote } from "@/features/catalog/data/catalog";
 import type { PublicCatalog } from "@/features/catalog/model";
+import type {
+  PublicTravelConfigDto,
+  ServiceAddressInput,
+} from "@/features/travel-zones/schemas/travel";
 import type { AppErrorCode } from "@/lib/errors";
 
 // The public booking routes (docs/PUBLIC_BOOKING_CONTRACT.md), called from
@@ -55,6 +59,8 @@ export type BookingCommand = {
   /** What she was shown: if the server comes to another, nothing is booked. */
   expectedPriceCents?: number;
   expectedDurationMinutes?: number;
+  /** Client home address when booking a mobile/at-home service. */
+  travel?: ServiceAddressInput;
 };
 
 /** Longest wait for a read, then for a booking, before saying so. */
@@ -121,6 +127,7 @@ export function fetchPublicBusiness(slug: string, signal?: AbortSignal) {
     business: PublicBusiness;
     services: PublicService[];
     catalog: PublicCatalog;
+    travelConfig?: PublicTravelConfigDto | null;
   }>(businessUrl(slug), { method: "GET", signal }, READ_TIMEOUT_MS);
 }
 

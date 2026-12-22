@@ -22,6 +22,7 @@ import {
   CalendarSyncIcon,
   GlobeIcon,
   NoteIcon,
+  PinIcon,
 } from "@/components/ui/icons";
 import { Sheet } from "@/components/ui/sheet";
 import { useDashboardStyle } from "@/features/appearance/components/appearance-provider";
@@ -40,6 +41,7 @@ const main = [
 const more = [
   { section: "appearance", label: "Apparence", Icon: PaletteIcon },
   { section: "hours", label: "Horaires", Icon: ClockIcon },
+  { section: "travel", label: "Déplacements", Icon: PinIcon },
   { section: "loyalty", label: "Fidélité", Icon: GiftIcon },
   { section: "forms", label: "Fiches pré-RDV", Icon: NoteIcon },
   { section: "autofill", label: "Remplissage", Icon: BellIcon },
