@@ -12,6 +12,23 @@ Pour arrêter, couper l’interrupteur et confirmer avec « Désactiver les fact
 
 Le prestataire reste responsable de la remise des pièces requises. En France, pour les services aux particuliers, la [note prévue par l’article 1 de l’arrêté du 3 octobre 1983](https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000032459194) est obligatoire dès 25 € TTC et sur demande en dessous. La mise en file d’un PDF ne vaut pas remise au client. Prévoir son propre circuit si nécessaire, en particulier avant paiement.
 
+## Effacement du profil de facturation
+
+La migration `20261227100000_receipt_buyer_erasure.sql` nécessite les tables et fonctions du 23 décembre, ainsi que l’effacement CRM existant. Elle ne modifie ni les types publics ni le choix du prestataire. La désactivation de la facturation reste réversible.
+
+Quand le CRM valide un effacement, la transaction retire aussi le profil modifiable de cet établissement. Une écriture concurrente attend le verrou de la fiche cliente. Si l’effacement aboutit le premier, l’enregistrement échoue. Si la saisie aboutit en premier, l’effacement la retire. La lecture et l’écriture d’un profil effacé renvoient le code `42501`, comme pour une fiche introuvable. L’ancien lien de réglages renvoie donc une page introuvable.
+
+La migration retire également les profils résiduels dont la fiche est déjà marquée comme effacée. Avant toute application distante, faire valider par Cloud et Babso le périmètre et le décompte suivant, sur sauvegarde vérifiée. Après application, le résultat attendu est zéro.
+
+```sql
+select count(*) as profils_residuels
+from private.receipt_buyers b
+join public.clients c on c.id=b.client_id and c.business_id=b.business_id
+where c.erased_at is not null;
+```
+
+Les documents figés, y compris les rendus en attente, restent nominatifs lorsqu’ils l’étaient déjà. Les droits de consultation des pièces historiques, la numérotation et le profil de l’établissement restent inchangés. Cette migration ne traite pas la durée de conservation des archives. En cas d’écart, suspendre la pose et vérifier les résultats. Un retour à la version précédente de l’application ne reconstitue pas les données effacées.
+
 ## Émission
 
 - Au passage à confirmed d’un versement validé par Connect, un reçu précise la nature de l’avance, sa date et son montant. Un SetupIntent ou un paiement tardif à rembourser ne produit aucun reçu. Seul livemode vrai donne un reçu de versement réel. Un test ou une origine indéterminée produit une simulation explicitement signalée.
