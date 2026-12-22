@@ -53,9 +53,11 @@ async function defaultAddressSearch(
   );
   if (!res.ok) return [];
   const body = (await res.json()) as {
+    data?: { suggestions?: PublicAddressSuggestion[] };
     suggestions?: PublicAddressSuggestion[];
   };
-  return Array.isArray(body.suggestions) ? body.suggestions : [];
+  const list = body.data?.suggestions ?? body.suggestions;
+  return Array.isArray(list) ? list : [];
 }
 
 /**

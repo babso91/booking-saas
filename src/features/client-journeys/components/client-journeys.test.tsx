@@ -145,4 +145,66 @@ describe("client-journeys multi-universe components", () => {
     fireEvent.click(screen.getByRole("button", { name: "Carnet" }));
     expect(screen.getByText(/Parcours client & Espace Client/)).toBeTruthy();
   });
+
+  it("unwraps { data: { suggestions } } from GET /api/public/address-search in TravelAddressBlock", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          data: {
+            suggestions: [
+              {
+                label: "14 Rue de Nemours 35000 Rennes",
+                postalCode: "35000",
+                city: "Rennes",
+                lat: 48.1087,
+                lng: -1.6802,
+              },
+            ],
+          },
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      ),
+    );
+    const onChange = vi.fn();
+
+    render(
+      <TravelAddressBlock
+        value={{
+          address: "",
+          postalCode: "",
+          city: "",
+          lat: null,
+          lng: null,
+          accessNotes: "",
+        }}
+        onChange={onChange}
+        weekday={4}
+        zones={[
+          {
+            id: "z-thu",
+            weekday: 4,
+            label: "Rennes Centre",
+            postalCodes: ["35000"],
+          },
+        ]}
+      />,
+    );
+
+    const input = screen.getByRole("textbox", {
+      name: /Adresse/i,
+    });
+    fireEvent.change(input, { target: { value: "14 Rue de Nemours" } });
+
+    const option = await screen.findByRole("button", {
+      name: /14 Rue de Nemours 35000 Rennes/i,
+    });
+    fireEvent.click(option);
+    expect(onChange).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        address: "14 Rue de Nemours 35000 Rennes",
+        postalCode: "35000",
+        city: "Rennes",
+      }),
+    );
+  });
 });
