@@ -165,7 +165,7 @@ export function OnboardingKitView({
                         État indisponible
                       </span>
                     ) : (
-                      <span className="ml-2 text-[12.5px] font-normal text-ink-muted">
+                      <span className="ml-2 whitespace-nowrap text-[12.5px] font-normal text-ink-muted">
                         ~{step.estimatedMinutes} min
                       </span>
                     )}
