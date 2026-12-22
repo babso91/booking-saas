@@ -1,13 +1,19 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { TextField } from "@/components/ui/field";
 import { Notice } from "@/components/ui/notice";
 import { SelectField } from "@/components/ui/select-field";
 import { Switch } from "@/components/ui/switch";
+import { callAction } from "@/features/auth/client/call-action";
+import { useClientWords } from "@/features/experience/studio/wording";
 
+import {
+  getServicePaymentRuleAction,
+  saveServicePaymentRuleAction,
+} from "../actions";
 import {
   computeRuleAmountCents,
   describePaymentRuleForClient,
@@ -21,12 +27,16 @@ type ModeChoice = "none" | "card_hold" | "acompte" | "arrhes";
 export function ClientPaymentsSettings({
   services,
   connectEndpoint = "/api/client-payments/connect",
+  loadRuleOnSelect = true,
 }: {
   services: ServicePaymentOption[];
   connectEndpoint?: string;
+  loadRuleOnSelect?: boolean;
 }) {
+  const words = useClientWords();
   const [connecting, setConnecting] = useState(false);
   const [connectError, setConnectError] = useState<string | null>(null);
+  const [connectReady, setConnectReady] = useState(false);
   const [connectUrl, setConnectUrl] = useState<string | null>(null);
 
   const [selectedServiceId, setSelectedServiceId] = useState(
@@ -37,6 +47,7 @@ export function ClientPaymentsSettings({
   const [valueInput, setValueInput] = useState("30");
   const [delayDays, setDelayDays] = useState("1");
   const [automaticCapture, setAutomaticCapture] = useState(false);
+  const [savingRule, setSavingRule] = useState(false);
   const [savedNotice, setSavedNotice] = useState<string | null>(null);
   const [ruleError, setRuleError] = useState<string | null>(null);
 
@@ -48,6 +59,40 @@ export function ClientPaymentsSettings({
       durationMinutes: 60,
       currency: "EUR",
     };
+
+  function applyRule(rule: PaymentRule) {
+    if (rule.mode === "none") {
+      setModeChoice("none");
+      return;
+    }
+    setUnit(rule.unit);
+    setValueInput(
+      rule.unit === "percent"
+        ? String(rule.value)
+        : (rule.value / 100).toFixed(rule.value % 100 === 0 ? 0 : 2),
+    );
+    if (rule.mode === "card_hold") {
+      setModeChoice("card_hold");
+      setDelayDays(String(rule.delayDays));
+      setAutomaticCapture(rule.automatic);
+    } else {
+      setModeChoice(rule.label);
+    }
+  }
+
+  useEffect(() => {
+    if (!loadRuleOnSelect || !selectedServiceId) return;
+    let cancelled = false;
+    void callAction(() =>
+      getServicePaymentRuleAction({ serviceId: selectedServiceId }),
+    ).then((res) => {
+      if (cancelled || !res.ok) return;
+      applyRule(res.data);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [loadRuleOnSelect, selectedServiceId]);
 
   function buildRule(): PaymentRule | null {
     if (modeChoice === "none") return { mode: "none" };
@@ -85,23 +130,33 @@ export function ClientPaymentsSettings({
     : 0;
   const previewCopy = liveRule
     ? describePaymentRuleForClient(selectedService.priceCents, liveRule)
-    : "Ajustez un montant valide (minimum 0,50 € ou 1 % à 100 %).";
+    : "Indique un montant valide (minimum 0,50 € ou 1 % à 100 %).";
 
   async function handleConnectStripe() {
     setConnectError(null);
+    setConnectReady(false);
+    setConnectUrl(null);
     setConnecting(true);
     try {
       const res = await fetch(connectEndpoint, { method: "POST" });
       const json = (await res.json().catch(() => ({}))) as {
-        data?: { url?: string };
-        error?: { message?: string };
+        data?: { ready?: boolean; url?: string };
       };
-      if (!res.ok || !json.data?.url) {
+      if (!res.ok) {
         setConnectError(
-          res.status === 404
-            ? "Le module Stripe Connect backend (PR #196) n’est pas encore activé sur cet environnement."
-            : json.error?.message ||
-                "Impossible de démarrer la connexion Stripe Connect.",
+          res.status === 403
+            ? "Seule la propriétaire du compte peut connecter Stripe."
+            : "Impossible de démarrer la connexion Stripe Connect pour le moment.",
+        );
+        return;
+      }
+      if (json.data?.ready) {
+        setConnectReady(true);
+        return;
+      }
+      if (!json.data?.url) {
+        setConnectError(
+          "Impossible de générer le lien Stripe Connect pour le moment.",
         );
         return;
       }
@@ -113,14 +168,14 @@ export function ClientPaymentsSettings({
     }
   }
 
-  function handleValidateRule(event: React.FormEvent) {
+  async function handleSaveRule(event: React.FormEvent) {
     event.preventDefault();
     setRuleError(null);
     setSavedNotice(null);
 
     if (!liveRule) {
       setRuleError(
-        "Montant invalide : indiquez un pourcentage entre 1 et 100 %, ou un montant d’au moins 0,50 €.",
+        "Montant invalide : indique un pourcentage entre 1 et 100 %, ou un montant d’au moins 0,50 €.",
       );
       return;
     }
@@ -132,8 +187,31 @@ export function ClientPaymentsSettings({
       return;
     }
 
+    if (!selectedServiceId) {
+      setRuleError("Crée d’abord une prestation pour lui associer une règle.");
+      return;
+    }
+
+    setSavingRule(true);
+    const res = await callAction(() =>
+      saveServicePaymentRuleAction({
+        serviceId: selectedServiceId,
+        rule: liveRule,
+      }),
+    );
+    setSavingRule(false);
+
+    if (!res.ok) {
+      setRuleError(
+        res.error.code === "forbidden"
+          ? "Seule la propriétaire du compte peut modifier les règles de paiement."
+          : "Impossible d’enregistrer cette règle (vérifie que ton compte Stripe Connect est bien activé ci-dessus).",
+      );
+      return;
+    }
+
     setSavedNotice(
-      `Règle vérifiée pour « ${selectedService.name} » — prête pour l’enregistrement serveur.`,
+      `Règle enregistrée pour « ${selectedService.name} ». Elle s’applique aux prochaines réservations.`,
     );
   }
 
@@ -147,9 +225,10 @@ export function ClientPaymentsSettings({
           Empreinte CB, acomptes & arrhes
         </h1>
         <p className="text-[15px] text-ink-soft">
-          Sécurisez vos créneaux sans aucun abonnement fixe supplémentaire :
-          Higani prend <strong>0 % de commission</strong> sur vos encaissements
-          clients (les fonds arrivent directement sur votre compte Stripe).
+          Sécurise tes créneaux sans abonnement fixe supplémentaire : Higani
+          prend <strong>0 % de commission</strong> sur tes encaissements{" "}
+          {words.clients} (les fonds arrivent directement sur ton compte
+          Stripe).
         </p>
       </header>
 
@@ -157,11 +236,12 @@ export function ClientPaymentsSettings({
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="text-[18px] font-semibold text-ink">
-              1. Connecter votre compte Stripe
+              1. Connecter ton compte Stripe
             </h2>
             <p className="text-[14px] text-ink-soft">
-              Nécessaire pour prendre des empreintes bancaires (0 € débité si le
-              client vient) ou des acomptes/arrhes en ligne.
+              Nécessaire pour prendre des empreintes bancaires (0 € débité si{" "}
+              {words.client === "cliente" ? "ta cliente" : "ton client"} vient)
+              ou des acomptes/arrhes en ligne.
             </p>
           </div>
           <Button
@@ -175,6 +255,12 @@ export function ClientPaymentsSettings({
         </div>
 
         {connectError ? <Notice tone="info">{connectError}</Notice> : null}
+        {connectReady ? (
+          <Notice tone="success" title="Compte Stripe Connect actif">
+            Ton compte Stripe est déjà prêt à encaisser des acomptes, arrhes et
+            empreintes bancaires.
+          </Notice>
+        ) : null}
         {connectUrl ? (
           <Notice tone="success" title="Lien Stripe Connect prêt">
             <a
@@ -183,22 +269,23 @@ export function ClientPaymentsSettings({
               rel="noopener noreferrer"
               className="underline underline-offset-4"
             >
-              Ouvrir l’onboarding sécurisé Stripe →
+              Ouvrir l’activation sécurisée Stripe →
             </a>
           </Notice>
         ) : null}
       </section>
 
       <form
-        onSubmit={handleValidateRule}
+        onSubmit={(e) => void handleSaveRule(e)}
         className="flex flex-col gap-5 rounded-2xl border border-line bg-paper-raised p-6"
       >
         <div>
           <h2 className="text-[18px] font-semibold text-ink">
-            2. Configurer votre règle par prestation
+            2. Configurer ta règle par prestation
           </h2>
           <p className="text-[14px] text-ink-soft">
-            Choisissez l’empreinte CB (0 € prélevé si le client vient) ou
+            Choisis l’empreinte CB (0 € prélevé si{" "}
+            {words.client === "cliente" ? "ta cliente" : "ton client"} vient) ou
             l’acompte / les arrhes encaissés dès la réservation.
           </p>
         </div>
@@ -210,6 +297,7 @@ export function ClientPaymentsSettings({
             onChange={(e) => {
               setSelectedServiceId(e.target.value);
               setSavedNotice(null);
+              setRuleError(null);
             }}
           >
             {services.map((s) => (
@@ -227,15 +315,16 @@ export function ClientPaymentsSettings({
           onChange={(e) => {
             setModeChoice(e.target.value as ModeChoice);
             setSavedNotice(null);
+            setRuleError(null);
           }}
         >
           <option value="none">Aucune protection (règlement sur place)</option>
           <option value="card_hold">
-            Empreinte bancaire (0 € débité si présent, frais si no-show)
+            Empreinte bancaire (0 € débité si présence, frais si absence)
           </option>
           <option value="acompte">Acompte encaissé à la réservation</option>
           <option value="arrhes">
-            Arrhes encaissées à la réservation (ex. tatouage, mariage)
+            Arrhes encaissées à la réservation (ex. mariage, prestation longue)
           </option>
         </SelectField>
 
@@ -248,6 +337,7 @@ export function ClientPaymentsSettings({
                 setUnit(e.target.value as "percent" | "cents");
                 setValueInput(e.target.value === "percent" ? "30" : "25");
                 setSavedNotice(null);
+                setRuleError(null);
               }}
             >
               <option value="percent">Pourcentage du tarif (%)</option>
@@ -262,6 +352,7 @@ export function ClientPaymentsSettings({
               onChange={(e) => {
                 setValueInput(e.target.value);
                 setSavedNotice(null);
+                setRuleError(null);
               }}
             />
 
@@ -276,6 +367,7 @@ export function ClientPaymentsSettings({
                   onChange={(e) => {
                     setDelayDays(e.target.value);
                     setSavedNotice(null);
+                    setRuleError(null);
                   }}
                   hint="0 = frais uniquement en cas d’absence ; 1 = 24 h avant."
                 />
@@ -285,7 +377,7 @@ export function ClientPaymentsSettings({
                       Prélèvement automatique
                     </p>
                     <p className="text-[12.5px] text-ink-muted">
-                      Sinon vous validez chaque débit manuellement.
+                      Sinon tu valides chaque débit manuellement.
                     </p>
                   </div>
                   <Switch
@@ -301,7 +393,7 @@ export function ClientPaymentsSettings({
 
         <div className="rounded-xl border border-line bg-paper p-4">
           <p className="mb-1 text-[12px] font-medium tracking-wide text-ink-muted uppercase">
-            Mention exacte affichée au client avant confirmation
+            Mention exacte affichée avant confirmation
           </p>
           <p className="text-[14.5px] leading-snug text-ink">{previewCopy}</p>
         </div>
@@ -310,8 +402,13 @@ export function ClientPaymentsSettings({
         {savedNotice ? <Notice tone="success">{savedNotice}</Notice> : null}
 
         <div className="flex justify-end">
-          <Button type="submit" size="md">
-            Valider cette règle
+          <Button
+            type="submit"
+            size="md"
+            state={savingRule ? "loading" : "idle"}
+            loadingLabel="Enregistrement…"
+          >
+            Enregistrer cette règle
           </Button>
         </div>
       </form>
