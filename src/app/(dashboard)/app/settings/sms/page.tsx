@@ -3,7 +3,9 @@ import type { Metadata } from "next";
 import { AppShell } from "@/features/agenda/components/app-shell";
 import { requireReadyBusiness } from "@/features/auth/data/guards";
 import { areaIdentityOf } from "@/features/dashboard/area-identity";
+import { reminderMessage } from "@/features/sms/worker";
 import { SmsUsagePanel } from "@/features/sms-ui/components/sms-usage-panel";
+import type { SmsRemindersStatus } from "@/features/sms-ui/model";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = {
@@ -19,7 +21,7 @@ type UntypedBusinessSettingsClient = {
       ) => {
         maybeSingle: () => Promise<{
           data: { sms_reminders_enabled?: boolean | null } | null;
-          error: { code?: string } | null;
+          error: { code?: string; message?: string } | null;
         }>;
       };
     };
@@ -28,9 +30,12 @@ type UntypedBusinessSettingsClient = {
 
 /**
  * Reads `business_settings.sms_reminders_enabled` (added by #223 / 20261226).
- * Falls back to `true` (the column default) before 20261226 is posed.
+ * Returns `"unknown"` whenever the setting cannot be read rather than falsely
+ * reporting `"enabled"`.
  */
-async function readSmsRemindersEnabled(businessId: string): Promise<boolean> {
+async function readSmsRemindersStatus(
+  businessId: string,
+): Promise<SmsRemindersStatus> {
   try {
     const client =
       (await createServerSupabaseClient()) as unknown as UntypedBusinessSettingsClient;
@@ -43,17 +48,29 @@ async function readSmsRemindersEnabled(businessId: string): Promise<boolean> {
       if (error.code !== "42703") {
         console.warn("Unable to read sms_reminders_enabled", error);
       }
-      return true;
+      return "unknown";
     }
-    return data?.sms_reminders_enabled !== false;
-  } catch {
-    return true;
+    if (typeof data?.sms_reminders_enabled !== "boolean") {
+      return "unknown";
+    }
+    return data.sms_reminders_enabled ? "enabled" : "paused";
+  } catch (error: unknown) {
+    console.warn("Unable to read sms_reminders_enabled", error);
+    return "unknown";
   }
 }
 
 export default async function SmsSettingsPage() {
   const { user, business } = await requireReadyBusiness();
-  const smsRemindersEnabled = await readSmsRemindersEnabled(business.id);
+  const smsRemindersStatus = await readSmsRemindersStatus(business.id);
+  const previewText = reminderMessage({
+    appointmentId: "preview",
+    businessId: business.id,
+    businessName: business.name,
+    sender: "HIGANI",
+    recipient: "+33600000000",
+    localStartsAt: "15/12/2026 a 14:00",
+  }).content;
 
   return (
     <AppShell
@@ -63,7 +80,8 @@ export default async function SmsSettingsPage() {
     >
       <SmsUsagePanel
         businessName={business.name}
-        smsRemindersEnabled={smsRemindersEnabled}
+        smsRemindersStatus={smsRemindersStatus}
+        previewText={previewText}
       />
     </AppShell>
   );

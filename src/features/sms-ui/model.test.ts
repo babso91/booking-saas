@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 
+import { reminderMessage } from "@/features/sms/worker";
+
 import {
   buildSmsReminderPreview,
   canCustomizeSender,
@@ -18,13 +20,25 @@ describe("sms-ui model helpers", () => {
     expect(smsSenderSchema.safeParse("Écrin").success).toBe(false);
   });
 
-  it("suggests clean ASCII sender names and computes single-segment preview", () => {
+  it("suggests clean ASCII sender names and matches reminderMessage from worker.ts", () => {
     expect(suggestSmsSender("Maison Écrin Paris")).toBe("MaisonEcrin");
     expect(suggestSmsSender("123 456")).toBe("HIGANI");
 
-    const preview = buildSmsReminderPreview({ businessName: "Maison Écrin" });
+    const sampleDate = "15/12/2026 a 14:00";
+    const preview = buildSmsReminderPreview({
+      businessName: "Maison Écrin",
+      sampleDate,
+    });
+    const workerMsg = reminderMessage({
+      appointmentId: "appt-1",
+      businessId: "biz-1",
+      businessName: "Maison Écrin",
+      sender: "HIGANI",
+      recipient: "+33600000000",
+      localStartsAt: sampleDate,
+    });
+    expect(preview).toBe(workerMsg.content);
     expect(preview.length).toBeLessThanOrEqual(160);
-    expect(preview).toContain("Maison Ecrin");
   });
 
   it("allows sender customization only on active Signature plan and caps usage percent", () => {

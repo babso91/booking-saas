@@ -25,6 +25,8 @@ export const smsUsageSchema = z.object({
 
 export type SmsUsageDto = z.infer<typeof smsUsageSchema>;
 
+export type SmsRemindersStatus = "enabled" | "paused" | "unknown";
+
 export const SMS_PLAN_LABELS: Record<SmsUsageDto["plan"], string> = {
   beta: "Bêta (0 SMS inclus)",
   trial: "Essai gratuit (0 SMS inclus)",
@@ -57,18 +59,25 @@ export function suggestSmsSender(businessName: string): string {
   return "HIGANI";
 }
 
-/** Single-segment GSM-7 preview matching the J-1 18:00 reminder template. */
+/**
+ * Single-segment GSM-7 preview matching `reminderMessage` in
+ * `src/features/sms/worker.ts` character-for-character.
+ */
 export function buildSmsReminderPreview(params: {
   businessName: string;
   sampleDate?: string;
 }): string {
-  const cleanName =
-    params.businessName
-      .normalize("NFD")
-      .replace(/[\u0300-\u036f]/g, "")
-      .replace(/[^\x20-\x7E]/g, "")
-      .trim()
-      .slice(0, 40) || "Votre studio";
+  const business = params.businessName
+    .normalize("NFKD")
+    .replace(/[^A-Za-z0-9 .&'/-]/g, "")
+    .trim()
+    .slice(0, 40);
   const when = params.sampleDate ?? "15/12/2026 a 14:00";
-  return `Rappel ${cleanName} : votre RDV du ${when} est confirme. A demain !`;
+  return (
+    "Rappel : votre rendez-vous" +
+    (business ? " chez " + business : "") +
+    " est prevu le " +
+    when +
+    ". Contactez votre etablissement si besoin."
+  );
 }

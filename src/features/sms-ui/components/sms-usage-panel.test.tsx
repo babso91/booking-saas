@@ -85,12 +85,12 @@ describe("SmsUsagePanel", () => {
     );
   });
 
-  it("shows a pause notice and badge when business_settings.sms_reminders_enabled is false (#223)", () => {
+  it("shows a pause notice and badge when smsRemindersStatus is paused (#223)", () => {
     render(
       <SmsUsagePanel
         businessName="Maison Alma"
         initialUsage={SIGNATURE_USAGE}
-        smsRemindersEnabled={false}
+        smsRemindersStatus="paused"
       />,
     );
 
@@ -102,5 +102,19 @@ describe("SmsUsagePanel", () => {
         .getAttribute("href"),
     ).toBe("/app/settings/hours");
     expect(screen.getByText("140 SMS")).toBeTruthy();
+  });
+
+  it("shows unknown status instead of active when sms_reminders_enabled read fails", () => {
+    render(
+      <SmsUsagePanel
+        businessName="Maison Alma"
+        initialUsage={SIGNATURE_USAGE}
+        smsRemindersStatus="unknown"
+      />,
+    );
+
+    expect(screen.getByText(/État des rappels SMS inconnu/i)).toBeTruthy();
+    expect(screen.getByText("État inconnu")).toBeTruthy();
+    expect(screen.queryByText("En pause")).toBeNull();
   });
 });
