@@ -5,6 +5,7 @@ import { z } from "zod";
 
 import { runBusinessAction } from "@/features/businesses/actions/run-business-action";
 import { databaseException } from "@/lib/supabase/errors";
+import type { Json } from "@/types/database.generated";
 
 import {
   packageIssueInputSchema,
@@ -12,20 +13,12 @@ import {
   processingPhasesSchema,
 } from "./model";
 
-type UntypedRpc = {
-  rpc: (
-    fn: string,
-    args?: Record<string, unknown>,
-  ) => Promise<{ data: unknown; error: unknown }>;
-};
-
 export async function issuePackageUiAction(input: unknown) {
   const res = await runBusinessAction(
     packageIssueInputSchema,
     input,
     async ({ client, businessId }, data) => {
-      const db = client as unknown as UntypedRpc;
-      const { data: id, error } = await db.rpc("package_issue", {
+      const { data: id, error } = await client.rpc("package_issue", {
         p_business_id: businessId,
         p_client_id: data.clientId,
         p_service_id: data.serviceId,
@@ -33,7 +26,7 @@ export async function issuePackageUiAction(input: unknown) {
         p_request_id: data.requestId,
         p_title: data.title,
       });
-      if (error) throw databaseException(error as never);
+      if (error) throw databaseException(error);
       return {
         id: z.uuid().parse(id),
         serviceId: data.serviceId,
@@ -52,12 +45,11 @@ export async function listClientPackagesUiAction(input: unknown) {
     z.strictObject({ clientId: z.uuid() }),
     input,
     async ({ client, businessId }, data) => {
-      const db = client as unknown as UntypedRpc;
-      const { data: rows, error } = await db.rpc("package_list", {
+      const { data: rows, error } = await client.rpc("package_list", {
         p_business_id: businessId,
         p_client_id: data.clientId,
       });
-      if (error) throw databaseException(error as never);
+      if (error) throw databaseException(error);
       return packageSummarySchema.array().parse(rows ?? []);
     },
   );
@@ -76,13 +68,12 @@ export async function saveServiceProcessingUiAction(input: unknown) {
     saveProcessingSchema,
     input,
     async ({ client, businessId }, data) => {
-      const db = client as unknown as UntypedRpc;
-      const { data: saved, error } = await db.rpc("service_processing", {
+      const { data: saved, error } = await client.rpc("service_processing", {
         p_business_id: businessId,
         p_service_id: data.serviceId,
-        p_phases: data.phases,
+        p_phases: data.phases as unknown as Json,
       });
-      if (error) throw databaseException(error as never);
+      if (error) throw databaseException(error);
       return saved;
     },
   );

@@ -37,11 +37,14 @@ export function PackagesProcessingStudio({
   const [packages, setPackages] =
     useState<PackageSummaryDto[]>(initialPackages);
 
-  // Issue package form
+  // Issue package form (one stable requestId per draft so retries never duplicate)
   const [clientId, setClientId] = useState(clients[0]?.id ?? "");
   const [pkgServiceId, setPkgServiceId] = useState(services[0]?.id ?? "");
   const [title, setTitle] = useState("Carnet 10 séances");
   const [sessions, setSessions] = useState("10");
+  const [issueRequestId, setIssueRequestId] = useState(() =>
+    crypto.randomUUID(),
+  );
 
   // Processing time editor
   const [procServiceId, setProcServiceId] = useState(services[0]?.id ?? "");
@@ -77,7 +80,7 @@ export function PackagesProcessingStudio({
     setFeedback(null);
 
     if (!clientId || !pkgServiceId) {
-      setLocalError("Sélectionnez un client et une prestation.");
+      setLocalError("Sélectionne un client et une prestation.");
       return;
     }
 
@@ -94,7 +97,7 @@ export function PackagesProcessingStudio({
     setBusy(true);
     const res = await callAction(() =>
       issuePackageUiAction({
-        requestId: crypto.randomUUID(),
+        requestId: issueRequestId,
         clientId,
         serviceId: pkgServiceId,
         sessions: parsedSessions,
@@ -104,6 +107,7 @@ export function PackagesProcessingStudio({
     setBusy(false);
 
     if (res.ok) {
+      setIssueRequestId(crypto.randomUUID());
       setPackages((prev) => [res.data, ...prev]);
       setFeedback(
         `Carnet « ${res.data.title} » (${res.data.sessions} séances) créé.`,
@@ -204,8 +208,8 @@ export function PackagesProcessingStudio({
       {localError ? <Notice tone="error">{localError}</Notice> : null}
       {serverError ? (
         <Notice tone="error" title="Action impossible">
-          Le module backend Carnets & Temps de pose (PR #197) n’est peut-être
-          pas encore activé sur cette base, ou les valeurs sont invalides.
+          Impossible d’enregistrer pour le moment. Vérifie tes valeurs et
+          réessaie dans un instant.
         </Notice>
       ) : null}
       {feedback ? <Notice tone="success">{feedback}</Notice> : null}
@@ -223,7 +227,10 @@ export function PackagesProcessingStudio({
             <SelectField
               label="Client"
               value={clientId}
-              onChange={(e) => setClientId(e.target.value)}
+              onChange={(e) => {
+                setClientId(e.target.value);
+                setIssueRequestId(crypto.randomUUID());
+              }}
             >
               {clients.length === 0 ? (
                 <option value="">Aucun client enregistré</option>
@@ -239,7 +246,10 @@ export function PackagesProcessingStudio({
             <SelectField
               label="Prestation associée"
               value={pkgServiceId}
-              onChange={(e) => setPkgServiceId(e.target.value)}
+              onChange={(e) => {
+                setPkgServiceId(e.target.value);
+                setIssueRequestId(crypto.randomUUID());
+              }}
             >
               {services.length === 0 ? (
                 <option value="">Aucune prestation active</option>
