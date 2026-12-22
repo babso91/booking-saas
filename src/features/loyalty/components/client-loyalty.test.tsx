@@ -257,12 +257,66 @@ describe("summary", () => {
     expect(sheet().getByText("Il manque 60 points")).toBeTruthy();
   });
 
-  it("with the program inactive, keeps the balance readable and blocks rewards", async () => {
+  it("uses the server's eligible rewards during a pause, with confirmation before spending", async () => {
+    const loyalty = { ...summary({ balance: 50 }), programActive: false };
+    await renderCard({ loyalty });
+    const button = card().getByRole("button", {
+      name: "Attribuer une récompense",
+    }) as HTMLButtonElement;
+    expect(button.disabled).toBe(false);
+    expect(
+      card().getByText("1 récompense accessible avec ce solde."),
+    ).toBeTruthy();
+    fireEvent.click(button);
+    const allowed = sheet().getByLabelText(/Remise 5 €/) as HTMLInputElement;
+    expect(allowed.disabled).toBe(false);
+    expect(
+      (sheet().getByLabelText(/Remplissage offert/) as HTMLInputElement)
+        .disabled,
+    ).toBe(true);
+    fireEvent.click(allowed);
+    fireEvent.click(sheet().getByRole("button", { name: "Continuer" }));
+    expect(sheet().getByText("0 point")).toBeTruthy();
+    expect(actions.redeemRewardAction).not.toHaveBeenCalled();
+    actions.redeemRewardAction.mockResolvedValue(ok(redemption()));
+    actions.getClientLoyaltyAction.mockResolvedValue(
+      ok({ ...summary({ balance: 0 }), programActive: false }),
+    );
+    actions.listClientRedemptionsAction.mockResolvedValue(ok([redemption()]));
+    fireEvent.click(sheet().getByRole("button", { name: /Attribuer \(/ }));
+    await flush();
+    expect(actions.redeemRewardAction).toHaveBeenCalledTimes(1);
+    expect(card().getByText("0 point")).toBeTruthy();
+    expect(
+      (
+        card().getByRole("button", {
+          name: "Attribuer une récompense",
+        }) as HTMLButtonElement
+      ).disabled,
+    ).toBe(true);
+  });
+
+  it("does not unlock disabled rewards with a high balance during a pause", async () => {
+    const loyalty = summary({ balance: 300, programActive: false });
+    loyalty.rewards = loyalty.rewards.map((r) => ({
+      ...r,
+      eligible: false,
+      unavailableReason: "inactive",
+    }));
+    await renderCard({ loyalty });
+    expect(
+      (
+        card().getByRole("button", {
+          name: "Attribuer une récompense",
+        }) as HTMLButtonElement
+      ).disabled,
+    ).toBe(true);
+  });
+
+  it("respects a legacy program_inactive refusal even with enough points", async () => {
     await renderCard({ loyalty: summary({ programActive: false }) });
     expect(card().getByText("120 points")).toBeTruthy();
-    expect(
-      card().getByText(/aucune récompense ne peut\s+être attribuée/),
-    ).toBeTruthy();
+    expect(card().getByText(/Le solde est conservé/)).toBeTruthy();
     expect(
       (
         card().getByRole("button", {
