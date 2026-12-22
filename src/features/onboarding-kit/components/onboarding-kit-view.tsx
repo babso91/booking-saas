@@ -1,10 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Notice } from "@/components/ui/notice";
+import { useClientWords } from "@/features/experience/studio/wording";
 
 import {
   buildOnboardingChecklist,
@@ -21,19 +22,44 @@ export function OnboardingKitView({
   bookingUrl: string;
   snapshot: OnboardingSnapshot;
 }) {
+  const words = useClientWords();
   const [copiedId, setCopiedId] = useState<string | null>(null);
-  const checklist = buildOnboardingChecklist(snapshot);
-  const templates = buildShareTemplates({ businessName, bookingUrl });
+  const [copyError, setCopyError] = useState<string | null>(null);
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (timerRef.current) clearTimeout(timerRef.current);
+    };
+  }, []);
+
+  const checklist = buildOnboardingChecklist(snapshot, words.clients);
+  const templates = buildShareTemplates({
+    businessName,
+    bookingUrl,
+    clientsWord: words.clients,
+  });
 
   async function copyText(id: string, text: string) {
+    setCopyError(null);
     try {
+      if (
+        !navigator.clipboard ||
+        typeof navigator.clipboard.writeText !== "function"
+      ) {
+        throw new Error("clipboard_unavailable");
+      }
       await navigator.clipboard.writeText(text);
       setCopiedId(id);
-      setTimeout(() => {
+      if (timerRef.current) clearTimeout(timerRef.current);
+      timerRef.current = setTimeout(() => {
         setCopiedId((curr) => (curr === id ? null : curr));
       }, 2200);
     } catch {
       setCopiedId(null);
+      setCopyError(
+        "Impossible de copier automatiquement sur ce navigateur. Sélectionne le texte et copie-le manuellement.",
+      );
     }
   }
 
@@ -44,13 +70,19 @@ export function OnboardingKitView({
           Démarrage rapide · Kit partage
         </p>
         <h1 className="font-display text-[32px] leading-tight text-ink">
-          Lancez votre page en 10 minutes
+          Lance ta page en 10 minutes
         </h1>
         <p className="text-[15px] text-ink-soft">
-          Suivez ces étapes simples pour ouvrir vos réservations en ligne sans
-          compte client, puis copiez vos messages prêts à l’emploi.
+          Suis ces étapes simples pour ouvrir tes réservations en ligne sans
+          compte à créer, puis copie tes messages prêts à l’emploi.
         </p>
       </header>
+
+      {copyError ? (
+        <Notice tone="error" title="Copie impossible">
+          {copyError}
+        </Notice>
+      ) : null}
 
       <section className="flex flex-col gap-4 rounded-2xl border border-line bg-paper-raised p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -60,9 +92,11 @@ export function OnboardingKitView({
               étapes ({checklist.percent} %)
             </p>
             <p className="text-[13.5px] text-ink-muted">
-              {checklist.remainingMinutes > 0
-                ? `Environ ${checklist.remainingMinutes} min restantes pour tout finaliser.`
-                : "Tout est prêt ! Partagez votre lien à vos clients."}
+              {checklist.unknownCount > 0
+                ? `${checklist.unknownCount} étape(s) n’ont pas pu être vérifiées pour le moment.`
+                : checklist.remainingMinutes > 0
+                  ? `Environ ${checklist.remainingMinutes} min restantes pour tout finaliser.`
+                  : `Tout est prêt ! Partage ton lien à tes ${words.clients}.`}
             </p>
           </div>
           <Button
@@ -75,6 +109,17 @@ export function OnboardingKitView({
               : "Copier mon lien de réservation"}
           </Button>
         </div>
+
+        {checklist.unknownCount > 0 ? (
+          <Notice
+            tone="warning"
+            title="Certains états n’ont pas pu être vérifiés"
+          >
+            Une lecture serveur a échoué temporairement. Les étapes marquées «
+            État indisponible » ne sont pas forcément à refaire : recharge la
+            page dans un instant.
+          </Notice>
+        ) : null}
 
         <div
           className="h-2.5 w-full overflow-hidden rounded-full bg-sand"
@@ -99,19 +144,31 @@ export function OnboardingKitView({
                 <span
                   aria-hidden="true"
                   className={
-                    step.done
+                    step.status === "done"
                       ? "mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full bg-ink text-[12px] font-semibold text-paper-raised"
-                      : "mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full border border-line-strong text-[12px] text-ink-muted"
+                      : step.status === "unknown"
+                        ? "mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full border border-warning-strong text-[12px] font-semibold text-warning-strong"
+                        : "mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full border border-line-strong text-[12px] text-ink-muted"
                   }
                 >
-                  {step.done ? "✓" : "·"}
+                  {step.status === "done"
+                    ? "✓"
+                    : step.status === "unknown"
+                      ? "?"
+                      : "·"}
                 </span>
                 <div>
                   <p className="text-[15px] font-medium text-ink">
                     {step.title}
-                    <span className="ml-2 text-[12.5px] font-normal text-ink-muted">
-                      ~{step.estimatedMinutes} min
-                    </span>
+                    {step.status === "unknown" ? (
+                      <span className="ml-2 rounded-full bg-warning-soft px-2 py-0.5 text-[11.5px] font-semibold text-warning-strong">
+                        État indisponible
+                      </span>
+                    ) : (
+                      <span className="ml-2 text-[12.5px] font-normal text-ink-muted">
+                        ~{step.estimatedMinutes} min
+                      </span>
+                    )}
                   </p>
                   <p className="text-[13.5px] text-ink-soft">
                     {step.description}
@@ -119,8 +176,15 @@ export function OnboardingKitView({
                 </div>
               </div>
               <Link href={step.href as never}>
-                <Button variant={step.done ? "ghost" : "secondary"} size="md">
-                  {step.done ? "Modifier" : step.ctaLabel}
+                <Button
+                  variant={step.status === "done" ? "ghost" : "secondary"}
+                  size="md"
+                >
+                  {step.status === "done"
+                    ? "Modifier"
+                    : step.status === "unknown"
+                      ? "Vérifier"
+                      : step.ctaLabel}
                 </Button>
               </Link>
             </div>
@@ -134,7 +198,7 @@ export function OnboardingKitView({
             Messages prêts à copier (bio, Google Maps, WhatsApp)
           </h2>
           <p className="text-[14px] text-ink-soft">
-            Votre lien direct :{" "}
+            Ton lien direct :{" "}
             <span className="font-mono text-[13.5px] text-ink">
               {bookingUrl}
             </span>
@@ -177,7 +241,7 @@ export function OnboardingKitView({
               Carte comptoir / carte de visite
             </h2>
             <p className="text-[14px] text-ink-soft">
-              Modèle sobre à imprimer ou à reprendre chez votre imprimeur.
+              Modèle sobre à imprimer ou à reprendre chez ton imprimeur.
             </p>
           </div>
           <Button variant="secondary" size="md" onClick={() => window.print()}>
@@ -201,8 +265,8 @@ export function OnboardingKitView({
         </div>
 
         <Notice tone="info">
-          Votre adresse directe utilise votre lien actuel <code>/b/…</code>. Vos
-          clients n’ont aucune application à installer.
+          Ton adresse directe utilise ton lien actuel <code>/b/…</code>. Tes{" "}
+          {words.clients} n’ont aucune application à installer.
         </Notice>
       </section>
     </div>
