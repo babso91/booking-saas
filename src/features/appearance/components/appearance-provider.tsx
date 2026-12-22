@@ -36,6 +36,7 @@ import type { StyleId } from "../palettes";
 import { FinishProvider, useFinish } from "./finish-provider";
 import type { Finish } from "../finish";
 import { recordSheetTrigger } from "@/components/ui/sheet-motion";
+import { DashboardLiquidGlass } from "../optics/dashboard-liquid-glass";
 import { LiquidFilters } from "../optics/liquid-filters";
 import { AccountNotice } from "./account-notice";
 import { useDashboardMedia } from "./dashboard-media-provider";
@@ -132,7 +133,16 @@ function AppearanceFrame({
         data-style={appearance.style}
         className="contents"
       >
-        {appearance.mode === "glass" && <LiquidFilters />}
+        {appearance.mode === "glass" && (
+          <>
+            <LiquidFilters />
+            <DashboardLiquidGlass
+              style={appearance.style}
+              lighting={finish.lighting}
+              motion={appearance.motion}
+            />
+          </>
+        )}
         {children}
       </div>
     </Context.Provider>
