@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { TextField } from "@/components/ui/field";
@@ -8,10 +8,14 @@ import { Notice } from "@/components/ui/notice";
 import { SelectField } from "@/components/ui/select-field";
 import { Switch } from "@/components/ui/switch";
 import { callAction, type UiError } from "@/features/auth/client/call-action";
+import { useClientWords } from "@/features/experience/studio/wording";
 
 import {
   issuePackageUiAction,
+  listClientPackagesUiAction,
+  readServiceProcessingUiAction,
   saveServiceProcessingUiAction,
+  searchClientsUiAction,
 } from "../actions";
 import { buildProcessingTimeline, type PackageSummaryDto } from "../model";
 
@@ -22,23 +26,72 @@ export type SimpleServiceOption = {
   durationMinutes: number;
 };
 
+export type ServiceProcessingState =
+  | {
+      enabled: true;
+      applicationMin: number;
+      processingMin: number;
+      finishMin: number;
+    }
+  | { enabled: false };
+
 type Tab = "packages" | "processing";
 
+function suggestedSplitFor(durationMinutes: number) {
+  const safe = Math.max(3, Math.round(durationMinutes));
+  const app = Math.max(1, Math.floor(safe * 0.3));
+  const proc = Math.max(1, Math.floor(safe * 0.3));
+  const fin = Math.max(1, safe - app - proc);
+  return {
+    applicationMin: String(app),
+    processingMin: String(proc),
+    finishMin: String(fin),
+  };
+}
+
 export function PackagesProcessingStudio({
-  clients,
+  clients: initialClients,
+  totalClientsCount,
   services,
   initialPackages = [],
+  initialProcessing = null,
+  clientsLoadError = false,
+  servicesLoadError = false,
+  packagesLoadError: initialPackagesLoadError = false,
+  processingLoadError: initialProcessingLoadError = false,
 }: {
   clients: SimpleClientOption[];
+  totalClientsCount?: number;
   services: SimpleServiceOption[];
   initialPackages?: PackageSummaryDto[];
+  initialProcessing?: ServiceProcessingState | null;
+  clientsLoadError?: boolean;
+  servicesLoadError?: boolean;
+  packagesLoadError?: boolean;
+  processingLoadError?: boolean;
 }) {
+  const words = useClientWords();
   const [tab, setTab] = useState<Tab>("packages");
+
+  // Client list + search
+  const [clients, setClients] = useState<SimpleClientOption[]>(initialClients);
+  const [clientQuery, setClientQuery] = useState("");
+  const [searchingClients, setSearchingClients] = useState(false);
+  const [clientSearchError, setClientSearchError] = useState<string | null>(
+    null,
+  );
+
+  // Packages state for the currently selected client
+  const [clientId, setClientId] = useState(initialClients[0]?.id ?? "");
   const [packages, setPackages] =
     useState<PackageSummaryDto[]>(initialPackages);
+  const [loadingPackages, setLoadingPackages] = useState(false);
+  const [packagesError, setPackagesError] = useState<boolean>(
+    initialPackagesLoadError,
+  );
+  const packagesReqSeq = useRef(0);
 
   // Issue package form (one stable requestId per draft so retries never duplicate)
-  const [clientId, setClientId] = useState(clients[0]?.id ?? "");
   const [pkgServiceId, setPkgServiceId] = useState(services[0]?.id ?? "");
   const [title, setTitle] = useState("Carnet 10 séances");
   const [sessions, setSessions] = useState("10");
@@ -46,12 +99,33 @@ export function PackagesProcessingStudio({
     crypto.randomUUID(),
   );
 
-  // Processing time editor
+  // Processing time editor initialized from real server config (never hardcoded 45/45/60 enabled)
+  const firstServiceDuration = services[0]?.durationMinutes ?? 60;
+  const initialSplit =
+    initialProcessing && initialProcessing.enabled
+      ? {
+          applicationMin: String(initialProcessing.applicationMin),
+          processingMin: String(initialProcessing.processingMin),
+          finishMin: String(initialProcessing.finishMin),
+        }
+      : suggestedSplitFor(firstServiceDuration);
+
   const [procServiceId, setProcServiceId] = useState(services[0]?.id ?? "");
-  const [procEnabled, setProcEnabled] = useState(true);
-  const [applicationMin, setApplicationMin] = useState("45");
-  const [processingMin, setProcessingMin] = useState("45");
-  const [finishMin, setFinishMin] = useState("60");
+  const [procEnabled, setProcEnabled] = useState<boolean>(
+    Boolean(initialProcessing?.enabled),
+  );
+  const [applicationMin, setApplicationMin] = useState(
+    initialSplit.applicationMin,
+  );
+  const [processingMin, setProcessingMin] = useState(
+    initialSplit.processingMin,
+  );
+  const [finishMin, setFinishMin] = useState(initialSplit.finishMin);
+  const [loadingProcessing, setLoadingProcessing] = useState(false);
+  const [processingError, setProcessingError] = useState<boolean>(
+    initialProcessingLoadError,
+  );
+  const processingReqSeq = useRef(0);
 
   const [busy, setBusy] = useState(false);
   const [localError, setLocalError] = useState<string | null>(null);
@@ -61,8 +135,8 @@ export function PackagesProcessingStudio({
   const selectedProcService = services.find((s) => s.id === procServiceId) ??
     services[0] ?? {
       id: "",
-      name: "Balayage complet",
-      durationMinutes: 150,
+      name: "Prestation",
+      durationMinutes: 60,
     };
 
   const timeline = procEnabled
@@ -73,6 +147,82 @@ export function PackagesProcessingStudio({
       })
     : null;
 
+  async function loadPackagesForClient(nextClientId: string) {
+    const seq = ++packagesReqSeq.current;
+    setPackagesError(false);
+    if (!nextClientId) {
+      setPackages([]);
+      setLoadingPackages(false);
+      return;
+    }
+    setLoadingPackages(true);
+    const res = await callAction(() =>
+      listClientPackagesUiAction({ clientId: nextClientId }),
+    );
+    if (seq !== packagesReqSeq.current) return;
+    setLoadingPackages(false);
+    if (res.ok) {
+      setPackages(res.data);
+    } else {
+      setPackages([]);
+      setPackagesError(true);
+    }
+  }
+
+  async function loadProcessingForService(nextServiceId: string) {
+    const seq = ++processingReqSeq.current;
+    setProcessingError(false);
+    if (!nextServiceId) {
+      setProcEnabled(false);
+      setLoadingProcessing(false);
+      return;
+    }
+    setLoadingProcessing(true);
+    const res = await callAction(() =>
+      readServiceProcessingUiAction({ serviceId: nextServiceId }),
+    );
+    if (seq !== processingReqSeq.current) return;
+    setLoadingProcessing(false);
+    if (res.ok) {
+      if (res.data.enabled) {
+        setProcEnabled(true);
+        setApplicationMin(String(res.data.applicationMin));
+        setProcessingMin(String(res.data.processingMin));
+        setFinishMin(String(res.data.finishMin));
+      } else {
+        setProcEnabled(false);
+        const svc = services.find((s) => s.id === nextServiceId);
+        const suggested = suggestedSplitFor(svc?.durationMinutes ?? 60);
+        setApplicationMin(suggested.applicationMin);
+        setProcessingMin(suggested.processingMin);
+        setFinishMin(suggested.finishMin);
+      }
+    } else {
+      setProcessingError(true);
+    }
+  }
+
+  async function handleClientSearch(event: React.FormEvent) {
+    event.preventDefault();
+    setClientSearchError(null);
+    setSearchingClients(true);
+    const res = await callAction(() =>
+      searchClientsUiAction({ query: clientQuery.trim() }),
+    );
+    setSearchingClients(false);
+    if (!res.ok) {
+      setClientSearchError(
+        `Impossible de rechercher tes ${words.clients} pour le moment. Réessaie dans un instant.`,
+      );
+      return;
+    }
+    setClients(res.data);
+    const nextId = res.data[0]?.id ?? "";
+    setClientId(nextId);
+    setIssueRequestId(crypto.randomUUID());
+    await loadPackagesForClient(nextId);
+  }
+
   async function handleIssuePackage(event: React.FormEvent) {
     event.preventDefault();
     setLocalError(null);
@@ -80,7 +230,9 @@ export function PackagesProcessingStudio({
     setFeedback(null);
 
     if (!clientId || !pkgServiceId) {
-      setLocalError("Sélectionne un client et une prestation.");
+      setLocalError(
+        `Sélectionne ${words.client === "cliente" ? "une cliente" : "un client"} et une prestation.`,
+      );
       return;
     }
 
@@ -108,7 +260,11 @@ export function PackagesProcessingStudio({
 
     if (res.ok) {
       setIssueRequestId(crypto.randomUUID());
-      setPackages((prev) => [res.data, ...prev]);
+      setPackages((prev) => [
+        res.data,
+        ...prev.filter((p) => p.id !== res.data.id),
+      ]);
+      setPackagesError(false);
       setFeedback(
         `Carnet « ${res.data.title} » (${res.data.sessions} séances) créé.`,
       );
@@ -123,8 +279,15 @@ export function PackagesProcessingStudio({
     setServerError(null);
     setFeedback(null);
 
+    if (processingError || loadingProcessing) {
+      setLocalError(
+        "Le réglage actuel n’a pas pu être lu. Recharge la prestation avant d’enregistrer.",
+      );
+      return;
+    }
+
     if (!procServiceId) {
-      setLocalError("Sélectionnez une prestation.");
+      setLocalError("Sélectionne une prestation.");
       return;
     }
 
@@ -160,6 +323,9 @@ export function PackagesProcessingStudio({
     }
   }
 
+  const clientSingularCap = words.client === "cliente" ? "Cliente" : "Client";
+  const hasMoreClients = (totalClientsCount ?? initialClients.length) > 200;
+
   return (
     <div className="mx-auto flex w-full max-w-4xl flex-col gap-6 px-4 py-8 sm:px-6">
       <header className="flex flex-col gap-2">
@@ -170,11 +336,24 @@ export function PackagesProcessingStudio({
           Carnets de séances & temps de pose
         </h1>
         <p className="text-[15px] text-ink-soft">
-          Gérez vos forfaits 5 ou 10 séances (coaching, cures, massages) à
-          décompte automatique et libérez vos temps de pose coiffure pour
-          intercaler un rendez-vous court.
+          Gère tes forfaits 5 ou 10 séances (coaching, cures, massages) et
+          libère tes temps de pose pour intercaler un rendez-vous court.
         </p>
       </header>
+
+      {clientsLoadError ? (
+        <Notice tone="error" title="Fiches indisponibles">
+          Impossible de charger tes {words.clients} pour le moment. Recharge la
+          page dans un instant.
+        </Notice>
+      ) : null}
+
+      {servicesLoadError ? (
+        <Notice tone="error" title="Prestations indisponibles">
+          Impossible de charger tes prestations actives pour le moment. Recharge
+          la page dans un instant.
+        </Notice>
+      ) : null}
 
       <div className="flex flex-wrap gap-2" role="tablist">
         <Button
@@ -188,7 +367,7 @@ export function PackagesProcessingStudio({
             setServerError(null);
           }}
         >
-          Carnets de séances ({packages.length})
+          Carnets de séances{packagesError ? "" : ` (${packages.length})`}
         </Button>
         <Button
           variant={tab === "processing" ? "primary" : "secondary"}
@@ -217,6 +396,40 @@ export function PackagesProcessingStudio({
       {tab === "packages" ? (
         <div className="flex flex-col gap-6">
           <form
+            onSubmit={(e) => void handleClientSearch(e)}
+            className="flex flex-col gap-3 rounded-2xl border border-line bg-paper-raised p-4 sm:flex-row sm:items-end"
+          >
+            <div className="min-w-0 flex-1">
+              <TextField
+                label={`Rechercher ${words.client === "cliente" ? "une cliente" : "un client"}`}
+                placeholder="Nom, prénom ou e-mail…"
+                value={clientQuery}
+                onChange={(e) => setClientQuery(e.target.value)}
+              />
+            </div>
+            <Button
+              type="submit"
+              variant="secondary"
+              size="md"
+              state={searchingClients ? "loading" : "idle"}
+              loadingLabel="Recherche…"
+            >
+              Rechercher
+            </Button>
+          </form>
+
+          {hasMoreClients ? (
+            <Notice tone="info">
+              Tu as {totalClientsCount} {words.clients} : utilise la recherche
+              ci-dessus pour trouver une fiche au-delà des 200 premiers noms.
+            </Notice>
+          ) : null}
+
+          {clientSearchError ? (
+            <Notice tone="error">{clientSearchError}</Notice>
+          ) : null}
+
+          <form
             onSubmit={handleIssuePackage}
             className="grid grid-cols-1 gap-4 rounded-2xl border border-line bg-paper-raised p-6 sm:grid-cols-2"
           >
@@ -225,15 +438,22 @@ export function PackagesProcessingStudio({
             </h2>
 
             <SelectField
-              label="Client"
+              label={clientSingularCap}
               value={clientId}
+              disabled={clientsLoadError}
               onChange={(e) => {
-                setClientId(e.target.value);
+                const nextId = e.target.value;
+                setClientId(nextId);
                 setIssueRequestId(crypto.randomUUID());
+                void loadPackagesForClient(nextId);
               }}
             >
               {clients.length === 0 ? (
-                <option value="">Aucun client enregistré</option>
+                <option value="">
+                  {clientsLoadError
+                    ? "Liste indisponible"
+                    : `Aucun(e) ${words.client} trouvé(e)`}
+                </option>
               ) : (
                 clients.map((c) => (
                   <option key={c.id} value={c.id}>
@@ -246,13 +466,18 @@ export function PackagesProcessingStudio({
             <SelectField
               label="Prestation associée"
               value={pkgServiceId}
+              disabled={servicesLoadError}
               onChange={(e) => {
                 setPkgServiceId(e.target.value);
                 setIssueRequestId(crypto.randomUUID());
               }}
             >
               {services.length === 0 ? (
-                <option value="">Aucune prestation active</option>
+                <option value="">
+                  {servicesLoadError
+                    ? "Prestations indisponibles"
+                    : "Aucune prestation active"}
+                </option>
               ) : (
                 services.map((s) => (
                   <option key={s.id} value={s.id}>
@@ -283,6 +508,7 @@ export function PackagesProcessingStudio({
               <Button
                 type="submit"
                 size="md"
+                disabled={clientsLoadError || servicesLoadError}
                 state={busy ? "loading" : "idle"}
                 loadingLabel="Création…"
               >
@@ -291,7 +517,17 @@ export function PackagesProcessingStudio({
             </div>
           </form>
 
-          {packages.length > 0 ? (
+          {packagesError ? (
+            <Notice tone="error" title="Carnets indisponibles">
+              Impossible de lire les carnets enregistrés pour{" "}
+              {words.client === "cliente" ? "cette cliente" : "ce client"}.
+              Réessaie dans un instant.
+            </Notice>
+          ) : loadingPackages ? (
+            <p className="text-[14px] text-ink-muted">
+              Chargement des carnets…
+            </p>
+          ) : packages.length > 0 ? (
             <section className="flex flex-col gap-3">
               {packages.map((pkg) => {
                 const serviceName =
@@ -326,6 +562,12 @@ export function PackagesProcessingStudio({
                 );
               })}
             </section>
+          ) : clientId ? (
+            <p className="text-[14px] text-ink-soft">
+              Aucun carnet enregistré pour{" "}
+              {words.client === "cliente" ? "cette cliente" : "ce client"} pour
+              le moment.
+            </p>
           ) : null}
         </div>
       ) : (
@@ -339,7 +581,7 @@ export function PackagesProcessingStudio({
                 Découper une prestation avec temps de pose
               </h2>
               <p className="text-[14px] text-ink-soft">
-                Pendant le temps de pose (coloration, balayage, masque…), votre
+                Pendant le temps de pose (coloration, balayage, masque…), ton
                 agenda libère automatiquement la plage pour intercaler un autre
                 rendez-vous.
               </p>
@@ -347,6 +589,9 @@ export function PackagesProcessingStudio({
             <Switch
               aria-label="Activer le temps de pose"
               checked={procEnabled}
+              disabled={
+                loadingProcessing || processingError || servicesLoadError
+              }
               onChange={(e) => setProcEnabled(e.target.checked)}
             />
           </div>
@@ -354,16 +599,42 @@ export function PackagesProcessingStudio({
           <SelectField
             label="Prestation"
             value={procServiceId}
-            onChange={(e) => setProcServiceId(e.target.value)}
+            disabled={servicesLoadError}
+            onChange={(e) => {
+              const nextId = e.target.value;
+              setProcServiceId(nextId);
+              setLocalError(null);
+              setServerError(null);
+              setFeedback(null);
+              void loadProcessingForService(nextId);
+            }}
           >
-            {services.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.name} ({s.durationMinutes} min totales)
+            {services.length === 0 ? (
+              <option value="">
+                {servicesLoadError
+                  ? "Prestations indisponibles"
+                  : "Aucune prestation active"}
               </option>
-            ))}
+            ) : (
+              services.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.name} ({s.durationMinutes} min totales)
+                </option>
+              ))
+            )}
           </SelectField>
 
-          {procEnabled ? (
+          {processingError ? (
+            <Notice tone="error" title="Réglage actuel illisible">
+              Impossible de lire le temps de pose déjà enregistré pour cette
+              prestation. L’enregistrement est bloqué pour éviter d’écraser ton
+              réglage. Recharge la page ou sélectionne à nouveau la prestation.
+            </Notice>
+          ) : loadingProcessing ? (
+            <p className="text-[14px] text-ink-muted">
+              Chargement du réglage enregistré…
+            </p>
+          ) : procEnabled ? (
             <>
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                 <TextField
@@ -395,7 +666,7 @@ export function PackagesProcessingStudio({
               {timeline ? (
                 <div className="flex flex-col gap-2 rounded-xl border border-line bg-paper p-4">
                   <p className="text-[12.5px] font-medium tracking-wide text-ink-muted uppercase">
-                    Occupation réelle de votre agenda (
+                    Occupation réelle de ton agenda (
                     {selectedProcService.durationMinutes} min)
                   </p>
                   <div className="flex h-10 w-full overflow-hidden rounded-xl border border-line text-[12px] font-medium">
@@ -422,12 +693,24 @@ export function PackagesProcessingStudio({
                 </Notice>
               )}
             </>
-          ) : null}
+          ) : (
+            <p className="text-[14px] text-ink-soft">
+              Le temps de pose est actuellement désactivé sur «{" "}
+              {selectedProcService.name} ». Active l’interrupteur ci-dessus pour
+              libérer une plage intercalable.
+            </p>
+          )}
 
           <div className="flex justify-end">
             <Button
               type="submit"
               size="md"
+              disabled={
+                loadingProcessing ||
+                processingError ||
+                servicesLoadError ||
+                !procServiceId
+              }
               state={busy ? "loading" : "idle"}
               loadingLabel="Enregistrement…"
             >
