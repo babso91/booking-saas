@@ -17,6 +17,11 @@ import type {
   PublicCatalog,
   PublicCatalogService,
 } from "@/features/catalog/model";
+import { evaluatePostalCodeForWeekday } from "@/features/travel-zones/lib/travel-matching";
+import type {
+  PublicTravelConfigDto,
+  ServiceAddressInput,
+} from "@/features/travel-zones/schemas/travel";
 
 import {
   fetchAvailability,
@@ -87,7 +92,67 @@ import {
 //   day) never applies.
 
 export type BookingStep =
-  "service" | "options" | "slot" | "contact" | "review" | "done";
+  "service" | "options" | "slot" | "address" | "contact" | "review" | "done";
+
+export type TravelAddressErrors = {
+  address?: string;
+  accessNotes?: string;
+};
+
+/** Pure civil-date weekday (0 = Sunday .. 6 = Saturday), timezone-independent. */
+export function weekdayOfLocalDate(localDate: string): number {
+  const [year, month, day] = localDate.split("-").map(Number);
+  return new Date(Date.UTC(year!, month! - 1, day!)).getUTCDay();
+}
+
+function validateTravelAddress(
+  value: Partial<ServiceAddressInput>,
+  forSlot: Pick<Slot, "localStartsAt">,
+  config: PublicTravelConfigDto,
+):
+  | { ok: true; travel: ServiceAddressInput }
+  | { ok: false; errors: TravelAddressErrors; outOfZone?: boolean } {
+  const errors: TravelAddressErrors = {};
+  const address = value.address?.trim() ?? "";
+  const postalCode = value.postalCode?.trim() ?? "";
+  const city = value.city?.trim() ?? "";
+  const accessNotes = value.accessNotes?.trim() ?? "";
+
+  if (address.length < 4 || !/^[0-9]{5}$/.test(postalCode) || !city) {
+    errors.address = "Sélectionnez votre adresse dans la liste proposée.";
+  }
+
+  if (config.requireAccessNotes && !accessNotes) {
+    errors.accessNotes =
+      "Indiquez vos consignes d’accès (digicode, étage, interphone…).";
+  }
+
+  if (Object.keys(errors).length > 0) {
+    return { ok: false, errors };
+  }
+
+  const weekday = weekdayOfLocalDate(wallDate(forSlot.localStartsAt));
+  const zoneCheck = evaluatePostalCodeForWeekday(
+    postalCode,
+    weekday,
+    config.zones,
+  );
+  if (!zoneCheck.allowed) {
+    return { ok: false, errors: {}, outOfZone: true };
+  }
+
+  return {
+    ok: true,
+    travel: {
+      address,
+      postalCode,
+      city,
+      ...(typeof value.lat === "number" ? { lat: value.lat } : {}),
+      ...(typeof value.lng === "number" ? { lng: value.lng } : {}),
+      ...(accessNotes ? { accessNotes } : {}),
+    },
+  };
+}
 
 /** A service of her catalogue, with the catalogue's currency. */
 export type BookableService = PublicCatalogService & { currency: string };
@@ -172,6 +237,7 @@ export const choiceIdsOf = (
 export function useBookingFlow({
   business,
   catalog: initialCatalog,
+  travelConfig = null,
   preview = false,
   initialDate,
 }: {
@@ -184,6 +250,8 @@ export function useBookingFlow({
   initialDate?: string;
   /** As get_public_catalog projects it: the only source of what is offered. */
   catalog: PublicCatalog;
+  /** Public home-visit settings & mobile service ids (get_public_travel_config). */
+  travelConfig?: PublicTravelConfigDto | null;
 }) {
   const slug = business.slug;
   const [catalog, setCatalog] = useState(initialCatalog);
@@ -211,6 +279,10 @@ export function useBookingFlow({
   const [contactErrors, setContactErrors] = useState<
     Partial<Record<ContactField, string>>
   >({});
+  const [travelAddress, setTravelAddress] = useState<
+    Partial<ServiceAddressInput>
+  >({});
+  const [travelErrors, setTravelErrors] = useState<TravelAddressErrors>({});
   const [submit, setSubmit] = useState<SubmitState>({ status: "idle" });
   const [booking, setBooking] = useState<Booking | null>(null);
   /** The slot that was sent, with its wall clock (availability's). */
@@ -255,6 +327,11 @@ export function useBookingFlow({
   }, []);
 
   const service = services.find((item) => item.id === serviceId) ?? null;
+  const isMobileService = Boolean(
+    travelConfig?.enabled &&
+    service &&
+    (travelConfig.mobileServiceIds ?? []).includes(service.id),
+  );
 
   // Her choices, kept in this tab as she goes (Higani point 67): taken
   // back if the page reloads or her booking sheet closes by accident.
@@ -271,9 +348,20 @@ export function useBookingFlow({
       startsAt: slot?.startsAt ?? null,
       step,
       contact,
+      ...(Object.keys(travelAddress).length > 0 ? { travelAddress } : {}),
       savedAt: Date.now(),
     });
-  }, [preview, slug, serviceId, answers, date, slot, step, contact]);
+  }, [
+    preview,
+    slug,
+    serviceId,
+    answers,
+    date,
+    slot,
+    step,
+    contact,
+    travelAddress,
+  ]);
   /** Civil days that can be asked for: today to the booking horizon. */
   const days = useMemo(
     () =>
@@ -286,6 +374,10 @@ export function useBookingFlow({
 
   const choiceIds = service ? choiceIdsOf(service, answers) : [];
   const hasOptions = (service?.options.length ?? 0) > 0;
+  const validatedTravel =
+    isMobileService && slot && travelConfig
+      ? validateTravelAddress(travelAddress, slot, travelConfig)
+      : null;
   const command: BookingCommand | null =
     service && slot && slotQuote
       ? {
@@ -300,6 +392,7 @@ export function useBookingFlow({
           // pending from before is resent as it was (resendPending).
           expectedPriceCents: slotQuote.priceCents,
           expectedDurationMinutes: slotQuote.durationMinutes,
+          ...(validatedTravel?.ok ? { travel: validatedTravel.travel } : {}),
         }
       : null;
   const fingerprint = command ? fingerprintOf(command) : null;
@@ -427,7 +520,19 @@ export function useBookingFlow({
   }
 
   /** Her details already given and valid: they are not asked again. */
-  function afterSlot() {
+  function afterSlot(chosenSlot: Slot) {
+    if (isMobileService && travelConfig) {
+      const check = validateTravelAddress(
+        travelAddress,
+        chosenSlot,
+        travelConfig,
+      );
+      if (!check.ok) {
+        setTravelErrors({});
+        setStep("address");
+        return;
+      }
+    }
     if (Object.keys(checkContact(contact)).length > 0) {
       setStep("contact");
       return;
@@ -499,7 +604,7 @@ export function useBookingFlow({
     setSlot(next);
     setSlotQuote(slots.quote);
     setNotice(null);
-    afterSlot();
+    afterSlot(next);
   }
 
   function chooseCalendarSlot(day: string, startsAt: string) {
@@ -518,8 +623,33 @@ export function useBookingFlow({
       }
       setSlot(match);
       setSlotQuote(quote);
-      afterSlot();
+      afterSlot(match);
     });
+  }
+
+  function changeTravelAddress(next: Partial<ServiceAddressInput>) {
+    if (sending.current) return;
+    setTravelAddress(next);
+    setTravelErrors({});
+  }
+
+  /** Validates the home address against the chosen day's tour zones. */
+  function submitAddress(): boolean {
+    if (sending.current || !slot || !travelConfig) return false;
+    const check = validateTravelAddress(travelAddress, slot, travelConfig);
+    if (!check.ok) {
+      setTravelErrors(check.errors);
+      return false;
+    }
+    setTravelErrors({});
+    settleResumed();
+    if (Object.keys(checkContact(contact)).length > 0) {
+      setStep("contact");
+    } else {
+      setSubmit({ status: "idle" });
+      setStep("review");
+    }
+    return true;
   }
 
   function changeContact(field: ContactField, value: string) {
@@ -555,11 +685,16 @@ export function useBookingFlow({
   function resume(whole: boolean): boolean {
     if (!draft) return false;
     setContact(draft.contact);
+    if (draft.travelAddress) setTravelAddress(draft.travelAddress);
     if (!whole || draft.step === "service") return true;
     const chosen = services.find((item) => item.id === draft.serviceId);
     if (!chosen) return true;
     const next = answersFor(chosen, draft.answers);
     const day = days.includes(draft.date) ? draft.date : date;
+    const chosenIsMobile = Boolean(
+      travelConfig?.enabled &&
+      (travelConfig.mobileServiceIds ?? []).includes(chosen.id),
+    );
     setServiceId(chosen.id);
     setAnswers(next);
     setDate(day);
@@ -572,13 +707,26 @@ export function useBookingFlow({
       chosen.id,
       day,
       choiceIdsOf(chosen, next),
-      startsAt && (target === "contact" || target === "review")
+      startsAt &&
+        (target === "address" || target === "contact" || target === "review")
         ? (fresh, quote) => {
             const same = fresh.find((item) => item.startsAt === startsAt);
             // Taken meanwhile: she chooses another on that day.
             if (!same) return;
             setSlot(same);
             setSlotQuote(quote);
+            const addressOk =
+              !chosenIsMobile ||
+              !travelConfig ||
+              validateTravelAddress(
+                draft.travelAddress ?? {},
+                same,
+                travelConfig,
+              ).ok;
+            if (!addressOk || target === "address") {
+              setStep(chosenIsMobile ? "address" : "contact");
+              return;
+            }
             setStep(
               target === "review" &&
                 Object.keys(checkContact(draft.contact)).length === 0
@@ -610,6 +758,7 @@ export function useBookingFlow({
     if (sending.current) return;
     if ((target === "slot" || target === "options") && !service) return;
     if (target === "options" && !hasOptions) return;
+    if (target === "address" && (!slot || !isMobileService)) return;
     if ((target === "contact" || target === "review") && !slot) return;
     if (target === "service") {
       reads.current += 1;
@@ -793,6 +942,15 @@ export function useBookingFlow({
         setGone(true);
         return;
       case "validation_error": {
+        if (error.fieldErrors?.travel?.length) {
+          restoreContact(sent);
+          restoreSelection(sent);
+          if (sent.travel) setTravelAddress(sent.travel);
+          setTravelErrors({ address: error.fieldErrors.travel[0] });
+          setSubmit({ status: "idle" });
+          setStep("address");
+          return;
+        }
         const errors = serverContactErrors(error.fieldErrors);
         if (Object.keys(errors).length > 0) {
           restoreContact(sent);
@@ -839,14 +997,21 @@ export function useBookingFlow({
     });
   }
 
-  // Her steps: "options" only for a service that has some.
-  const steps: Exclude<BookingStep, "done">[] = hasOptions
-    ? ["service", "options", "slot", "contact", "review"]
-    : ["service", "slot", "contact", "review"];
+  // Her steps: "options" only when the service has some; "address" only for mobile services.
+  const steps: Exclude<BookingStep, "done">[] = [
+    "service",
+    ...(hasOptions ? (["options"] as const) : []),
+    "slot",
+    ...(isMobileService ? (["address"] as const) : []),
+    "contact",
+    "review",
+  ];
 
   return {
     business,
     catalog,
+    travelConfig,
+    isMobileService,
     services,
     step,
     /** Where a step is in her journey (1-based), and how many there are. */
@@ -866,6 +1031,8 @@ export function useBookingFlow({
     date,
     slots,
     slot,
+    travelAddress,
+    travelErrors,
     contact,
     contactErrors,
     submit,
@@ -892,6 +1059,8 @@ export function useBookingFlow({
       refreshSlots,
       chooseSlot,
       chooseCalendarSlot,
+      changeTravelAddress,
+      submitAddress,
       changeContact,
       submitContact,
       goTo,

@@ -187,6 +187,17 @@ export function AppointmentDetails({
           label="Prix"
         >
           {formatPrice(appointment.priceCents, appointment.currency)}
+          {appointment.travel && appointment.travel.travelFeeCents > 0 ? (
+            <span className="text-ink-soft">
+              {" "}
+              +{" "}
+              {formatPrice(
+                appointment.travel.travelFeeCents,
+                appointment.currency,
+              )}{" "}
+              de déplacement
+            </span>
+          ) : null}
           <span className="text-ink-muted">
             {" "}
             · prix convenu à la réservation
@@ -219,9 +230,15 @@ export function AppointmentDetails({
           serviceName={appointment.service.name}
           dateLabel={formatFullDate(date)}
           startTimeLabel={timeOf(appointment.localStartsAt)}
+          serviceAddress={appointment.travel?.address}
+          accessNotes={appointment.travel?.accessNotes}
+          arrivalWindowMinutes={appointment.travel?.arrivalWindowMinutes}
+          travelFeeCents={appointment.travel?.travelFeeCents}
+          currency={appointment.currency}
+          enRouteNotifiedAt={appointment.travel?.enRouteNotifiedAt}
           status={status}
           travelEnabled={travelEnabled}
-          lazyLoad={!preview && travelEnabled}
+          lazyLoad={!preview && travelEnabled && appointment.travel !== null}
         />
       ) : null}
 

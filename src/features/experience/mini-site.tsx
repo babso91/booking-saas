@@ -14,6 +14,7 @@ import {
 import type { NextSlotDto } from "@/features/availability/data/slots";
 import { bookingLabel, isInfoKey } from "@/features/sites/presentation";
 import type { PublicCatalog } from "@/features/catalog/model";
+import type { PublicTravelConfigDto } from "@/features/travel-zones/schemas/travel";
 import { SERVICE_LINK_PARAM } from "@/features/catalog/service-link";
 import type { PublicBusiness } from "@/features/public-booking/client/api";
 import { readBookingDraft } from "@/features/public-booking/client/booking-draft";
@@ -99,7 +100,11 @@ export function MiniSite({
    * For the real booking (its flow reads these); null in a design preview,
    * where no booking is ever taken.
    */
-  booking: { business: PublicBusiness; catalog: PublicCatalog } | null;
+  booking: {
+    business: PublicBusiness;
+    catalog: PublicCatalog;
+    travelConfig?: PublicTravelConfigDto | null;
+  } | null;
   previewSlug?: string;
   /** Its booking opened at once, on no service. */
   openBooking?: boolean;

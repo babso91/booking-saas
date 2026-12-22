@@ -3,6 +3,8 @@
 import { useEffect, useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { PinIcon } from "@/components/ui/icons";
+import { formatPrice } from "@/features/agenda/client/money";
 import { callAction } from "@/features/auth/client/call-action";
 
 import {
@@ -29,6 +31,8 @@ export type FieldQuickActionsProps = {
   serviceAddress?: string | null;
   accessNotes?: string | null;
   arrivalWindowMinutes?: number;
+  travelFeeCents?: number;
+  currency?: string;
   etaMinutes?: number;
   status: string;
   enRouteNotifiedAt?: string | null;
@@ -40,7 +44,7 @@ export type FieldQuickActionsProps = {
 
 /**
  * 1-tap pro actions in the appointment drawer for home visits only:
- * - GPS directions link, arrival window & access notes
+ * - GPS directions link, arrival window, travel fee & access notes
  * - "En route" / "Rappel RDV" via WhatsApp or native SMS when a service
  *   address is attached to the appointment
  */
@@ -55,6 +59,8 @@ export function FieldQuickActions({
   serviceAddress: initialServiceAddress,
   accessNotes: initialAccessNotes,
   arrivalWindowMinutes: initialArrivalWindowMinutes = 0,
+  travelFeeCents: initialTravelFeeCents = 0,
+  currency = "EUR",
   etaMinutes = 15,
   status,
   enRouteNotifiedAt: initialEnRouteAt,
@@ -73,6 +79,9 @@ export function FieldQuickActions({
   const [arrivalWindowMinutes, setArrivalWindowMinutes] = useState<number>(
     initialArrivalWindowMinutes,
   );
+  const [travelFeeCents, setTravelFeeCents] = useState<number>(
+    initialTravelFeeCents,
+  );
   const [enRouteAt, setEnRouteAt] = useState<string | null>(
     initialEnRouteAt ?? null,
   );
@@ -88,6 +97,7 @@ export function FieldQuickActions({
       setServiceAddress(res.data.serviceAddress);
       setAccessNotes(res.data.accessNotes);
       setArrivalWindowMinutes(res.data.arrivalWindowMinutes);
+      setTravelFeeCents(res.data.travelFeeCents);
       setEnRouteAt(res.data.enRouteNotifiedAt);
     });
     return () => {
@@ -143,7 +153,8 @@ export function FieldQuickActions({
   return (
     <div className="flex flex-col gap-3 rounded-2xl border border-line bg-paper p-4">
       <div className="flex items-center justify-between gap-2">
-        <p className="text-[12.5px] font-semibold tracking-wide text-ink-muted uppercase">
+        <p className="flex items-center gap-1.5 text-[12.5px] font-semibold tracking-wide text-ink-muted uppercase">
+          <PinIcon size={14} className="text-accent" />
           Déplacement à domicile
         </p>
         {enRouteAt ? (
@@ -153,16 +164,21 @@ export function FieldQuickActions({
         ) : null}
       </div>
 
-      <div className="flex flex-col gap-1 text-[14.5px]">
+      <div className="flex flex-col gap-1.5 text-[14.5px]">
         <p className="font-medium text-ink">{serviceAddress}</p>
         {arrivalWindowMinutes > 0 ? (
           <p className="text-[13.5px] text-ink-soft">
             Fenêtre d’arrivée : {formattedTime}
           </p>
         ) : null}
+        {travelFeeCents > 0 ? (
+          <p className="text-[13.5px] font-medium text-ink-soft tabular-nums">
+            Frais de déplacement : + {formatPrice(travelFeeCents, currency)}
+          </p>
+        ) : null}
         {accessNotes ? (
           <p className="whitespace-pre-line text-[13.5px] text-ink-muted">
-            Accès : {accessNotes}
+            Consignes d’accès : {accessNotes}
           </p>
         ) : null}
         {mapsUrl ? (
@@ -170,7 +186,7 @@ export function FieldQuickActions({
             href={mapsUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex min-h-11 w-fit items-center text-[14px] font-medium text-ink underline decoration-line-strong underline-offset-4 hover:text-ink-soft"
+            className="mt-1 inline-flex min-h-11 w-fit items-center text-[14px] font-semibold text-ink underline decoration-line-strong underline-offset-4 hover:text-ink-soft"
           >
             Ouvrir l’itinéraire GPS →
           </a>

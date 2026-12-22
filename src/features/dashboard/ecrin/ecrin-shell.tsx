@@ -19,6 +19,7 @@ import {
   GlobeIcon,
   NoteIcon,
   PaletteIcon,
+  PinIcon,
   SparkIcon,
   UsersIcon,
 } from "@/components/ui/icons";
@@ -85,6 +86,7 @@ const more: {
   { section: "forms", label: "Fiches pré-RDV", icon: NoteIcon },
   { section: "autofill", label: "Remplissage", icon: BellIcon },
   { section: "hours", label: "Horaires", icon: ClockIcon },
+  { section: "travel", label: "Déplacements", icon: PinIcon },
   { section: "calendar", label: "Google Calendar", icon: CalendarSyncIcon },
   { section: "site", label: "Mon site", icon: GlobeIcon },
   { section: "appearance", label: "Apparence", icon: PaletteIcon },

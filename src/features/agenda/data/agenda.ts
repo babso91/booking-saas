@@ -43,6 +43,16 @@ export const MAX_AGENDA_EXCEPTIONS = 500;
 /** Weekly ranges (7 days × 12, the limit of replace_business_hours input). */
 export const MAX_WEEKLY_RANGES = 84;
 
+export type AppointmentTravelDto = {
+  address: string;
+  postalCode: string | null;
+  city: string | null;
+  accessNotes: string | null;
+  arrivalWindowMinutes: number;
+  travelFeeCents: number;
+  enRouteNotifiedAt: string | null;
+};
+
 export type AgendaAppointmentDto = {
   id: string;
   /** Pass it back as `expectedVersion` when editing. */
@@ -74,6 +84,8 @@ export type AgendaAppointmentDto = {
   cancellationReason: string | null;
   /** `public`: booked on the public page; `manual`: added by a professional. */
   source: "public" | "manual";
+  /** Present when this appointment takes place at the client's address. */
+  travel?: AppointmentTravelDto | null;
   createdAt: string;
   updatedAt: string;
 };
@@ -138,6 +150,8 @@ export const APPOINTMENT_COLUMNS = `
   price_cents_snapshot, currency, options_snapshot,
   service_id, service_name_snapshot, client_id,
   internal_notes, cancellation_reason, created_by, created_at, updated_at,
+  service_address, service_postal_code, service_city, access_notes,
+  arrival_window_minutes_snapshot, travel_fee_cents_snapshot, en_route_notified_at,
   clients!inner(first_name, last_name)
 `;
 
@@ -161,6 +175,13 @@ type AppointmentRow = Pick<
   | "created_by"
   | "created_at"
   | "updated_at"
+  | "service_address"
+  | "service_postal_code"
+  | "service_city"
+  | "access_notes"
+  | "arrival_window_minutes_snapshot"
+  | "travel_fee_cents_snapshot"
+  | "en_route_notified_at"
 > & { clients: Pick<Tables<"clients">, "first_name" | "last_name"> };
 
 const iso = (value: string | Date) => new Date(value).toISOString();
@@ -177,6 +198,21 @@ export function toAppointmentDto(
   time: BusinessTime,
 ): AgendaAppointmentDto {
   const start = time.wall(row.starts_at);
+  const address = row.service_address?.trim() || null;
+  const travel: AppointmentTravelDto | null = address
+    ? {
+        address,
+        postalCode: row.service_postal_code ?? null,
+        city: row.service_city ?? null,
+        accessNotes: row.access_notes ?? null,
+        arrivalWindowMinutes: row.arrival_window_minutes_snapshot ?? 0,
+        travelFeeCents: row.travel_fee_cents_snapshot ?? 0,
+        enRouteNotifiedAt: row.en_route_notified_at
+          ? iso(row.en_route_notified_at)
+          : null,
+      }
+    : null;
+
   return {
     id: row.id,
     version: row.version,
@@ -196,6 +232,7 @@ export function toAppointmentDto(
     internalNotes: row.internal_notes,
     cancellationReason: row.cancellation_reason,
     source: row.created_by ? "manual" : "public",
+    travel,
     createdAt: iso(row.created_at),
     updatedAt: iso(row.updated_at),
   };

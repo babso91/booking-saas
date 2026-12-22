@@ -1,10 +1,19 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { AddressAutocompleteField } from "./address-autocomplete-field";
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
 
 const TRAVEL_CONFIG = {
   enabled: true,
@@ -64,5 +73,55 @@ describe("AddressAutocompleteField", () => {
 
     expect(screen.getByText(/Secteur non desservi ce jour-là/i)).toBeTruthy();
     expect(screen.getByText(/mardi/i)).toBeTruthy();
+  });
+
+  it("unwraps { data: { suggestions } } returned by /api/public/address-search and selects an option", async () => {
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          data: {
+            suggestions: [
+              {
+                label: "14 Rue de Nemours 35000 Rennes",
+                street: "14 Rue de Nemours",
+                postalCode: "35000",
+                city: "Rennes",
+                lat: 48.1087,
+                lng: -1.6802,
+              },
+            ],
+          },
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      ),
+    );
+    const onChange = vi.fn();
+
+    render(
+      <AddressAutocompleteField
+        value={{}}
+        onChange={onChange}
+        travelConfig={TRAVEL_CONFIG}
+        selectedWeekday={1}
+      />,
+    );
+
+    const input = screen.getByLabelText("Votre adresse");
+    fireEvent.change(input, { target: { value: "14 Rue de Nemours" } });
+
+    const optionButton = await waitFor(() =>
+      screen.getByRole("button", { name: /14 Rue de Nemours/i }),
+    );
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(optionButton);
+
+    expect(onChange).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        address: "14 Rue de Nemours 35000 Rennes",
+        postalCode: "35000",
+        city: "Rennes",
+      }),
+    );
   });
 });
