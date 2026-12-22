@@ -26,9 +26,9 @@ export function buildOnboardingChecklist(snapshot: OnboardingSnapshot): {
   const steps: OnboardingStepItem[] = [
     {
       id: "services",
-      title: "Ajouter vos prestations principales",
+      title: "Ajouter tes prestations principales",
       description:
-        "Créez au moins une prestation avec sa durée et son tarif pour ouvrir la réservation.",
+        "Crée au moins une prestation avec sa durée et son tarif pour ouvrir la réservation.",
       estimatedMinutes: 3,
       done: snapshot.activeServicesCount > 0,
       href: "/app/services",
@@ -36,9 +36,9 @@ export function buildOnboardingChecklist(snapshot: OnboardingSnapshot): {
     },
     {
       id: "hours",
-      title: "Définir vos horaires d’ouverture",
+      title: "Définir tes horaires d’ouverture",
       description:
-        "Indiquez vos jours et plages disponibles (modifiables à tout moment).",
+        "Indique tes jours et plages disponibles (modifiables à tout moment).",
       estimatedMinutes: 2,
       done: snapshot.weeklyHoursCount > 0,
       href: "/app/settings/hours",
@@ -46,9 +46,9 @@ export function buildOnboardingChecklist(snapshot: OnboardingSnapshot): {
     },
     {
       id: "site",
-      title: "Publier votre page de réservation",
+      title: "Publier ta page de réservation",
       description:
-        "Choisissez votre ambiance visuelle et activez votre lien à votre nom.",
+        "Choisis ton ambiance visuelle et active ton lien à ton nom.",
       estimatedMinutes: 2,
       done: snapshot.sitePublished,
       href: "/app/site",
@@ -56,9 +56,9 @@ export function buildOnboardingChecklist(snapshot: OnboardingSnapshot): {
     },
     {
       id: "calendar",
-      title: "Synchroniser votre Google Agenda",
+      title: "Synchroniser ton Google Agenda",
       description:
-        "Vos rendez-vous personnels bloquent automatiquement les créneaux libres.",
+        "Tes rendez-vous personnels bloquent automatiquement les créneaux libres.",
       estimatedMinutes: 1,
       done: snapshot.calendarConnected,
       href: "/app/settings/calendar",
@@ -66,9 +66,9 @@ export function buildOnboardingChecklist(snapshot: OnboardingSnapshot): {
     },
     {
       id: "clients",
-      title: "Importer votre fichier clients (facultatif)",
+      title: "Importer ton fichier clients (facultatif)",
       description:
-        "Importez votre export CSV Planity, Fresha ou Excel sans perte ni doublon.",
+        "Importe ton export CSV Planity, Fresha ou Excel sans perte ni doublon.",
       estimatedMinutes: 2,
       done: snapshot.clientsCount > 0,
       href: "/app/clients",
