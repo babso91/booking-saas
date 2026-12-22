@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link, { useLinkStatus } from "next/link";
 import type { Route } from "next";
 import {
   createContext,
@@ -8,6 +8,8 @@ import {
   useMemo,
   useState,
   ViewTransition,
+  type ComponentProps,
+  type PointerEvent,
   type ReactNode,
 } from "react";
 import type { AgendaView } from "@/features/agenda/client/dates";
@@ -89,7 +91,7 @@ export function RoomLink({
 }) {
   const active = current === section;
   return (
-    <Link
+    <RoomNavigationLink
       href={href}
       data-room-link=""
       aria-current={active ? "page" : undefined}
@@ -101,7 +103,47 @@ export function RoomLink({
       ) : (
         children
       )}
+    </RoomNavigationLink>
+  );
+}
+
+function clearTouchPress(event: PointerEvent<HTMLAnchorElement>) {
+  if (event.isPrimary && event.pointerType === "touch") {
+    event.currentTarget.removeAttribute("data-room-pressed");
+  }
+}
+
+export function RoomNavigationLink({
+  children,
+  ...props
+}: ComponentProps<typeof Link<Route>>) {
+  return (
+    <Link
+      {...props}
+      onPointerDown={(event) => {
+        // On touchscreens, :active can wait to distinguish a tap from a scroll.
+        if (event.isPrimary && event.pointerType === "touch") {
+          event.currentTarget.setAttribute("data-room-pressed", "");
+        }
+      }}
+      onPointerUp={clearTouchPress}
+      onPointerCancel={clearTouchPress}
+      onLostPointerCapture={clearTouchPress}
+    >
+      {children}
+      <RoomLinkFeedback />
     </Link>
+  );
+}
+
+function RoomLinkFeedback() {
+  const { pending } = useLinkStatus();
+  return (
+    <span
+      aria-hidden="true"
+      data-room-feedback=""
+      data-pending={pending ? "" : undefined}
+    />
   );
 }
 
