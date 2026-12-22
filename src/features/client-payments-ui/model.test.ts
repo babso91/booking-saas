@@ -55,17 +55,22 @@ describe("client-payments-ui model (aligned with Codex #196)", () => {
       unit: "cents",
       value: 2500,
     });
-    expect(holdCopy).toContain("0 € débité aujourd’hui");
+    expect(holdCopy).toMatch(/0\s€ débité aujourd’hui/);
     expect(holdCopy).toContain("25");
     expect(holdCopy).toContain("1 jour");
 
-    const arrhesCopy = describePaymentRuleForClient(50000, {
-      mode: "deposit",
-      label: "arrhes",
-      unit: "cents",
-      value: 8000,
-    });
+    const arrhesCopy = describePaymentRuleForClient(
+      50000,
+      {
+        mode: "deposit",
+        label: "arrhes",
+        unit: "cents",
+        value: 8000,
+      },
+      "CHF",
+    );
     expect(arrhesCopy).toContain("Arrhes");
     expect(arrhesCopy).toContain("80");
+    expect(arrhesCopy).toContain("CHF");
   });
 });

@@ -35,9 +35,11 @@ export type ServicePaymentOption = {
   currency: string;
 };
 
+/** Stripe minimum chargeable amount in minor units (0,50 € / 50 cents). */
+export const STRIPE_MIN_AMOUNT_CENTS = 50;
+
 /**
- * Computes the euro-cents amount required or held for a service price.
- * Enforces Stripe's 0.50€ (50 cents) minimum when a payment rule is active.
+ * Computes the minor-unit amount required or held for a service price.
  */
 export function computeRuleAmountCents(
   servicePriceCents: number,
@@ -50,36 +52,39 @@ export function computeRuleAmountCents(
   return Math.round((servicePriceCents * rule.value) / 100);
 }
 
-function formatEur(cents: number): string {
-  const euros = cents / 100;
+export function formatRuleAmount(cents: number, currency = "EUR"): string {
+  const safeCurrency = /^[A-Z]{3}$/.test(currency) ? currency : "EUR";
   return new Intl.NumberFormat("fr-FR", {
     style: "currency",
-    currency: "EUR",
+    currency: safeCurrency,
     minimumFractionDigits: cents % 100 === 0 ? 0 : 2,
     maximumFractionDigits: 2,
-  }).format(euros);
+  }).format(cents / 100);
 }
 
 /**
- * Human-readable French client summary shown before booking confirmation.
+ * Shared French payment-rule copy designed to be reused verbatim by both the
+ * pro settings preview and the future client booking screen.
  */
 export function describePaymentRuleForClient(
   servicePriceCents: number,
   rule: PaymentRule,
+  currency = "EUR",
 ): string {
   if (rule.mode === "none") {
     return "Aucun paiement ni carte bancaire demandé à la réservation. Règlement sur place.";
   }
 
   const amountCents = computeRuleAmountCents(servicePriceCents, rule);
-  const formatted = formatEur(amountCents);
+  const formatted = formatRuleAmount(amountCents, currency);
+  const zeroFormatted = formatRuleAmount(0, currency);
 
   if (rule.mode === "card_hold") {
     const delayPart =
       rule.delayDays === 0
         ? "en cas d’absence"
         : `en cas d’absence ou d’annulation à moins de ${rule.delayDays} jour${rule.delayDays > 1 ? "s" : ""}`;
-    return `Empreinte bancaire : 0 € débité aujourd’hui. Des frais de ${formatted} peuvent être prélevés ${delayPart}.`;
+    return `Empreinte bancaire : ${zeroFormatted} débité aujourd’hui. Des frais de ${formatted} peuvent être prélevés ${delayPart}.`;
   }
 
   const label = rule.label === "arrhes" ? "Arrhes" : "Acompte";

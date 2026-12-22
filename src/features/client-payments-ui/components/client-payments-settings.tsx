@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { TextField } from "@/components/ui/field";
@@ -15,8 +15,10 @@ import {
   saveServicePaymentRuleAction,
 } from "../actions";
 import {
+  STRIPE_MIN_AMOUNT_CENTS,
   computeRuleAmountCents,
   describePaymentRuleForClient,
+  formatRuleAmount,
   paymentRuleSchema,
   type PaymentRule,
   type ServicePaymentOption,
@@ -24,12 +26,50 @@ import {
 
 type ModeChoice = "none" | "card_hold" | "acompte" | "arrhes";
 
+function initialEditorFromRule(rule: PaymentRule | null) {
+  if (!rule || rule.mode === "none") {
+    return {
+      modeChoice: "none" as ModeChoice,
+      unit: "percent" as const,
+      valueInput: "30",
+      delayDays: "1",
+      automaticCapture: false,
+    };
+  }
+  const valueInput =
+    rule.unit === "percent"
+      ? String(rule.value)
+      : (rule.value / 100).toFixed(rule.value % 100 === 0 ? 0 : 2);
+  if (rule.mode === "card_hold") {
+    return {
+      modeChoice: "card_hold" as ModeChoice,
+      unit: rule.unit,
+      valueInput,
+      delayDays: String(rule.delayDays),
+      automaticCapture: rule.automatic,
+    };
+  }
+  return {
+    modeChoice: rule.label as ModeChoice,
+    unit: rule.unit,
+    valueInput,
+    delayDays: "1",
+    automaticCapture: false,
+  };
+}
+
 export function ClientPaymentsSettings({
   services,
+  servicesLoadError = false,
+  initialRule,
+  initialRuleLoadError = false,
   connectEndpoint = "/api/client-payments/connect",
   loadRuleOnSelect = true,
 }: {
   services: ServicePaymentOption[];
+  servicesLoadError?: boolean;
+  initialRule?: PaymentRule | null;
+  initialRuleLoadError?: boolean;
   connectEndpoint?: string;
   loadRuleOnSelect?: boolean;
 }) {
@@ -39,54 +79,69 @@ export function ClientPaymentsSettings({
   const [connectReady, setConnectReady] = useState(false);
   const [connectUrl, setConnectUrl] = useState<string | null>(null);
 
+  const initialEditor = initialEditorFromRule(initialRule ?? null);
+
   const [selectedServiceId, setSelectedServiceId] = useState(
     services[0]?.id ?? "",
   );
-  const [modeChoice, setModeChoice] = useState<ModeChoice>("card_hold");
-  const [unit, setUnit] = useState<"percent" | "cents">("percent");
-  const [valueInput, setValueInput] = useState("30");
-  const [delayDays, setDelayDays] = useState("1");
-  const [automaticCapture, setAutomaticCapture] = useState(false);
+  const [modeChoice, setModeChoice] = useState<ModeChoice>(
+    initialRule !== undefined ? initialEditor.modeChoice : "card_hold",
+  );
+  const [unit, setUnit] = useState<"percent" | "cents">(initialEditor.unit);
+  const [valueInput, setValueInput] = useState(initialEditor.valueInput);
+  const [delayDays, setDelayDays] = useState(initialEditor.delayDays);
+  const [automaticCapture, setAutomaticCapture] = useState(
+    initialEditor.automaticCapture,
+  );
+  const [loadingRule, setLoadingRule] = useState(false);
+  const [ruleLoadError, setRuleLoadError] = useState(initialRuleLoadError);
   const [savingRule, setSavingRule] = useState(false);
   const [savedNotice, setSavedNotice] = useState<string | null>(null);
   const [ruleError, setRuleError] = useState<string | null>(null);
 
+  const skippedInitialFetchRef = useRef(
+    initialRule !== undefined || initialRuleLoadError,
+  );
+  const ruleReqSeqRef = useRef(0);
+
   const selectedService = services.find((s) => s.id === selectedServiceId) ??
     services[0] ?? {
-      id: "sample",
-      name: "Prestation exemple",
+      id: "",
+      name: "Prestation",
       priceCents: 6000,
       durationMinutes: 60,
       currency: "EUR",
     };
 
   function applyRule(rule: PaymentRule) {
-    if (rule.mode === "none") {
-      setModeChoice("none");
-      return;
-    }
-    setUnit(rule.unit);
-    setValueInput(
-      rule.unit === "percent"
-        ? String(rule.value)
-        : (rule.value / 100).toFixed(rule.value % 100 === 0 ? 0 : 2),
-    );
-    if (rule.mode === "card_hold") {
-      setModeChoice("card_hold");
-      setDelayDays(String(rule.delayDays));
-      setAutomaticCapture(rule.automatic);
-    } else {
-      setModeChoice(rule.label);
-    }
+    const next = initialEditorFromRule(rule);
+    setModeChoice(next.modeChoice);
+    setUnit(next.unit);
+    setValueInput(next.valueInput);
+    setDelayDays(next.delayDays);
+    setAutomaticCapture(next.automaticCapture);
   }
 
   useEffect(() => {
     if (!loadRuleOnSelect || !selectedServiceId) return;
+    if (skippedInitialFetchRef.current) {
+      skippedInitialFetchRef.current = false;
+      return;
+    }
+    const seq = ++ruleReqSeqRef.current;
     let cancelled = false;
+    setLoadingRule(true);
+    setRuleLoadError(false);
+
     void callAction(() =>
       getServicePaymentRuleAction({ serviceId: selectedServiceId }),
     ).then((res) => {
-      if (cancelled || !res.ok) return;
+      if (cancelled || seq !== ruleReqSeqRef.current) return;
+      setLoadingRule(false);
+      if (!res.ok) {
+        setRuleLoadError(true);
+        return;
+      }
       applyRule(res.data);
     });
     return () => {
@@ -128,9 +183,28 @@ export function ClientPaymentsSettings({
   const computedCents = liveRule
     ? computeRuleAmountCents(selectedService.priceCents, liveRule)
     : 0;
+  const isBelowStripeMinimum = Boolean(
+    liveRule &&
+    liveRule.mode !== "none" &&
+    computedCents < STRIPE_MIN_AMOUNT_CENTS,
+  );
+  const currency = selectedService.currency;
+  const minFormatted = formatRuleAmount(STRIPE_MIN_AMOUNT_CENTS, currency);
+  const computedFormatted = formatRuleAmount(computedCents, currency);
+  const servicePriceFormatted = formatRuleAmount(
+    selectedService.priceCents,
+    currency,
+  );
+
   const previewCopy = liveRule
-    ? describePaymentRuleForClient(selectedService.priceCents, liveRule)
-    : "Indique un montant valide (minimum 0,50 € ou 1 % à 100 %).";
+    ? describePaymentRuleForClient(
+        selectedService.priceCents,
+        liveRule,
+        currency,
+      )
+    : `Indique un montant valide (minimum ${minFormatted} ou 1 % à 100 %).`;
+
+  const editorBlocked = loadingRule || ruleLoadError || servicesLoadError;
 
   async function handleConnectStripe() {
     setConnectError(null);
@@ -173,16 +247,23 @@ export function ClientPaymentsSettings({
     setRuleError(null);
     setSavedNotice(null);
 
-    if (!liveRule) {
+    if (editorBlocked) {
       setRuleError(
-        "Montant invalide : indique un pourcentage entre 1 et 100 %, ou un montant d’au moins 0,50 €.",
+        "La règle actuelle n’a pas pu être lue. Recharge la page avant d’enregistrer.",
       );
       return;
     }
 
-    if (liveRule.mode !== "none" && computedCents < 50) {
+    if (!liveRule) {
       setRuleError(
-        "Le montant calculé sur cette prestation est inférieur au minimum Stripe de 0,50 €.",
+        `Montant invalide : indique un pourcentage entre 1 et 100 %, ou un montant d’au moins ${minFormatted}.`,
+      );
+      return;
+    }
+
+    if (isBelowStripeMinimum) {
+      setRuleError(
+        `Le montant calculé (${computedFormatted}) est inférieur au minimum Stripe de ${minFormatted}.`,
       );
       return;
     }
@@ -232,6 +313,13 @@ export function ClientPaymentsSettings({
         </p>
       </header>
 
+      {servicesLoadError ? (
+        <Notice tone="error" title="Prestations indisponibles">
+          Impossible de charger tes prestations actives pour le moment. Recharge
+          la page dans un instant avant de modifier une règle.
+        </Notice>
+      ) : null}
+
       <section className="flex flex-col gap-4 rounded-2xl border border-line bg-paper-raised p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
@@ -239,7 +327,8 @@ export function ClientPaymentsSettings({
               1. Connecter ton compte Stripe
             </h2>
             <p className="text-[14px] text-ink-soft">
-              Nécessaire pour prendre des empreintes bancaires (0 € débité si{" "}
+              Nécessaire pour prendre des empreintes bancaires (
+              {formatRuleAmount(0, currency)} débité si{" "}
               {words.client === "cliente" ? "ta cliente" : "ton client"} vient)
               ou des acomptes/arrhes en ligne.
             </p>
@@ -284,7 +373,7 @@ export function ClientPaymentsSettings({
             2. Configurer ta règle par prestation
           </h2>
           <p className="text-[14px] text-ink-soft">
-            Choisis l’empreinte CB (0 € prélevé si{" "}
+            Choisis l’empreinte CB ({formatRuleAmount(0, currency)} prélevé si{" "}
             {words.client === "cliente" ? "ta cliente" : "ton client"} vient) ou
             l’acompte / les arrhes encaissés dès la réservation.
           </p>
@@ -294,6 +383,7 @@ export function ClientPaymentsSettings({
           <SelectField
             label="Prestation"
             value={selectedServiceId}
+            disabled={servicesLoadError}
             onChange={(e) => {
               setSelectedServiceId(e.target.value);
               setSavedNotice(null);
@@ -302,16 +392,31 @@ export function ClientPaymentsSettings({
           >
             {services.map((s) => (
               <option key={s.id} value={s.id}>
-                {s.name} ({(s.priceCents / 100).toFixed(0)} € ·{" "}
+                {s.name} ({formatRuleAmount(s.priceCents, s.currency)} ·{" "}
                 {s.durationMinutes} min)
               </option>
             ))}
           </SelectField>
         ) : null}
 
+        {ruleLoadError ? (
+          <Notice tone="error" title="Règle actuelle illisible">
+            Impossible de lire la règle déjà enregistrée pour cette prestation.
+            L’enregistrement est bloqué pour éviter d’écraser ton réglage
+            existant. Recharge la page ou réessaie dans un instant.
+          </Notice>
+        ) : null}
+
+        {loadingRule ? (
+          <p className="text-[14px] text-ink-muted">
+            Chargement de la règle enregistrée…
+          </p>
+        ) : null}
+
         <SelectField
           label="Type de protection"
           value={modeChoice}
+          disabled={editorBlocked}
           onChange={(e) => {
             setModeChoice(e.target.value as ModeChoice);
             setSavedNotice(null);
@@ -320,7 +425,8 @@ export function ClientPaymentsSettings({
         >
           <option value="none">Aucune protection (règlement sur place)</option>
           <option value="card_hold">
-            Empreinte bancaire (0 € débité si présence, frais si absence)
+            Empreinte bancaire ({formatRuleAmount(0, currency)} débité si
+            présence, frais si absence)
           </option>
           <option value="acompte">Acompte encaissé à la réservation</option>
           <option value="arrhes">
@@ -333,6 +439,7 @@ export function ClientPaymentsSettings({
             <SelectField
               label="Mode de calcul"
               value={unit}
+              disabled={editorBlocked}
               onChange={(e) => {
                 setUnit(e.target.value as "percent" | "cents");
                 setValueInput(e.target.value === "percent" ? "30" : "25");
@@ -341,13 +448,16 @@ export function ClientPaymentsSettings({
               }}
             >
               <option value="percent">Pourcentage du tarif (%)</option>
-              <option value="cents">Montant fixe (€)</option>
+              <option value="cents">Montant fixe ({currency})</option>
             </SelectField>
 
             <TextField
-              label={unit === "percent" ? "Pourcentage (%)" : "Montant (€)"}
+              label={
+                unit === "percent" ? "Pourcentage (%)" : `Montant (${currency})`
+              }
               type="text"
               inputMode="decimal"
+              disabled={editorBlocked}
               value={valueInput}
               onChange={(e) => {
                 setValueInput(e.target.value);
@@ -363,6 +473,7 @@ export function ClientPaymentsSettings({
                   type="number"
                   min={0}
                   max={30}
+                  disabled={editorBlocked}
                   value={delayDays}
                   onChange={(e) => {
                     setDelayDays(e.target.value);
@@ -383,6 +494,7 @@ export function ClientPaymentsSettings({
                   <Switch
                     aria-label="Activer le prélèvement automatique"
                     checked={automaticCapture}
+                    disabled={editorBlocked}
                     onChange={(e) => setAutomaticCapture(e.target.checked)}
                   />
                 </div>
@@ -391,9 +503,20 @@ export function ClientPaymentsSettings({
           </div>
         ) : null}
 
+        {isBelowStripeMinimum ? (
+          <Notice tone="warning" title="Montant inférieur au minimum Stripe">
+            Sur « {selectedService.name} » ({servicePriceFormatted}), ce réglage
+            donne <strong>{computedFormatted}</strong>, soit moins que le
+            minimum Stripe de <strong>{minFormatted}</strong> : le paiement
+            serait refusé. Augmente le pourcentage ou choisis un montant fixe
+            d’au moins {minFormatted}.
+          </Notice>
+        ) : null}
+
         <div className="rounded-xl border border-line bg-paper p-4">
           <p className="mb-1 text-[12px] font-medium tracking-wide text-ink-muted uppercase">
-            Mention exacte affichée avant confirmation
+            Aperçu de la mention prévue côté{" "}
+            {words.client === "cliente" ? "cliente" : "client"}
           </p>
           <p className="text-[14.5px] leading-snug text-ink">{previewCopy}</p>
         </div>
@@ -405,6 +528,9 @@ export function ClientPaymentsSettings({
           <Button
             type="submit"
             size="md"
+            disabled={
+              editorBlocked || isBelowStripeMinimum || !selectedServiceId
+            }
             state={savingRule ? "loading" : "idle"}
             loadingLabel="Enregistrement…"
           >

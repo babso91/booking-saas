@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
 import { runBusinessAction } from "@/features/businesses/actions/run-business-action";
+import { AppException } from "@/lib/errors";
 import { databaseException } from "@/lib/supabase/errors";
 import type { Json } from "@/types/database.generated";
 
@@ -29,7 +30,10 @@ export async function getServicePaymentRuleAction(input: unknown) {
       });
       if (error) throw databaseException(error);
       const parsed = paymentRuleSchema.safeParse(raw);
-      return parsed.success ? parsed.data : { mode: "none" };
+      if (!parsed.success) {
+        throw new AppException("internal");
+      }
+      return parsed.data;
     },
   );
 }
@@ -46,7 +50,10 @@ export async function saveServicePaymentRuleAction(input: unknown) {
       });
       if (error) throw databaseException(error);
       const parsed = paymentRuleSchema.safeParse(raw);
-      return parsed.success ? parsed.data : data.rule;
+      if (!parsed.success) {
+        throw new AppException("internal");
+      }
+      return parsed.data;
     },
   );
   if (res.ok) {
