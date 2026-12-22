@@ -84,4 +84,18 @@ describe("SmsUsagePanel", () => {
       }),
     );
   });
+
+  it("shows a pause notice and badge when business_settings.sms_reminders_enabled is false (#223)", () => {
+    render(
+      <SmsUsagePanel
+        businessName="Maison Alma"
+        initialUsage={SIGNATURE_USAGE}
+        smsRemindersEnabled={false}
+      />,
+    );
+
+    expect(screen.getByText(/Rappels SMS en pause/i)).toBeTruthy();
+    expect(screen.getByText("En pause")).toBeTruthy();
+    expect(screen.getByText("140 SMS")).toBeTruthy();
+  });
 });

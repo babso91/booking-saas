@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { TextField } from "@/components/ui/field";
 import { Notice } from "@/components/ui/notice";
+import { useClientWords } from "@/features/experience/studio/wording";
 
 import {
   buildSmsReminderPreview,
@@ -20,13 +21,17 @@ import {
 export function SmsUsagePanel({
   businessName,
   initialUsage,
+  smsRemindersEnabled = true,
   endpoint = "/api/pro/sms/usage",
 }: {
   businessName: string;
   /** Optional preloaded state (useful for SSR or unit tests). */
   initialUsage?: SmsUsageDto | null;
+  /** Mirrors `business_settings.sms_reminders_enabled` (#223); defaults to true. */
+  smsRemindersEnabled?: boolean;
   endpoint?: string;
 }) {
+  const words = useClientWords();
   const [usage, setUsage] = useState<SmsUsageDto | null>(initialUsage ?? null);
   const [loading, setLoading] = useState(initialUsage === undefined);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -50,7 +55,7 @@ export function SmsUsagePanel({
             setLoadError(
               res.status === 404
                 ? "Le module SMS serveur n’est pas encore activé sur cet environnement."
-                : "Impossible de charger votre consommation SMS pour le moment.",
+                : "Impossible de charger ta consommation SMS pour le moment.",
             );
           }
           return;
@@ -59,7 +64,9 @@ export function SmsUsagePanel({
         const parsed = smsUsageSchema.safeParse(json.data);
         if (!parsed.success) {
           if (!cancelled) {
-            setLoadError("Réponse SMS inattendue du serveur.");
+            setLoadError(
+              "Impossible de lire ta consommation SMS pour le moment.",
+            );
           }
           return;
         }
@@ -70,7 +77,7 @@ export function SmsUsagePanel({
       } catch {
         if (!cancelled) {
           setLoadError(
-            "Connexion interrompue lors du chargement des quotas SMS.",
+            "Connexion interrompue lors du chargement de tes quotas SMS.",
           );
         }
       } finally {
@@ -109,13 +116,13 @@ export function SmsUsagePanel({
 
       const json = (await res.json().catch(() => ({}))) as {
         data?: unknown;
-        error?: { message?: string };
       };
 
       if (!res.ok) {
         setSenderError(
-          json.error?.message ||
-            "Impossible de mettre à jour le nom d’expéditeur.",
+          res.status === 403
+            ? "La personnalisation de l’expéditeur est réservée à la formule Signature."
+            : "Impossible de mettre à jour le nom d’expéditeur pour le moment.",
         );
         return;
       }
@@ -149,22 +156,30 @@ export function SmsUsagePanel({
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-8 sm:px-6">
       <header className="flex flex-col gap-2">
         <p className="text-[13px] font-medium tracking-wide text-ink-muted uppercase">
-          Réglages · Notifications clients
+          Réglages · Notifications {words.clients}
         </p>
         <h1 className="font-display text-[32px] leading-tight text-ink">
           Rappels SMS & quotas
         </h1>
         <p className="text-[15px] text-ink-soft">
           Un rappel SMS est envoyé automatiquement la veille à 18 h sur les
-          mobiles français (sans action de votre part). Les e-mails de
-          confirmation et la pièce jointe calendrier <code>.ics</code> (alarmes
-          J−1 et H−1) restent toujours inclus gratuitement.
+          mobiles français (sans action de ta part). Les e-mails de confirmation
+          et la pièce jointe calendrier <code>.ics</code> (alarmes J−1 et H−1)
+          restent toujours inclus gratuitement.
         </p>
       </header>
 
+      {!smsRemindersEnabled ? (
+        <Notice tone="warning" title="Rappels SMS en pause">
+          Tu as désactivé les rappels SMS automatiques dans les réglages de ton
+          établissement. Aucun SMS J−1 ne part et ton quota n’est pas débité
+          tant que ce canal reste coupé.
+        </Notice>
+      ) : null}
+
       {loading ? (
         <div className="rounded-2xl border border-line bg-paper-raised p-6 text-[14.5px] text-ink-muted">
-          Chargement de votre consommation SMS…
+          Chargement de ta consommation SMS…
         </div>
       ) : null}
 
@@ -178,16 +193,23 @@ export function SmsUsagePanel({
                 <p className="text-[13px] font-medium text-ink-muted uppercase">
                   Formule active
                 </p>
-                <p className="text-[20px] font-semibold text-ink">
-                  {SMS_PLAN_LABELS[usage.plan]}
-                </p>
+                <div className="flex flex-wrap items-center gap-2">
+                  <p className="text-[20px] font-semibold text-ink">
+                    {SMS_PLAN_LABELS[usage.plan]}
+                  </p>
+                  {usage.enabled && !smsRemindersEnabled ? (
+                    <span className="rounded-full bg-warning-soft px-2.5 py-0.5 text-[12px] font-semibold text-warning">
+                      En pause
+                    </span>
+                  ) : null}
+                </div>
                 <p className="text-[13.5px] text-ink-muted">
                   Période en cours : {usage.periodStart} → {usage.periodEnd}
                 </p>
               </div>
               <div className="rounded-xl border border-line bg-paper px-4 py-2.5 text-right">
                 <p className="text-[12.5px] text-ink-muted">Solde disponible</p>
-                <p className="text-[24px] font-semibold tabular-nums text-ink">
+                <p className="text-[24px] font-semibold text-ink tabular-nums">
                   {usage.remaining} SMS
                 </p>
               </div>
@@ -197,7 +219,7 @@ export function SmsUsagePanel({
               <div className="flex flex-col gap-2">
                 <div className="flex justify-between text-[14px]">
                   <span className="text-ink-soft">Inclus utilisés ce mois</span>
-                  <span className="font-medium tabular-nums text-ink">
+                  <span className="font-medium text-ink tabular-nums">
                     {usage.includedUsed} / {usage.included} ({pct} %)
                   </span>
                 </div>
@@ -218,22 +240,22 @@ export function SmsUsagePanel({
               <Notice tone="info" title="Rappels SMS inactifs sur cette offre">
                 Les rappels SMS automatiques s’activent dès l’abonnement{" "}
                 <strong>Core (50 SMS/mois)</strong> ou{" "}
-                <strong>Signature (150 SMS/mois)</strong>. En attendant, vos
-                clients reçoivent toujours l’e-mail de confirmation avec le
-                fichier calendrier <code>.ics</code> et le rappel e-mail J−1.
+                <strong>Signature (150 SMS/mois)</strong>. En attendant, tes{" "}
+                {words.clients} reçoivent toujours l’e-mail de confirmation avec
+                le fichier calendrier <code>.ics</code> et le rappel e-mail J−1.
               </Notice>
             )}
 
             <div className="grid grid-cols-2 gap-3 border-t border-line pt-4 text-[14px] sm:grid-cols-3">
               <div>
                 <p className="text-ink-muted">Envoyés ce mois</p>
-                <p className="font-semibold tabular-nums text-ink">
+                <p className="font-semibold text-ink tabular-nums">
                   {usage.usedThisPeriod}
                 </p>
               </div>
               <div>
                 <p className="text-ink-muted">Crédits bonus</p>
-                <p className="font-semibold tabular-nums text-ink">
+                <p className="font-semibold text-ink tabular-nums">
                   {usage.bonusRemaining}
                 </p>
               </div>
@@ -250,10 +272,10 @@ export function SmsUsagePanel({
                 Nom d’expéditeur SMS
               </h2>
               <p className="text-[14px] text-ink-soft">
-                Sur <strong>Core</strong>, vos rappels partent sous le nom{" "}
-                <strong>HIGANI</strong>. Sur <strong>Signature</strong>, vous
-                pouvez afficher le nom de votre établissement (1 à 11 caractères
-                ASCII sans espace).
+                Sur <strong>Core</strong>, tes rappels partent sous le nom{" "}
+                <strong>HIGANI</strong>. Sur <strong>Signature</strong>, tu peux
+                afficher le nom de ton établissement (1 à 11 caractères ASCII
+                sans espace).
               </p>
             </div>
 
@@ -303,7 +325,9 @@ export function SmsUsagePanel({
 
             <div className="rounded-2xl border border-line bg-paper p-4">
               <p className="mb-2 text-[12px] font-medium tracking-wide text-ink-muted uppercase">
-                Aperçu du SMS reçu par votre client la veille à 18 h
+                Aperçu du SMS reçu par{" "}
+                {words.client === "cliente" ? "ta cliente" : "ton client"} la
+                veille à 18 h
               </p>
               <div className="max-w-md rounded-2xl bg-sand/70 px-4 py-3 text-[14px] text-ink">
                 <p className="mb-1 text-[12px] font-semibold text-ink-soft">
