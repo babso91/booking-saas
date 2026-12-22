@@ -1,11 +1,48 @@
 -- A customer's right to erasure (point 205), extended to what was added after
--- 20261122100000: home visits, booking requests and their photos, CSV imports
--- and gift cards. Same rules: this business only, anonymised rather than
+-- 20261122100000: home visits, booking requests and their photos, CSV imports,
+-- gift cards and waitlist requests under a former address. Same rules: this business only, anonymised rather than
 -- deleted, appointments and amounts kept.
 --
 -- Photo files live in Storage, which SQL cannot delete: their rows expire
 -- now, and purgeExpiredBookingPhotos removes the files, then the rows.
+-- A row tied to a customer follows that customer only. An address decides just
+-- for untied rows, and never one another customer has used since.
 -- A gift card's buyer is only a typed name, tied to no customer: kept.
+
+-- Her current address (one customer at a time holds it here), and the former
+-- ones no other customer of the business has used.
+create function private.privacy_own_addresses(p_business_id uuid, p_client_id uuid)
+returns text[]
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select coalesce(pg_catalog.array_agg(known.address), '{}')
+  from pg_catalog.unnest(
+    private.privacy_client_addresses(p_business_id, p_client_id)
+  ) known(address)
+  where exists (
+      select 1 from public.clients c
+      where c.id = p_client_id
+        and private.canonical_email(c.email::text) = known.address
+    )
+    or not (
+      exists (
+        select 1 from public.clients c
+        where c.business_id = p_business_id
+          and c.id <> p_client_id
+          and private.canonical_email(c.email::text) = known.address
+      )
+      or exists (
+        select 1 from public.appointments a
+        where a.business_id = p_business_id
+          and a.client_id <> p_client_id
+          and private.canonical_email(a.client_email_snapshot::text) = known.address
+      )
+    );
+$$;
+revoke all on function private.privacy_own_addresses(uuid, uuid) from public, anon, authenticated;
 
 create function private.erase_client_later_data(
   p_business_id uuid,
@@ -35,13 +72,14 @@ begin
       a.service_lat, a.service_lng, a.access_notes
     ) > 0;
 
-  -- Her booking requests: those that became her appointments, and those sent
-  -- from her addresses. One still waiting is closed.
+  -- Her booking requests: those that became her appointments, and those that
+  -- became none, sent from her addresses. One still waiting is closed.
   select pg_catalog.array_agg(r.id) into v_requests
   from public.booking_requests r
   where r.business_id = p_business_id
     and (
-      private.canonical_email(r.client_email) = any (p_addresses)
+      (r.appointment_id is null
+        and private.canonical_email(r.client_email) = any (p_addresses))
       or exists (
         select 1 from public.appointments a
         where a.id = r.appointment_id
@@ -80,7 +118,8 @@ begin
   where i.business_id = p_business_id
     and (
       i.imported_client_id = p_client_id
-      or private.canonical_email(i.email) = any (p_addresses)
+      or (i.imported_client_id is null
+        and private.canonical_email(i.email) = any (p_addresses))
     );
 
   -- Gift cards offered to her: the code and the amount stay valid.
@@ -90,6 +129,11 @@ begin
       personal_message = null
   where g.business_id = p_business_id
     and private.canonical_email(g.recipient_email) = any (p_addresses);
+
+  -- Waitlist requests under a former address (the erasure clears the current).
+  delete from private.waitlist_requests w
+  where w.business_id = p_business_id
+    and private.canonical_email(w.email::text) = any (p_addresses);
 
   -- The first name copied in the emails already handled.
   update public.email_events e
@@ -101,7 +145,8 @@ end;
 $$;
 revoke all on function private.erase_client_later_data(uuid, uuid, text[]) from public, anon, authenticated;
 
--- As in 20261122220000, plus erase_client_later_data.
+-- As in 20261122220000, plus erase_client_later_data. The schedule lock comes
+-- first, as in approve_booking_request: the other order could deadlock.
 create or replace function public.privacy_erase_client(
   p_business_id uuid,
   p_client_id uuid,
@@ -119,12 +164,13 @@ begin
   if p_business_id is null or not public.is_business_member(p_business_id) then
     raise exception using errcode = '42501', message = 'forbidden';
   end if;
-  -- Her record locked first, as the erasure does, then her addresses read
-  -- before the erasure clears them.
+  perform private.lock_business_schedule(p_business_id);
+  -- Her record locked as the erasure does, then her addresses read before the
+  -- erasure clears them.
   perform 1 from public.clients c
   where c.id = p_client_id and c.business_id = p_business_id
   for update;
-  v_addresses := private.privacy_client_addresses(p_business_id, p_client_id);
+  v_addresses := private.privacy_own_addresses(p_business_id, p_client_id);
 
   v_result := private.privacy_erase_client_base(p_business_id, p_client_id, p_expected_version);
 

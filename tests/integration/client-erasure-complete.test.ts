@@ -19,6 +19,12 @@ import {
   type Professional,
   type TestBusiness,
 } from "./support/fixtures";
+import {
+  blockingPids,
+  closeTransaction,
+  openTransaction,
+  waitUntilBlocked,
+} from "./support/transactions";
 
 // The right to erasure covers what was added after it was written: home
 // visits, booking requests and photos, imports, gift cards (20261228100000).
@@ -53,6 +59,7 @@ async function person(address: string, status = "pending"): Promise<Person> {
     startsAt: `${date}T09:00:00Z`,
     endsAt: `${date}T10:00:00Z`,
     status: "completed",
+    createdBy: owner.userId,
   });
   await db.query(
     `update public.appointments
@@ -272,6 +279,129 @@ describe("erasing a customer reaches what was added since", () => {
     expect(emails.rows.map((row) => row.payload)).toEqual([
       { client_first_name: "Cliente effacée", service_name: "Pose" },
     ]);
+  });
+
+  it("a former address taken over by another customer never reaches her data", async () => {
+    const ines = await person(email);
+    const moved = `ines-new-${randomUUID()}@client.test`;
+    await db.query("update public.clients set email = $2 where id = $1", [
+      ines.client,
+      moved,
+    ]);
+    const lou = await person(email, "approved");
+    const waiting = await person(`tmp-${randomUUID()}@client.test`);
+    await db.query(
+      "update public.booking_requests set appointment_id = $2 where id = $1",
+      [lou.request, lou.appointment],
+    );
+    await db.query(
+      "update public.booking_requests set client_email = $2 where id = $1",
+      [waiting.request, email],
+    );
+    const { rows } = await db.query<{ id: string }>(
+      `insert into public.crm_import_jobs (business_id, file_name, mapping_version)
+       values ($1, 'clientes.csv', 'mapping-v1') returning id`,
+      [business.id],
+    );
+    await db.query(
+      `insert into public.crm_import_rows (job_id, business_id, row_number, row_digest, email, state, imported_client_id)
+       values ($1, $2, 2, 'digest-lou', $3, 'create', $4)`,
+      [rows[0]!.id, business.id, email, lou.client],
+    );
+    await db.query(
+      `insert into public.gift_cards (business_id, code, initial_amount_cents, remaining_amount_cents, buyer_name, recipient_name, recipient_email, expires_at)
+       values ($1, $2, 5000, 5000, 'Paul', 'Lou', $3, now() + interval '1 year')`,
+      [
+        business.id,
+        `HIG-${randomUUID().slice(0, 4).toUpperCase()}-ABCD`,
+        email,
+      ],
+    );
+    const before = await requestOf(lou.request);
+
+    expect((await erase(ines.client)).error).toBeNull();
+
+    expect(await visitOf(ines.appointment)).toEqual(ERASED_VISIT);
+    expect(await requestOf(lou.request)).toEqual(before);
+    expect(await requestOf(waiting.request)).toMatchObject({
+      status: "pending",
+      client_email: email,
+    });
+    expect(
+      await one(
+        `select (select email from public.crm_import_rows where business_id = $1) as imported,
+                (select recipient_email from public.gift_cards where business_id = $1) as card`,
+        business.id,
+      ),
+    ).toEqual({ imported: email, card: email });
+  });
+
+  it("a waitlist request under a former address goes too", async () => {
+    const ines = await person(email);
+    await db.query(
+      `insert into private.waitlist_requests (business_id, service_id, windows, any_time, first_name, email, state,
+         active_until, confirm_token_hash, confirm_expires_at, request_id, fingerprint, network_key, confirmed_at)
+       values ($1, $2, '[]', true, 'Inès', $3, 'active', now() + interval '2 days',
+         gen_random_uuid()::text, now() + interval '1 hour', gen_random_uuid(), 'test', 'test', now())`,
+      [business.id, service, email],
+    );
+    await db.query("update public.clients set email = $2 where id = $1", [
+      ines.client,
+      `ines-new-${randomUUID()}@client.test`,
+    ]);
+    expect((await erase(ines.client)).error).toBeNull();
+    expect(
+      await one(
+        "select count(*)::int as n from private.waitlist_requests where business_id = $1",
+        business.id,
+      ),
+    ).toEqual({ n: 0 });
+  });
+
+  it("waits for an approval under way instead of deadlocking", async () => {
+    const ines = await person(email);
+    const { version } = await one(
+      "select version from public.clients where id = $1",
+      ines.client,
+    );
+    const approval = await openTransaction({ userId: owner.userId });
+    const erasure = await openTransaction({
+      role: "authenticated",
+      userId: owner.userId,
+    });
+    try {
+      // The approval's first two locks.
+      await approval.connection.query(
+        "select pg_advisory_xact_lock(hashtextextended('business_schedule:' || $1::text, 0))",
+        [business.id],
+      );
+      await approval.connection.query(
+        "select id from public.booking_requests where id = $1 for update",
+        [ines.request],
+      );
+      const erased = erasure.connection
+        .query("select public.privacy_erase_client($1, $2, $3)", [
+          business.id,
+          ines.client,
+          version,
+        ])
+        .then(
+          () => "erased",
+          (error: Error) => error.message,
+        );
+      await waitUntilBlocked(erasure.pid);
+      expect(await blockingPids(erasure.pid)).toContain(approval.pid);
+      await approval.connection.query("set local role authenticated");
+      await approval.connection.query(
+        "select public.approve_booking_request($1, $2, now() + interval '3 days')",
+        [business.id, ines.request],
+      );
+      await closeTransaction(approval, "commit");
+      expect(await erased).toBe("client_has_upcoming_appointments");
+    } finally {
+      await closeTransaction(approval, "rollback").catch(() => {});
+      await closeTransaction(erasure, "rollback");
+    }
   });
 
   it("customers erased before the migration are completed by it, the others untouched", async () => {
