@@ -131,9 +131,17 @@ export function BalanceCard({
       </p>
 
       {!loyalty.programActive ? (
-        <p className="mt-4 inline-flex rounded-full bg-paper-raised/12 px-3 py-1 text-[12.5px] font-medium text-paper-raised/85">
-          Programme de fidélité en pause
-        </p>
+        <div className="mt-4 flex flex-col items-start gap-2">
+          <p className="inline-flex rounded-full bg-paper-raised/12 px-3 py-1 text-[12.5px] font-medium text-paper-raised/85">
+            Programme de fidélité en pause
+          </p>
+          {loyalty.balance > 0 ? (
+            <p className="text-[13.5px] leading-snug text-paper-raised/80">
+              Vous ne gagnez plus de points pour le moment, mais les vôtres
+              restent utilisables.
+            </p>
+          ) : null}
+        </div>
       ) : next || reachable.length ? (
         <div className="mt-5 flex flex-col gap-2.5">
           <div
