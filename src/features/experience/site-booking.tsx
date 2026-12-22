@@ -13,6 +13,8 @@ import {
 import { PublicBooking } from "@/features/public-booking/components/public-booking";
 
 import { blendsIn, ctaColors } from "./engine/tokens";
+import type { LivingEngine } from "./living/engine";
+import living from "./living/living.module.css";
 import styles from "./site-booking.module.css";
 import { Detail, Display, GradedPhoto, useEngine } from "./engine/engine";
 import { SitePortal, useModal } from "./engine/modal";
@@ -32,7 +34,10 @@ export function SiteBooking({
   previewSlug,
   onClose,
   from = null,
+  matter = null,
 }: {
+  /** The matter of her living universe: it follows her booking. */
+  matter?: LivingEngine | null;
   /** What it was opened from: as a page, it grows out of it and back. */
   from?: HTMLElement | null;
   /** null: a design preview, where no booking is ever taken. */
@@ -101,6 +106,39 @@ export function SiteBooking({
 
   useModal({ root, panel: dialog, onClose: dismiss });
   const sheet = config.booking === "sheet";
+  // As a page of a living universe, it is set right on the matter.
+  const bare = Boolean(config.living) && !sheet;
+  const [at, setAt] = useState<{
+    step: string;
+    day?: string;
+    time?: string;
+  } | null>(null);
+  const scroller = useRef<HTMLDivElement>(null);
+  const room = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (at?.step === "done") matter?.moment("booked");
+  }, [matter, at?.step]);
+  // What her steps leave free, below: the matter writes her day there.
+  useEffect(() => {
+    const [box, end] = [scroller.current, room.current];
+    if (!bare || !matter || !box || !end) return;
+    const [year, month, date] = at?.day?.split("-").map(Number) ?? [];
+    const say = () =>
+      matter.room(end.getBoundingClientRect().top, {
+        step: at?.step ?? "service",
+        day: year ? new Date(year, month! - 1, date) : undefined,
+        hour: at?.time,
+      });
+    say();
+    const sized = new ResizeObserver(say);
+    sized.observe(end.parentElement!);
+    box.addEventListener("scroll", say, { passive: true });
+    return () => {
+      sized.disconnect();
+      box.removeEventListener("scroll", say);
+      matter.room(0, null);
+    };
+  }, [bare, matter, at]);
   const enter = reduced ? 0 : origin && !sheet ? 0.42 : 0.28;
   const format = config.bookingFormat ?? "classic";
   const cta = ctaColors(config.tokens, config.tokens.palette.accent);
@@ -154,7 +192,7 @@ export function SiteBooking({
           styles.universe +
           (sheet
             ? " fixed inset-x-0 bottom-0 z-50 flex max-h-[92dvh] flex-col overflow-hidden bg-paper text-ink shadow-[0_-30px_80px_-20px_rgba(0,0,0,.5)] outline-none"
-            : " fixed inset-0 z-50 flex flex-col bg-paper text-ink outline-none")
+            : ` fixed inset-0 z-50 flex flex-col text-ink outline-none ${bare ? living.booking : "bg-paper"}`)
         }
         style={
           {
@@ -174,30 +212,37 @@ export function SiteBooking({
         initial={
           sheet
             ? { y: "100%" }
-            : origin && !reduced
+            : origin && !reduced && !bare
               ? { clipPath: insetOf(origin) }
               : { opacity: 0 }
         }
         animate={
           sheet
             ? { y: 0 }
-            : origin && !reduced
+            : origin && !reduced && !bare
               ? { clipPath: FULL_INSET }
               : { opacity: 1 }
         }
         exit={{
           ...(sheet
             ? { y: "100%" }
-            : origin && !reduced
+            : origin && !reduced && !bare
               ? { clipPath: insetOf(origin) }
               : { opacity: 0 }),
           // Closing is quicker than opening: it answers the tap.
           transition: { duration: enter * 0.65, ease: language.ease },
         }}
-        transition={{ duration: enter, ease: language.ease }}
+        transition={{
+          duration: enter,
+          // Her page steps back first.
+          delay: bare && !reduced ? 0.2 : 0,
+          ease: language.ease,
+        }}
       >
         {/* Her site's colours on the sheet's head: still her place. */}
-        <div className="flex shrink-0 items-center justify-between gap-3 bg-[var(--u-paper)] px-5 pt-[max(env(safe-area-inset-top),16px)] pb-3 text-[var(--u-ink-on-paper)]">
+        <div
+          className={`flex shrink-0 items-center justify-between gap-3 px-5 pt-[max(env(safe-area-inset-top),16px)] pb-3 text-[var(--u-ink-on-paper)] ${bare ? "" : "bg-[var(--u-paper)]"}`}
+        >
           <button
             type="button"
             onClick={previous}
@@ -217,6 +262,7 @@ export function SiteBooking({
           </button>
         </div>
         <div
+          ref={scroller}
           data-booking-scroll=""
           // The notice that stays on top (simulation) sits flush under the head,
           // and never over what the keyboard reaches.
@@ -245,6 +291,7 @@ export function SiteBooking({
                 initialServiceId={initialServiceId}
                 initialDate={initialDate}
                 place={config.practical}
+                onPlace={setAt}
               />
             ) : previewSlug ? (
               loaded ? (
@@ -267,6 +314,7 @@ export function SiteBooking({
                 site publié, ce bouton ouvre sa vraie réservation.
               </p>
             )}
+            {bare ? <div ref={room} className={living.room} /> : null}
           </div>
         </div>
       </motion.div>

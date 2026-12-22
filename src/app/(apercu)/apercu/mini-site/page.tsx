@@ -8,6 +8,7 @@ import { siteFontClasses } from "@/features/experience/fonts";
 import { MiniSite } from "@/features/experience/mini-site";
 import { publicView } from "@/features/experience/published";
 import type { SitePlan } from "@/features/sites/data/sites";
+import { livingWorld, livingWorldIds } from "@/features/sites/living";
 import type { UniverseId } from "@/features/sites/universes";
 
 export const metadata = { title: "Mini-site · Aperçu" };
@@ -18,18 +19,31 @@ export const metadata = { title: "Mini-site · Aperçu" };
 // here: "Réserver" says so (never a fake booking journey). Like every
 // preview, a 404 in production unless DASHBOARD_PREVIEW=1.
 // ?univers=mila|alma|nail-lab, ?forfait=core|signature,
-// ?oeuvres=1 (a gallery whose photos were all withdrawn).
+// ?oeuvres=1 (a gallery whose photos were all withdrawn),
+// ?vivant=nuee (a living universe over it).
 const UNIVERSES: UniverseId[] = ["mila", "alma", "nail-lab"];
 
 export default async function MiniSitePreviewPage({
   searchParams,
 }: PageProps<"/apercu/mini-site">) {
-  const { univers, forfait, oeuvres } = await searchParams;
+  const { univers, forfait, oeuvres, vivant } = await searchParams;
   const universe = UNIVERSES.includes(univers as UniverseId)
     ? (univers as UniverseId)
     : "mila";
   const plan: SitePlan = forfait === "core" ? "core" : "signature";
-  const saved = sampleSite(universe);
+  const world = livingWorldIds.find((id) => id === vivant);
+  const saved = {
+    ...sampleSite(universe),
+    ...(world
+      ? {
+          living: {
+            world,
+            tint: livingWorld(world).tints[0]![1],
+            options: {},
+          },
+        }
+      : {}),
+  };
   const withdrawn = sampleWorks(universe).map(
     (work, index) =>
       ({

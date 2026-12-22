@@ -3,7 +3,6 @@
 import { AnimatePresence, motion } from "motion/react";
 import {
   useEffect,
-  useId,
   useRef,
   useState,
   type MouseEvent,
@@ -27,6 +26,7 @@ import {
   type SectionText,
 } from "@/features/sites/presentation";
 import { siteLimits } from "@/features/sites/config";
+import { livingLens, livingWorld, type Living } from "@/features/sites/living";
 import { durationLabel } from "@/features/services/client/service-form";
 import { ReportProblem } from "@/features/support/components/report-problem";
 
@@ -59,7 +59,9 @@ import { advise, ensureReadable } from "../engine/harmony";
 import { emptyPractical, whatsappHref } from "../practical";
 import { availableContactKinds } from "../reach";
 import { ContactFields } from "./contact-fields";
+import { Chip, Choice, ColorRow, SmallButton, Text } from "./fields";
 import { LinksFields } from "./links-fields";
+import { LivingColours, LivingPicker } from "./living-picker";
 import { OWN_VISIT_HASH } from "@/features/public-booking/components/booking-mode";
 import { foldsAt } from "../engine/folded-text";
 import { isAnswered, isInfoComplete } from "../sections";
@@ -278,6 +280,11 @@ export function Studio({
     set({ tokens: { ...config.tokens, ...patch } }, key);
   const setPalette = (patch: Partial<Palette>, key?: string) =>
     setTokens({ palette: { ...config.tokens.palette, ...patch } }, key);
+  // Her living universe is worn over her site: its colour, its button and how
+  // its booking opens are its own, so taking it off gives her site back.
+  const { living } = config;
+  const setLiving = (patch: Partial<Living>, key?: string) =>
+    set({ living: { ...living!, ...patch } }, key);
   const advice = advise(config);
   const problems = advice.filter((item) => item.level === "problem");
   const tips = advice.filter((item) => item.level === "tip");
@@ -922,15 +929,25 @@ export function Studio({
                           </label>
                         ))}
                         <AdvancedBooking
-                          config={config}
-                          defaults={universe.config}
-                          onChange={(patch) => set(patch)}
+                          config={
+                            living
+                              ? { ...LIVING_BOOKING, ...pickBooking(living) }
+                              : config
+                          }
+                          defaults={living ? LIVING_BOOKING : universe.config}
+                          onChange={living ? setLiving : set}
                           rules={bookingRules}
                           onLeave={onLeave}
                         />
                       </fieldset>
                     ) : current === "universe" ? (
                       <>
+                        <LivingPicker
+                          living={living}
+                          logo={Boolean(config.content.logo)}
+                          onChange={(next, key) => set({ living: next }, key)}
+                          onWorld={onReplay}
+                        />
                         <p className="text-[13.5px] text-black/60">
                           Change d’univers : ton nom, tes textes et tes photos
                           te suivent. Tes prestations ne dépendent pas de
@@ -940,9 +957,14 @@ export function Studio({
                           <button
                             key={id}
                             type="button"
-                            aria-pressed={design === id}
-                            onClick={() => onDesign(id)}
-                            className={`flex cursor-pointer items-center gap-3 rounded-2xl border bg-white p-2 pr-4 text-left ${design === id ? "border-[#141414] ring-2 ring-[#141414]" : "border-black/10"}`}
+                            aria-pressed={design === id && !living}
+                            // Under a living universe, her site is intact: back to it.
+                            onClick={() =>
+                              living && design === id
+                                ? set({ living: undefined })
+                                : onDesign(id)
+                            }
+                            className={`flex cursor-pointer items-center gap-3 rounded-2xl border bg-white p-2 pr-4 text-left ${design === id && !living ? "border-[#141414] ring-2 ring-[#141414]" : "border-black/10"}`}
                           >
                             {/* eslint-disable-next-line @next/next/no-img-element */}
                             <img
@@ -964,7 +986,7 @@ export function Studio({
                             </span>
                             {design === id ? (
                               <span className="text-[13px] font-semibold">
-                                Choisi
+                                {living ? "Dessous" : "Choisi"}
                               </span>
                             ) : null}
                           </button>
@@ -1611,6 +1633,17 @@ export function Studio({
                           }
                         />
                       </>
+                    ) : current === "colors" && living ? (
+                      <>
+                        <LivingColours living={living} onChange={setLiving} />
+                        {can(plan, "cta") ? (
+                          <CtaColor
+                            value={living.cta}
+                            palette={livingLens(config).tokens.palette}
+                            onChange={(cta) => setLiving({ cta }, "living.cta")}
+                          />
+                        ) : null}
+                      </>
                     ) : current === "colors" ? (
                       <>
                         <p className="text-[13px] text-black/55">
@@ -1687,6 +1720,19 @@ export function Studio({
                               ))
                           : null}
                       </>
+                    ) : living &&
+                      ["creative", "composition", "style"].includes(current) ? (
+                      <div className="flex flex-col items-start gap-3 text-[14px] leading-relaxed text-black/70">
+                        <p>
+                          Tu portes l’univers vivant «{" "}
+                          {livingWorld(living.world).label} » : il a sa propre
+                          composition et son propre style. L’ordre et les titres
+                          de tes sections se règlent toujours dans Sections.
+                        </p>
+                        <SmallButton onClick={() => setTab("universe")}>
+                          Régler {livingWorld(living.world).label}
+                        </SmallButton>
+                      </div>
                     ) : current === "creative" ? (
                       <div className="flex flex-col gap-3 rounded-2xl bg-[#141414] p-5 text-white">
                         <p className="text-[18px] font-semibold">
@@ -2331,122 +2377,19 @@ function PracticalFields({
   );
 }
 
-function Text({
-  label,
-  value,
-  onChange,
-  multiline,
-  maxLength,
-  type = "text",
-  placeholder,
-  hint,
-  rows = 3,
-  autoFocus,
-}: {
-  label: string;
-  value: string;
-  onChange: (value: string) => void;
-  multiline?: boolean;
-  rows?: number;
-  /** Ready to type in, right after she asked for it (a new section). */
-  autoFocus?: boolean;
-  maxLength?: number;
-  type?: "text" | "tel" | "email";
-  placeholder?: string;
-  /** Said under the field (why what she typed will not show). */
-  hint?: string;
-}) {
-  const hintId = useId();
-  const className =
-    "w-full rounded-xl border border-black/10 bg-white px-3 text-[16px] outline-none focus:border-black/40";
-  return (
-    <label className="flex flex-col gap-1.5">
-      <span className="text-[13px] text-black/55">{label}</span>
-      {multiline ? (
-        <textarea
-          value={value}
-          placeholder={placeholder}
-          maxLength={maxLength}
-          onChange={(event) => onChange(event.target.value)}
-          rows={rows}
-          autoFocus={autoFocus}
-          className={`${className} resize-none py-2.5`}
-        />
-      ) : (
-        <input
-          type={type}
-          placeholder={placeholder}
-          value={value}
-          maxLength={maxLength}
-          aria-describedby={hint ? hintId : undefined}
-          autoComplete="off"
-          onChange={(event) => onChange(event.target.value)}
-          className={`${className} h-12`}
-        />
-      )}
-      {hint ? (
-        <span id={hintId} className="text-[12.5px] leading-snug text-[#B3261E]">
-          {hint}
-        </span>
-      ) : null}
-    </label>
-  );
-}
-
-function ColorRow({
-  label,
-  value,
-  onChange,
-}: {
-  label: string;
-  value: string;
-  onChange: (value: string) => void;
-}) {
-  return (
-    <label className="flex min-h-11 items-center justify-between gap-3">
-      <span className="text-[14px]">{label}</span>
-      <span className="flex items-center gap-2">
-        <span className="font-mono text-[12px] text-black/60 uppercase">
-          {value}
-        </span>
-        <input
-          type="color"
-          value={value}
-          onChange={(event) => onChange(event.target.value)}
-          className="size-11 cursor-pointer rounded-lg border border-black/10 bg-transparent p-0.5"
-        />
-      </span>
-    </label>
-  );
-}
-
-function Chip({
-  selected,
-  onClick,
-  children,
-}: {
-  selected: boolean;
-  onClick: () => void;
-  children: ReactNode;
-}) {
-  return (
-    <button
-      type="button"
-      aria-pressed={selected}
-      onClick={onClick}
-      className={`h-11 cursor-pointer rounded-full px-4 text-[13.5px] font-medium ${selected ? "bg-[#141414] text-white" : "bg-black/5"}`}
-    >
-      {children}
-    </button>
-  );
-}
-
 /** Her booking rules as her settings keep them (Horaires). */
 export type BookingRules = {
   horizonDays: number;
   /** null: online cancelling is off (her clients contact her). */
   cancellationLeadMinutes: number | null;
 };
+
+/** How a living universe books, until she changes it there (living.ts). */
+const LIVING_BOOKING = { booking: "page", quickBook: "pill" } as const;
+const pickBooking = ({ booking, quickBook }: Living) => ({
+  ...(booking ? { booking } : {}),
+  ...(quickBook ? { quickBook } : {}),
+});
 
 const ADVANCED_OPEN = "studio:advanced-booking";
 
@@ -2464,7 +2407,7 @@ function AdvancedBooking({
   rules,
   onLeave,
 }: {
-  config: SiteConfig;
+  config: Pick<SiteConfig, "booking" | "quickBook">;
   defaults: Pick<SiteConfig, "booking" | "quickBook">;
   onChange: (
     patch: Pick<SiteConfig, "booking"> | Pick<SiteConfig, "quickBook">,
@@ -2565,37 +2508,6 @@ function AdvancedBooking({
   );
 }
 
-function Choice<T extends string>({
-  label,
-  value,
-  options,
-  onChange,
-}: {
-  label: string;
-  value: T;
-  options: { id: T; label: string }[];
-  onChange: (value: T) => void;
-}) {
-  return (
-    <div role="group" aria-label={label}>
-      <p className="text-[13px] text-black/55" aria-hidden="true">
-        {label}
-      </p>
-      <div className="mt-1.5 flex flex-wrap gap-1.5">
-        {options.map((option) => (
-          <Chip
-            key={option.id}
-            selected={value === option.id}
-            onClick={() => onChange(option.id)}
-          >
-            {option.label}
-          </Chip>
-        ))}
-      </div>
-    </div>
-  );
-}
-
 // A compact 36px control still answers a 44px fingertip (Higani 75).
 const REACH =
   "relative after:absolute after:inset-x-0 after:-inset-y-1 after:content-['']";
@@ -2614,24 +2526,6 @@ function LiveLink({ path }: { path: string }) {
       <span aria-hidden="true">↗</span>
       <span className="sr-only"> (nouvel onglet)</span>
     </a>
-  );
-}
-
-function SmallButton({
-  onClick,
-  children,
-}: {
-  onClick: () => void;
-  children: ReactNode;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className="h-11 cursor-pointer rounded-full bg-black/5 px-4 text-[13px] font-medium hover:bg-black/10"
-    >
-      {children}
-    </button>
   );
 }
 

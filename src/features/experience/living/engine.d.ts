@@ -1,0 +1,47 @@
+/** What a living universe (worlds/*.js) is dressed with. */
+export type Look = {
+  /** Her name, as the matter writes it. */
+  name: string;
+  /** Her sign: her own text, else her logo, else her initial. */
+  sign: { text?: string; image?: HTMLImageElement };
+  /** Every option of her universe, chosen (sites/living.ts). */
+  pick: Record<string, string>;
+  colour: {
+    field: string;
+    ink: string;
+    main: string;
+    other: string;
+    dark: boolean;
+  };
+  face: {
+    family: string;
+    weight: number;
+    upper: boolean;
+    track: number;
+    lead: number;
+    scale: number;
+  };
+};
+
+/** Where a booking is: the matter may write its day, then its hour. */
+export type BookingPlace = { step: string; day?: Date; hour?: string };
+
+export type World = { make: unknown };
+
+export type LivingEngine = {
+  use(world: World, look: Look): void;
+  measure(): void;
+  /** Frees everything it holds; its canvas cannot be used again. */
+  destroy(): void;
+  cover(on: boolean): void;
+  moment(name: "booked"): void;
+  /** For checks: lets seconds go by at once. */
+  advance(seconds: number, pace?: number): void;
+  /** `y`: where the booking's content stops, in the window. */
+  room(y: number, pick: BookingPlace | null): void;
+};
+
+export function createEngine(
+  canvas: HTMLCanvasElement,
+  page: HTMLElement,
+): LivingEngine;

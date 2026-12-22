@@ -1,5 +1,6 @@
 import type { SiteConfig, SitePalette } from "@/features/sites/config";
 import { contrast, MIN_CONTRAST } from "./contrast";
+import { livingLens } from "./living";
 
 // The universes we design, as data only (no React): what the Core lens
 // needs. One copy, shared by the server (readability before publishing),
@@ -346,10 +347,10 @@ function readableOnAccent(accent: string, designed: string, hers: string) {
     : "#000000";
 }
 
-/** What a plan renders of a configuration. */
+/** What a plan renders of a configuration, in its living dress if any. */
 export function renderedFor(
   config: SiteConfig,
   plan: "core" | "signature",
 ): SiteConfig {
-  return plan === "signature" ? config : coreLens(config);
+  return livingLens(plan === "signature" ? config : coreLens(config));
 }

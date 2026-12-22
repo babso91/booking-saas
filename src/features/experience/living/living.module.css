@@ -1,0 +1,333 @@
+/* A living universe: her real page, set over the matter (matter.tsx).
+   Everything reads without it: her name and her photos are only put out once
+   the canvas draws them (`data-matter`, set by engine.js). */
+
+.matter {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+}
+.matter canvas {
+  display: block;
+  width: 100%;
+  height: 100lvh;
+}
+
+.site {
+  --pad: clamp(20px, 5vw, 76px);
+  overflow-x: clip;
+}
+.site > :is(main, footer) {
+  position: relative;
+  z-index: 1;
+}
+/* The matter shows through every section, the shared ones too. */
+.site :is(section, footer) {
+  background-color: transparent;
+}
+/* Booking as a page: hers steps back, the matter stays. */
+.site > :is(main, footer, header) {
+  transition: opacity 0.28s;
+}
+.site[data-booking-page] > :is(main, footer, header) {
+  opacity: 0;
+}
+
+/* Her words keep their ground, whatever passes behind them. */
+.opening p,
+.portrait,
+.services,
+.end p,
+.title {
+  text-shadow:
+    0 0 0.12em var(--u-bg),
+    0 0 0.4em var(--u-bg);
+}
+/* On the whole paragraph: a word's own shadow would fall on the one before. */
+.intro p {
+  filter: drop-shadow(0 0 0.06em var(--u-bg))
+    drop-shadow(0 0 0.16em var(--u-bg));
+}
+.big {
+  font-family: var(--t-display);
+  font-weight: var(--t-display-weight);
+  text-transform: var(--t-display-case);
+  letter-spacing: var(--t-display-tracking);
+  line-height: var(--l-lead);
+  overflow-wrap: anywhere;
+}
+/* The shared reviews set their title themselves: in her lettering too. */
+.site :global(#avis-titre) {
+  font-weight: var(--t-display-weight);
+  text-transform: var(--t-display-case);
+  letter-spacing: var(--t-display-tracking);
+}
+.title {
+  font-size: calc(clamp(50px, 14vw, 168px) * var(--l-scale));
+  text-wrap: balance;
+}
+.head {
+  font-size: calc(25px * var(--l-scale));
+  line-height: 1.05;
+}
+
+/* ——— Opening ——— */
+.opening {
+  position: relative;
+  height: 100svh;
+  min-height: 420px;
+}
+.opening h1 {
+  position: absolute;
+  inset: 0 var(--pad) 22%;
+  display: grid;
+  align-content: center;
+  text-align: center;
+  font-size: min(
+    26vw,
+    calc((100vw - 2 * var(--pad)) / (var(--longest) * 0.62)),
+    calc(56svh / var(--words))
+  );
+  transition: opacity 0.6s;
+}
+[data-matter] .opening h1 {
+  opacity: 0;
+}
+.opening p {
+  position: absolute;
+  bottom: 104px;
+  max-width: 47%;
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.kind {
+  left: var(--pad);
+}
+.place {
+  right: var(--pad);
+  text-align: right;
+}
+
+/* ——— Her words, then her sign ——— */
+.intro {
+  padding: 18vh var(--pad) 0;
+}
+.intro p {
+  max-width: 16ch;
+  font-size: calc(clamp(34px, 9vw, 92px) * var(--l-scale));
+  line-height: calc(var(--l-lead) + 0.06);
+  white-space: pre-line;
+  text-wrap: pretty;
+}
+.intro p[data-size="long"] {
+  max-width: 24ch;
+  font-size: calc(clamp(27px, 6.6vw, 54px) * var(--l-scale));
+}
+.intro p[data-size="longer"] {
+  max-width: 34ch;
+  font-size: calc(clamp(22px, 5.4vw, 36px) * var(--l-scale));
+  line-height: calc(var(--l-lead) + 0.22);
+}
+.intro p span {
+  transition: opacity 0.9s;
+  transition-delay: calc(min(var(--i), 40) * 40ms);
+}
+[data-armed] .intro p:not([data-revealed]) span {
+  opacity: 0;
+}
+.sign {
+  height: 96svh;
+}
+
+/* ——— Her photos: rebuilt by the matter, then shown ——— */
+.photo {
+  position: relative;
+  overflow: hidden;
+  border-radius: 6px;
+  aspect-ratio: 4 / 5;
+}
+.cover {
+  padding-inline: var(--pad);
+  margin-bottom: 14vh;
+}
+.work {
+  padding: 8vh var(--pad) 0;
+}
+.reel {
+  display: grid;
+  gap: 34vh;
+  margin-top: 60px;
+}
+.reel button {
+  display: block;
+  width: 100%;
+  cursor: zoom-in;
+  text-align: left;
+}
+.caption {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 18px;
+  margin-top: 16px;
+}
+.caption > :last-child {
+  text-align: right;
+}
+.caption > * {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* ——— Her services: around each price, one turn is one hour ——— */
+.services {
+  padding: 26vh var(--pad) 12vh;
+}
+.services ul {
+  display: grid;
+  gap: 34px;
+  margin-top: 40px;
+}
+.plate {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 118px;
+  align-items: center;
+  gap: 6px 24px;
+  width: 100%;
+  min-height: 190px;
+  padding-right: 12px;
+  cursor: pointer;
+  text-align: left;
+}
+.dense .plate {
+  min-height: 150px;
+}
+.name {
+  display: block;
+  /* Her longest word fits beside the price: never cut while it still reads. */
+  font-size: max(
+    20px,
+    min(
+      calc(clamp(30px, 8vw, 66px) * var(--l-scale)),
+      calc((100vw - 2 * var(--pad) - 154px) / (var(--longest) * 0.56))
+    )
+  );
+  hyphens: auto;
+  text-wrap: balance;
+}
+.name[data-long] {
+  font-size: max(
+    20px,
+    min(
+      calc(clamp(23px, 5.8vw, 40px) * var(--l-scale)),
+      calc((100vw - 2 * var(--pad) - 154px) / (var(--longest) * 0.56))
+    )
+  );
+}
+.facts {
+  display: grid;
+  gap: 6px;
+  margin-top: 8px;
+  line-height: 1.35;
+}
+.facts strong {
+  font-weight: 600;
+}
+.price {
+  display: grid;
+  place-content: center;
+  width: 118px;
+  height: 118px;
+  font-size: calc(29px * var(--l-scale) * var(--fit));
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  text-align: center;
+  overflow-wrap: normal;
+}
+.price small {
+  font-size: 15px;
+  letter-spacing: 0;
+}
+
+/* ——— The person ——— */
+.portrait {
+  display: grid;
+  gap: 34px;
+  padding: 26vh var(--pad) 24vh;
+}
+.role {
+  margin: 14px 0 16px;
+  font-weight: 600;
+}
+
+/* ——— The end: her name again ——— */
+.end {
+  display: grid;
+  justify-items: start;
+  gap: 18px;
+  min-height: 100lvh;
+  padding: 68lvh var(--pad) max(26px, env(safe-area-inset-bottom));
+  align-content: end;
+  font-weight: 600;
+}
+.cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 58px;
+  max-width: 100%;
+  padding: 8px 32px;
+  border-radius: 40px;
+  font-size: 18px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+@media (min-width: 900px) {
+  .opening p {
+    bottom: 44px;
+    font-size: 19px;
+  }
+  .intro {
+    padding-inline: 14vw;
+  }
+  .cover,
+  .reel {
+    padding-inline: 16vw;
+  }
+  .reel .photo,
+  .cover .photo {
+    aspect-ratio: 3 / 2;
+  }
+  .services {
+    max-width: 1160px;
+    margin-inline: auto;
+  }
+  .portrait {
+    align-items: center;
+    padding-inline: 14vw;
+  }
+  .portrait:has(.photo) {
+    grid-template-columns: 1fr 1fr;
+    gap: 7vw;
+    padding-inline: var(--pad);
+  }
+}
+@media (max-height: 480px) {
+  .opening p {
+    bottom: 76px;
+  }
+}
+
+/* ——— Booking as a page, over the matter ——— */
+.booking {
+  background: transparent;
+}
+/* What is left under her steps: the matter writes the day there, the hour. */
+.room {
+  height: 34vh;
+  max-height: 280px;
+}

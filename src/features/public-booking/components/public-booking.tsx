@@ -62,7 +62,10 @@ export function PublicBooking({
   backRef,
   initialDate,
   place,
+  onPlace,
 }: {
+  /** Where she is in it: the step, then the day and time chosen. */
+  onPlace?: (place: { step: BookingStep; day?: string; time?: string }) => void;
   backRef?: Ref<() => boolean>;
   business: PublicBusiness;
   format?: BookingFormat;
@@ -96,6 +99,17 @@ export function PublicBooking({
     preview,
     initialDate,
   });
+  const chosen =
+    flow.step === "done"
+      ? flow.bookedLocal
+      : (flow.slot?.localStartsAt ?? null);
+  const day =
+    flow.step === "service" || flow.step === "options"
+      ? undefined
+      : (chosen?.slice(0, 10) ?? flow.date);
+  useEffect(() => {
+    onPlace?.({ step: flow.step, day, time: chosen?.slice(11, 16) });
+  }, [onPlace, flow.step, day, chosen]);
   // Each step slides in the way she travels: forward from the right, back
   // from the left (« où suis-je ? » answered by the motion itself).
   const [travel, setTravel] = useState({

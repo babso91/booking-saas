@@ -34,14 +34,18 @@ import {
 import revealStyles from "./engine/reveal.module.css";
 import {
   blendsIn,
-  cssVariables,
   ctaColors,
   inkOn,
   motions,
+  siteVariables,
 } from "./engine/tokens";
 import { earliestOf, fromLabel, nextSlotsOf } from "./next-slot";
 import { markReturn, triggerOf } from "./engine/origin";
 import pressStyles from "./engine/press.module.css";
+import type { LivingEngine } from "./living/engine";
+import livingStyles from "./living/living.module.css";
+import { LivingMatter } from "./living/matter";
+import { LivingEnd, LivingScene } from "./living/scenes";
 import { practicalItems, type UsualHours } from "./practical";
 import { InfoSection } from "./scenes/info-section";
 import { Intro } from "./scenes/intro";
@@ -178,6 +182,15 @@ export function MiniSite({
   const waiting = useWaitingDraft(bookable?.business.slug, booking !== null);
   const destinations = pages.flatMap((page) => (page.link ? [page.link] : []));
   const going = useRef<string | null>(null);
+  // Her living universe: her booking, as a page, opens on its matter.
+  const { living } = config;
+  const [matter, setMatter] = useState<LivingEngine | null>(null);
+  const onMatter =
+    Boolean(living) && booking !== null && config.booking === "page";
+  // Her sign comes after her words, or right after her name without them.
+  const signAfter = sections.some((section) => section.kind === "intro")
+    ? "intro"
+    : "opening";
 
   return (
     <MotionConfig reducedMotion="user">
@@ -191,9 +204,11 @@ export function MiniSite({
             "button, a",
           );
         }}
-        className={`min-h-dvh bg-[var(--u-bg)] text-[var(--u-ink)] ${fontClasses} ${pressStyles.site} ${armed ? revealStyles.armed : ""}`}
+        data-armed={armed || undefined}
+        data-booking-page={onMatter || undefined}
+        className={`min-h-dvh bg-[var(--u-bg)] text-[var(--u-ink)] ${fontClasses} ${pressStyles.site} ${armed ? revealStyles.armed : ""} ${living ? livingStyles.site : ""}`}
         style={{
-          ...cssVariables(config.tokens),
+          ...siteVariables(config),
           ...revealVariables(motions[config.tokens.motion]),
           fontFamily: "var(--t-body)",
         }}
@@ -226,6 +241,15 @@ export function MiniSite({
             today: bookable?.business.today,
           }}
         >
+          {living ? (
+            <LivingMatter
+              living={living}
+              page={siteRoot}
+              matter={matter}
+              onMatter={setMatter}
+              covered={onMatter}
+            />
+          ) : null}
           <Header
             index={
               destinations.length > 1
@@ -253,6 +277,8 @@ export function MiniSite({
                 <PracticalInfo items={practical} index={chapter} />
               ) : kind === "reviews" ? (
                 reviews
+              ) : section && living ? (
+                <LivingScene section={section} sign={kind === signAfter} />
               ) : section ? (
                 renderScene(section, chapter)
               ) : null;
@@ -260,6 +286,7 @@ export function MiniSite({
                 <div
                   key={kind}
                   data-site-section={info ? "info" : kind}
+                  data-rest={living && !section ? "" : undefined}
                   id={link?.id ?? (info ? infoAnchor(info.id) : undefined)}
                   tabIndex={link ? -1 : undefined}
                   className={`scroll-mt-16 outline-none ${edit?.section ? "relative" : ""}`}
@@ -270,7 +297,7 @@ export function MiniSite({
               );
             })}
           </main>
-          <Footer />
+          {living ? <LivingEnd /> : <Footer />}
           <QuickBook waiting={waiting} />
           <AnimatePresence
             onExitComplete={() => {
@@ -315,6 +342,7 @@ export function MiniSite({
                 previewSlug={previewSlug}
                 initialServiceId={booking.serviceId}
                 initialDate={booking.date}
+                matter={matter}
                 onClose={() => {
                   setBooking(null);
                   forgetServiceLink();
@@ -382,6 +410,8 @@ function Header({ index }: { index?: () => void }) {
       ? config.content.logo
       : null;
   const { palette } = config.tokens;
+  // Written large by the matter on the opening: said here once past it.
+  const past = usePastOpening(Boolean(config.living));
   const chip = {
     background: palette.bg,
     color: inkOn(palette.bg, palette.ink),
@@ -404,7 +434,7 @@ function Header({ index }: { index?: () => void }) {
     <header>
       <div
         data-blend-logotype=""
-        className={`pointer-events-none fixed inset-x-0 top-0 z-40 text-white ${logo ? "" : "mix-blend-difference"}`}
+        className={`pointer-events-none fixed inset-x-0 top-0 z-40 ${config.living ? "" : "text-white"} ${logo || config.living ? "" : "mix-blend-difference"}`}
       >
         {/* One line, clear of the "Réserver" chip: a long name ends in an
             ellipsis here (it is set whole on the opening, just below). */}
@@ -419,6 +449,15 @@ function Header({ index }: { index?: () => void }) {
               onError={() => setFailedLogo(logo)}
               className="block h-10 w-auto max-w-[min(31vw,10rem)] object-contain object-left"
             />
+          ) : config.living ? (
+            <span
+              className={`-ml-1 flex min-h-11 min-w-0 items-center px-3 transition-opacity duration-300 ${past ? "" : "opacity-0"}`}
+              style={chip}
+            >
+              <Display className="truncate text-[17px] leading-tight">
+                {config.brand.name}
+              </Display>
+            </span>
           ) : (
             <Display className="min-w-0 truncate py-2 text-[18px] leading-none">
               {config.brand.name}
@@ -448,6 +487,22 @@ function Header({ index }: { index?: () => void }) {
       ) : null}
     </header>
   );
+}
+
+/** Whether her opening, her name written large, has left the screen. */
+function usePastOpening(on: boolean) {
+  const [past, setPast] = useState(false);
+  useEffect(() => {
+    const opening = document.querySelector("[data-zone=opening]");
+    if (!on || !opening) return;
+    const observer = new IntersectionObserver(
+      ([entry]) => setPast(!entry!.isIntersecting),
+      { rootMargin: "-35% 0px 0px" },
+    );
+    observer.observe(opening);
+    return () => observer.disconnect();
+  }, [on]);
+  return past;
 }
 
 function Footer() {
@@ -511,7 +566,9 @@ function QuickBook({ waiting }: { waiting: string | null }) {
   // Her colour, or the universe's: the accent bar, the white pill.
   const cta = ctaColors(
     config.tokens,
-    config.quickBook === "bar" ? config.tokens.palette.accent : "#FFFFFF",
+    config.quickBook === "bar" || config.living
+      ? config.tokens.palette.accent
+      : "#FFFFFF",
   );
   const outline = blendsIn(cta.fill, config.tokens.palette.bg)
     ? "inset 0 0 0 1.5px currentColor"
@@ -537,7 +594,7 @@ function QuickBook({ waiting }: { waiting: string | null }) {
     );
     scenes.forEach((scene) => observer.observe(scene));
     return () => observer.disconnect();
-  }, [config.sections]);
+  }, [config.sections, config.living?.world]);
 
   // While it floats, what the keyboard reaches is scrolled clear of it
   // (WCAG 2.4.11): a link at the bottom of the screen was under it.
