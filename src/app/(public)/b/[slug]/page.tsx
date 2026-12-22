@@ -28,6 +28,7 @@ import { publicReviews } from "@/features/reviews/data";
 import { sectionTitle } from "@/features/sites/presentation";
 import { OwnVisitNotice } from "@/features/public-booking/components/booking-mode";
 import { ReviewsSection } from "@/features/reviews/reviews-section";
+import { getPublicTravelConfig } from "@/features/travel-zones/data/travel";
 import { publicSitesIndexable } from "@/lib/env/server";
 import { AppException } from "@/lib/errors";
 import { createPublicSupabaseClient } from "@/lib/supabase/public";
@@ -47,12 +48,16 @@ const readPublicPage = cache(async (slug: string) => {
   const client = createPublicSupabaseClient();
   const business = await getPublicBusiness(client, parsed.data);
   if (!business) return null;
-  const [catalog, site] = await Promise.all([
+  const [catalog, site, travelConfig] = await Promise.all([
     getPublicCatalog(client, parsed.data),
     getPublishedSite(client, parsed.data).catch((error: unknown) => {
       if (error instanceof AppException && error.code === "site_not_published")
         return null;
       throw error;
+    }),
+    getPublicTravelConfig(client, parsed.data).catch((error: unknown) => {
+      console.warn("Public travel config unavailable", error);
+      return null;
     }),
   ]);
   if (!catalog) return null;
@@ -67,7 +72,7 @@ const readPublicPage = cache(async (slug: string) => {
         }),
       ])
     : [[], null];
-  return { business, catalog, site, hours, nextSlots };
+  return { business, catalog, site, hours, nextSlots, travelConfig };
 });
 
 /** The app's origin, read at run time (one build, several origins). */
@@ -200,7 +205,11 @@ export default async function PublicBookingPage({
           photoBase={publicPhotoBase(page.business.slug)}
           // The same booking as her booking page: her catalogue, options
           // included, priced and timed by the server.
-          booking={{ business: page.business, catalog: page.catalog }}
+          booking={{
+            business: page.business,
+            catalog: page.catalog,
+            travelConfig: page.travelConfig,
+          }}
           hours={page.hours}
           nextSlots={page.nextSlots}
           fontClasses={siteFontClasses}
@@ -217,6 +226,7 @@ export default async function PublicBookingPage({
       <PublicBooking
         business={page.business}
         catalog={page.catalog}
+        travelConfig={page.travelConfig}
         initialServiceId={linked?.id}
       />
       {reviews}

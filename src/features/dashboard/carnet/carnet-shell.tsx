@@ -36,6 +36,7 @@ const settings: { section: DashboardSection; label: string }[] = [
   { section: "forms", label: "Fiches pré-RDV" },
   { section: "autofill", label: "Remplissage" },
   { section: "hours", label: "Horaires" },
+  { section: "travel", label: "Déplacements" },
   { section: "calendar", label: "Google Calendar" },
   { section: "site", label: "Mon site" },
   { section: "appearance", label: "Apparence" },

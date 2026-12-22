@@ -30,6 +30,7 @@ const { actions } = vi.hoisted(() => ({
     createServiceAction: vi.fn(),
     updateServiceAction: vi.fn(),
     setServiceActiveAction: vi.fn(),
+    setServiceMobileAction: vi.fn(),
     reorderServicesAction: vi.fn(),
     deleteServiceAction: vi.fn(),
     duplicateServiceAction: vi.fn(),
@@ -64,6 +65,8 @@ vi.mock("@/features/services/actions/services", () => ({
     actions.updateServiceAction(...args),
   setServiceActiveAction: (...args: unknown[]) =>
     actions.setServiceActiveAction(...args),
+  setServiceMobileAction: (...args: unknown[]) =>
+    actions.setServiceMobileAction(...args),
   reorderServicesAction: (...args: unknown[]) =>
     actions.reorderServicesAction(...args),
   deleteServiceAction: (...args: unknown[]) =>
@@ -1878,5 +1881,43 @@ describe("duplicating a service (point 41)", () => {
     );
     expect(ids).toHaveLength(2);
     expect(ids[0]).not.toBe(ids[1]);
+  });
+
+  it("shows an 'À domicile' toggle on each service when travel mode is active", async () => {
+    const item = service({ name: "Pose gel complète", isMobile: false });
+    actions.listServicesAction.mockResolvedValue(ok([item]));
+    actions.getBookingSettingsAction.mockResolvedValue(ok({ currency: "EUR" }));
+    actions.setServiceMobileAction.mockResolvedValueOnce(
+      ok({ ...item, isMobile: true }),
+    );
+
+    render(
+      <ServicesManager
+        scope={{ userId: "u-1", businessId: "b-1" }}
+        slug="maison-alma"
+        travelEnabled
+      />,
+    );
+    await flush();
+
+    const toggle = screen.getByRole("switch", {
+      name: "À domicile pour Pose gel complète",
+    });
+    expect((toggle as HTMLInputElement).checked).toBe(false);
+
+    fireEvent.click(toggle);
+    await flush();
+
+    expect(actions.setServiceMobileAction).toHaveBeenCalledWith({
+      serviceId: item.id,
+      isMobile: true,
+    });
+    expect(
+      (
+        screen.getByRole("switch", {
+          name: "À domicile pour Pose gel complète",
+        }) as HTMLInputElement
+      ).checked,
+    ).toBe(true);
   });
 });

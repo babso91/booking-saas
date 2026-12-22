@@ -104,6 +104,7 @@ describe("the Écrin frame", () => {
           "/app/settings/appearance",
           "/app/settings/calendar",
           "/app/settings/hours",
+          "/app/settings/travel",
           "/app/today",
           "/b/atelier-maelys",
         ].sort(),

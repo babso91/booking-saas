@@ -5,6 +5,7 @@ const labels = {
   service: "Prestation",
   options: "Options",
   slot: "Horaire",
+  address: "Adresse",
   contact: "Coordonnées",
   review: "Vérification",
 } as const;

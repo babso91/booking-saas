@@ -98,7 +98,13 @@ export type BusinessTravelSettingsDto = {
 export type PublicTravelConfigDto = Omit<
   BusinessTravelSettingsDto,
   "enRouteEtaMinutes"
->;
+> & {
+  /**
+   * UUIDs of online-bookable services marked `is_mobile = true` (empty when
+   * travel mode is disabled). Populated by `get_public_travel_config` (#219).
+   */
+  mobileServiceIds?: string[];
+};
 
 export const serviceAddressInputSchema = z.object({
   address: z

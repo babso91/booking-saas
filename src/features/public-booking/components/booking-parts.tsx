@@ -337,6 +337,7 @@ const STEP_NAMES = {
   service: "la prestation",
   options: "vos options",
   slot: "le créneau",
+  address: "votre adresse",
   contact: "vos coordonnées",
   review: "la vérification",
 } as const;
