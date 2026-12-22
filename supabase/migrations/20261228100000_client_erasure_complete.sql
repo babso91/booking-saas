@@ -9,8 +9,9 @@
 -- for untied rows, and never one another customer has used since.
 -- A gift card's buyer is only a typed name, tied to no customer: kept.
 
--- Her current address (one customer at a time holds it here), and the former
--- ones no other customer of the business has used.
+-- Her current address, and the former ones no other customer of the business
+-- has used. The current one counts even if another customer had it before:
+-- approvals, emails and the waitlist already treat its holder as the customer.
 create function private.privacy_own_addresses(p_business_id uuid, p_client_id uuid)
 returns text[]
 language sql
