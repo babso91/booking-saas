@@ -85,7 +85,13 @@ const received = {
 };
 export const readMoneySchema = z.strictObject({ month: day.optional() });
 export const receiveMoneySchema = z.union([
-  z.strictObject({ ...received, visitId: z.uuid(), due: amount }),
+  // The day it came in; the visit's own when absent.
+  z.strictObject({
+    ...received,
+    visitId: z.uuid(),
+    due: amount,
+    day: day.optional(),
+  }),
   z.strictObject({
     requestId: z.uuid(),
     kind: z.literal("settled"),

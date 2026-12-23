@@ -52,3 +52,25 @@ it("never takes free text, which could name someone, on money received", () => {
     receiveMoneySchema.safeParse({ ...input, label: "Inès, reste dû" }).success,
   ).toBe(false);
 });
+
+it("takes the day a visit was paid, but not on what is never counted", () => {
+  const visit = {
+    requestId: "90febd5e-2b46-4413-b92b-b44ec5fb2802",
+    amount: 100,
+    visitId: "90febd5e-2b46-4413-b92b-b44ec5fb2803",
+    due: 100,
+  };
+  const paid = { ...visit, kind: "received", method: "cash" };
+  expect(receiveMoneySchema.safeParse(paid).success).toBe(true);
+  expect(
+    receiveMoneySchema.safeParse({ ...paid, day: "2026-12-15" }).success,
+  ).toBe(true);
+  expect(
+    receiveMoneySchema.safeParse({
+      ...visit,
+      kind: "settled",
+      method: "offered",
+      day: "2026-12-15",
+    }).success,
+  ).toBe(false);
+});

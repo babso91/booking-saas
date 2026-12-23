@@ -36,9 +36,10 @@ export async function receiveMoneyAction(input: unknown) {
         p_kind: data.kind,
         p_amount: data.amount,
         p_method: data.method,
+        p_day: "day" in data ? data.day : undefined,
         ...("visitId" in data
           ? { p_appointment_id: data.visitId, p_due: data.due }
-          : { p_label: data.label, p_day: data.day }),
+          : { p_label: data.label }),
       });
       if (error) throw databaseException(error);
       return id;

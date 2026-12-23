@@ -360,6 +360,30 @@ it("never asks to be paid again for a visit taken from a package", async () => {
   expect((await x.book()).dueTotal).toBe(4000);
 });
 
+it("counts a late payment the day it came in, else the day of the visit", async () => {
+  const x = await prepare();
+  const { today } = await x.book();
+  const late = await x.visit();
+  const { data: id } = await x
+    .receive({ visit: late, due: 4000, day: today })
+    .throwOnError();
+  expect((await x.book()).todayReceived).toBe(4000);
+  const then = await x.visit();
+  await x.receive({ visit: then, due: 4000 }).throwOnError();
+  const days = await db.query(
+    `select r.id = $2 as late, r.day = $3::date as today,
+       r.day = (a.starts_at at time zone 'Europe/Paris')::date as visit
+     from private.money_received r join public.appointments a on a.id=r.appointment_id
+     where r.business_id=$1 order by r.number`,
+    [x.id, id, today],
+  );
+  expect(days.rows).toEqual([
+    { late: true, today: true, visit: false },
+    { late: false, today: false, visit: true },
+  ]);
+  expect((await x.book()).dueCount).toBe(0);
+});
+
 it("repeats a monthly expense until it stops", async () => {
   const x = await prepare();
   const spend = (label: string, day?: string, monthly = false) =>

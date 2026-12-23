@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -109,6 +109,16 @@ export function MoneyRoom({
     else setError(result.error);
   }
 
+  // Left open overnight, "today" would still be yesterday.
+  const wake = useEffectEvent(() => {
+    if (document.visibilityState === "visible" && !busy) void read();
+  });
+  useEffect(() => {
+    const onWake = () => wake();
+    document.addEventListener("visibilitychange", onWake);
+    return () => document.removeEventListener("visibilitychange", onWake);
+  }, []);
+
   /** One change at a time; the list is read again whatever the answer. */
   async function send<T>(key: string, action: () => Promise<UiResult<T>>) {
     if (busy) return null;
@@ -130,16 +140,17 @@ export function MoneyRoom({
     method: Method,
     amount: number,
     from: Element | null,
+    day: string,
   ) {
     const settled = method === "offered" || method === "gift_card";
-    const key = [visit.appointmentId, visit.due, method, amount].join();
+    const key = [visit.appointmentId, visit.due, method, amount, day].join();
     const requestId = requests.current.get(key) ?? crypto.randomUUID();
     requests.current.set(key, requestId);
     const result = await send(visit.appointmentId, () =>
       callAction(() =>
         actions.receiveMoneyAction({
           requestId,
-          kind: settled ? "settled" : "received",
+          ...(settled ? { kind: "settled" } : { kind: "received", day }),
           amount,
           method,
           visitId: visit.appointmentId,
@@ -150,7 +161,6 @@ export function MoneyRoom({
     if (!result) return;
     requests.current.delete(key);
     const money = euros(amount, book.currency);
-    const day = dateOf(visit.startsAt);
     const here = day.slice(0, 7) === book.month.slice(0, 7);
     setOpened(null);
     if (amount >= visit.due) setGone(visit.appointmentId);
@@ -162,7 +172,7 @@ export function MoneyRoom({
     setSaid({
       text: settled
         ? `Noté : ${methodLabels[method]!.toLowerCase()}. Rien n’est ajouté au total.`
-        : `${hidden ? "Paiement noté" : `+${money}`} · ${methodLabels[method]!.toLowerCase()}${day === book.today ? "" : `, compté le ${formatDayMonth(day)}`}.`,
+        : `${hidden ? "Paiement noté" : `+${money}`} · ${methodLabels[method]!.toLowerCase()}${day === book.today ? "" : `, compté le ${formatDayMonth(day).replace(".", "")}`}.`,
       undo: result.data,
     });
   }
@@ -516,6 +526,7 @@ function Due({
     method: Method,
     amount: number,
     from: Element | null,
+    day: string,
   ) => void;
 }) {
   const [typed, setTyped] = useState(() => priceInput(visit.due));
@@ -523,6 +534,10 @@ function Due({
   const amount = parsePriceCents(typed);
   const valid = amount !== null && amount > 0;
   const day = dateOf(visit.startsAt);
+  // Noted another day than the visit: only she knows when it came in.
+  const [paidOn, setPaidOn] = useState(day === today ? day : null);
+  const [unsaid, setUnsaid] = useState(false);
+  const days = useRef<HTMLFieldSetElement>(null);
   const id = `due-${visit.appointmentId}`;
   const rest = valid ? visit.due - amount : 0;
   return (
@@ -593,17 +608,59 @@ function Due({
                       ? `Il restera ${euros(rest, currency)} à recevoir.`
                       : rest < 0
                         ? `Dont ${euros(-rest, currency)} en plus du prix.`
-                        : "Touche le moyen de paiement : c’est noté."}
+                        : paidOn
+                          ? "Touche le moyen de paiement : c’est noté."
+                          : "Dis quand, puis touche le moyen de paiement."}
                 </p>
+                {day !== today ? (
+                  <fieldset ref={days} className={styles.days}>
+                    <legend>Reçu quand ?</legend>
+                    {[
+                      [today, "Aujourd’hui"],
+                      [
+                        day,
+                        `Au rendez-vous, le ${formatDayMonth(day).replace(".", "")}`,
+                      ],
+                    ].map(([value, label]) => (
+                      <label key={label}>
+                        <input
+                          type="radio"
+                          name={`${id}-day`}
+                          checked={paidOn === value}
+                          aria-describedby={unsaid ? `${id}-unsaid` : undefined}
+                          onChange={() => {
+                            setPaidOn(value!);
+                            setUnsaid(false);
+                          }}
+                        />
+                        {label}
+                      </label>
+                    ))}
+                    {unsaid ? (
+                      <p id={`${id}-unsaid`} role="alert">
+                        Dis d’abord quand tu l’as reçu.
+                      </p>
+                    ) : null}
+                  </fieldset>
+                ) : null}
                 <div className={styles.methods}>
                   {receivedMethods.map((method) => (
                     <button
                       key={method}
                       type="button"
                       disabled={busy || !valid}
-                      onClick={() =>
-                        onConfirm(visit, method, amount!, chip.current)
-                      }
+                      onClick={() => {
+                        if (paidOn)
+                          return onConfirm(
+                            visit,
+                            method,
+                            amount!,
+                            chip.current,
+                            paidOn,
+                          );
+                        setUnsaid(true);
+                        days.current?.querySelector("input")?.focus();
+                      }}
                     >
                       {methodLabels[method]}
                     </button>
@@ -616,7 +673,7 @@ function Due({
                       type="button"
                       disabled={busy}
                       onClick={() =>
-                        onConfirm(visit, method, visit.due, chip.current)
+                        onConfirm(visit, method, visit.due, chip.current, day)
                       }
                     >
                       {method === "offered"
