@@ -12,24 +12,8 @@ export const metadata: Metadata = {
   title: "Rappels SMS & quotas",
 };
 
-type UntypedBusinessSettingsClient = {
-  from: (table: "business_settings") => {
-    select: (columns: string) => {
-      eq: (
-        column: string,
-        value: string,
-      ) => {
-        maybeSingle: () => Promise<{
-          data: { sms_reminders_enabled?: boolean | null } | null;
-          error: { code?: string; message?: string } | null;
-        }>;
-      };
-    };
-  };
-};
-
 /**
- * Reads `business_settings.sms_reminders_enabled` (added by #223 / 20261226).
+ * Reads `business_settings.sms_reminders_enabled` (#223 / 20261226).
  * Returns `"unknown"` whenever the setting cannot be read rather than falsely
  * reporting `"enabled"`.
  */
@@ -37,17 +21,14 @@ async function readSmsRemindersStatus(
   businessId: string,
 ): Promise<SmsRemindersStatus> {
   try {
-    const client =
-      (await createServerSupabaseClient()) as unknown as UntypedBusinessSettingsClient;
+    const client = await createServerSupabaseClient();
     const { data, error } = await client
       .from("business_settings")
       .select("sms_reminders_enabled")
       .eq("business_id", businessId)
       .maybeSingle();
     if (error) {
-      if (error.code !== "42703") {
-        console.warn("Unable to read sms_reminders_enabled", error);
-      }
+      console.warn("Unable to read sms_reminders_enabled", error);
       return "unknown";
     }
     if (typeof data?.sms_reminders_enabled !== "boolean") {
