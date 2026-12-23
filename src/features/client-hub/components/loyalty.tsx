@@ -129,7 +129,6 @@ function Content({
                     reward={reward}
                     balance={loyalty.balance}
                     business={business}
-                    paused={!loyalty.programActive}
                   />
                 </li>
               ))}
@@ -191,12 +190,10 @@ function RewardRow({
   reward,
   balance,
   business,
-  paused,
 }: {
   reward: ClientHubRewardDto;
   balance: number;
   business: ClientHubBusinessDto;
-  paused: boolean;
 }) {
   const share = progress(balance, reward);
   return (
@@ -258,9 +255,7 @@ function RewardRow({
         {reward.eligible ? (
           <p className="flex flex-wrap items-center gap-2 text-[13.5px] text-accent-strong">
             <Pill tone="accent">Disponible</Pill>
-            {paused
-              ? "Le programme est en pause : renseignez-vous auprès de votre établissement."
-              : `À demander à ${business.name} lors d’un rendez-vous.`}
+            {`À demander à ${business.name} lors d’un rendez-vous.`}
           </p>
         ) : (
           <p className="text-[13.5px] text-ink-muted">

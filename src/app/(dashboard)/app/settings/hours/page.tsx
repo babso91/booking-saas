@@ -10,6 +10,7 @@ import { BusinessHoursEditor } from "@/features/availability/components/business
 import { ClosuresEditor } from "@/features/availability/components/closures-editor";
 import { DateHoursEditor } from "@/features/availability/components/date-hours-editor";
 import { CancellationPolicyEditor } from "@/features/booking-policy/components/cancellation-policy-editor";
+import { ReminderSettingsEditor } from "@/features/notifications/components/reminder-settings-editor";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { databaseException } from "@/lib/supabase/errors";
 
@@ -29,7 +30,7 @@ export default async function BusinessHoursPage() {
       )
         .from("business_settings")
         .select(
-          "cancellation_lead_minutes, minimum_booking_notice_minutes, maximum_booking_advance_days, slot_interval_minutes, buffer_minutes",
+          "cancellation_lead_minutes, minimum_booking_notice_minutes, maximum_booking_advance_days, slot_interval_minutes, buffer_minutes, email_reminders_enabled, sms_reminders_enabled",
         )
         .eq("business_id", business.id)
         .single()
@@ -52,6 +53,13 @@ export default async function BusinessHoursPage() {
               <CancellationPolicyEditor
                 businessId={business.id}
                 leadMinutes={settings.data.cancellation_lead_minutes}
+              />
+              <ReminderSettingsEditor
+                businessId={business.id}
+                initial={{
+                  email: settings.data.email_reminders_enabled,
+                  sms: settings.data.sms_reminders_enabled,
+                }}
               />
               <DateHoursEditor businessId={business.id} />
               <ClosuresEditor businessId={business.id} />
