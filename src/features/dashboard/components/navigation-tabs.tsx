@@ -20,7 +20,6 @@ import {
   PinIcon,
 } from "@/components/ui/icons";
 import { Sheet } from "@/components/ui/sheet";
-import { useDashboardStyle } from "@/features/appearance/components/appearance-provider";
 import { useFinish } from "@/features/appearance/components/finish-provider";
 import type { Finish } from "@/features/appearance/finish";
 import { SignOutButton } from "@/features/auth/components/sign-out-button";
@@ -266,7 +265,6 @@ export function NavigationTabs({
   instant?: boolean;
 }) {
   const { finish } = useFinish();
-  const style = useDashboardStyle();
   const [open, setOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
   if (finish.tabs === "original") return null;
@@ -310,11 +308,7 @@ export function NavigationTabs({
         {main.map(({ section, label, Icon }, i) => (
           <Link
             key={section}
-            href={
-              section === "today" && style === "classique"
-                ? "/app?focus=jour"
-                : sectionHref[section]
-            }
+            href={sectionHref[section]}
             aria-current={current === section ? "page" : undefined}
             style={{ "--tab-spot": tabCenter(i) } as CSSProperties}
             data-selected={slot === i ? "" : undefined}

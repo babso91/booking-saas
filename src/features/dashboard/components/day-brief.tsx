@@ -5,13 +5,11 @@ export function DayBrief({
   model,
   firstName,
   children,
-  showNext = false,
   className = "",
 }: {
   model: TodayModel;
   firstName?: string;
   children?: ReactNode;
-  showNext?: boolean;
   className?: string;
 }) {
   if (!model.nowTime) return null;
@@ -44,13 +42,6 @@ export function DayBrief({
         {firstName ? ` ${firstName}` : ""}.
       </p>
       {children ?? <p className="mt-1 text-sm text-ink-soft">{summary}</p>}
-      {showNext && model.next && (
-        <p className="mt-1 text-sm text-ink">
-          Prochain rendez-vous à{" "}
-          {model.next.appointment.localStartsAt.slice(11, 16)} avec{" "}
-          {model.next.appointment.client.displayName}.
-        </p>
-      )}
       {fill !== null && (
         <p className="mt-1 text-xs text-ink-soft">
           {fill} % du temps disponible réservé

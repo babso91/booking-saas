@@ -34,13 +34,13 @@ function renderIn(style: "classique" | "studio", current?: "today" | "hours") {
 }
 
 describe("the frame follows her style", () => {
-  it("Classique: both navigation bars open the focused day in her agenda", () => {
+  it("Classique: both navigation bars open her day", () => {
     renderIn("classique");
     expect(screen.getByRole("button", { name: "Compte" })).toBeTruthy();
     const links = screen.getAllByRole("link", { name: "Aujourd’hui" });
     expect(links).toHaveLength(2);
     for (const link of links)
-      expect(link.getAttribute("href")).toBe("/app?focus=jour");
+      expect(link.getAttribute("href")).toBe("/app/today");
   });
 
   it("Studio: the same rooms in a dock, today first, the current one marked", () => {

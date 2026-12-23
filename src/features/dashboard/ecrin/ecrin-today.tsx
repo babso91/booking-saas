@@ -4,15 +4,8 @@ import { Crystal } from "@/features/appearance/optics/crystal";
 import { DayBrief } from "@/features/dashboard/components/day-brief";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import {
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  useSyncExternalStore,
-  type ReactNode,
-} from "react";
+import { useToday } from "@/features/dashboard/use-today";
+import { useRef, useState, type ReactNode } from "react";
 
 import {
   dayNumber,
@@ -33,7 +26,6 @@ import { cn } from "@/lib/cn";
 import { visitLookOf } from "../agenda/visit-look";
 import {
   minutesUntil,
-  todayModel,
   type TodayModel,
   type TodayVisit,
 } from "../client/today-model";
@@ -48,13 +40,6 @@ import { ecrinLookClass, ecrinLookLabel } from "./looks";
 // comes from her agenda's reading (TodayModel, the same as Studio's): no
 // money before the payment record exists, no invented state, and her notes
 // only when she asks.
-
-function subscribeClock(callback: () => void) {
-  const timer = window.setInterval(callback, 30_000);
-  return () => window.clearInterval(timer);
-}
-const clockNow = () => Math.floor(Date.now() / 30_000) * 30_000;
-const REFRESH_MS = 5 * 60_000;
 
 type OpenVisit = (
   appointment: AgendaAppointmentDto,
@@ -80,17 +65,7 @@ export function EcrinToday({
   frozenNow?: number;
   previewQuery?: string;
 }) {
-  const router = useRouter();
-  const ticking = useSyncExternalStore(
-    subscribeClock,
-    clockNow,
-    () => serverNow,
-  );
-  const now = frozenNow ?? ticking;
-  const model = useMemo(
-    () => todayModel(agenda, date, now),
-    [agenda, date, now],
-  );
+  const { now, model } = useToday({ agenda, date, serverNow, frozenNow });
 
   const living = useDialTones();
   // Where she turned the hand; back to engraved, there is no hand to turn.
@@ -111,24 +86,6 @@ export function EcrinToday({
     (trigger ?? dialSection.current)?.focus({ preventScroll: true });
     setSelectedId(appointment.id);
   };
-
-  const rolledOver = model.nowTime === null && now > model.span.start;
-  useEffect(() => {
-    if (rolledOver && frozenNow === undefined) router.refresh();
-  }, [rolledOver, frozenNow, router]);
-
-  useEffect(() => {
-    if (frozenNow !== undefined) return;
-    const refresh = () => {
-      if (document.visibilityState === "visible") router.refresh();
-    };
-    const timer = window.setInterval(refresh, REFRESH_MS);
-    document.addEventListener("visibilitychange", refresh);
-    return () => {
-      window.clearInterval(timer);
-      document.removeEventListener("visibilitychange", refresh);
-    };
-  }, [frozenNow, router]);
 
   return (
     <div

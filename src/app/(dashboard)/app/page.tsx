@@ -1,5 +1,5 @@
-import { loadRenderedAppearance } from "@/features/appearance/server/area-appearance";
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 
 import { requireReadyBusiness } from "@/features/auth/data/guards";
 import { areaIdentityOf } from "@/features/dashboard/area-identity";
@@ -28,8 +28,8 @@ export default async function AgendaPage({ searchParams }: PageProps<"/app">) {
   const { user, business } = await requireReadyBusiness();
   const { date, rdv, noter, focus } = await searchParams;
   const appointmentId = requestedAppointment(rdv);
-  const todayRoom =
-    focus === "jour" && (await loadRenderedAppearance()).style === "classique";
+  // Her day had this address before its own page: old bookmarks still lead there.
+  if (focus === "jour") redirect("/app/today");
   // The business's date today, from the calendar authority (PostgreSQL).
   const client = await createServerSupabaseClient();
   const [{ today }, progress, signature] = await Promise.all([
@@ -41,7 +41,7 @@ export default async function AgendaPage({ searchParams }: PageProps<"/app">) {
 
   return (
     <AppShell
-      current={todayRoom ? "today" : "agenda"}
+      current="agenda"
       instantRoom={appointmentId !== undefined || noter === "1"}
       identity={areaIdentityOf({ user, business })}
       business={{ name: business.name, slug: business.slug }}
@@ -52,9 +52,7 @@ export default async function AgendaPage({ searchParams }: PageProps<"/app">) {
         </div>
       )}
       <AgendaView
-        key={business.membershipId + (todayRoom ? "/today" : "/agenda")}
-        todayRoom={todayRoom}
-        firstName={user.firstName}
+        key={business.membershipId}
         businessName={business.name}
         shareSlug={business.slug}
         formatSettings={

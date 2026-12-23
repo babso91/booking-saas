@@ -15,7 +15,6 @@ import { useState, type ReactNode } from "react";
 
 import { NavigationTabs } from "@/features/dashboard/components/navigation-tabs";
 import { PublicLink } from "@/components/shared/public-link";
-import { BrandMark } from "@/components/shared/brand-mark";
 import {
   BellIcon,
   CalendarIcon,
@@ -171,7 +170,11 @@ function AreaFrame({ business, current = "agenda", children }: ShellProps) {
         <div className="flex items-center justify-between gap-2">
           <DashboardLogo
             className="h-10 w-auto max-w-[9rem] object-contain"
-            fallback={<BrandMark className="px-2" />}
+            fallback={
+              <span className="min-w-0 truncate px-2 font-display text-[22px] leading-tight text-ink">
+                {business.name}
+              </span>
+            }
           />
           <NotificationBell />
         </div>
@@ -180,7 +183,7 @@ function AreaFrame({ business, current = "agenda", children }: ShellProps) {
             lane="classique-rail"
             section="today"
             current={current}
-            href="/app?focus=jour"
+            href="/app/today"
             className={item("today")}
           >
             <ClockIcon size={18} /> Aujourd’hui
@@ -305,9 +308,11 @@ function AreaFrame({ business, current = "agenda", children }: ShellProps) {
       </aside>
 
       <header className="glass-surface flex h-14 shrink-0 items-center justify-between border-b border-line bg-paper-raised px-4 pt-[env(safe-area-inset-top)] lg:hidden">
-        <DashboardLogo fallback={<BrandMark />} />
-        <span className="max-w-[45%] truncate text-[14px] text-ink-soft">
-          {business.name}
+        <span className="flex min-w-0 items-center gap-2.5">
+          <DashboardLogo />
+          <span className="truncate font-display text-[22px] leading-tight text-ink">
+            {business.name}
+          </span>
         </span>
         <NotificationBell />
       </header>
@@ -325,7 +330,7 @@ function AreaFrame({ business, current = "agenda", children }: ShellProps) {
           lane="classique-dock"
           section="today"
           current={current}
-          href="/app?focus=jour"
+          href="/app/today"
           className={cn(
             "flex h-16 flex-col items-center justify-center gap-1 text-[11.5px]",
             current === "today" ? "font-semibold text-ink" : "text-ink-soft",

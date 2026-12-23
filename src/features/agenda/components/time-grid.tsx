@@ -361,7 +361,7 @@ export function TimeGrid({
                 {nowY !== null && nowY >= startY && nowY <= endY ? (
                   <div
                     aria-hidden="true"
-                    className="pointer-events-none absolute inset-x-0 z-30 flex items-center"
+                    className="pointer-events-none absolute inset-x-0 z-10 flex items-center"
                     style={{ top: top(nowY) }}
                   >
                     <span className="-ml-1 size-2 rounded-full bg-accent" />

@@ -7,8 +7,8 @@ import {
 } from "@/features/dashboard/components/day-brief";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useToday } from "@/features/dashboard/use-today";
+import { useState } from "react";
 
 import {
   dateOf,
@@ -26,7 +26,6 @@ import { cn } from "@/lib/cn";
 import {
   minutesUntil,
   positionOf,
-  todayModel,
   type TodayModel,
   type TodayVisit,
 } from "../client/today-model";
@@ -45,17 +44,6 @@ import { useDayTones } from "../vivante/use-day-tones";
 // Her notes on clients stay out of the big, readable-from-afar zones: the
 // colour field only says that a note exists; the notes themselves are shown
 // when she asks (a client may be sitting next to the screen).
-
-// Re-renders every 30 s so "now" stays true.
-function subscribeClock(callback: () => void) {
-  const timer = window.setInterval(callback, 30_000);
-  return () => window.clearInterval(timer);
-}
-const clockNow = () => Math.floor(Date.now() / 30_000) * 30_000;
-
-// The agenda read again every 5 minutes and when she comes back to the tab:
-// a booking made meanwhile is not missed.
-const REFRESH_MS = 5 * 60_000;
 
 const agendaOf = (date: string) =>
   ({ pathname: "/app", query: { date } }) as const;
@@ -90,36 +78,7 @@ export function StudioToday({
   /** A fixed instant, for previews: the clock is not consulted. */
   frozenNow?: number;
 }) {
-  const router = useRouter();
-  const ticking = useSyncExternalStore(
-    subscribeClock,
-    clockNow,
-    () => serverNow,
-  );
-  const now = frozenNow ?? ticking;
-  const model = useMemo(
-    () => todayModel(agenda, date, now),
-    [agenda, date, now],
-  );
-
-  // Past midnight in her time zone: today is another day; read it again.
-  const rolledOver = model.nowTime === null && now > model.span.start;
-  useEffect(() => {
-    if (rolledOver && frozenNow === undefined) router.refresh();
-  }, [rolledOver, frozenNow, router]);
-
-  useEffect(() => {
-    if (frozenNow !== undefined) return;
-    const refresh = () => {
-      if (document.visibilityState === "visible") router.refresh();
-    };
-    const timer = window.setInterval(refresh, REFRESH_MS);
-    document.addEventListener("visibilitychange", refresh);
-    return () => {
-      window.clearInterval(timer);
-      document.removeEventListener("visibilitychange", refresh);
-    };
-  }, [frozenNow, router]);
+  const { now, model } = useToday({ agenda, date, serverNow, frozenNow });
 
   const tones = useDayTones();
 

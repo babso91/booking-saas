@@ -1,7 +1,7 @@
 .agenda-days {
   --day-height: 56px;
   --day-radius: 16px;
-  --day-fill: color-mix(in srgb, var(--ink) 12%, var(--paper));
+  --day-fill: var(--accent-soft);
   --day-selected: var(--ink);
   position: relative;
   display: grid;
@@ -83,7 +83,6 @@
 .agenda-days[data-agenda-days="ecrin"] {
   --day-height: 44px;
   --day-radius: 50%;
-  --day-fill: var(--accent-soft);
   --day-selected: var(--accent-strong);
   gap: 0;
 }

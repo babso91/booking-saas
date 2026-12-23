@@ -143,7 +143,7 @@ function Surface({
               : "var(--paper-raised)",
         light,
         rim: light * 0.96,
-        reflection: light,
+        reflection: dock ? light : 0,
         mirror: 0,
         clearBlur: 0,
         clearBlurEdge: 1.2,

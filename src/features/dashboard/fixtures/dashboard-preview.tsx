@@ -21,8 +21,6 @@ import { useFinish } from "@/features/appearance/components/finish-provider";
 import { StudioAgendaPreview } from "../agenda/studio-agenda-preview";
 import { CarnetAgendaPreview } from "../carnet/carnet-agenda-preview";
 import { CarnetToday } from "../carnet/carnet-today";
-import { todayModel } from "../client/today-model";
-import { DayBrief } from "../components/day-brief";
 import { BookingNotifications } from "../components/booking-notifications";
 import { StudioToday } from "../components/studio-today";
 import { EcrinAgendaPreview } from "../ecrin/ecrin-agenda-preview";
@@ -30,6 +28,7 @@ import { EcrinToday } from "../ecrin/ecrin-today";
 import { DashboardPreviewActions } from "../preview-context";
 import { NavigationSession } from "../room-navigation";
 import { areaIdentityKey } from "../area-identity";
+import { ClassiqueToday } from "@/features/dashboard/classique/classique-today";
 import { ClientActionsContext } from "@/features/crm/client/client-actions";
 import { ClientProfile } from "@/features/crm/components/client-profile";
 import { ClientDirectory } from "@/features/crm/components/client-directory";
@@ -222,7 +221,9 @@ export function DashboardPreview() {
       ? StudioToday
       : style === "ecrin"
         ? EcrinToday
-        : CarnetToday;
+        : style === "carnet"
+          ? CarnetToday
+          : ClassiqueToday;
   const Agenda =
     style === "studio"
       ? StudioAgendaPreview
@@ -259,15 +260,10 @@ export function DashboardPreview() {
                     slug="atelier-maelys"
                   />
                 </CatalogActionsContext>
-              ) : style === "classique" ? (
-                <ClassiquePreview
-                  key={current + date}
-                  todayRoom={current === "today"}
-                  date={date}
-                  onDetail={setDetail}
-                />
               ) : current === "today" ? (
                 <Today {...sampleToday} />
+              ) : style === "classique" ? (
+                <ClassiquePreview key={date} date={date} onDetail={setDetail} />
               ) : (
                 <Agenda
                   key={date + (rdv ?? "")}
@@ -298,46 +294,34 @@ export function DashboardPreview() {
 }
 
 function ClassiquePreview({
-  todayRoom,
   date,
   onDetail,
 }: {
-  todayRoom: boolean;
   date: string;
   onDetail: (message: string) => void;
 }) {
-  const { anchor, setAnchor } = useSamplePosition(date, "day", !todayRoom);
-  const day = todayRoom ? SAMPLE_TODAY : anchor;
+  const { anchor, setAnchor } = useSamplePosition(date, "day");
   return (
     <>
-      {todayRoom ? (
-        <DayBrief
-          firstName="Maëlys"
-          model={todayModel(sampleWeek, SAMPLE_TODAY, now)}
-          showNext
-          className="glass-surface m-4 rounded-2xl p-4"
+      <header className="flex flex-col gap-3 border-b border-line px-4 py-3 sm:px-6">
+        <div className="flex items-center justify-between gap-3">
+          <h1
+            className="font-display text-3xl first-letter:uppercase"
+            aria-live="polite"
+          >
+            {formatFullDate(anchor)}
+          </h1>
+          <DateJump compact date={anchor} onApply={setAnchor} />
+        </div>
+        <AgendaDayStrip
+          style="classique"
+          anchor={anchor}
+          today={SAMPLE_TODAY}
+          onSelect={setAnchor}
         />
-      ) : (
-        <header className="flex flex-col gap-3 border-b border-line px-4 py-3 sm:px-6">
-          <div className="flex items-center justify-between gap-3">
-            <h1
-              className="font-display text-3xl first-letter:uppercase"
-              aria-live="polite"
-            >
-              {formatFullDate(day)}
-            </h1>
-            <DateJump compact date={day} onApply={setAnchor} />
-          </div>
-          <AgendaDayStrip
-            style="classique"
-            anchor={day}
-            today={SAMPLE_TODAY}
-            onSelect={setAnchor}
-          />
-        </header>
-      )}
+      </header>
       <TimeGrid
-        days={[day]}
+        days={[anchor]}
         data={sampleWeek}
         today={SAMPLE_TODAY}
         nowMs={now}
