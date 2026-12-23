@@ -1719,6 +1719,11 @@ isOneToOne: false
               "appointment_id": string,"business_name": string,"currency": string,"duration_minutes": number,"ends_at": string,"options": Json,"price_cents": number,"replayed": boolean,"service_name": string,"starts_at": string,"status": string,"timezone": string
             }[]
                            },
+"create_public_booking_with_travel":
+{ Args: { "p_access_notes"?: string,"p_client_ip": unknown,"p_email": string,"p_expected_duration_minutes"?: number,"p_expected_price_cents"?: number,"p_first_name": string,"p_last_name"?: string,"p_option_choice_ids"?: (string)[],"p_phone"?: string,"p_quote_ref"?: string,"p_request_id": string,"p_service_address"?: string,"p_service_city"?: string,"p_service_id": string,"p_service_lat"?: number,"p_service_lng"?: number,"p_service_postal_code"?: string,"p_slug": string,"p_starts_at": string }; Returns: {
+              "appointment_id": string,"business_name": string,"currency": string,"duration_minutes": number,"ends_at": string,"options": Json,"price_cents": number,"replayed": boolean,"service_name": string,"starts_at": string,"status": string,"timezone": string
+            }[]
+                           },
 "create_service":
 { Args: { "p_active"?: boolean,"p_business_id": string,"p_category_id"?: string,"p_description"?: string,"p_display_order"?: number,"p_duration_minutes": number,"p_name": string,"p_price_cents": number,"p_request_id": string }; Returns: {
               "service_id": string,"status": string
