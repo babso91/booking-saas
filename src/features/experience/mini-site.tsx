@@ -18,6 +18,7 @@ import type { PublicCatalog } from "@/features/catalog/model";
 import type { PublicTravelConfigDto } from "@/features/travel-zones/schemas/travel";
 import { SERVICE_LINK_PARAM } from "@/features/catalog/service-link";
 import type { PublicBusiness } from "@/features/public-booking/client/api";
+import { readHeldPayment } from "@/features/public-booking/client/held-payment";
 import { readBookingDraft } from "@/features/public-booking/client/booking-draft";
 import { wallDate } from "@/features/public-booking/client/business-time";
 
@@ -109,6 +110,8 @@ export function MiniSite({
     business: PublicBusiness;
     catalog: PublicCatalog;
     travelConfig?: PublicTravelConfigDto | null;
+    /** Stripe's public key, for the services that ask her card. */
+    cardKey?: string | null;
   } | null;
   previewSlug?: string;
   /** Its booking opened at once, on no service. */
@@ -149,6 +152,19 @@ export function MiniSite({
     () => true,
     () => false,
   );
+  // Her card was sent and the page reloaded: her booking opens on its
+  // answer, once (closed, it stays closed).
+  const paidFor = bookable?.business.slug;
+  const awaited = useSyncExternalStore(
+    unsubscribed,
+    () => Boolean(paidFor && (readHeldPayment(paidFor)?.sent ?? "no") !== "no"),
+    () => false,
+  );
+  const [answered, setAnswered] = useState(false);
+  if (awaited && !answered) {
+    setAnswered(true);
+    if (!booking) setBooking({});
+  }
   // The button a booking or the index was opened from: it grows out of it
   // and is found again on return.
   const pressed = useRef<HTMLElement | null>(null);

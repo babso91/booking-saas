@@ -25,11 +25,13 @@ import type {
 
 import {
   fetchAvailability,
+  fetchPaymentPolicy,
   fetchPublicBusiness,
   postBooking,
   type Booking,
   type BookingCommand,
   type BookingError,
+  type PaymentPolicy,
   type PublicBusiness,
   type Quote,
   type Slot,
@@ -57,6 +59,9 @@ import {
   writePendingBooking,
   type PendingBooking,
 } from "./pending-booking";
+import { cleanAddress } from "./card-fields";
+import { amountOf } from "./payment-terms";
+import { usePayment } from "./use-payment";
 
 // The public booking journey, as state and actions only: no markup, no
 // styles. Any presentation (today's functional page, a future branded
@@ -79,6 +84,9 @@ import {
 //   result from a doubt.
 // - idempotency_conflict is never retried with a new id automatically: a
 //   new request is the customer's explicit choice.
+// - A service with a payment rule never goes through /api/bookings: her card
+//   is asked first (use-payment.ts), and the same refusals lead to the same
+//   steps.
 // - Success is only shown from the backend's answer, which is authoritative.
 // - Options (docs/CATALOG_CONTRACT.md § 8, § 10): her catalogue is shown as
 //   the server projects it (get_public_catalog). A required group starts on
@@ -92,7 +100,14 @@ import {
 //   day) never applies.
 
 export type BookingStep =
-  "service" | "options" | "slot" | "address" | "contact" | "review" | "done";
+  | "service"
+  | "options"
+  | "slot"
+  | "address"
+  | "contact"
+  | "review"
+  | "payment"
+  | "done";
 
 export type TravelAddressErrors = {
   address?: string;
@@ -179,6 +194,8 @@ export type FlowNotice =
   | "options_changed"
   /** The price or duration changed since it was shown: shown again. */
   | "quote_changed"
+  /** A payment is asked since she arrived: shown, then accepted. */
+  | "payment_required"
   /** Her booking in progress, taken back after a reload or a closed sheet. */
   | "resumed"
   | null;
@@ -194,7 +211,11 @@ const DEFINITE = new Set<BookingError["code"]>([
   "options_required",
   "option_choice_unavailable",
   "quote_changed",
+  "payment_required",
 ]);
+
+/** What she paid, or the card she left, with her booking. */
+export type Paid = { policy: PaymentPolicy; amountCents: number };
 
 /** Every service of the catalogue, in its order. */
 export const servicesOf = (catalog: PublicCatalog): BookableService[] =>
@@ -238,6 +259,7 @@ export function useBookingFlow({
   business,
   catalog: initialCatalog,
   travelConfig = null,
+  cardKey = null,
   preview = false,
   initialDate,
 }: {
@@ -252,6 +274,8 @@ export function useBookingFlow({
   catalog: PublicCatalog;
   /** Public home-visit settings & mobile service ids (get_public_travel_config). */
   travelConfig?: PublicTravelConfigDto | null;
+  /** Stripe's public key; without it, a service with a payment rule waits. */
+  cardKey?: string | null;
 }) {
   const slug = business.slug;
   const [catalog, setCatalog] = useState(initialCatalog);
@@ -326,6 +350,65 @@ export function useBookingFlow({
     };
   }, []);
 
+  const [paid, setPaid] = useState<Paid | null>(null);
+  const payment = usePayment({
+    slug,
+    lock: sending,
+    onConfirmed: (held, appointmentId) => {
+      clearBookingDraft(slug);
+      const { quote, command: sent } = held;
+      setBooking({
+        appointmentId,
+        startsAt: sent.startsAt,
+        endsAt: new Date(
+          Date.parse(sent.startsAt) + quote.durationMinutes * 60_000,
+        ).toISOString(),
+        timezone: business.timezone,
+        serviceName: quote.serviceName,
+        durationMinutes: quote.durationMinutes,
+        priceCents: quote.priceCents,
+        options: quote.options,
+        currency: quote.currency,
+        businessName: business.name,
+        status: "confirmed",
+        replayed: false,
+      });
+      setBookedSlot({
+        startsAt: sent.startsAt,
+        localStartsAt: held.localStartsAt,
+      });
+      setPaid({ policy: held.policy, amountCents: held.amountCents });
+      setStep("done");
+    },
+  });
+  useEffect(cleanAddress, []);
+
+  // What this service asks to be booked. Unread or unreadable, the booking
+  // goes on: the server refuses it then (payment_required), never silently.
+  const [rule, setRule] = useState<{
+    serviceId: string;
+    policy: PaymentPolicy | null;
+  } | null>(null);
+  const [ruleReads, setRuleReads] = useState(0);
+  useEffect(() => {
+    if (preview || !serviceId) return;
+    let current = true;
+    void fetchPaymentPolicy(slug, serviceId).then((result) => {
+      if (!current || !result.ok) return;
+      const read = result.data;
+      setRule({
+        serviceId,
+        policy:
+          read.mode === "deposit" || read.mode === "card_hold" ? read : null,
+      });
+    });
+    return () => {
+      current = false;
+    };
+  }, [preview, slug, serviceId, ruleReads]);
+  const policy = rule?.serviceId === serviceId ? (rule?.policy ?? null) : null;
+  const [acceptedTerms, setAcceptedTerms] = useState<string | null>(null);
+
   const service = services.find((item) => item.id === serviceId) ?? null;
   const isMobileService = Boolean(
     travelConfig?.enabled &&
@@ -346,7 +429,7 @@ export function useBookingFlow({
       answers,
       date,
       startsAt: slot?.startsAt ?? null,
-      step,
+      step: step === "payment" ? "review" : step,
       contact,
       ...(Object.keys(travelAddress).length > 0 ? { travelAddress } : {}),
       savedAt: Date.now(),
@@ -396,7 +479,28 @@ export function useBookingFlow({
         }
       : null;
   const fingerprint = command ? fingerprintOf(command) : null;
-  const isSending = submit.status === "sending";
+  const isSending =
+    submit.status === "sending" ||
+    payment.phase === "opening" ||
+    payment.phase === "paying";
+  /** The amount asked for the price she sees; what she accepts is both. */
+  const priceShown =
+    slotQuote?.priceCents ??
+    (slots.status === "ready" ? slots.quote.priceCents : null);
+  const amountCents =
+    policy && priceShown !== null ? amountOf(policy, priceShown) : null;
+  const terms = policy ? `${policy.revision}:${amountCents}` : null;
+  const accepted = terms !== null && acceptedTerms === terms;
+  /**
+   * Asked, but not possible here yet: no card fields, a rule that does not
+   * fit this price, or a home visit (its address is not taken by the
+   * checkout on every server yet).
+   */
+  const paymentBlocked =
+    policy !== null &&
+    (!cardKey ||
+      isMobileService ||
+      (priceShown !== null && amountCents === null));
   /** An earlier request is unconfirmed and differs from the booking shown. */
   const blockedByPending =
     pending !== null &&
@@ -754,7 +858,7 @@ export function useBookingFlow({
   }
 
   /** Back to an earlier step (never while a booking is being sent). */
-  function goTo(target: Exclude<BookingStep, "done">) {
+  function goTo(target: Exclude<BookingStep, "payment" | "done">) {
     if (sending.current) return;
     if ((target === "slot" || target === "options") && !service) return;
     if (target === "options" && !hasOptions) return;
@@ -765,6 +869,7 @@ export function useBookingFlow({
       readAbort.current?.abort();
     }
     settleResumed();
+    if (step === "payment") payment.leave();
     setStep(target);
     if (target === "slot" || target === "options") refreshSlots();
   }
@@ -774,12 +879,59 @@ export function useBookingFlow({
     if (!command || !fingerprint) return;
     if (pending && pending.key.fingerprint !== fingerprint) return;
     if (pending) void send(pending);
+    else if (policy) void openPayment();
     else
       void send({
         command,
         key: requestKeyFor(lastKey.current, fingerprint),
         localStartsAt: slot!.localStartsAt,
       });
+  }
+
+  /** Holds the slot, then asks her card; her terms accepted first. */
+  async function openPayment() {
+    if (!command || !slot || !slotQuote || !policy || amountCents === null)
+      return;
+    if (!accepted || paymentBlocked || sending.current) return;
+    setSubmit({ status: "idle" });
+    setNotice(null);
+    const error = await payment.open({
+      fingerprint: fingerprintOf({ command, terms }),
+      command,
+      localStartsAt: slot.localStartsAt,
+      quote: slotQuote,
+      policy,
+      amountCents,
+    });
+    if (!alive.current) return;
+    if (error) refused(error, command, slot.localStartsAt);
+    else setStep("payment");
+  }
+
+  /** The payment she had left: its card fields again. */
+  async function resumePayment() {
+    if (await payment.resume()) setStep("payment");
+  }
+
+  /** On arrival: her card had been sent, its answer comes first. */
+  function takeBackPayment() {
+    if (preview || !payment.takeBack()) return false;
+    setStep("payment");
+    return true;
+  }
+
+  /** The slot was let go before she paid: her day again, all kept. */
+  function chooseSlotAgain() {
+    const held = payment.held;
+    if (!held) return startOver();
+    payment.forget();
+    backToSlots(held.command, held.localStartsAt);
+  }
+
+  /** After a payment that booked nothing: from the start, by her choice. */
+  function leavePayment() {
+    payment.forget();
+    startOver();
   }
 
   /** Resends the unconfirmed request exactly (same body, same id). */
@@ -798,6 +950,10 @@ export function useBookingFlow({
   /** After idempotency_conflict: a new request, by explicit choice only. */
   function sendAsNew() {
     if (!command || !fingerprint || !slot || pending) return;
+    if (policy) {
+      payment.forget();
+      return void openPayment();
+    }
     void send({
       command,
       key: { fingerprint, id: crypto.randomUUID() },
@@ -810,6 +966,7 @@ export function useBookingFlow({
     if (sending.current) return;
     lastKey.current = null;
     setBooking(null);
+    setPaid(null);
     setBookedSlot(null);
     setServiceId(null);
     setAnswers({});
@@ -878,26 +1035,50 @@ export function useBookingFlow({
     const error = result.error;
     // Anything else may have booked: kept, to be resent with the same id.
     if (DEFINITE.has(error.code)) clearPendingBooking(slug);
+    refused(error, sent, request.localStartsAt);
+  }
 
+  /** Back to the slots of that day, read again; details kept. */
+  function backToSlots(sent: BookingCommand, localStartsAt: string) {
+    const day = wallDate(localStartsAt);
+    const onDay = days.includes(day) ? day : date;
+    restoreContact(sent);
+    restoreSelection(sent);
+    setSlot(null);
+    setSlotQuote(null);
+    setDate(onDay);
+    setNotice(null);
+    setSubmit({ status: "idle" });
+    setStep("slot");
+    loadSlots(sent.serviceId, onDay, sent.optionChoiceIds ?? []);
+  }
+
+  /** What a refusal leads to, whether booking or holding to pay. */
+  function refused(
+    error: BookingError,
+    sent: BookingCommand,
+    localStartsAt: string,
+  ) {
     switch (error.code) {
-      case "slot_unavailable": {
-        // Back to the slots of that day, read again; details kept.
-        const day = wallDate(request.localStartsAt);
-        restoreContact(sent);
-        restoreSelection(sent);
-        setSlot(null);
-        setSlotQuote(null);
-        setDate(days.includes(day) ? day : date);
+      case "slot_unavailable":
+        // Taken by herself: held to pay, then something was corrected. The
+        // server cannot let a held slot go, so nobody else is blamed.
+        if (
+          payment.held?.sent === "no" &&
+          payment.held.command.startsAt === sent.startsAt &&
+          payment.held.until > Date.now()
+        ) {
+          const { firstName, email } = payment.held.command;
+          backToSlots(sent, localStartsAt);
+          payment.fail(
+            `Vous l’aviez gardé avec d’autres informations (${firstName}, ${email}) : reprenez-le tel quel, ou choisissez un autre créneau.`,
+          );
+          return;
+        }
+        payment.forget();
+        backToSlots(sent, localStartsAt);
         setNotice("slot_unavailable");
-        setSubmit({ status: "idle" });
-        setStep("slot");
-        loadSlots(
-          sent.serviceId,
-          days.includes(day) ? day : date,
-          sent.optionChoiceIds ?? [],
-        );
         return;
-      }
       case "options_required":
       case "option_choice_unavailable":
         restoreContact(sent);
@@ -905,16 +1086,19 @@ export function useBookingFlow({
         setSubmit({ status: "idle" });
         optionsChanged(sent.serviceId);
         return;
+      case "payment_required":
       case "quote_changed": {
         // Read the quote again for the same answers and day. Same slot
         // still offered: the review shows the new price and duration
         // before she confirms again; otherwise she chooses another slot.
-        const day = wallDate(request.localStartsAt);
+        const day = wallDate(localStartsAt);
         const onDay = days.includes(day) ? day : date;
         restoreContact(sent);
         restoreSelection(sent);
         setSubmit({ status: "idle" });
-        setNotice("quote_changed");
+        setNotice(error.code);
+        // The payment rule may be what changed: read again too.
+        setRuleReads((reads) => reads + 1);
         setSlot(null);
         setSlotQuote(null);
         setDate(onDay);
@@ -1005,6 +1189,7 @@ export function useBookingFlow({
     ...(isMobileService ? (["address"] as const) : []),
     "contact",
     "review",
+    ...(policy || step === "payment" ? (["payment"] as const) : []),
   ];
 
   return {
@@ -1051,7 +1236,22 @@ export function useBookingFlow({
     /** An unconfirmed request of this page and tab, if any. */
     pending: isSending ? null : pending,
     blockedByPending,
+    /** What is asked to book this service (null: nothing, booked as usual). */
+    policy,
+    /** That amount for the price shown (null until the price is known). */
+    amountCents,
+    accepted,
+    paymentBlocked,
+    cardKey,
+    payment,
+    /** What was paid (or the card left) for the booking just made. */
+    paid,
     actions: {
+      accept: (yes: boolean) => setAcceptedTerms(yes ? terms : null),
+      resumePayment: () => void resumePayment(),
+      takeBackPayment,
+      chooseSlotAgain,
+      leavePayment,
       chooseService,
       chooseAnswer,
       submitOptions,

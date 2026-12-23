@@ -1,0 +1,39 @@
+/* How long her slot is still kept: one line that runs out. */
+.left {
+  display: block;
+  height: 100%;
+  background: var(--ink-soft);
+  transform: scaleX(var(--from, 1));
+  transform-origin: left;
+  animation: run-out var(--left, 0ms) linear forwards;
+}
+@keyframes run-out {
+  to {
+    transform: scaleX(0);
+  }
+}
+
+/* Where the card's fields will be, until Stripe has drawn them. */
+.wait {
+  border-radius: 12px;
+  background: var(--sand);
+}
+.hidden {
+  opacity: 0;
+}
+.shown {
+  opacity: 1;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .shown {
+    transition: opacity 260ms ease-out;
+  }
+  .wait {
+    animation: breathe 1.6s ease-in-out infinite alternate;
+  }
+  @keyframes breathe {
+    to {
+      opacity: 0.55;
+    }
+  }
+}

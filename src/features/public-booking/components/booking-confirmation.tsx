@@ -23,6 +23,8 @@ import {
 import { directionsHref, telHref } from "@/features/experience/practical";
 import { cn } from "@/lib/cn";
 
+import { depositWords } from "../client/payment-terms";
+import type { Paid } from "../client/use-booking-flow";
 import {
   answerRows,
   Facts,
@@ -51,6 +53,7 @@ export function BookingConfirmation({
   place,
   location = null,
   travel = null,
+  paid,
   onAnother,
   headingRef,
 }: {
@@ -71,6 +74,8 @@ export function BookingConfirmation({
     arrivalWindowMinutes?: number;
     travelFeeCents?: number;
   } | null;
+  /** What was paid to book it, or the card left. */
+  paid?: Paid | null;
   onAnother: () => void;
   headingRef: Ref<HTMLHeadingElement>;
 }) {
@@ -170,6 +175,7 @@ export function BookingConfirmation({
               ] as [string, React.ReactNode][])),
           ["Durée", durationLabel(booking.durationMinutes)],
           ["Prix", formatPrice(booking.priceCents, booking.currency)],
+          ...paidRows(paid, booking),
           ...(travelFeeCents > 0
             ? [
                 [
@@ -244,6 +250,23 @@ export function BookingConfirmation({
       </Button>
     </section>
   );
+}
+
+/** Paid now, and what is left; or a card kept, nothing taken. */
+function paidRows(
+  paid: Paid | null | undefined,
+  { priceCents, currency }: Booking,
+): [string, ReactNode][] {
+  if (!paid) return [];
+  if (paid.policy.mode === "card_hold")
+    return [["Carte", "Enregistrée, rien n’a été débité"]];
+  return [
+    [
+      `${depositWords[paid.policy.label].title} payé${paid.policy.label === "arrhes" ? "es" : ""}`,
+      formatPrice(paid.amountCents, currency),
+    ],
+    ["Reste à régler", formatPrice(priceCents - paid.amountCents, currency)],
+  ];
 }
 
 /**

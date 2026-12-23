@@ -25,6 +25,8 @@ import { ContactStep } from "./contact-step";
 import { OptionsStep } from "./options-step";
 import { PendingNotice } from "./pending-notice";
 import { linkAction, type BookingPlace } from "./booking-parts";
+import { PaymentNotice, PaymentStep, PaymentUnavailable } from "./payment-step";
+import { PaymentHint } from "./payment-terms";
 import { ReviewStep } from "./review-step";
 import { ServiceStep } from "./service-step";
 import { carryFrom, carrying } from "@/components/ui/motion";
@@ -38,6 +40,7 @@ const STEPS: readonly BookingStep[] = [
   "address",
   "contact",
   "review",
+  "payment",
   "done",
 ];
 import { NO_FILTER, type SlotFilter } from "../client/slot-filter";
@@ -53,6 +56,7 @@ export function PublicBooking({
   business,
   catalog,
   travelConfig = null,
+  cardKey = null,
   embedded = false,
   format = "classic",
   gallery,
@@ -77,6 +81,8 @@ export function PublicBooking({
   catalog: PublicCatalog;
   /** Public home-visit settings & mobile service ids (get_public_travel_config). */
   travelConfig?: PublicTravelConfigDto | null;
+  /** Stripe's public key, for the services that ask her card. */
+  cardKey?: string | null;
   /**
    * Inside her mini-site's booking sheet: the steps only (the site already
    * says who she is), in a <div> rather than the page's <main>.
@@ -96,6 +102,7 @@ export function PublicBooking({
     business,
     catalog,
     travelConfig,
+    cardKey,
     preview,
     initialDate,
   });
@@ -158,6 +165,8 @@ export function PublicBooking({
   // she was. Otherwise only her details are, and the asked service opens.
   // An unconfirmed request has its own way back (PendingNotice).
   useEffect(() => {
+    // Her card had been sent: that answer comes before anything else.
+    if (flow.actions.takeBackPayment()) return;
     const id = asked.current;
     const draftId = flow.draftServiceId;
     const whole =
@@ -184,7 +193,11 @@ export function PublicBooking({
       setPosition({ ...position, view: "month", fromMonth: false });
       return true;
     }
-    if (flow.step === "review") flow.actions.goTo("contact");
+    // Her card is with her bank: closing is allowed, going back is not.
+    if (flow.step === "payment") {
+      if (flow.payment.held?.sent !== "no" || !flow.slot) return false;
+      flow.actions.goTo("review");
+    } else if (flow.step === "review") flow.actions.goTo("contact");
     else if (flow.step === "contact")
       flow.actions.goTo(flow.isMobileService ? "address" : "slot");
     else if (flow.step === "address") flow.actions.goTo("slot");
@@ -256,7 +269,12 @@ export function PublicBooking({
             <GuidedProgress flow={flow} />
           ) : null}
           {flow.step !== "done" ? <PendingNotice flow={flow} /> : null}
-          {flow.notice === "resumed" && flow.step !== "done" ? (
+          {flow.step !== "done" && flow.step !== "payment" ? (
+            <PaymentNotice flow={flow} />
+          ) : null}
+          {flow.notice === "resumed" &&
+          flow.step !== "done" &&
+          flow.step !== "payment" ? (
             <Notice
               tone="info"
               title="Votre réservation reprend là où vous l’aviez laissée"
@@ -288,6 +306,10 @@ export function PublicBooking({
                   gallery={gallery}
                   servicePhoto={servicePhoto}
                 />
+              ) : flow.step === "payment" ? (
+                <PaymentStep flow={flow} headingRef={heading} />
+              ) : flow.paymentBlocked && flow.step !== "done" ? (
+                <PaymentUnavailable flow={flow} />
               ) : flow.step === "options" ? (
                 <OptionsStep
                   flow={flow}
@@ -322,6 +344,7 @@ export function PublicBooking({
                   booking={flow.booking}
                   simulated={preview}
                   local={flow.bookedLocal}
+                  paid={flow.paid}
                   cancellationPolicy={business.cancellationPolicy}
                   place={place}
                   location={business.location}
@@ -339,6 +362,15 @@ export function PublicBooking({
                   }
                   onAnother={flow.actions.restart}
                   headingRef={heading}
+                />
+              ) : null}
+              {flow.policy &&
+              !flow.paymentBlocked &&
+              ["options", "slot", "contact"].includes(flow.step) ? (
+                <PaymentHint
+                  policy={flow.policy}
+                  amountCents={flow.amountCents}
+                  currency={business.currency}
                 />
               ) : null}
             </div>

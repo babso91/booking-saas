@@ -6,6 +6,7 @@ import type {
 } from "@/features/businesses/data/public-business";
 import type { PublicQuote } from "@/features/catalog/data/catalog";
 import type { PublicCatalog } from "@/features/catalog/model";
+import type { CheckoutDto } from "@/features/client-payments/contracts";
 import type {
   PublicTravelConfigDto,
   ServiceAddressInput,
@@ -43,7 +44,9 @@ export type BookingError = {
 };
 
 export type ApiResult<T> =
-  { ok: true; data: T } | { ok: false; error: BookingError };
+  /** `serverNow`: the server's clock at this answer, when it gave it. */
+  | { ok: true; data: T; serverNow?: number }
+  | { ok: false; error: BookingError };
 
 /** The booking body, as POST /api/bookings expects it. */
 export type BookingCommand = {
@@ -100,7 +103,12 @@ async function request<T>(
       error?: { code?: unknown; fieldErrors?: Record<string, string[]> };
     } | null;
     if (response.ok && payload?.data !== undefined) {
-      return { ok: true, data: payload.data };
+      const serverNow = Date.parse(response.headers.get("date") ?? "");
+      return {
+        ok: true,
+        data: payload.data,
+        ...(Number.isFinite(serverNow) ? { serverNow } : {}),
+      };
     }
     const code = payload?.error?.code;
     return {
@@ -182,5 +190,75 @@ export function postBooking(command: BookingCommand, requestId: string) {
       body: JSON.stringify({ ...command, requestId }),
     },
     BOOKING_TIMEOUT_MS,
+  );
+}
+
+/**
+ * What this service asks to be booked online (docs/CLIENT_PAYMENTS_CONNECT.md):
+ * a payment now, or a card kept for a fee that may never be taken.
+ */
+export type PaymentPolicy = {
+  unit: "cents" | "percent";
+  value: number;
+  /** The version of the rule: accepted as read, refused once it changed. */
+  revision: string;
+} & (
+  | { mode: "deposit"; label: "acompte" | "arrhes" }
+  | { mode: "card_hold"; label: "fee"; delayDays: number; automatic: boolean }
+);
+
+export type Checkout = CheckoutDto;
+
+export type CheckoutState =
+  | "pending"
+  | "committing"
+  | "confirmed"
+  | "expired"
+  | "refund_due"
+  | "refunded";
+
+/** Its payment rule; `mode: "none"` books as usual. */
+export function fetchPaymentPolicy(slug: string, serviceId: string) {
+  return request<PaymentPolicy | { mode: "none" }>(
+    `/api/client-payments/policy?${new URLSearchParams({ slug, serviceId })}`,
+    { method: "GET" },
+    READ_TIMEOUT_MS,
+  );
+}
+
+const post = (body: unknown): RequestInit => ({
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify(body),
+});
+
+/**
+ * Holds the slot while she pays: same request id and body, same checkout.
+ * Nothing is booked nor taken by this call.
+ */
+export function postCheckout(
+  command: BookingCommand,
+  requestId: string,
+  revision: string,
+  acceptedCents: number,
+) {
+  return request<Checkout>(
+    "/api/client-payments/checkout",
+    post({
+      booking: { ...command, requestId },
+      revision,
+      acceptedCents,
+      accepted: true,
+    }),
+    BOOKING_TIMEOUT_MS,
+  );
+}
+
+/** Where a checkout stands: only `confirmed` is an appointment. */
+export function postCheckoutStatus(checkoutId: string, requestId: string) {
+  return request<{ state: CheckoutState; appointmentId: string | null }>(
+    "/api/client-payments/status",
+    post({ checkoutId, requestId }),
+    READ_TIMEOUT_MS,
   );
 }

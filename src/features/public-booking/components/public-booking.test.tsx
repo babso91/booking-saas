@@ -181,6 +181,8 @@ beforeEach(() => {
   );
   globalThis.fetch = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
     const url = new URL(String(input), "http://localhost");
+    if (url.pathname === "/api/client-payments/policy")
+      return ok({ mode: "none" });
     if (url.pathname === "/api/bookings") {
       return api.booking(JSON.parse(String(init?.body)));
     }

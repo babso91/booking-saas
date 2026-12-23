@@ -340,6 +340,7 @@ const STEP_NAMES = {
   address: "votre adresse",
   contact: "vos coordonnées",
   review: "la vérification",
+  payment: "votre carte",
 } as const;
 
 /**

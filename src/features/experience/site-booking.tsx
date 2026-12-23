@@ -46,6 +46,7 @@ export function SiteBooking({
     business: PublicBusiness;
     catalog: PublicCatalog;
     travelConfig?: PublicTravelConfigDto | null;
+    cardKey?: string | null;
   } | null;
   initialServiceId?: string;
   /** The day of that service's next slot, when her site showed one. */
@@ -289,6 +290,7 @@ export function SiteBooking({
                 business={source.business}
                 catalog={source.catalog}
                 travelConfig={source.travelConfig ?? null}
+                cardKey={source.cardKey ?? null}
                 format={format}
                 preview={!booking}
                 gallery={

@@ -27,10 +27,10 @@
   background-color: transparent;
 }
 /* Booking as a page: hers steps back, the matter stays. */
-.site > :is(main, footer, header) {
+.site > :is(main, footer, header, [data-quick-book]) {
   transition: opacity 0.28s;
 }
-.site[data-booking-page] > :is(main, footer, header) {
+.site[data-booking-page] > :is(main, footer, header, [data-quick-book]) {
   opacity: 0;
 }
 
