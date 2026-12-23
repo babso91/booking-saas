@@ -309,6 +309,11 @@ export function useDashboardStyle() {
   return useContext(Context)?.appearance.style ?? "classique";
 }
 
+/** The colour she chose, if she did. */
+export function useAccent() {
+  return useContext(Context)?.appearance.accent ?? null;
+}
+
 export function useAppearance() {
   const context = useContext(Context);
   if (!context) {

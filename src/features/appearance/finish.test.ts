@@ -8,6 +8,7 @@ describe("dashboard material and navigation", () => {
     const data = {
       [finishKey("first", "lighting")]: "dark",
       [finishKey("first", "tabs")]: "bad",
+      [finishKey("first", "opening")]: "aube",
       [finishKey("second", "tabs")]: "rise",
     };
     expect(readFinish(undefined, "first")).toEqual(defaultFinish);

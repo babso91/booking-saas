@@ -25,8 +25,7 @@ export function DayBrief({
       : null;
   const { total, left } = model.counts;
   const upcoming = left - model.currents.length;
-  const greeting =
-    model.nowTime >= "18:00" || model.nowTime < "05:00" ? "Bonsoir" : "Bonjour";
+  const greeting = greetingOf(model);
   const summary =
     total === 0
       ? model.closure
@@ -60,3 +59,6 @@ export function DayBrief({
     </section>
   );
 }
+
+export const greetingOf = ({ nowTime }: TodayModel) =>
+  nowTime && nowTime < "18:00" && nowTime >= "05:00" ? "Bonjour" : "Bonsoir";

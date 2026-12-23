@@ -31,7 +31,8 @@ import {
   type StyleId,
 } from "../palettes";
 import { TabShape } from "@/features/dashboard/components/navigation-tabs";
-import { defaultFinish, tabNames, type Finish } from "../finish";
+import { dayTones, toneAt } from "@/features/dashboard/vivante/tones";
+import { defaultFinish, openingNames, tabNames, type Finish } from "../finish";
 import { useFinish } from "./finish-provider";
 import { useAppearance } from "./appearance-provider";
 import { DashboardImageControl } from "./dashboard-image-control";
@@ -348,6 +349,31 @@ export function AppearanceSettings({
               </Group>
             </>
           )}
+          {studio ? (
+            <Group
+              legend="L’ouverture de ta journée"
+              description="Ce que tu vois en arrivant sur Aujourd’hui. Vivante, l’heure et tes rendez-vous s’écrivent en grains de ta couleur."
+            >
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                {(Object.keys(openingNames) as Finish["opening"][]).map(
+                  (id) => (
+                    <Choice
+                      key={id}
+                      name="opening"
+                      value={id}
+                      checked={finish.opening === id}
+                      onSelect={() => changeFinish({ opening: id })}
+                    >
+                      <OpeningSwatch id={id} accent={appearance.accent} />
+                      <span className="mt-3 block text-[15px] font-semibold text-ink">
+                        {openingNames[id]}
+                      </span>
+                    </Choice>
+                  ),
+                )}
+              </div>
+            </Group>
+          ) : null}
           <Group legend="Barre de navigation">
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
               {(Object.keys(tabNames) as Finish["tabs"][]).map((id) => (
@@ -594,6 +620,47 @@ function Group({
 }
 
 /** A radio as a card: the whole card is the target, the focus ring shows. */
+/** The opening in small: the hour, and her day under it. */
+function OpeningSwatch({
+  id,
+  accent,
+}: {
+  id: Finish["opening"];
+  accent: string | null;
+}) {
+  const tones = dayTones(id, accent);
+  const at = (along: number) =>
+    tones ? toneAt(tones, along) : "var(--on-signature)";
+  return (
+    <span
+      aria-hidden="true"
+      className="flex h-24 flex-col justify-between rounded-xl p-3"
+      style={{ background: tones?.field ?? "var(--signature)" }}
+    >
+      <span
+        className="font-condensed w-fit bg-clip-text text-[46px] leading-[0.8] font-black text-transparent tabular-nums"
+        style={{
+          backgroundImage: `linear-gradient(90deg, ${at(0)}, ${at(0.5)}, ${at(1)})`,
+        }}
+      >
+        14.05
+      </span>
+      <span className="flex h-2.5 gap-1.5">
+        {[3, 2, 4, 2].map((long, index) => (
+          <i
+            key={index}
+            style={{
+              flex: long,
+              borderRadius: 99,
+              background: index === 2 && tones ? tones.loud : at(index / 3),
+            }}
+          />
+        ))}
+      </span>
+    </span>
+  );
+}
+
 function Choice({
   name,
   value,

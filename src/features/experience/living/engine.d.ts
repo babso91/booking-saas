@@ -30,6 +30,21 @@ export type Look = {
 /** Where a booking is: the matter may write its day, then its hour. */
 export type BookingPlace = { step: string; day?: Date; hour?: string };
 
+export type LivingDay = {
+  /** Now, and the hour she looks at. */
+  now: number;
+  at: number;
+  /** What the figures say: they are read on the page. */
+  hour: string;
+  visits: {
+    a: number;
+    b: number;
+    lane: number;
+    lanes: number;
+    state: "done" | "now" | "upcoming";
+  }[];
+};
+
 export type World = { make: unknown };
 
 export type LivingEngine = {
@@ -40,6 +55,10 @@ export type LivingEngine = {
   cover(on: boolean): void;
   moment(name: "choose", chosen: { day?: string; hour?: string }): void;
   moment(name: "booked"): void;
+  /** Her day, on her dashboard: every visit and both hours from 0 to 1 along it. */
+  moment(name: "day", day: LivingDay): void;
+  /** Untouched for that long, it stops drawing until something happens: for a page open all day. */
+  rest(seconds: number): void;
   /** For checks: lets seconds go by at once. */
   advance(seconds: number, pace?: number): void;
   /** `y`: where the booking's content stops, in the window. */

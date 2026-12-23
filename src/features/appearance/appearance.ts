@@ -211,6 +211,12 @@ const names: [keyof AppliedPalette, string][] = [
   ["shadowRgb", "--shadow-rgb"],
 ];
 
+/** The palette as custom properties, for a room that wears its own. */
+export const variablesOf = (palette: AppliedPalette) =>
+  Object.fromEntries(
+    names.map(([key, name]) => [name, palette[key]]),
+  ) as React.CSSProperties;
+
 function declarations(palette: AppliedPalette, mode: Mode) {
   return [
     ...names.map(([key, name]) => `${name}:${palette[key]};`),

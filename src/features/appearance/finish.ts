@@ -8,7 +8,16 @@ export const tabNames = {
   rise: "Relief",
 } as const;
 
+/** How her day opens in the Studio style: a poster, or her hours in living grains. */
+export const openingNames = {
+  affiche: "Affiche",
+  nuit: "Vivante, de nuit",
+  jour: "Vivante, de jour",
+  couleur: "Vivante, en couleur",
+} as const;
+
 export const finishOptions = z.object({
+  opening: z.enum(["affiche", "nuit", "jour", "couleur"]),
   tabs: z.enum(["original", "wave", "beam", "orbit", "rise"]),
   lighting: z.enum(["light", "dark", "system"]),
   backdrop: z.enum(["plain", "universe", "photo"]),
@@ -17,6 +26,7 @@ export const finishOptions = z.object({
 });
 export type Finish = z.infer<typeof finishOptions>;
 export const defaultFinish: Finish = {
+  opening: "affiche",
   tabs: "original",
   lighting: "light",
   backdrop: "plain",
@@ -41,6 +51,7 @@ export function readFinish(
     return parsed.success ? (parsed.data as Finish[K]) : defaultFinish[key];
   }
   return {
+    opening: option("opening"),
     tabs: option("tabs"),
     lighting: option("lighting"),
     backdrop: option("backdrop"),

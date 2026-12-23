@@ -58,7 +58,8 @@ export function createEngine(canvas, page) {
     odd = false,
     tried = 0,
     seen = 0,
-    capped = 0;
+    capped = 0,
+    nap = Infinity;
   const cover = new Spring(0, 0.85, 1),
     roll = new Spring(0, 0.25, 1);
   const f = {
@@ -146,8 +147,12 @@ export function createEngine(canvas, page) {
     const raw = (now - last) / 1000;
     last = now;
     if (!world || document.hidden) return;
-    // Without motion, an image only when something changed.
-    if (f.still && idle > 0.6 && Math.abs(scrollY - f.scroll) < 0.5) return;
+    // Without motion, or once it may rest, an image only when something changed.
+    if (
+      idle > (f.still ? Math.min(0.6, nap) : nap) &&
+      Math.abs(scrollY - f.scroll) < 0.5
+    )
+      return;
     // At rest, half the images are enough: the battery is hers.
     idle += raw;
     odd = !odd;
@@ -326,6 +331,9 @@ export function createEngine(canvas, page) {
       dress();
     },
     measure,
+    rest(seconds) {
+      nap = seconds;
+    },
     destroy() {
       gone.abort();
       sized.disconnect();

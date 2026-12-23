@@ -27,6 +27,8 @@ import { ReportProblem } from "@/features/support/components/report-problem";
 import { cn } from "@/lib/cn";
 
 import type { DashboardSection } from "../sections";
+import { dayRoom } from "../vivante/tones";
+import { useDayTones } from "../vivante/use-day-tones";
 import { initialsOf, sectionHref } from "../sections";
 
 // The Studio frame of the professional area: her name as a wordmark on top,
@@ -78,6 +80,11 @@ export function StudioShell({
   children: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
+  // Her living day fills the room it opens, up to the bell.
+  const day = useDayTones();
+  const room = current === "today" && day ? dayRoom(day) : undefined;
+  // On her colour, the other rooms need all their ink.
+  const away = room ? "text-paper" : "text-paper/75 hover:text-paper";
   const inMore = more.some(
     (item) => item.section === current && !item.phoneOnly,
   );
@@ -85,7 +92,10 @@ export function StudioShell({
   const inMobileMore = more.some((item) => item.section === current);
 
   return (
-    <div className="glass-ground flex h-dvh flex-col overflow-clip bg-paper">
+    <div
+      className="glass-ground flex h-dvh flex-col overflow-clip bg-paper text-ink"
+      style={room}
+    >
       <header className="flex shrink-0 items-center justify-between gap-4 px-4 pt-[calc(env(safe-area-inset-top)+12px)] pb-3 lg:px-10 lg:pt-5">
         <Link
           href={sectionHref.today}
@@ -131,9 +141,7 @@ export function StudioShell({
             className={cn(
               "h-11 items-center rounded-full px-2.5 text-[14px] font-bold whitespace-nowrap transition-colors min-[360px]:px-3.5 min-[360px]:text-[14.5px] focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-paper sm:px-4",
               item.wide ? "hidden md:flex" : "flex",
-              current === item.section
-                ? "text-paper"
-                : "text-paper/75 hover:text-paper",
+              current === item.section ? "text-paper" : away,
             )}
           >
             {item.label}
@@ -146,7 +154,7 @@ export function StudioShell({
           onClick={() => setOpen(true)}
           className={cn(
             "flex h-11 cursor-pointer items-center rounded-full px-2.5 text-[14px] font-bold min-[360px]:px-3.5 min-[360px]:text-[14.5px] whitespace-nowrap focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-paper md:hidden",
-            inMobileMore ? "text-paper" : "text-paper/75 hover:text-paper",
+            inMobileMore ? "text-paper" : away,
           )}
         >
           {inMobileMore && <RoomIndicator lane="studio" />}

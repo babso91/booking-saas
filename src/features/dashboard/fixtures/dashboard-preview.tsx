@@ -90,6 +90,7 @@ export function DashboardPreview() {
     const url = new URL(window.location.href);
     const before = url.href;
     url.searchParams.set("apparence", serializeAppearance(appearance));
+    url.searchParams.set("ouverture", finish.opening);
     url.searchParams.set("onglets", finish.tabs);
     url.searchParams.set("lumiere", finish.lighting);
     url.searchParams.set("fond", finish.backdrop);
