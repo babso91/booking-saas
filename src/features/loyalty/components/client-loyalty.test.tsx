@@ -235,6 +235,87 @@ describe("summary", () => {
     ).toBeTruthy();
   });
 
+  it("names the reward this balance already covers", async () => {
+    await renderCard();
+    expect(card().getByText("Remise 5 € · 50 points")).toBeTruthy();
+  });
+
+  it("lists both affordable rewards and opens the chosen review without spending", async () => {
+    await renderCard({ loyalty: summary({ balance: 200 }) });
+    expect(
+      card().getByText("2 récompenses accessibles avec ce solde."),
+    ).toBeTruthy();
+    expect(
+      card().getByRole("button", {
+        name: /Préparer l’attribution de Remise 5 €/,
+      }),
+    ).toBeTruthy();
+    fireEvent.click(
+      card().getByRole("button", {
+        name: /Préparer l’attribution de Remplissage offert/,
+      }),
+    );
+    expect(sheet().getByText("Remplissage offert")).toBeTruthy();
+    expect(
+      sheet().getByRole("button", { name: "Attribuer (−200 points)" }),
+    ).toBeTruthy();
+    expect(sheet().getByText("0 point")).toBeTruthy();
+    expect(actions.redeemRewardAction).not.toHaveBeenCalled();
+    fireEvent.click(sheet().getByRole("button", { name: "Retour" }));
+    expect(
+      (
+        sheet().getByRole("radio", {
+          name: /Remplissage offert/,
+        }) as HTMLInputElement
+      ).checked,
+    ).toBe(true);
+    fireEvent.click(sheet().getByRole("radio", { name: /Remise 5 €/ }));
+    fireEvent.click(sheet().getByRole("button", { name: "Continuer" }));
+    expect(
+      sheet().getByRole("button", { name: "Attribuer (−50 points)" }),
+    ).toBeTruthy();
+    expect(actions.redeemRewardAction).not.toHaveBeenCalled();
+  });
+
+  it("offers a reward as soon as the balance is exactly its cost", async () => {
+    await renderCard({ loyalty: summary({ balance: 50 }) });
+    expect(
+      card().getByText("1 récompense accessible avec ce solde."),
+    ).toBeTruthy();
+    expect(card().queryByText(/Il manque/)).toBeNull();
+  });
+
+  it("uses the nearest available target and skips a disabled reward", async () => {
+    const loyalty = summary({ balance: 40 });
+    loyalty.rewards[0]!.unavailableReason = "inactive";
+    await renderCard({ loyalty });
+    expect(card().getByText(/Il manque/).textContent).toBe(
+      "Il manque 160 points pour « Remplissage offert ».",
+    );
+  });
+
+  it("links to settings when every reward is unavailable", async () => {
+    const loyalty = summary({ balance: 40 });
+    for (const reward of loyalty.rewards) reward.unavailableReason = "inactive";
+    await renderCard({ loyalty });
+    expect(
+      card()
+        .getByRole("link", { name: "Gérer les récompenses" })
+        .getAttribute("href"),
+    ).toBe("/app/loyalty");
+    expect(card().queryByText(/Il manque/)).toBeNull();
+    expect(
+      card().queryByRole("button", { name: /Préparer l’attribution/ }),
+    ).toBeNull();
+    expect(
+      (
+        card().getByRole("button", {
+          name: "Attribuer une récompense",
+        }) as HTMLButtonElement
+      ).disabled,
+    ).toBe(true);
+  });
+
   it("explains a customer without any movement", async () => {
     await renderCard({
       loyalty: summary({ balance: 0, pointsCredited: 0, pointsDebited: 0 }),
@@ -294,6 +375,50 @@ describe("summary", () => {
         }) as HTMLButtonElement
       ).disabled,
     ).toBe(true);
+  });
+
+  it("opens a valid reward directly during a pause and excludes a stale deactivation on return", async () => {
+    const loyalty = { ...summary({ balance: 200 }), programActive: false };
+    actions.listRewardsAction.mockResolvedValueOnce(
+      ok(rewards.map((reward, i) => ({ ...reward, active: i === 1 }))),
+    );
+    await renderCard({ loyalty });
+    expect(
+      card().queryByRole("button", {
+        name: /Préparer l’attribution de Remise/,
+      }),
+    ).toBeNull();
+    fireEvent.click(
+      card().getByRole("button", {
+        name: /Préparer l’attribution de Remplissage offert/,
+      }),
+    );
+    expect(
+      sheet().getByRole("button", { name: "Attribuer (−200 points)" }),
+    ).toBeTruthy();
+    expect(actions.redeemRewardAction).not.toHaveBeenCalled();
+    fireEvent.click(sheet().getByRole("button", { name: "Retour" }));
+    expect(sheet().queryByRole("radio", { name: /Remise 5 €/ })).toBeNull();
+    expect(
+      sheet().getByRole("radio", { name: /Remplissage offert/ }),
+    ).toBeTruthy();
+    expect(actions.redeemRewardAction).not.toHaveBeenCalled();
+  });
+
+  it("keeps a paused reward locked if the catalog deactivated it after the balance was read", async () => {
+    const loyalty = { ...summary({ balance: 50 }), programActive: false };
+    actions.listRewardsAction.mockResolvedValueOnce(
+      ok(rewards.map((reward) => ({ ...reward, active: false }))),
+    );
+    await renderCard({ loyalty });
+    expect(
+      (
+        card().getByRole("button", {
+          name: "Attribuer une récompense",
+        }) as HTMLButtonElement
+      ).disabled,
+    ).toBe(true);
+    expect(card().queryByText(/récompense accessible/)).toBeNull();
   });
 
   it("does not unlock disabled rewards with a high balance during a pause", async () => {
@@ -956,7 +1081,9 @@ describe("operations whose answer was lost", () => {
     expect(a!.requestId).not.toBe(b!.requestId);
 
     await reloadCard();
-    const items = card().getAllByRole("listitem");
+    const items = within(
+      card().getByRole("list", { name: "Opérations en attente" }),
+    ).getAllByRole("listitem");
     expect(items).toHaveLength(2);
     server.next("ok");
     // B, whatever the order.

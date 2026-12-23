@@ -64,6 +64,7 @@ type RedemptionAction = {
 };
 
 const SHOWN_PAST = 3;
+const SHOWN_ELIGIBLE = 3;
 
 /**
  * Loyalty in a customer's file: balance, rewards issued and their state,
@@ -94,6 +95,7 @@ export function ClientLoyalty({
     null,
   );
   const [sheetRun, setSheetRun] = useState(0);
+  const [rewardToReview, setRewardToReview] = useState<string | null>(null);
   const [action, setAction] = useState<RedemptionAction | null>(null);
   const [message, setMessage] = useState("");
   const [showAll, setShowAll] = useState(false);
@@ -115,6 +117,7 @@ export function ClientLoyalty({
     setShownFor(contextKey);
     setHiding(null);
     setSheet(null);
+    setRewardToReview(null);
     setAction(null);
     setMessage("");
     setResent(null);
@@ -193,8 +196,12 @@ export function ClientLoyalty({
     onChanged();
   }
 
-  function open(target: "redeem" | "adjust" | "ledger") {
+  function open(
+    target: "redeem" | "adjust" | "ledger",
+    rewardId: string | null = null,
+  ) {
     setMessage("");
+    setRewardToReview(rewardId);
     setSheetRun((value) => value + 1);
     setSheet(target);
   }
@@ -235,12 +242,24 @@ export function ClientLoyalty({
   const issued = redemptions.filter((item) => item.status === "issued");
   const past = redemptions.filter((item) => item.status !== "issued");
   const shownPast = showAll ? past : past.slice(0, SHOWN_PAST);
-  const eligible = summary.rewards.filter(
-    (entry) =>
-      entry.eligible &&
-      !entry.unavailableReason &&
-      rewards.some((reward) => reward.active && reward.id === entry.rewardId),
-  ).length;
+  const rewardsById = new Map(rewards.map((reward) => [reward.id, reward]));
+  const options = summary.rewards.flatMap((eligibility) => {
+    const reward = rewardsById.get(eligibility.rewardId);
+    return reward?.active && !eligibility.unavailableReason
+      ? [{ reward, eligibility }]
+      : [];
+  });
+  const eligible = options.filter(({ eligibility }) => eligibility.eligible);
+  const canReviewReward =
+    (summary.programActive || eligible.length > 0) &&
+    pending.status === "ready";
+  const closest = options.reduce<(typeof options)[number] | null>(
+    (best, option) =>
+      !best || option.eligibility.missingPoints < best.eligibility.missingPoints
+        ? option
+        : best,
+    null,
+  );
   const negative = summary.balance < 0;
   const nothingYet =
     summary.pointsCredited === 0 &&
@@ -268,7 +287,7 @@ export function ClientLoyalty({
       {!summary.programActive ? (
         <Notice tone="info">
           Les visites ne rapportent pas de points pour le moment.{" "}
-          {eligible > 0
+          {eligible.length > 0
             ? "Les points déjà gagnés restent utilisables."
             : "Le solde est conservé."}{" "}
           <Link href="/app/loyalty" className="font-semibold underline">
@@ -311,11 +330,7 @@ export function ClientLoyalty({
           size="md"
           icon={<GiftIcon size={17} />}
           onClick={() => open("redeem")}
-          disabled={
-            (!summary.programActive && eligible === 0) ||
-            rewards.length === 0 ||
-            pending.status !== "ready"
-          }
+          disabled={!canReviewReward || options.length === 0}
         >
           Attribuer une récompense
         </Button>
@@ -338,11 +353,54 @@ export function ClientLoyalty({
             En créer une
           </Link>
         </p>
-      ) : eligible > 0 ? (
+      ) : eligible.length > 0 ? (
+        <div className="flex flex-col gap-1">
+          <p className="text-[13.5px] text-ink-muted">
+            {eligible.length === 1
+              ? "1 récompense accessible avec ce solde."
+              : `${eligible.length} récompenses accessibles avec ce solde.`}
+          </p>
+          <ul className="flex flex-col gap-1">
+            {eligible
+              .slice(0, SHOWN_ELIGIBLE)
+              .map(({ reward, eligibility }) => {
+                const label = `${reward.name} · ${points(eligibility.pointsRequired)}`;
+                return (
+                  <li
+                    key={reward.id}
+                    className="text-[14px] font-medium wrap-anywhere text-ink"
+                  >
+                    {canReviewReward ? (
+                      <button
+                        type="button"
+                        className={cn(linkAction, "min-h-11 text-start")}
+                        aria-label={`Préparer l’attribution de ${label}`}
+                        onClick={() => open("redeem", reward.id)}
+                      >
+                        {label}
+                      </button>
+                    ) : (
+                      label
+                    )}
+                  </li>
+                );
+              })}
+          </ul>
+        </div>
+      ) : summary.programActive && closest ? (
+        <p className="text-[13.5px] wrap-anywhere text-ink-muted">
+          Il manque{" "}
+          <strong className="text-ink">
+            {points(closest.eligibility.missingPoints)}
+          </strong>{" "}
+          pour « {closest.reward.name} ».
+        </p>
+      ) : summary.programActive ? (
         <p className="text-[13.5px] text-ink-muted">
-          {eligible === 1
-            ? "1 récompense accessible avec ce solde."
-            : `${eligible} récompenses accessibles avec ce solde.`}
+          Aucune récompense disponible pour le moment.{" "}
+          <Link href="/app/loyalty" className="font-medium underline">
+            Gérer les récompenses
+          </Link>
         </p>
       ) : null}
 
@@ -381,9 +439,10 @@ export function ClientLoyalty({
       <RedeemSheet
         key={`redeem-${sheetRun}`}
         open={sheet === "redeem"}
+        initialRewardId={rewardToReview}
         scope={scope}
         summary={summary}
-        rewards={rewards}
+        rewards={options.map(({ reward }) => reward)}
         pendingCount={pending.operations.length}
         onClose={() => setSheet(null)}
         onRefresh={reload}
@@ -507,7 +566,10 @@ function PendingOperations({
         Renvoie la même demande : son identifiant est conservé, le serveur ne
         l’applique qu’une fois.
       </p>
-      <ul className="mt-2 flex flex-col gap-2">
+      <ul
+        aria-label="Opérations en attente"
+        className="mt-2 flex flex-col gap-2"
+      >
         {shown.map((operation) => {
           const sending = inFlight.includes(operation.requestId);
           return (

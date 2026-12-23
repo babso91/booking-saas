@@ -98,7 +98,12 @@ export function CarnetToday({
         <div className={`liquid-card ${styles.page}`}>
           <p className={styles.folio}>{folioOf(date)}</p>
           <Dateline date={date} />
-          <DayBrief model={model} firstName={firstName} className="mt-3">
+          <DayBrief
+            model={model}
+            firstName={firstName}
+            className="mt-3"
+            linkToAgenda={frozenNow === undefined}
+          >
             <p className={styles.lede}>
               {ledeOf(model).map((part, index) =>
                 part.marked ? (

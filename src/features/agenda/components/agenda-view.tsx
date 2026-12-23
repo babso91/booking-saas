@@ -122,6 +122,7 @@ export function AgendaView({
   initialDate,
   initialAppointmentId,
   initialCreate,
+  initialCreateTime,
   formatSettings,
   shareSlug,
 }: {
@@ -144,6 +145,7 @@ export function AgendaView({
   initialAppointmentId?: string;
   /** A link asked for a new appointment: the form opens, once. */
   initialCreate?: boolean;
+  initialCreateTime?: string;
   /** The business's date today, from PostgreSQL. */
   today: string;
 }) {
@@ -471,8 +473,15 @@ export function AgendaView({
     if (wide === null || !createAsked.current) return;
     createAsked.current = false;
     // Reloading the page does not ask again.
-    window.history.replaceState(null, "", "/app");
-    openCreateAppointment();
+    window.history.replaceState(
+      null,
+      "",
+      initialDate ? `/app?date=${initialDate}` : "/app",
+    );
+    openCreateAppointment(
+      initialDate,
+      initialDate ? initialCreateTime : undefined,
+    );
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, on arrival
   }, [wide]);
 
@@ -768,6 +777,7 @@ export function AgendaView({
             model={todayModel(data, anchor, clock * 30_000)}
             firstName={firstName}
             showNext
+            linkToAgenda
           />
         ) : null}
         <div className="flex flex-wrap items-center justify-between gap-3">

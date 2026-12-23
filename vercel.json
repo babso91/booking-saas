@@ -3,6 +3,7 @@
     "deploymentEnabled": {
       "codex/pro-loyalty-pause": false,
       "codex/brevo-sms-calendar": false,
+      "codex/pro-brief-218": false,
       "feat/navigation-aujourdhui-agenda": false,
       "codex/client-payments-connect": false,
       "fix/dashboard-booking-membership": false,

@@ -44,6 +44,7 @@ type Option = { reward: RewardDto; eligibility: RewardEligibilityDto };
  */
 export function RedeemSheet({
   open,
+  initialRewardId,
   scope,
   summary,
   rewards,
@@ -53,6 +54,8 @@ export function RedeemSheet({
   onDone,
 }: {
   open: boolean;
+  /** A reward opened directly from the customer's eligible rewards. */
+  initialRewardId: string | null;
   scope: LoyaltyScope;
   summary: ClientLoyaltySummaryDto;
   rewards: RewardDto[];
@@ -63,8 +66,16 @@ export function RedeemSheet({
   onRefresh: () => void;
   onDone: (redemption: RedemptionDto) => void;
 }) {
-  const [selected, setSelected] = useState<string | null>(null);
-  const [step, setStep] = useState<"choose" | "review">("choose");
+  const [selected, setSelected] = useState(initialRewardId);
+  const [step, setStep] = useState<"choose" | "review">(() =>
+    initialRewardId &&
+    rewards.some((reward) => reward.id === initialRewardId) &&
+    summary.rewards.some(
+      (reward) => reward.rewardId === initialRewardId && reward.eligible,
+    )
+      ? "review"
+      : "choose",
+  );
   const [state, setState] = useState<
     "idle" | "sending" | "idempotency" | "storage" | UiError
   >("idle");
@@ -93,7 +104,7 @@ export function RedeemSheet({
   const busy = state === "sending";
 
   async function confirm() {
-    if (!choice || sending.current) return;
+    if (!choice?.eligibility.eligible || sending.current) return;
     sending.current = true;
     setState("sending");
     let operation;
@@ -179,6 +190,7 @@ export function RedeemSheet({
               state={busy ? "loading" : "idle"}
               loadingLabel="Attribution…"
               disabled={
+                !choice?.eligibility.eligible ||
                 state === "idempotency" ||
                 (error !== null && REFRESHING.has(error.code))
               }

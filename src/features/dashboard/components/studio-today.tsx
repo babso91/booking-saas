@@ -119,6 +119,7 @@ export function StudioToday({
           <DayBrief
             model={model}
             firstName={firstName}
+            linkToAgenda={frozenNow === undefined}
             className="px-4 pb-4 lg:px-10"
           />
           <Hero model={model} now={now} />
