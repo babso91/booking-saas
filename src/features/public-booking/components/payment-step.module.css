@@ -115,6 +115,14 @@
   stroke-dashoffset: 0;
 }
 
+/* Nothing moves: it stays whole, and the written minutes tell the time. Left to
+   the page's own rule, it would play at once and look like it ran out. */
+@media (prefers-reduced-motion: reduce) {
+  .ticket :is(.run i, .drain, .blocks i, circle, path) {
+    animation: none !important;
+  }
+}
+
 /* ——— The booking page without a site ——— */
 .ticket[data-look="plain"] {
   grid-template-columns: minmax(0, 1fr) auto;
