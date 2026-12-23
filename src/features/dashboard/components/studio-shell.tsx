@@ -82,7 +82,7 @@ export function StudioShell({
   const [open, setOpen] = useState(false);
   // Her living day fills the room it opens, up to the bell.
   const day = useDayTones();
-  const room = current === "today" && day ? dayRoom(day) : undefined;
+  const room = day ? dayRoom(day) : undefined;
   // On her colour, the other rooms need all their ink.
   const away = room ? "text-paper" : "text-paper/75 hover:text-paper";
   const inMore = more.some(

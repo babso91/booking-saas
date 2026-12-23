@@ -5,6 +5,7 @@ import {
 import { variablesOf } from "@/features/appearance/appearance";
 import type { Finish } from "@/features/appearance/finish";
 import { contrast, luminance } from "@/features/sites/contrast";
+import type { VisitLookId } from "../agenda/visit-look";
 import {
   blend,
   hex,
@@ -82,13 +83,30 @@ export function dayTones(opening: Finish["opening"], accent: string | null) {
 }
 export type DayTones = NonNullable<ReturnType<typeof dayTones>>;
 
-/** The colour of that point of her day (0 to 1), as the grains write it: it lightens on its way. */
+/**
+ * The colour of that point of her day (0 to 1), as the grains show it. On a
+ * dark field two colours mixed flat turn to khaki: they meet in light instead.
+ */
 export const toneAt = ({ main, other, ink, dark }: DayTones, along: number) =>
-  blend(
-    blend(main, other, along),
-    ink,
-    (dark ? 0.4 : 0.08) * Math.sin(Math.PI * along),
-  );
+  dark
+    ? blend(
+        along < 0.5 ? main : other,
+        ink,
+        0.86 * (1 - Math.abs(2 * along - 1)),
+      )
+    : blend(blend(main, other, along), ink, 0.08 * Math.sin(Math.PI * along));
+
+/**
+ * A visit filled with the colour of its hour, `along` her day (0 to 1); what
+ * is over fades. Now, absent and cancelled keep their own look.
+ */
+export function hourFill(tones: DayTones, look: VisitLookId, along: number) {
+  const over = look === "completed" || look === "past";
+  if (!over && look !== "ahead") return undefined;
+  const tone = toneAt(tones, Math.min(1, Math.max(0, along)));
+  const backgroundColor = over ? blend(tones.field, tone, 0.24) : tone;
+  return { backgroundColor, color: textOn(backgroundColor) };
+}
 
 /** Everything around her day, on the same field: the room, its bell, its sheets. */
 export function dayRoom({ field, ink, loud }: DayTones) {

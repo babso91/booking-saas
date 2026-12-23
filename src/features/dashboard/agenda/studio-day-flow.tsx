@@ -15,6 +15,8 @@ import type {
 import { formatHomeLocation } from "@/features/travel-zones/lib/travel-matching";
 import { cn } from "@/lib/cn";
 
+import { hourFill } from "../vivante/tones";
+import { useDayTones } from "../vivante/use-day-tones";
 import {
   dayFlow,
   overlappingVisits,
@@ -245,6 +247,10 @@ function Row({
           <VisitCard
             key={visit.appointment.id}
             visit={visit}
+            along={
+              ((visit.start + visit.end) / 2 - flow.items[0]!.start) /
+              (flow.items.at(-1)!.end - flow.items[0]!.start)
+            }
             isNext={flow.next?.appointment.id === visit.appointment.id}
             nowMs={nowMs}
             roomy={roomy}
@@ -260,6 +266,7 @@ function Row({
 
 function VisitCard({
   visit,
+  along,
   isNext,
   nowMs,
   roomy,
@@ -268,6 +275,8 @@ function VisitCard({
   onOpen,
 }: {
   visit: FlowVisit;
+  /** Where it falls in her day, 0 to 1. */
+  along: number;
   isNext: boolean;
   nowMs: number | null;
   roomy: boolean;
@@ -276,6 +285,7 @@ function VisitCard({
   onOpen: () => void;
 }) {
   const { appointment } = visit;
+  const tones = useDayTones();
   const lookId = visitLookOf(appointment, nowMs);
   const look = visitLooks[lookId];
   const start = timeWithOccurrence(
@@ -310,9 +320,13 @@ function VisitCard({
         behind && "gap-1.5 py-3",
         "glass-tinted",
         look.className,
-        isNext && "ring-[3px] ring-accent ring-offset-2 ring-offset-paper",
+        isNext && "ring-[3px] ring-offset-2 ring-offset-paper",
+        isNext && (tones ? "ring-ink" : "ring-accent"),
       )}
-      style={{ minHeight: height }}
+      style={{
+        minHeight: height,
+        ...(tones && hourFill(tones, lookId, along)),
+      }}
     >
       <span className="flex flex-wrap items-start justify-between gap-x-2 gap-y-1">
         <span className="font-condensed text-[30px] leading-[0.85] font-black tabular-nums">
