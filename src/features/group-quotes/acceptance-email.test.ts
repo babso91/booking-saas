@@ -54,7 +54,9 @@ describe("the email telling the professional a quote was accepted", () => {
     send.mockRejectedValueOnce(new Error("network"));
     expect(await sendQuoteAcceptedEmails(service, null)).toBe(0);
     expect(settledAs()).toBe(false);
-    send.mockRejectedValueOnce(new EmailTransportError("rejected", "permanent"));
+    send.mockRejectedValueOnce(
+      new EmailTransportError("rejected", "permanent"),
+    );
     expect(await sendQuoteAcceptedEmails(service, null)).toBe(0);
     expect(settledAs()).toBe(true);
   });
