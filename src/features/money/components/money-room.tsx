@@ -85,6 +85,7 @@ export function MoneyRoom({
   );
   const [adding, setAdding] = useState(false);
   const [removing, setRemoving] = useState<MoneyLine | null>(null);
+  const [charging, setCharging] = useState<FeeVisit | null>(null);
   const layer = useRef<HTMLDivElement>(null);
   const total = useRef<HTMLParagraphElement>(null);
   const reads = useRef(0);
@@ -351,7 +352,7 @@ export function MoneyRoom({
                             : visit.appointmentId,
                         )
                       }
-                      onCharge={() => void charge(visit)}
+                      onCharge={() => setCharging(visit)}
                     />
                   ))}
                 </ul>
@@ -428,6 +429,21 @@ export function MoneyRoom({
         state={busy ? "loading" : "idle"}
         onCancel={() => setRemoving(null)}
         onConfirm={() => removing && void endExpense(removing, true)}
+      />
+      <ConfirmDialog
+        open={charging !== null}
+        title="Prélever ces frais ?"
+        description={
+          charging
+            ? `${euros(charging.amount, book.currency)} seront demandés sur la carte enregistrée${charging.client ? ` de ${charging.client}` : ""}. Tu ne pourras pas annuler la demande ici.`
+            : undefined
+        }
+        confirmLabel="Prélever"
+        state={busy ? "loading" : "idle"}
+        onCancel={() => setCharging(null)}
+        onConfirm={() =>
+          charging && void charge(charging).then(() => setCharging(null))
+        }
       />
     </div>
   );
@@ -682,7 +698,7 @@ function Line({
         <div>
           <p className={styles.act}>
             {line.source === "online" ? (
-              "Payé en ligne : cette ligne vient de Stripe et ne se modifie pas ici."
+              "Payé en ligne : cette ligne vient de Stripe et ne se modifie pas ici. Si tu rembourses depuis Stripe, elle reste comptée dans ton total."
             ) : line.corrected ? (
               "Cette ligne a été annulée. Elle reste visible, sans compter."
             ) : line.source === "spent" ? (
@@ -760,7 +776,7 @@ function Fee({
                 ? `Ces frais ont été acceptés à la réservation. Rien n’est prélevé tant que tu ne le demandes pas.`
                 : visit.state === "asked"
                   ? "Demandé à Stripe. La somme rejoindra ton total une fois prélevée."
-                  : "Le paiement n’est pas passé. Regarde dans ton espace Stripe, ou arrangez-vous directement."}
+                  : "On ne sait pas si le paiement est passé. Vérifie dans ton espace Stripe avant de demander la somme autrement."}
             </p>
             {visit.state === "ask" ? (
               <div className={styles.methods}>
