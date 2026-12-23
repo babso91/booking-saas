@@ -1,9 +1,10 @@
 "use client";
 
+import { Fragment } from "react";
+
 import {
   LIVING_SIGN_MAX,
   livingOptions,
-  livingTones,
   livingWorld,
   livingWorldIds,
   type Living,
@@ -35,7 +36,7 @@ export function LivingPicker({
   const wear = (world: LivingWorldId) => {
     onChange({
       world,
-      tint: livingWorld(world).tints[0]![1],
+      tint: livingWorld(world).tints({})[0]![1],
       options: {},
     });
     window.scrollTo({ top: window.innerHeight * (0.5 - middle()) * 0.7 });
@@ -43,6 +44,54 @@ export function LivingPicker({
   };
   const world = living ? livingWorld(living.world) : null;
   const options = living ? livingOptions(living) : {};
+  const settings = living && world && (
+    <div className="col-span-2 flex flex-col gap-5 rounded-2xl bg-[#F4F3F0] p-4 text-[#141414]">
+      <LivingColours
+        living={living}
+        onChange={(patch, key) => onChange({ ...living, ...patch }, key)}
+      />
+      {Object.entries(world.options).map(([key, option]) => (
+        <Choice
+          key={key}
+          label={option.label}
+          value={options[key]!}
+          options={option.choices.map(([id, label]) => ({ id, label }))}
+          onChange={(id) => {
+            onChange(chosen(living, key, id));
+            // What she just changed, in sight on her page.
+            const sign = document
+              .querySelector("[data-zone=sign]")
+              ?.getBoundingClientRect();
+            if (key === "forme" && sign)
+              window.scrollBy({
+                top:
+                  sign.top + sign.height * 0.48 - window.innerHeight * middle(),
+                behavior: "smooth",
+              });
+          }}
+        />
+      ))}
+      {Object.values(options).includes("signe") ? (
+        <Text
+          label="Ton signe : une lettre, un chiffre, un emoji"
+          value={living.sign ?? ""}
+          maxLength={LIVING_SIGN_MAX}
+          placeholder={logo ? "Vide : ton logo" : "Vide : ton initiale"}
+          onChange={(sign) =>
+            onChange({ ...living, sign: sign || undefined }, "living.sign")
+          }
+        />
+      ) : null}
+      <div className="flex flex-wrap gap-2">
+        <SmallButton onClick={() => onChange(atRandom(living))}>
+          Surprends-moi
+        </SmallButton>
+        <SmallButton onClick={() => onChange(undefined)}>
+          Revenir à mon site d’avant
+        </SmallButton>
+      </div>
+    </div>
+  );
   return (
     <section
       aria-label="Univers vivants"
@@ -56,100 +105,52 @@ export function LivingPicker({
             : "Une matière qui bouge, derrière ton vrai site. Essaie : rien n’est en ligne tant que tu ne publies pas."}
         </p>
       </div>
-      {livingWorldIds.map((id) => {
-        const item = livingWorld(id);
-        const on = living?.world === id;
-        const tones = livingTones(
-          on ? living : { world: id, tint: item.tints[0]![1], options: {} },
-        );
-        return (
-          <button
-            key={id}
-            type="button"
-            aria-pressed={on}
-            onClick={() => (on ? undefined : wear(id))}
-            className={`relative h-36 cursor-pointer overflow-hidden rounded-2xl p-4 text-left ${on ? "ring-2 ring-white" : "ring-1 ring-white/25"}`}
-            style={{ background: tones.field, color: tones.ink }}
-          >
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={`/univers/${id}.webp`}
-              alt=""
-              className={`absolute inset-0 size-full object-cover ${on ? "opacity-0" : ""}`}
-            />
-            {on ? null : (
-              <span
-                aria-hidden="true"
-                className="absolute inset-0"
-                style={{
-                  background: `linear-gradient(to right, ${tones.field} 25%, transparent 72%)`,
+      <div className="grid grid-cols-2 gap-x-3 gap-y-5">
+        {livingWorldIds.map((id, i) => {
+          const { label, tag } = livingWorld(id);
+          const on = living?.world === id;
+          // Her settings open right under the card she touched, on its row.
+          const row = livingWorldIds.slice(i - (i % 2), i + 1);
+          const opens =
+            (i % 2 || i === livingWorldIds.length - 1) &&
+            row.some((one) => one === living?.world);
+          return (
+            <Fragment key={id}>
+              <button
+                type="button"
+                aria-pressed={on}
+                onClick={({ currentTarget }) => {
+                  if (on) return;
+                  wear(id);
+                  // Another row's settings just closed above: hers stays in sight.
+                  requestAnimationFrame(() =>
+                    currentTarget.scrollIntoView({ block: "nearest" }),
+                  );
                 }}
-              />
-            )}
-            <span className="absolute inset-x-4 bottom-3 flex items-end justify-between gap-3">
-              <span className="max-w-[62%]">
-                <span className="block text-[17px] font-semibold">
-                  {item.label}
+                className="cursor-pointer text-left"
+              >
+                {/* The universe's own name, in its own matter. */}
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={`/univers/${id}.webp`}
+                  alt=""
+                  width={480}
+                  height={600}
+                  className={`aspect-square w-full rounded-2xl object-cover object-top ${on ? "ring-2 ring-white ring-offset-2 ring-offset-[#141414]" : "ring-1 ring-white/20"}`}
+                />
+                <span className="mt-2 flex items-baseline justify-between gap-2 text-[15px] font-semibold">
+                  {label}
+                  {on ? <span className="text-[13px]">Porté</span> : null}
                 </span>
-                <span className="block text-[13px]">{item.tag}</span>
-              </span>
-              <span className="shrink-0 text-[13px] font-semibold">
-                {on ? "Porté" : "Essayer"}
-              </span>
-            </span>
-          </button>
-        );
-      })}
-      {living && world ? (
-        <div className="flex flex-col gap-5 rounded-2xl bg-[#F4F3F0] p-4 text-[#141414]">
-          <LivingColours
-            living={living}
-            onChange={(patch, key) => onChange({ ...living, ...patch }, key)}
-          />
-          {Object.entries(world.options).map(([key, option]) => (
-            <Choice
-              key={key}
-              label={option.label}
-              value={options[key]!}
-              options={option.choices.map(([id, label]) => ({ id, label }))}
-              onChange={(id) => {
-                onChange({ ...living, options: { ...options, [key]: id } });
-                // What she just changed, in sight on her page.
-                const sign = document
-                  .querySelector("[data-zone=sign]")
-                  ?.getBoundingClientRect();
-                if (key === "forme" && sign)
-                  window.scrollBy({
-                    top:
-                      sign.top +
-                      sign.height * 0.48 -
-                      window.innerHeight * middle(),
-                    behavior: "smooth",
-                  });
-              }}
-            />
-          ))}
-          {Object.values(options).includes("signe") ? (
-            <Text
-              label="Ton signe : une lettre, un chiffre, un emoji"
-              value={living.sign ?? ""}
-              maxLength={LIVING_SIGN_MAX}
-              placeholder={logo ? "Vide : ton logo" : "Vide : ton initiale"}
-              onChange={(sign) =>
-                onChange({ ...living, sign: sign || undefined }, "living.sign")
-              }
-            />
-          ) : null}
-          <div className="flex flex-wrap gap-2">
-            <SmallButton onClick={() => onChange(atRandom(living))}>
-              Surprends-moi
-            </SmallButton>
-            <SmallButton onClick={() => onChange(undefined)}>
-              Revenir à mon site d’avant
-            </SmallButton>
-          </div>
-        </div>
-      ) : null}
+                <span className="block text-[13px] leading-snug text-white/70">
+                  {tag}
+                </span>
+              </button>
+              {opens ? settings : null}
+            </Fragment>
+          );
+        })}
+      </div>
     </section>
   );
 }
@@ -166,22 +167,24 @@ export function LivingColours({
     <div>
       <p className="text-[13px] text-black/55">Ta couleur</p>
       <div className="mt-1.5 flex flex-wrap gap-2">
-        {livingWorld(living.world).tints.map(([name, tint]) => (
-          <button
-            key={tint}
-            type="button"
-            aria-pressed={living.tint === tint}
-            onClick={() => onChange({ tint })}
-            className={`flex h-11 cursor-pointer items-center gap-2 rounded-full bg-white pr-4 pl-1.5 text-[13.5px] font-medium ${living.tint === tint ? "ring-2 ring-[#141414]" : "ring-1 ring-black/10"}`}
-          >
-            <span
-              aria-hidden="true"
-              className="size-8 rounded-full ring-1 ring-black/10"
-              style={{ background: tint }}
-            />
-            {name}
-          </button>
-        ))}
+        {livingWorld(living.world)
+          .tints(livingOptions(living))
+          .map(([name, tint]) => (
+            <button
+              key={tint}
+              type="button"
+              aria-pressed={living.tint === tint}
+              onClick={() => onChange({ tint })}
+              className={`flex h-11 cursor-pointer items-center gap-2 rounded-full bg-white pr-4 pl-1.5 text-[13.5px] font-medium ${living.tint === tint ? "ring-2 ring-[#141414]" : "ring-1 ring-black/10"}`}
+            >
+              <span
+                aria-hidden="true"
+                className="size-8 rounded-full ring-1 ring-black/10"
+                style={{ background: tint }}
+              />
+              {name}
+            </button>
+          ))}
       </div>
       <ColorRow
         label="Une autre, la tienne"
@@ -192,19 +195,30 @@ export function LivingColours({
   );
 }
 
+/** Her choice made. Another matter has its own colours: hers stays only if she made it herself. */
+function chosen(living: Living, key: string, choice: string): Living {
+  const { tints } = livingWorld(living.world);
+  const before = livingOptions(living);
+  const options = { ...before, [key]: choice };
+  const has = (list: ReturnType<typeof tints>) =>
+    list.some(([, tint]) => tint === living.tint);
+  return {
+    ...living,
+    options,
+    tint:
+      has(tints(before)) && !has(tints(options))
+        ? tints(options)[0]![1]
+        : living.tint,
+  };
+}
+
 /** Another look of the same universe: her sign and her booking stay. */
 function atRandom(living: Living): Living {
   const { options, tints } = livingWorld(living.world);
   const any = <T,>(list: readonly T[]) =>
     list[Math.floor(Math.random() * list.length)]!;
-  return {
-    ...living,
-    tint: any(tints)[1],
-    options: Object.fromEntries(
-      Object.entries(options).map(([key, { choices }]) => [
-        key,
-        any(choices)[0],
-      ]),
-    ),
-  };
+  const drawn = Object.fromEntries(
+    Object.entries(options).map(([key, { choices }]) => [key, any(choices)[0]]),
+  );
+  return { ...living, tint: any(tints(drawn))[1], options: drawn };
 }

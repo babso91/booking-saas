@@ -12,6 +12,7 @@ import {
 } from "react";
 
 import type { NextSlotDto } from "@/features/availability/data/slots";
+import { livingOptions, livingWorld } from "@/features/sites/living";
 import { bookingLabel, isInfoKey } from "@/features/sites/presentation";
 import type { PublicCatalog } from "@/features/catalog/model";
 import type { PublicTravelConfigDto } from "@/features/travel-zones/schemas/travel";
@@ -191,6 +192,16 @@ export function MiniSite({
   const signAfter = sections.some((section) => section.kind === "intro")
     ? "intro"
     : "opening";
+  // What each section stands on in her living universe, in her own order.
+  const servicesAt = pages.findIndex((page) => page.kind === "services");
+  const grounds = pages.map(({ kind }, position) =>
+    living
+      ? (livingWorld(living.world).ground?.(
+          kind,
+          servicesAt >= 0 && position >= servicesAt,
+        ) ?? "field")
+      : undefined,
+  );
 
   return (
     <MotionConfig reducedMotion="user">
@@ -204,6 +215,15 @@ export function MiniSite({
             "button, a",
           );
         }}
+        data-world={living?.world}
+        {...(living
+          ? Object.fromEntries(
+              Object.entries(livingOptions(living)).map(([key, choice]) => [
+                `data-option-${key}`,
+                choice,
+              ]),
+            )
+          : {})}
         data-armed={armed || undefined}
         data-booking-page={onMatter || undefined}
         className={`min-h-dvh bg-[var(--u-bg)] text-[var(--u-ink)] ${fontClasses} ${pressStyles.site} ${armed ? revealStyles.armed : ""} ${living ? livingStyles.site : ""}`}
@@ -287,6 +307,12 @@ export function MiniSite({
                   key={kind}
                   data-site-section={info ? "info" : kind}
                   data-rest={living && !section ? "" : undefined}
+                  data-ground={grounds[position]}
+                  data-cut={
+                    position && grounds[position] !== grounds[position - 1]
+                      ? ""
+                      : undefined
+                  }
                   id={link?.id ?? (info ? infoAnchor(info.id) : undefined)}
                   tabIndex={link ? -1 : undefined}
                   className={`scroll-mt-16 outline-none ${edit?.section ? "relative" : ""}`}
@@ -413,8 +439,9 @@ function Header({ index }: { index?: () => void }) {
   // Written large by the matter on the opening: said here once past it.
   const past = usePastOpening(Boolean(config.living));
   const chip = {
-    background: palette.bg,
-    color: inkOn(palette.bg, palette.ink),
+    // A living universe may change them with the hour.
+    background: config.living ? "var(--u-bg)" : palette.bg,
+    color: config.living ? "var(--u-ink)" : inkOn(palette.bg, palette.ink),
     borderRadius: "min(var(--s-control), 999px)",
   };
   // The name's room: clear of the chips on its right.

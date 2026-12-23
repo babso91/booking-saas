@@ -30,6 +30,7 @@ const FACES = [
   "--font-nail-body",
   "--font-nail-mono",
   "--font-living-soft",
+  "--font-living-bloom",
   "--font-site-sans",
 ];
 

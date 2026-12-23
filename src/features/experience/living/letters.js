@@ -253,3 +253,12 @@ export function spread(grid, w, h) {
   for (let x = 0; x < w; x++) line(x, w, h);
   for (let y = 0; y < h; y++) line(y * w, 1, w);
 }
+
+/** The widest word of her name, in letters' height: what sets its size on the page. */
+export function widest(name, l) {
+  const pen = document.createElement("canvas").getContext("2d");
+  pen.font = fontOf(l, 100);
+  pen.letterSpacing = `${l.track * 100}px`;
+  const words = (l.upper ? name.toUpperCase() : name).trim().split(/\s+/);
+  return Math.max(...words.map((w) => pen.measureText(w).width)) / 100 + 0.06;
+}

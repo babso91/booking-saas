@@ -22,6 +22,13 @@ import styles from "./living.module.css";
 
 const worlds: Record<LivingWorldId, () => Promise<{ default: World }>> = {
   nuee: () => import("./worlds/nuee"),
+  horizon: () => import("./worlds/horizon"),
+  matiere: () => import("./worlds/matiere"),
+  trace: () => import("./worlds/trace"),
+  floraison: () => import("./worlds/floraison"),
+  sensoriel: () => import("./worlds/sensoriel"),
+  editorial: () => import("./worlds/editorial"),
+  expressif: () => import("./worlds/expressif"),
 };
 
 export function LivingMatter({

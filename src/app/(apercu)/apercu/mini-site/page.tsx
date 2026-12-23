@@ -38,7 +38,7 @@ export default async function MiniSitePreviewPage({
       ? {
           living: {
             world,
-            tint: livingWorld(world).tints[0]![1],
+            tint: livingWorld(world).tints({})[0]![1],
             options: {},
           },
         }

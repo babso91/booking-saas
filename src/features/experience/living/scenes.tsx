@@ -5,6 +5,7 @@ import { useState, type CSSProperties } from "react";
 
 import { countServices } from "@/features/catalog/search";
 import { longDescription } from "@/features/catalog/description";
+import { livingWorld } from "@/features/sites/living";
 import { bookingLabel, sectionTitle } from "@/features/sites/presentation";
 
 import { startingAt, type CatalogService } from "../catalog/model";
@@ -83,10 +84,24 @@ const longestOf = (text: string) =>
   Math.max(...wordsOf(text).map((word) => word.length));
 
 function Opening() {
-  const { brand } = useEngine().config;
+  const { brand, content, living } = useEngine().config;
   const words = wordsOf(brand.name);
   return (
     <section className={styles.opening} data-zone="opening">
+      {living?.world === "editorial" ? (
+        <div
+          className={styles.under}
+          data-bare={content.cover ? undefined : ""}
+        >
+          {content.cover ? (
+            <GradedPhoto id={content.cover} alt="" sizes="100vw" />
+          ) : null}
+          <EditTarget slot="cover" />
+          <p className={styles.big} aria-hidden="true">
+            {brand.kind}
+          </p>
+        </div>
+      ) : null}
       <h1
         className={styles.big}
         style={
@@ -96,7 +111,10 @@ function Opening() {
           } as CSSProperties
         }
       >
-        {brand.name}
+        {words.map((word, index) => (
+          // A space between two: read, copied and drawn as one name.
+          <span key={index}>{index ? ` ${word}` : word}</span>
+        ))}
       </h1>
       <p className={styles.kind}>{brand.kind}</p>
       <p className={styles.place}>{brand.location}</p>
@@ -111,6 +129,7 @@ function Intro() {
   return (
     <section
       className={styles.intro}
+      data-zone="intro"
       data-rest={text.length > 240 ? "" : undefined}
     >
       {title ? (
@@ -137,13 +156,17 @@ function Intro() {
   );
 }
 
-/** Room for her sign, then her cover photo, when she has one. */
+/** Room for her sign where the matter draws one, then her cover photo. */
 function Sign() {
   const { config, edit } = useEngine();
   const { cover } = config.content;
+  // Under the satin: her cover opens the page.
+  if (config.living?.world === "editorial") return null;
   return (
     <>
-      <div className={styles.sign} data-zone="sign" aria-hidden="true" />
+      {config.living?.world === "nuee" ? (
+        <div className={styles.sign} data-zone="sign" aria-hidden="true" />
+      ) : null}
       {cover || edit ? (
         <div className={styles.cover}>
           <div className={styles.photo} data-slot="">
@@ -165,8 +188,10 @@ function Gallery() {
   const reveal = useReveal();
   const [open, setOpen] = useState<Work | null>(null);
   const title = sectionTitle(config.presentation, "work", "Réalisations");
+  // Drawn by the matter, a photo stays where it was read.
+  const still = ["nuee", "sensoriel"].includes(config.living?.world ?? "");
   return (
-    <section className={styles.work}>
+    <section className={styles.work} data-zone="work">
       {title ? (
         <h2 className={`${styles.big} ${styles.title}`} {...reveal()}>
           {title}
@@ -174,7 +199,7 @@ function Gallery() {
       ) : null}
       <ul className={styles.reel}>
         {config.content.works.map((work, position) => (
-          <li key={work.id}>
+          <li key={work.id} {...(still ? {} : reveal())}>
             <button
               type="button"
               // In her studio, a photo opens in the photo editor.
@@ -217,7 +242,7 @@ function Portrait() {
   const { photo, name, role, text } = config.content.portrait;
   const title = sectionTitle(config.presentation, "portrait");
   return (
-    <section className={styles.portrait}>
+    <section className={styles.portrait} data-zone="portrait">
       {photo || edit ? (
         <div className={styles.photo} data-slot="">
           <GradedPhoto
@@ -371,8 +396,15 @@ export function LivingEnd() {
   const { config, catalog, book } = useEngine();
   const cta = ctaColors(config.tokens, config.tokens.palette.accent);
   return (
-    <footer className={styles.end} data-zone="end" data-booking-scene="">
-      <p className="sr-only">{config.brand.name}</p>
+    <footer
+      className={styles.end}
+      data-zone="end"
+      data-ground={
+        livingWorld(config.living!.world).ground?.("end", true) ?? "field"
+      }
+      data-booking-scene=""
+    >
+      <p className={`${styles.big} ${styles.again}`}>{config.brand.name}</p>
       <p>
         {[config.brand.location, "Réservation en ligne, sans compte"]
           .filter(Boolean)

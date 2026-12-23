@@ -1,6 +1,7 @@
 "use client";
 
 import { motion, useReducedMotion } from "motion/react";
+import { livingWorld } from "@/features/sites/living";
 import { bookingLabel } from "@/features/sites/presentation";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 
@@ -115,9 +116,23 @@ export function SiteBooking({
   } | null>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const room = useRef<HTMLDivElement>(null);
+  const chosen = useRef<typeof at>(null);
   useEffect(() => {
-    if (at?.step === "done") matter?.moment("booked");
-  }, [matter, at?.step]);
+    const was = chosen.current;
+    chosen.current = at;
+    if (!at || !was) return;
+    if (at.step === "done") {
+      if (was.step !== "done") matter?.moment("booked");
+    } else if (
+      at.time !== was.time ||
+      at.day !== was.day ||
+      at.step !== was.step
+    )
+      matter?.moment("choose", {
+        day: at.day !== was.day ? at.day : undefined,
+        hour: at.time !== was.time ? at.time : undefined,
+      });
+  }, [matter, at]);
   // What her steps leave free, below: the matter writes her day there.
   useEffect(() => {
     const [box, end] = [scroller.current, room.current];
@@ -314,7 +329,14 @@ export function SiteBooking({
                 site publié, ce bouton ouvre sa vraie réservation.
               </p>
             )}
-            {bare ? <div ref={room} className={living.room} /> : null}
+            {bare ? (
+              <div
+                ref={room}
+                className={
+                  livingWorld(config.living!.world).room ? living.room : ""
+                }
+              />
+            ) : null}
           </div>
         </div>
       </motion.div>

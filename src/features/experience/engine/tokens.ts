@@ -1,6 +1,6 @@
 import type { CSSProperties } from "react";
 
-import { livingLettering } from "@/features/sites/living";
+import { livingLettering, livingTones } from "@/features/sites/living";
 
 import type {
   GradeId,
@@ -263,6 +263,7 @@ export function siteVariables({
   living,
 }: Pick<SiteConfig, "tokens" | "living">): CSSProperties {
   if (!living) return cssVariables(tokens);
+  const { paper } = livingTones(living);
   const { font, weight, upper, track, lead, scale } = livingLettering(living);
   return {
     ...cssVariables(tokens),
@@ -272,6 +273,8 @@ export function siteVariables({
     "--t-display-weight": String(weight),
     "--t-display-case": upper ? "uppercase" : "none",
     "--t-display-tracking": `${track}em`,
+    "--l-paper": paper?.field ?? tokens.palette.bg,
+    "--l-on-paper": paper?.ink ?? tokens.palette.ink,
     "--l-lead": lead,
     "--l-scale": scale,
   } as CSSProperties;

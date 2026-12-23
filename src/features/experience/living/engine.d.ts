@@ -9,9 +9,13 @@ export type Look = {
   colour: {
     field: string;
     ink: string;
+    loud: string;
     main: string;
     other: string;
     dark: boolean;
+    deep?: { field: string; ink: string };
+    paper?: { field: string; ink: string };
+    matter?: Record<string, string>;
   };
   face: {
     family: string;
@@ -34,6 +38,7 @@ export type LivingEngine = {
   /** Frees everything it holds; its canvas cannot be used again. */
   destroy(): void;
   cover(on: boolean): void;
+  moment(name: "choose", chosen: { day?: string; hour?: string }): void;
   moment(name: "booked"): void;
   /** For checks: lets seconds go by at once. */
   advance(seconds: number, pace?: number): void;

@@ -58,11 +58,13 @@ describe("a living universe over her site", () => {
 
   it("reads, whatever her colour and her ground", () => {
     for (const world of livingWorldIds)
-      for (const [fond] of livingWorld(world).options.fond!.choices)
+      for (const [fond] of livingWorld(world).options.fond?.choices ?? [
+        ["", ""] as const,
+      ])
         for (const tint of colours) {
           const { palette } = livingLens({
             ...base(),
-            living: worn({ world, tint, options: { fond } }),
+            living: worn({ world, tint, options: fond ? { fond } : {} }),
           }).tokens;
           const said = `${world} ${fond} ${tint}`;
           for (const [text, ground] of [

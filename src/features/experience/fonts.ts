@@ -341,6 +341,39 @@ const livingSoft = localFont({
   fallback: ["sans-serif"],
 });
 
+const livingBloomExt = localFont({
+  src: "../../fonts/instrument-serif-italic-ext.woff2",
+  weight: "400",
+  declarations: [
+    { prop: "font-family", value: "'Instrument Serif Italic'" },
+    {
+      prop: "unicode-range",
+      value:
+        "U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF",
+    },
+  ],
+  variable: "--font-living-bloom-ext",
+  display: "swap",
+  preload: false,
+  adjustFontFallback: false,
+});
+const livingBloom = localFont({
+  src: "../../fonts/instrument-serif-italic.woff2",
+  weight: "400",
+  declarations: [
+    { prop: "font-family", value: "'Instrument Serif Italic'" },
+    {
+      prop: "unicode-range",
+      value:
+        "U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD",
+    },
+  ],
+  variable: "--font-living-bloom",
+  display: "swap",
+  preload: false,
+  fallback: ["serif"],
+});
+
 const siteSansExt = localFont({
   src: "../../fonts/geist-ext.woff2",
   weight: "100 900",
@@ -394,6 +427,8 @@ export const siteFontClasses = [
   nailMonoExt,
   livingSoft,
   livingSoftExt,
+  livingBloom,
+  livingBloomExt,
   siteSans,
   siteSansExt,
 ]

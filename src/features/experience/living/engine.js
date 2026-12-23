@@ -72,6 +72,11 @@ export function createEngine(canvas, page) {
     speed: 0,
     page: 1,
     zones: {},
+    /** Her site: what a universe reads by itself. */
+    root: page,
+    /** What each section stands on, from the top of the page; where it first gets deep. */
+    grounds: [],
+    deep: Infinity,
     slots: [],
     plates: [],
     /** Long texts: the matter keeps quiet behind them. */
@@ -90,6 +95,11 @@ export function createEngine(canvas, page) {
     f.page = document.documentElement.scrollHeight;
     f.zones = {};
     f.slots = [];
+    f.grounds = [...page.querySelectorAll("[data-ground]")].map((el) => ({
+      kind: el.dataset.ground,
+      top: el.getBoundingClientRect().top + scrollY,
+    }));
+    f.deep = f.grounds.find(({ kind }) => kind === "deep")?.top ?? Infinity;
     f.rests = [...page.querySelectorAll("[data-rest]")].map((el) => {
       const b = el.getBoundingClientRect();
       return { top: b.top + scrollY, height: b.height };
@@ -174,6 +184,7 @@ export function createEngine(canvas, page) {
     f.t += f.still ? 0 : dt;
     f.scroll = y;
     f.speed = f.still ? 0 : roll.v;
+    page.toggleAttribute("data-moved", y > f.h * 0.14);
     cover.step(dt / 2);
     cover.step(dt / 2);
     f.cover = f.still ? cover.to : clamp(cover.v);
@@ -226,6 +237,8 @@ export function createEngine(canvas, page) {
     }
     worn(Boolean(world));
     measure();
+    // With reduced motion, globals.css gives everything a transition of an instant: sizes are only true after it.
+    settle();
   }
 
   const move = (e) => {
