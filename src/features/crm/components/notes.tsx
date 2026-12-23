@@ -15,11 +15,9 @@ import {
 } from "@/features/agenda/client/request-id";
 import { callAction, type UiError } from "@/features/auth/client/call-action";
 import {
-  createClientNoteAction,
-  deleteClientNoteAction,
-  listClientNotesAction,
-  updateClientNoteAction,
-} from "@/features/crm/actions/client-notes";
+  useClientActions,
+  type ClientActions,
+} from "@/features/crm/client/client-actions";
 import type { ClientNoteDto } from "@/features/crm/types";
 import { cn } from "@/lib/cn";
 
@@ -149,6 +147,7 @@ export type NotesListState = {
  * newest read is applied; a re-read keeps what is shown until it answers.
  */
 export function useNotesList(clientId: string) {
+  const { listClientNotesAction } = useClientActions();
   const [state, setState] = useState<NotesListState>({
     status: "loading",
     notes: [],
@@ -182,7 +181,7 @@ export function useNotesList(clientId: string) {
     return () => {
       reads.current += 1;
     };
-  }, [clientId, run]);
+  }, [clientId, run, listClientNotesAction]);
 
   return {
     state,
@@ -370,6 +369,7 @@ export function NoteComposerSheet({
   onClose: () => void;
   onChanged: (change: NoteChange) => void;
 }) {
+  const { createClientNoteAction } = useClientActions();
   const [state, setState] = useState<ButtonState>("idle");
   const [fieldError, setFieldError] = useState<string | undefined>();
   const [failure, setFailure] = useState<UiError | null>(null);
@@ -493,6 +493,7 @@ export function NoteComposerSheet({
 
 /** The current version of a note, read from the latest notes (bounded). */
 async function findNote(
+  listClientNotesAction: ClientActions["listClientNotesAction"],
   clientId: string,
   noteId: string,
 ): Promise<
@@ -595,6 +596,7 @@ function NoteEditor({
   onSaveAsNew: (text: string) => void;
   onSavingChange: (saving: boolean) => void;
 }) {
+  const { listClientNotesAction, updateClientNoteAction } = useClientActions();
   const kept = drafts.get(note.id);
   // A kept draft started from another version: compare before saving.
   const changedSinceDraft =
@@ -680,7 +682,7 @@ function NoteEditor({
   function compare() {
     setLookup({ status: "loading" });
     const read = (lookups.current += 1);
-    void findNote(clientId, base.id).then((found) => {
+    void findNote(listClientNotesAction, clientId, base.id).then((found) => {
       if (!alive.current || read !== lookups.current) return;
       setLookup(found);
       if (found.status === "gone") {
@@ -969,6 +971,7 @@ export function DeleteNoteDialog({
   onClose: () => void;
   onChanged: (change: NoteChange) => void;
 }) {
+  const { deleteClientNoteAction } = useClientActions();
   const [state, setState] = useState<ButtonState>("idle");
   const [failure, setFailure] = useState<UiError | null>(null);
   const alive = useRef(true);

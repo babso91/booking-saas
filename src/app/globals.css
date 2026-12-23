@@ -118,6 +118,11 @@
   }
 }
 
+@keyframes visit-rail {
+  from {
+    transform: scaleX(0);
+  }
+}
 @keyframes step-in-forward {
   from {
     opacity: 0;

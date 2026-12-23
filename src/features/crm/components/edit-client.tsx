@@ -7,10 +7,7 @@ import { Button, type ButtonState } from "@/components/ui/button";
 import { Notice } from "@/components/ui/notice";
 import { Sheet } from "@/components/ui/sheet";
 import { callAction, type UiError } from "@/features/auth/client/call-action";
-import {
-  getClientRecordAction,
-  updateClientAction,
-} from "@/features/crm/actions/client-management";
+import { useClientActions } from "@/features/crm/client/client-actions";
 import type {
   ClientRecordDto,
   UpdateClientResultDto,
@@ -57,6 +54,7 @@ export function EditClientSheet({
   /** Whether unsaved changes are kept for later. */
   onDraftChange: (pending: boolean) => void;
 }) {
+  const { getClientRecordAction, updateClientAction } = useClientActions();
   /** The record the draft is based on (its version guards the save). */
   const [record, setRecord] = useState<ClientRecordDto | null>(null);
   const [draft, setDraft] = useState<ContactDraft | null>(null);
@@ -116,7 +114,7 @@ export function EditClientSheet({
     return () => {
       reads.current += 1;
     };
-  }, [needsRecord, clientId, loadRun]);
+  }, [needsRecord, clientId, loadRun, getClientRecordAction]);
 
   function close() {
     if (state !== "idle") return;

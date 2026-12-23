@@ -7,10 +7,7 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { CheckIcon, CopyIcon, LockIcon, MailIcon } from "@/components/ui/icons";
 import { Notice } from "@/components/ui/notice";
 import { callAction, type UiError } from "@/features/auth/client/call-action";
-import {
-  getClientHubAccessAction,
-  setClientHubAccessAction,
-} from "@/features/client-hub/actions/access";
+import { useClientActions } from "@/features/crm/client/client-actions";
 import type { ClientHubAccessDto } from "@/features/client-hub/types";
 import { CrmError } from "@/features/crm/components/crm-error";
 import {
@@ -66,6 +63,8 @@ export function ClientHubAccess({
   /** The record changed meanwhile: read the profile again. */
   onStale: () => void;
 }) {
+  const { getClientHubAccessAction, setClientHubAccessAction } =
+    useClientActions();
   const headingId = useId();
   const [read, setRead] = useState<Read>({ status: "loading" });
   const [run, setRun] = useState(0);
@@ -100,7 +99,7 @@ export function ClientHubAccess({
     return () => {
       reads.current += 1;
     };
-  }, [clientId, email, run]);
+  }, [clientId, email, run, getClientHubAccessAction]);
 
   const reread = () => setRun((value) => value + 1);
 

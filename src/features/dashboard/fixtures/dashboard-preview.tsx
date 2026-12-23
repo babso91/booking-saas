@@ -1,6 +1,5 @@
 "use client";
 
-import { Crystal } from "@/features/appearance/optics/crystal";
 import { DateJump } from "@/features/agenda/components/date-jump";
 import {
   startTransition,
@@ -9,7 +8,6 @@ import {
   useState,
   type MouseEvent,
 } from "react";
-import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Sheet } from "@/components/ui/sheet";
 import { AgendaDayStrip } from "@/features/agenda/components/agenda-day-strip";
@@ -29,10 +27,11 @@ import { BookingNotifications } from "../components/booking-notifications";
 import { StudioToday } from "../components/studio-today";
 import { EcrinAgendaPreview } from "../ecrin/ecrin-agenda-preview";
 import { EcrinToday } from "../ecrin/ecrin-today";
-import { ClientNameTransition } from "../route-continuity";
 import { DashboardPreviewActions } from "../preview-context";
 import { NavigationSession } from "../room-navigation";
 import { areaIdentityKey } from "../area-identity";
+import { ClientActionsContext } from "@/features/crm/client/client-actions";
+import { ClientProfile } from "@/features/crm/components/client-profile";
 import { ClientDirectory } from "@/features/crm/components/client-directory";
 import { parseDirectoryQuery } from "@/features/crm/client/directory-state";
 import type { DirectoryClientDto } from "@/features/crm/types";
@@ -40,6 +39,7 @@ import { CatalogActionsContext } from "@/features/services/client/catalog-action
 import { ServicesManager } from "@/features/services/components/services-manager";
 import { PreviewAddClient } from "./preview-add";
 import { sampleCatalogActions } from "./sample-catalog";
+import { sampleFileActions } from "./sample-file";
 import { readSampleClients, sampleClients } from "./sample-clients";
 import { useSamplePosition } from "./use-sample-position";
 import { SAMPLE_IDENTITY } from "./sample-identity";
@@ -82,6 +82,16 @@ function allowHttp() {
     ).join("");
     return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
   };
+}
+
+/** The real file over invented data, one per customer. */
+function ClientFile({ client }: { client: DirectoryClientDto }) {
+  const [actions] = useState(() => sampleFileActions(client));
+  return (
+    <ClientActionsContext value={actions}>
+      <ClientProfile clientId={client.id} scope={SAMPLE_IDENTITY} />
+    </ClientActionsContext>
+  );
 }
 
 export function DashboardPreview() {
@@ -234,54 +244,7 @@ export function DashboardPreview() {
               {current === "appearance" ? (
                 <AppearanceSettings linkedPreview />
               ) : client ? (
-                <section className="min-h-0 flex-1 overflow-y-auto">
-                  <div className="mx-auto flex w-full max-w-3xl flex-col gap-5 p-5">
-                    <Link
-                      prefetch={false}
-                      href="/app/clients"
-                      className="w-fit rounded-lg px-2 py-2 text-sm text-ink-soft hover:text-ink"
-                    >
-                      ← Clientes
-                    </Link>
-                    <header className="glass-surface rounded-[24px] border border-line bg-paper-raised p-5">
-                      <Crystal />
-                      <ClientNameTransition id={client.id} detail>
-                        <h1 className="font-display text-4xl">
-                          {client.displayName}
-                        </h1>
-                      </ClientNameTransition>
-                    </header>
-                    <h2 className="font-display text-2xl">Rendez-vous</h2>
-                    {sampleWeek.appointments
-                      .filter(
-                        (visit) =>
-                          visit.client.displayName === client.displayName,
-                      )
-                      .map((visit) => (
-                        <Link
-                          key={visit.id}
-                          prefetch={false}
-                          href={{
-                            pathname: "/app",
-                            query: {
-                              date: visit.localStartsAt.slice(0, 10),
-                              rdv: visit.id,
-                            },
-                          }}
-                          className="glass-surface rounded-2xl border border-line bg-paper-raised p-4"
-                        >
-                          <Crystal />
-                          <span className="block font-medium">
-                            {visit.service.name}
-                          </span>
-                          <span className="text-sm text-ink-soft">
-                            {formatFullDate(visit.localStartsAt.slice(0, 10))} ·{" "}
-                            {visit.localStartsAt.slice(11, 16)}
-                          </span>
-                        </Link>
-                      ))}
-                  </div>
-                </section>
+                <ClientFile key={client.id} client={client} />
               ) : current === "clients" ? (
                 <ClientDirectory
                   key={clients.length}

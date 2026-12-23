@@ -1,6 +1,5 @@
 "use client";
 
-import { Crystal } from "@/features/appearance/optics/crystal";
 import Link from "next/link";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
@@ -12,13 +11,7 @@ import { Notice } from "@/components/ui/notice";
 import { SelectField } from "@/components/ui/select-field";
 import { callAction, type UiError } from "@/features/auth/client/call-action";
 import { CrmError } from "@/features/crm/components/crm-error";
-import {
-  cancelRedemptionAction,
-  fulfilRedemptionAction,
-  getClientLoyaltyAction,
-  listClientRedemptionsAction,
-  listRewardsAction,
-} from "@/features/loyalty/actions/loyalty";
+import { useClientActions } from "@/features/crm/client/client-actions";
 import { cn } from "@/lib/cn";
 
 import {
@@ -88,6 +81,11 @@ export function ClientLoyalty({
   /** A confirmed loyalty write (the profile re-reads its history). */
   onChanged: () => void;
 }) {
+  const {
+    getClientLoyaltyAction,
+    listClientRedemptionsAction,
+    listRewardsAction,
+  } = useClientActions();
   const [load, setLoad] = useState<Load>({ status: "loading" });
   const [run, setRun] = useState(0);
   const [refreshing, setRefreshing] = useState(false);
@@ -159,7 +157,13 @@ export function ClientLoyalty({
     return () => {
       reads.current += 1;
     };
-  }, [clientId, run]);
+  }, [
+    clientId,
+    run,
+    getClientLoyaltyAction,
+    listRewardsAction,
+    listClientRedemptionsAction,
+  ]);
 
   useEffect(() => {
     if (pending.settled === seenSettled.current) return;
@@ -552,7 +556,6 @@ function Frame({
       aria-busy={busy || undefined}
       className="flex flex-col gap-4 rounded-3xl border border-line bg-paper-raised px-5 py-5"
     >
-      <Crystal />
       <div className="flex items-center justify-between gap-3">
         <h2
           id="client-loyalty"
@@ -670,6 +673,7 @@ function RedemptionDialog({
   /** Already used or cancelled elsewhere: the file is read again. */
   onStale: () => void;
 }) {
+  const { cancelRedemptionAction, fulfilRedemptionAction } = useClientActions();
   const [visit, setVisit] = useState("");
   const [reason, setReason] = useState("");
   const [state, setState] = useState<"idle" | "sending" | UiError>("idle");
