@@ -89,7 +89,12 @@
 }
 .opening[data-matter] .hour [aria-hidden],
 .opening[data-matter] .band i {
-  visibility: hidden;
+  opacity: 0;
+}
+/* The grains are already under them: the one turns into the other. */
+.hour [aria-hidden],
+.band i {
+  transition: opacity 260ms ease-out;
 }
 .ticks {
   position: relative;

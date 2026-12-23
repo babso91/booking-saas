@@ -63,7 +63,7 @@ const FIGURES = {
 };
 
 const journee = {
-  make(kit, { colour }) {
+  make(kit, { colour, settled }) {
     const { gl } = kit,
       side = innerWidth > 900 ? 250 : 158,
       N = side * side,
@@ -405,6 +405,9 @@ const journee = {
               clamp(f.tilt[0] * 0.5 + over, -1, 1) * 0.05,
               1 - Math.exp(-f.dt * 4),
             );
+        // Straight to its place: without motion, or on coming back to her day.
+        const straight = f.still || settled;
+        settled = false;
         swarm.move(
           {
             A: P,
@@ -434,7 +437,7 @@ const journee = {
             turn: 0,
             tide: 0,
             burst: f.still ? 0 : burst,
-            grip: f.still ? 1 : grip,
+            grip: straight ? 1 : grip,
             hand: [
               f.hand.x,
               f.hand.y,
@@ -443,8 +446,8 @@ const journee = {
             ],
           },
           N,
-          f.still ? 0.03 : f.dt,
-          f.still ? 40 : 1,
+          straight ? 0.03 : f.dt,
+          straight ? 40 : 1,
         );
         burst = 0;
       },

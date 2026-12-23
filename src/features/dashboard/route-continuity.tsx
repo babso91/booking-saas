@@ -101,9 +101,6 @@ export function useRoomArrival(
     const previous = continuity.visitRoom({ key, section, detail });
     if (!previous || previous.key === key || instant || !canMove(element))
       return;
-    const paired = (value: DashboardSection) =>
-      value === "today" || value === "agenda";
-    if (paired(section) && paired(previous.section)) return;
     // Route shells can remount. The active tab and individual card carry
     // their own motion while the new page settles on a single live layer.
     const back =

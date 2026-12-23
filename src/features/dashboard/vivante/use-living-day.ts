@@ -13,6 +13,9 @@ import type { DayTones } from "./tones";
 /** She travels her day five minutes at a time. */
 export const STEP = 5 * 60_000;
 
+// Her day pours in once; coming back to it, it is there already.
+let poured = false;
+
 /** Where that instant falls in her day, 0 to 1. */
 export const along = ({ span }: TodayModel, instant: number) =>
   Math.min(1, Math.max(0, positionOf(span, instant) / 100));
@@ -108,6 +111,7 @@ export function useLivingDay(
           sign: {},
           pick: {},
           colour: JSON.parse(dress) as DayTones,
+          settled: poured,
           face: {
             family: "",
             weight: 900,
@@ -118,6 +122,7 @@ export function useLivingDay(
           },
         });
         engine.moment("day", JSON.parse(latest.current) as LivingDay);
+        poured = true;
       },
       (error) => console.error(error),
     );

@@ -4,6 +4,8 @@ export type Look = {
   name: string;
   /** Her sign: her own text, else her logo, else her initial. */
   sign: { text?: string; image?: HTMLImageElement };
+  /** Drawn in place at once: she has seen it come already. */
+  settled?: boolean;
   /** Every option of her universe, chosen (sites/living.ts). */
   pick: Record<string, string>;
   colour: {
