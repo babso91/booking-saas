@@ -83,6 +83,9 @@ function hexOf(colour: string) {
 /** The fields dressed like the page around them. */
 function lookOf(node: HTMLElement) {
   const probe = document.createElement("span");
+  // Reduced motion gives everything a 1 ms transition: each colour would be
+  // read as the one before.
+  probe.style.setProperty("transition", "none", "important");
   node.append(probe);
   const token = (name: string) => {
     probe.style.color = `var(${name})`;
