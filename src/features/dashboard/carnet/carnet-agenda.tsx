@@ -1,5 +1,6 @@
 "use client";
 
+import { Crystal } from "@/features/appearance/optics/crystal";
 import {
   useEffect,
   useMemo,
@@ -121,6 +122,7 @@ export function CarnetAgenda(props: StudioAgendaProps) {
                 data-on-today={isOnToday}
                 onClick={props.onToday}
               >
+                <Crystal kind="button" />
                 Aujourd’hui
               </button>
               <button
@@ -175,6 +177,7 @@ export function CarnetAgenda(props: StudioAgendaProps) {
                   props.onToday();
                 }}
               >
+                <Crystal kind="button" />
                 Aujourd’hui
               </button>
             )}
@@ -268,6 +271,7 @@ export function CarnetAgenda(props: StudioAgendaProps) {
           className={cn(styles.new, styles.noteFloating)}
           onClick={props.onNewAppointment}
         >
+          <Crystal kind="solid" />
           <span aria-hidden="true">+</span> Noter
           <span className="sr-only"> un nouveau rendez-vous</span>
         </button>
@@ -313,6 +317,7 @@ function Options({
           id="carnet-agenda-options"
           className={styles.options}
         >
+          <Crystal kind="panel" />
           <button type="button" onClick={() => leaveFor(onNewBlock)}>
             Bloquer un créneau
           </button>
@@ -350,7 +355,7 @@ function DayStrip({
         className={styles.stripArrow}
         onClick={() => onShift(-7)}
       >
-        ←
+        <Crystal kind="button" />←
       </button>
       <AgendaDayStrip
         style="carnet"
@@ -364,7 +369,7 @@ function DayStrip({
         className={styles.stripArrow}
         onClick={() => onShift(7)}
       >
-        →
+        <Crystal kind="button" />→
       </button>
     </div>
   );

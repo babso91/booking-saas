@@ -118,6 +118,7 @@ export function SectionTip({ section }: { section: DashboardSection }) {
     <AnimatePresence>
       {open && (
         <motion.aside
+          data-section-tip=""
           key={section}
           aria-labelledby="section-tip-title"
           initial={{

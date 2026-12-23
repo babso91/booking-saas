@@ -1,5 +1,6 @@
 "use client";
 
+import { Crystal } from "@/features/appearance/optics/crystal";
 import { DayBrief } from "@/features/dashboard/components/day-brief";
 
 import Link from "next/link";
@@ -317,6 +318,7 @@ function Visits({
 
       {visits.length === 0 ? (
         <p className="ecrin-object rounded-[24px] p-5 text-[15px] leading-relaxed text-ink-soft">
+          <Crystal kind="card" />
           {model.closure
             ? "Ton espace est fermé aujourd’hui : aucune réservation possible."
             : model.closures.length
@@ -527,6 +529,7 @@ function Holdings({ model }: { model: TodayModel }) {
       </p>
 
       <div className="ecrin-object flex flex-col gap-3 rounded-[28px] p-5">
+        <Crystal kind="card" />
         <h2 className={caps}>Cette semaine</h2>
         <p className="text-[15px] text-ink">
           <span className="font-engraved text-[26px]">{model.weekVisits}</span>{" "}
@@ -565,6 +568,7 @@ function Holdings({ model }: { model: TodayModel }) {
 
       {count ? (
         <div className="ecrin-object flex flex-col gap-2 rounded-[28px] p-5">
+          <Crystal kind="card" />
           <div className="flex items-center justify-between gap-3">
             <h2 className={caps}>
               À ne pas oublier · {count} note{count > 1 ? "s" : ""}
@@ -601,6 +605,7 @@ function Holdings({ model }: { model: TodayModel }) {
 function Pearl({ value, label }: { value: ReactNode; label: string }) {
   return (
     <p className="ecrin-object flex aspect-square flex-col items-center justify-center gap-0.5 rounded-full text-center">
+      <Crystal kind="card" />
       <span className="text-[clamp(24px,7vw,32px)] leading-none font-light text-ink tabular-nums">
         {value}
       </span>

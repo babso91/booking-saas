@@ -1,5 +1,8 @@
 "use client";
 
+import { Crystal } from "@/features/appearance/optics/crystal";
+import { PreviewAdd, type PreviewItem } from "./preview-add";
+import { DateJump } from "@/features/agenda/components/date-jump";
 import { startTransition, useEffect, useState, type MouseEvent } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -70,6 +73,7 @@ export function DashboardPreview() {
   }, []);
   const { appearance } = useAppearance();
   const { finish } = useFinish();
+  const [added, setAdded] = useState<PreviewItem[]>([]);
   const [detail, setDetail] = useState<string | null>(null);
   const current =
     (Object.keys(rooms) as Room[]).find(
@@ -94,6 +98,26 @@ export function DashboardPreview() {
     url.searchParams.set("onglets", finish.tabs);
     url.searchParams.set("lumiere", finish.lighting);
     url.searchParams.set("fond", finish.backdrop);
+    const {
+      material,
+      transparency,
+      bend,
+      reflections,
+      quality,
+      glassColor,
+      dateNavigation,
+    } = finish;
+    const optics = {
+      material,
+      transparency,
+      bend,
+      reflections,
+      quality,
+      glassColor,
+      dateNavigation,
+    };
+    if (Object.values(optics).some((v) => v !== undefined))
+      url.searchParams.set("verre", JSON.stringify(optics));
     if (url.href !== before) window.history.replaceState(null, "", url);
   }, [appearance, finish]);
 
@@ -196,6 +220,7 @@ export function DashboardPreview() {
                       ← Clientes
                     </Link>
                     <header className="glass-surface rounded-[24px] border border-line bg-paper-raised p-5">
+                      <Crystal />
                       <ClientNameTransition id={client.id} detail>
                         <h1 className="font-display text-4xl">
                           {client.displayName}
@@ -221,6 +246,7 @@ export function DashboardPreview() {
                           }}
                           className="glass-surface rounded-2xl border border-line bg-paper-raised p-4"
                         >
+                          <Crystal />
                           <span className="block font-medium">
                             {visit.service.name}
                           </span>
@@ -237,24 +263,59 @@ export function DashboardPreview() {
                   <h1 className="font-display text-4xl">
                     {current === "clients" ? "Clientes" : "Prestations"}
                   </h1>
-                  {unique.map(([name, visit]) =>
-                    current === "clients" ? (
+                  <PreviewAdd
+                    key={current}
+                    section={current}
+                    onAdd={(item) => setAdded((items) => [item, ...items])}
+                  />
+                  {added
+                    .filter((item) => item.section === current)
+                    .map((item) => (
+                      <button
+                        type="button"
+                        key={item.id}
+                        className="glass-surface rounded-2xl border border-line bg-paper-raised p-4 text-left wrap-anywhere"
+                        onClick={() =>
+                          setDetail(item.name + " · " + item.summary)
+                        }
+                      >
+                        <Crystal />
+                        {item.name}
+                        <span className="block text-sm text-ink-soft">
+                          {item.summary}
+                        </span>
+                      </button>
+                    ))}
+                  {unique.map(([name, visit]) => {
+                    const content = (
+                      <>
+                        <Crystal />
+                        {current === "clients" ? (
+                          <ClientNameTransition id={visit.client.id}>
+                            {name}
+                          </ClientNameTransition>
+                        ) : (
+                          name
+                        )}
+                      </>
+                    );
+                    const className =
+                      "glass-surface rounded-2xl border border-line bg-paper-raised p-4 text-left";
+                    return current === "clients" ? (
                       <Link
                         key={name}
                         prefetch={false}
                         href={`/app/clients/${visit.client.id}`}
                         data-client-origin={visit.client.id}
-                        className="glass-surface rounded-2xl border border-line bg-paper-raised p-4 text-left"
+                        className={className}
                       >
-                        <ClientNameTransition id={visit.client.id}>
-                          {name}
-                        </ClientNameTransition>
+                        {content}
                       </Link>
                     ) : (
                       <button
                         key={name}
                         type="button"
-                        className="glass-surface rounded-2xl border border-line bg-paper-raised p-4 text-left"
+                        className={className}
                         onClick={() =>
                           setDetail(
                             visit.service.name +
@@ -264,10 +325,10 @@ export function DashboardPreview() {
                           )
                         }
                       >
-                        {name}
+                        {content}
                       </button>
-                    ),
-                  )}
+                    );
+                  })}
                 </section>
               ) : style === "classique" ? (
                 <ClassiquePreview
@@ -293,7 +354,7 @@ export function DashboardPreview() {
           onClose={() => setDetail(null)}
           title="Aperçu"
         >
-          <p>{detail}</p>
+          <p className="wrap-anywhere">{detail}</p>
         </Sheet>
       </div>
     </DashboardPreviewActions>
@@ -325,6 +386,7 @@ function ClassiquePreview({
           <h1 className="font-display text-3xl" aria-live="polite">
             {formatFullDate(day)}
           </h1>
+          <DateJump date={day} onApply={setAnchor} />
           <AgendaDayStrip
             style="classique"
             anchor={day}

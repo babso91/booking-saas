@@ -1,5 +1,6 @@
 "use client";
 
+import { CrystalProvider } from "../optics/crystal";
 import {
   createContext,
   useCallback,
@@ -88,7 +89,7 @@ function AppearanceFrame({
     [appearance, finish.lighting],
   );
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const root = document.documentElement;
     root.setAttribute("data-appearance", "");
     root.toggleAttribute("data-glass", appearance.mode === "glass");
@@ -124,16 +125,41 @@ function AppearanceFrame({
         onKeyDownCapture={() => recordSheetTrigger(null)}
         data-tabs={finish.tabs}
         data-scenery={scenery}
+        data-theme={
+          appearance.mode === "glass"
+            ? [
+                appearance.style,
+                appearance.ambiance,
+                appearance.accent,
+                finish.lighting,
+                scenery,
+              ].join("-")
+            : undefined
+        }
         style={
-          image ? ({ "--liquid-wallpaper": image } as CSSProperties) : undefined
+          {
+            "--liquid-wallpaper": image,
+            "--liquid-card-fill": `${Math.max(
+              finish.material === "tinted" ? 52 : 0,
+              100 - (finish.transparency ?? 78),
+            )}%`,
+          } as CSSProperties
         }
         data-glass={appearance.mode === "glass" ? "" : undefined}
         data-motion={appearance.motion}
         data-style={appearance.style}
         className="contents"
       >
-        {appearance.mode === "glass" && <LiquidFilters />}
-        {children}
+        {appearance.mode === "glass" && <LiquidFilters bend={finish.bend} />}
+        <CrystalProvider
+          finish={
+            appearance.mode === "glass" && appearance.motion !== "none"
+              ? finish
+              : null
+          }
+        >
+          {children}
+        </CrystalProvider>
       </div>
     </Context.Provider>
   );

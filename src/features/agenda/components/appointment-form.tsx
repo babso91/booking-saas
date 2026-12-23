@@ -1,5 +1,6 @@
 "use client";
 
+import { DateJump } from "@/features/agenda/components/date-jump";
 import { useRef, useState, type FormEvent } from "react";
 
 import { Button, type ButtonState } from "@/components/ui/button";
@@ -318,6 +319,14 @@ export function AppointmentForm({
       </SelectField>
 
       <div className="grid grid-cols-2 gap-3">
+        <div className="col-span-2">
+          <DateJump
+            date={date}
+            time={time}
+            onApply={changeTime}
+            disabled={locked}
+          />
+        </div>
         <TextField
           label="Date"
           type="date"

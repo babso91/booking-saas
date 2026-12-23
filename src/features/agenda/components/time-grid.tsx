@@ -1,5 +1,6 @@
 "use client";
 
+import { Crystal } from "@/features/appearance/optics/crystal";
 import { useEffect, useMemo, useRef, type MouseEvent } from "react";
 
 import { PinIcon } from "@/components/ui/icons";
@@ -413,6 +414,7 @@ function AppointmentCard({
       )}
       style={style}
     >
+      <Crystal kind="card" />
       <span className="flex shrink-0 items-center justify-between gap-1">
         <span
           className={cn(

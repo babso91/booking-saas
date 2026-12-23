@@ -1,5 +1,6 @@
 "use client";
 
+import { Crystal } from "@/features/appearance/optics/crystal";
 import {
   useEffect,
   useRef,
@@ -196,6 +197,7 @@ export function StudioAgenda(props: StudioAgendaProps) {
                 onClick={props.onNewAppointment}
                 className="flex h-11 cursor-pointer items-center gap-2 rounded-full bg-signature px-5 text-[14.5px] font-extrabold text-on-signature shadow-[0_12px_26px_-14px_rgb(var(--shadow-rgb)/0.7)] transition-transform hover:-translate-y-px focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ink active:translate-y-0 motion-reduce:transition-none"
               >
+                <Crystal kind="solid" />
                 <PlusIcon size={18} />
                 Nouveau rendez-vous
               </button>
@@ -216,9 +218,19 @@ export function StudioAgenda(props: StudioAgendaProps) {
                   data-on-today={false}
                   className="h-11 cursor-pointer rounded-full px-3.5 text-[13.5px] font-bold text-ink shadow-[inset_0_0_0_2px_var(--ink)] focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-accent"
                 >
+                  <Crystal kind="button" />
                   Aujourd’hui
                 </button>
               )}
+              <button
+                type="button"
+                onClick={props.onNewAppointment}
+                aria-label="Nouveau rendez-vous"
+                className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-full bg-signature text-on-signature shadow-[0_16px_32px_-12px_rgb(var(--shadow-rgb)/0.7)] transition-transform active:scale-95 focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-ink motion-reduce:transition-none"
+              >
+                <Crystal kind="solid" />
+                <PlusIcon size={22} />
+              </button>
               <Options
                 includeCancelled={props.includeCancelled}
                 onIncludeCancelled={props.onIncludeCancelled}
@@ -330,18 +342,6 @@ export function StudioAgenda(props: StudioAgendaProps) {
         )}
       </div>
 
-      {/* Phone: create, always within the thumb's reach, above the dock. */}
-      {wide ? null : (
-        <button
-          type="button"
-          onClick={props.onNewAppointment}
-          aria-label="Nouveau rendez-vous"
-          className="fixed right-4 bottom-[calc(env(safe-area-inset-bottom)+84px)] z-30 grid size-14 cursor-pointer place-items-center rounded-full bg-signature text-on-signature shadow-[0_16px_32px_-12px_rgb(var(--shadow-rgb)/0.7)] transition-transform active:scale-95 focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-ink motion-reduce:transition-none"
-        >
-          <PlusIcon size={26} />
-        </button>
-      )}
-
       {panels}
     </div>
   );
@@ -377,6 +377,7 @@ function Navigation({
             : "text-ink hover:bg-ink hover:text-paper",
         )}
       >
+        <Crystal kind="button" />
         Aujourd’hui
       </button>
       <RoundButton
@@ -443,7 +444,7 @@ function Options({
         onClick={toggle}
         className="grid size-11 cursor-pointer place-items-center rounded-full bg-sand text-[20px] leading-none font-black text-ink focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-accent"
       >
-        ⋯
+        <Crystal kind="button" />⋯
       </button>
       {rendered ? (
         <div
@@ -453,6 +454,7 @@ function Options({
           id="agenda-options"
           className="absolute top-12 right-0 z-50 flex w-64 max-w-[calc(100vw-2rem)] flex-col gap-1 rounded-[20px] bg-paper-raised p-2 shadow-[0_24px_48px_-20px_rgb(var(--shadow-rgb)/0.6),0_0_0_1px_var(--line)]"
         >
+          <Crystal kind="panel" />
           <button
             type="button"
             onClick={() => leaveFor(onNewBlock)}
@@ -497,6 +499,7 @@ function RoundButton({
         "grid cursor-pointer place-items-center rounded-full text-ink shadow-[inset_0_0_0_2px_var(--line-strong)] transition-colors hover:shadow-[inset_0_0_0_2px_var(--ink)] focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-accent",
       )}
     >
+      <Crystal kind="button" />
       {children}
     </button>
   );

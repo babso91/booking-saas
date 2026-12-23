@@ -262,6 +262,7 @@ export function appearanceCss(
       );
       return (
         declarations(palette, mode) +
+        `--glass-rail-ink:${light};--glass-rail-base:${dark};` +
         `--glass-tint:${tint};--glass-field-shade:${fieldShade};--glass-field-light:${fieldLight};`
       );
     };

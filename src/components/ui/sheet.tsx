@@ -1,5 +1,6 @@
 "use client";
 
+import { Crystal } from "@/features/appearance/optics/crystal";
 import {
   useEffect,
   useLayoutEffect,
@@ -109,6 +110,7 @@ export function Sheet({
     return () => {
       if (animation) {
         animation.onfinish = null;
+        animation.oncancel = null;
         animation.cancel();
       }
       movement.current = null;
@@ -127,9 +129,19 @@ export function Sheet({
       onCloseRef.current();
       return;
     }
-    if (animation.playbackRate < 0) return;
+    if (panelRef.current?.dataset.fromControl === "closing") return;
     panelRef.current?.setAttribute("data-from-control", "closing");
-    animation.onfinish = () => onCloseRef.current();
+    // A quick dismissal can arrive before the first frame. Reversing
+    // from time zero otherwise seeks to the end and leaves the scrim up.
+    if (!animation.currentTime) {
+      onCloseRef.current();
+      return;
+    }
+    const finish = () => {
+      if (movement.current === animation) onCloseRef.current();
+    };
+    animation.onfinish = finish;
+    animation.oncancel = finish;
     animation.updatePlaybackRate(-1.6);
     animation.play();
   }, []);
@@ -255,6 +267,7 @@ export function Sheet({
           panelClassName,
         )}
       >
+        <Crystal kind="panel" />
         <div
           className="mx-auto mt-2.5 h-1 w-10 shrink-0 rounded-full bg-line-strong/60 lg:hidden"
           aria-hidden="true"

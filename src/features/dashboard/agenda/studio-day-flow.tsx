@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useRef } from "react";
+import { Crystal } from "@/features/appearance/optics/crystal";
+import { useLayoutEffect, useMemo, useRef } from "react";
 
 import { PinIcon } from "@/components/ui/icons";
 import { formatDuration, timeOf } from "@/features/agenda/client/dates";
@@ -71,19 +72,20 @@ export function StudioDayFlow({
   // next visit), once per day shown — never again under her fingers.
   const list = useRef<HTMLOListElement>(null);
   const focusedDate = useRef<string | null>(null);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!flow || focusedDate.current === date) return;
     const target = list.current?.querySelector("[data-focus]");
     const pane = list.current?.closest<HTMLElement>("[data-studio-day-scroll]");
     if (!target || !pane) return;
     focusedDate.current = date;
-    // Center the visit inside the day. Scrolling ancestor containers also
+    // Start on the focused visit with space for its top edge. Scrolling ancestor containers also
     // moves the business header and the view picker off screen on mobile.
     const row = target.getBoundingClientRect();
-    pane.scrollTop +=
-      row.top -
-      pane.getBoundingClientRect().top +
-      (row.height - pane.clientHeight) / 2;
+    const inset = Math.min(
+      12,
+      Math.max(0, (pane.clientHeight - row.height) / 2),
+    );
+    pane.scrollTop += row.top - pane.getBoundingClientRect().top - inset;
   }, [flow, date]);
 
   if (!flow) return null;
@@ -328,6 +330,9 @@ function VisitCard({
         ...(tones && hourFill(tones, lookId, along)),
       }}
     >
+      <Crystal
+        kind={lookId === "now" || lookId === "ahead" ? "solid" : "card"}
+      />
       <span className="flex flex-wrap items-start justify-between gap-x-2 gap-y-1">
         <span className="font-condensed text-[30px] leading-[0.85] font-black tabular-nums">
           {start}
