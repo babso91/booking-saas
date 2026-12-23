@@ -64,6 +64,7 @@ const INES = directoryClient({
     startsAt: { at: "x", local: "2026-10-12T10:00", occurrence: null },
   },
 });
+const LEA = directoryClient({ firstName: "Léa", phone: null });
 const ZOE = directoryClient({
   firstName: "Zoé",
   lastName: null,
@@ -107,6 +108,16 @@ afterEach(() => {
 });
 
 describe("list", () => {
+  it("one tap to reach her: a call, an email without a number, nothing without either", async () => {
+    listClientsAction.mockResolvedValue(ok(directoryPage([INES, LEA, ZOE])));
+    await renderDirectory();
+    const reach = screen.getAllByRole("link", { name: /^(Appeler|Écrire)/ });
+    expect(reach.map((link) => link.getAttribute("href"))).toEqual([
+      "tel:0755667788",
+      `mailto:${LEA.email}`,
+    ]);
+  });
+
   it("one row per customer: who, visits, last visit, next appointment; nothing invented", async () => {
     listClientsAction.mockResolvedValue(
       ok(directoryPage([EMMA, INES, ZOE], { totalCount: 132 })),

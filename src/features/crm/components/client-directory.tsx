@@ -9,6 +9,7 @@ import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import {
   CloseIcon,
+  MailIcon,
   PhoneIcon,
   PlusIcon,
   SearchIcon,
@@ -639,13 +640,18 @@ function ClientRow({
           ) : null}
         </span>
       </Link>
-      {client.phone ? (
+      {/* Always a way to reach her: a call, otherwise an email. */}
+      {client.phone || client.email ? (
         <a
-          href={`tel:${client.phone.replace(/[^+\d]/g, "")}`}
-          aria-label={`Appeler ${client.displayName}`}
+          href={
+            client.phone
+              ? `tel:${client.phone.replace(/[^+\d]/g, "")}`
+              : `mailto:${client.email}`
+          }
+          aria-label={`${client.phone ? "Appeler" : "Écrire un email à"} ${client.displayName}`}
           className="mr-2 grid size-11 shrink-0 place-items-center rounded-full text-ink-soft transition-[background-color,color,scale] hover:bg-sand hover:text-ink focus-visible:outline-2 focus-visible:outline-accent active:scale-95"
         >
-          <PhoneIcon size={19} />
+          {client.phone ? <PhoneIcon size={19} /> : <MailIcon size={19} />}
         </a>
       ) : (
         <span aria-hidden="true" className="mr-2 w-11 shrink-0" />
