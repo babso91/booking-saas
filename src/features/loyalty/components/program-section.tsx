@@ -187,7 +187,7 @@ export function ProgramSection({
           program.active
             ? "Tes clientes gagnent des points à chaque rendez-vous terminé."
             : configured
-              ? "Le programme est en pause : aucun point n’est gagné."
+              ? "Le programme est en pause : plus aucun point n’est gagné, mais les points déjà gagnés restent utilisables."
               : "Aucun programme configuré pour l’instant. Il ne démarre que quand tu l’actives."
         }
         action={
@@ -353,8 +353,8 @@ export function ProgramSection({
               Aucun point n’est retiré : soldes et historique restent visibles.
             </li>
             <li>
-              Tu ne pourras plus attribuer de récompense tant que le programme
-              est en pause.
+              Les points déjà gagnés restent utilisables : tu peux toujours
+              attribuer une récompense.
             </li>
           </ul>
         ) : (

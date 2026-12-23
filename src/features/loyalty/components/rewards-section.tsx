@@ -127,8 +127,8 @@ export function RewardsSection({
       {announcement ? <Notice tone="success">{announcement}</Notice> : null}
       {!programActive && rewards.length > 0 ? (
         <Notice tone="info">
-          Programme en pause : les récompenses ne peuvent pas être attribuées
-          pour l’instant.
+          Tant que le programme n’est pas actif, aucun point n’est gagné. Les
+          points déjà gagnés restent utilisables pour ces récompenses.
         </Notice>
       ) : null}
 
