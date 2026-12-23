@@ -23,6 +23,35 @@
     var(--rail-clearance, 84px) + env(safe-area-inset-bottom)
   );
 }
+/* A floating bar floats over the page: her page runs to the bottom edge of the
+   screen, seen through the glass, and its own end clears the bar. */
+:is(
+    [data-tabs]:not([data-tabs="original"]),
+    [data-tabs="original"][data-style="studio"]
+  )
+  .glass-ground {
+  & main:has(:is(.min-h-0.flex-1.overflow-y-auto, [data-page-scroll])) {
+    padding-bottom: 0;
+  }
+  & main :is(.min-h-0.flex-1.overflow-y-auto, [data-page-scroll]) {
+    --under-bar: calc(
+      var(--rail-clearance, 84px) + env(safe-area-inset-bottom)
+    );
+    scroll-padding-bottom: var(--under-bar);
+    mask-image: linear-gradient(
+      to top,
+      rgb(0 0 0 / 0.2),
+      rgb(0 0 0 / 0.42) 48px,
+      #000 calc(var(--under-bar) + 6px)
+    );
+    &::after {
+      content: "";
+      display: block;
+      flex: none;
+      height: var(--under-bar);
+    }
+  }
+}
 [data-tabs]:not([data-tabs="original"])[data-style="classique"] .glass-ground {
   flex-direction: column;
 }

@@ -149,6 +149,7 @@ export function EcrinAgenda(props: StudioAgendaProps) {
             >
               <ChevronRightIcon size={19} />
             </Round>
+            {props.dateJump}
             <CancelledToggle
               on={props.includeCancelled}
               onChange={props.onIncludeCancelled}
@@ -187,6 +188,7 @@ export function EcrinAgenda(props: StudioAgendaProps) {
                 Aujourd’hui
               </button>
             )}
+            {props.dateJump}
             <Options
               includeCancelled={props.includeCancelled}
               onIncludeCancelled={props.onIncludeCancelled}

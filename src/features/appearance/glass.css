@@ -148,9 +148,9 @@
     [data-sheet],
     [data-agenda-menu],
     :where(.glass-ground, [data-sheet])
-      :where(.bg-paper-raised, .bg-paper, .bg-sand, .bg-accent-soft)
-      :where([class*="rounded"])
-      :not(
+      :where(.bg-paper-raised, .bg-paper, .bg-sand, .bg-accent-soft):where(
+        [class*="rounded"]
+      ):not(
         :where(input, textarea, select, span, .animate-pulse, [role="switch"])
       )
   ) {
@@ -244,12 +244,14 @@
 [data-glass]
   :where(.glass-ground, [data-sheet])
   :where(
-    button:not(:disabled),
+    button:not(:disabled):is([class^="bg-"], [class*=" bg-"]),
     select,
     textarea,
     a.bg-ink,
     a.bg-signature
-  ):where([class*="rounded"]):not([class*="repeating-linear-gradient"]) {
+  ):where([class*="rounded"]):not(.bg-transparent):not(
+    [class*="repeating-linear-gradient"]
+  ) {
   background-image: var(--liquid-control-sheen);
 }
 [data-glass]
@@ -320,7 +322,7 @@
   border-radius: 18px;
   padding: clamp(12px, 2vw, 24px);
 }
-[data-glass] .glass-surface:has(input:checked) {
+[data-glass] .glass-surface:has(input:checked:not([role="switch"])) {
   outline: 1px solid var(--accent);
   outline-offset: -2px;
 }

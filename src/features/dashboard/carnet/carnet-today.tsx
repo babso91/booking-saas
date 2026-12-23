@@ -93,7 +93,7 @@ export function CarnetToday({
   }, [frozenNow, router]);
 
   return (
-    <div tabIndex={0} className={styles.scroll}>
+    <div data-page-scroll="" tabIndex={0} className={styles.scroll}>
       <div className={styles.spread}>
         <div className={`liquid-card ${styles.page}`}>
           <p className={styles.folio}>{folioOf(date)}</p>

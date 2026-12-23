@@ -13,13 +13,10 @@ import {
   type RequestKey,
 } from "@/features/agenda/client/request-id";
 import { callAction, type UiError } from "@/features/auth/client/call-action";
-import {
-  createCategoryAction,
-  deleteCategoryAction,
-  updateCategoryAction,
-} from "@/features/catalog/actions/catalog";
 import type { CatalogCategory } from "@/features/catalog/client/catalog-view";
 import { catalogLimits } from "@/features/catalog/model";
+
+import { useCatalogActions } from "../client/catalog-actions";
 
 const linkAction =
   "cursor-pointer text-left text-[14px] font-semibold text-ink underline decoration-line-strong underline-offset-4";
@@ -135,6 +132,7 @@ function CreateForm({
   onSaved: (category: CatalogCategory) => void;
   onReload: () => void;
 }) {
+  const catalog = useCatalogActions();
   const [draft, setDraft] = useState<Draft>({ name: "", visible: true });
   const [error, setError] = useState<string | null>(null);
   const [failure, setFailure] = useState<UiError | null>(null);
@@ -160,7 +158,7 @@ function CreateForm({
     setState("loading");
     onSavingChange(true);
     const result = await callAction(() =>
-      createCategoryAction({ ...command, requestId }),
+      catalog.createCategoryAction({ ...command, requestId }),
     );
     if (!alive.current) return;
     setState("idle");
@@ -278,6 +276,7 @@ function EditForm({
   onReload: () => void;
   readCurrent: (categoryId: string) => Promise<CurrentCategory>;
 }) {
+  const catalog = useCatalogActions();
   /** The version her draft is based on. */
   const [base, setBase] = useState(category);
   const [draft, setDraft] = useState<Draft>(() => draftOf(category));
@@ -323,7 +322,7 @@ function EditForm({
     setState("loading");
     onSavingChange(true);
     const result = await callAction(() =>
-      updateCategoryAction({
+      catalog.updateCategoryAction({
         categoryId: category.id,
         expectedVersion: base.version,
         ...changes,
@@ -371,7 +370,7 @@ function EditForm({
     setDeleting("loading");
     onSavingChange(true);
     const result = await callAction(() =>
-      deleteCategoryAction({ categoryId: category.id }),
+      catalog.deleteCategoryAction({ categoryId: category.id }),
     );
     if (!alive.current) return;
     setDeleting("idle");

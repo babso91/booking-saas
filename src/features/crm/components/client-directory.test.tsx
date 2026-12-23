@@ -89,6 +89,7 @@ async function renderDirectory(initial: Partial<DirectoryQuery> = {}) {
 const rows = () =>
   within(screen.getByRole("region", { name: "Liste des clientes" }))
     .getAllByRole("link")
+    .filter((link) => link.dataset.client)
     .map((link) => link.textContent);
 const lastInput = () =>
   listClientsAction.mock.calls[listClientsAction.mock.calls.length - 1]![0];

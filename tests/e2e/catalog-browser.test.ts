@@ -130,7 +130,10 @@ describe.each(VARIANTS)(
       expect(created.rows).toEqual([{ id: expect.any(String), visible: true }]);
       const categoryId = created.rows[0]!.id;
 
-      // Her service, put in it.
+      // Her service, put in it: its tools open under its name.
+      await page
+        .getByRole("button", { name: "Rehaussement de cils", exact: true })
+        .click();
       await page
         .getByRole("button", { name: "Modifier Rehaussement de cils" })
         .click();

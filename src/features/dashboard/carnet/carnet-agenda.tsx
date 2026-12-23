@@ -135,6 +135,7 @@ export function CarnetAgenda(props: StudioAgendaProps) {
                 →
               </button>
             </nav>
+            {props.dateJump}
             <label className={styles.cancelled}>
               <input
                 type="checkbox"
@@ -181,6 +182,7 @@ export function CarnetAgenda(props: StudioAgendaProps) {
                 Aujourd’hui
               </button>
             )}
+            {props.dateJump}
             <Options
               includeCancelled={props.includeCancelled}
               onIncludeCancelled={props.onIncludeCancelled}
@@ -355,7 +357,7 @@ function DayStrip({
         className={styles.stripArrow}
         onClick={() => onShift(-7)}
       >
-        <Crystal kind="button" />←
+        ←
       </button>
       <AgendaDayStrip
         style="carnet"
@@ -369,7 +371,7 @@ function DayStrip({
         className={styles.stripArrow}
         onClick={() => onShift(7)}
       >
-        <Crystal kind="button" />→
+        →
       </button>
     </div>
   );
@@ -404,6 +406,7 @@ function Swipe({
   return (
     <div
       tabIndex={0}
+      data-page-scroll=""
       className={className}
       onTouchStart={enabled ? onTouchStart : undefined}
       onTouchEnd={enabled ? onTouchEnd : undefined}

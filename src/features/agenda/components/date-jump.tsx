@@ -3,6 +3,7 @@ import { lazy, Suspense, useState } from "react";
 import { Sheet } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import { Crystal } from "@/features/appearance/optics/crystal";
+import { cn } from "@/lib/cn";
 import { formatFullDate } from "../client/dates";
 const Reel = lazy(() => import("@/components/liquid-glass/glass-date-reel"));
 
@@ -10,11 +11,14 @@ export function DateJump({
   date,
   time,
   disabled,
+  compact,
   onApply,
 }: {
   date: string;
   time?: string;
   disabled?: boolean;
+  /** Among other round tools: the icon alone. */
+  compact?: boolean;
   onApply: (date: string, time: string) => void;
 }) {
   const [draft, setDraft] = useState<string | null>(null);
@@ -24,7 +28,12 @@ export function DateJump({
   return (
     <>
       <button
-        className="relative inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-line bg-paper-raised px-3 text-sm font-medium text-ink"
+        className={cn(
+          "relative inline-flex min-h-11 shrink-0 cursor-pointer items-center justify-center gap-2 border border-line bg-paper-raised text-sm font-medium text-ink",
+          compact ? "size-11 rounded-full" : "rounded-xl px-3",
+        )}
+        aria-label={compact ? label : undefined}
+        title={compact ? label : undefined}
         type="button"
         aria-haspopup="dialog"
         disabled={disabled}
@@ -52,7 +61,7 @@ export function DateJump({
           <rect x="3" y="5" width="18" height="16" rx="4" />
           <path d="M7 3v5m10-5v5M3 11h18M9 16h6" />
         </svg>
-        {label}
+        {compact ? null : label}
       </button>
       <Sheet
         open={open}

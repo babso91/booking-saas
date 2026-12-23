@@ -234,21 +234,22 @@ it.skipIf(process.env.DASHBOARD_PREVIEW !== "1")(
       await page
         .getByRole("button", { name: "Ajouter une prestation" })
         .click();
-      await submit.click();
+      const save = dialog.getByRole("button", { name: "Enregistrer" });
+      await save.click();
       await dialog.getByText("Donne un nom à la prestation.").waitFor();
-      await dialog.getByLabel("Nom de la prestation").fill("Coupe démo");
-      await dialog.getByLabel("Durée (min)").fill("45");
-      await dialog.getByLabel("Prix (€)").fill("32,50");
-      await submit.click();
+      await dialog.getByLabel("Nom").fill("Coupe démo");
+      await dialog.getByLabel("Durée").fill("45");
+      await dialog.getByLabel("Prix").fill("32,50");
+      await save.click();
       const item = page.getByRole("button", {
-        name: /Coupe démo.*45 min.*32,50/,
+        name: /45 min · 32,50.*Coupe démo/,
       });
       await item.waitFor();
       await nav.getByText("Clientes").click();
       await page.getByRole("button", { name: "Ajouter une cliente" }).click();
       await dialog.getByLabel("Prénom").fill("Démo Lucie");
       await submit.click();
-      await page.getByRole("button", { name: /Démo Lucie/ }).waitFor();
+      await page.getByRole("link", { name: /Démo Lucie/ }).waitFor();
       await nav.getByText("Prestations").click();
       await item.waitFor();
       await nav.getByText("Agenda").click();

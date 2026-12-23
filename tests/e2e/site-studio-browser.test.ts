@@ -915,7 +915,7 @@ describe("a service, seen on her page before it is saved (point 43)", () => {
     await saved(page);
     await page.goto(`${APP}/app/services`);
     const edit = page.getByRole("button", { name: /^Modifier Rehaussement/ });
-    await edit.waitFor();
+    await page.getByRole("button", { name: /^Rehaussement/ }).click();
     await edit.click();
     const form = page.getByRole("dialog", { name: "Modifier la prestation" });
     await form.getByLabel("Nom").fill("Rehaussement signature");

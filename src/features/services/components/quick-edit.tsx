@@ -6,8 +6,8 @@ import { Button } from "@/components/ui/button";
 import { TextField } from "@/components/ui/field";
 import { formatPrice } from "@/features/agenda/client/money";
 import { callAction } from "@/features/auth/client/call-action";
-import { updateServiceAction } from "@/features/services/actions/services";
 
+import { useCatalogActions } from "../client/catalog-actions";
 import {
   checkService,
   draftFromService,
@@ -40,6 +40,7 @@ export function QuickEdit({
   onGone: () => void;
   onClose: () => void;
 }) {
+  const catalog = useCatalogActions();
   const [base, setBase] = useState(service);
   const [draft, setDraft] = useState(() => draftFromService(service));
   const [errors, setErrors] = useState<Partial<ServiceDraft>>({});
@@ -66,7 +67,7 @@ export function QuickEdit({
     setSaving(true);
     setFailure("");
     const result = await callAction(() =>
-      updateServiceAction({
+      catalog.updateServiceAction({
         serviceId: base.id,
         expectedVersion: base.version,
         changes,

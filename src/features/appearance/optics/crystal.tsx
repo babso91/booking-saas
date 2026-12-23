@@ -174,7 +174,8 @@ function Surface({
                   ? Math.max(0.52, tint)
                   : tint
           }
-          blur={finish.material === "frost" ? 6 : 0}
+          // The page scrolls under a bar: its words must not mix with the bar's.
+          blur={dock ? 9 : finish.material === "frost" ? 6 : 0}
           swell={kind === "button"}
           trigger={kind === "button" ? "button" : undefined}
           pull={false}

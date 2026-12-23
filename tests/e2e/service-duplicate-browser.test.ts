@@ -19,9 +19,15 @@ describe("duplicating a service in a browser", () => {
     await page.goto(`${APP}/app/services`);
     await (
       await hydrated(
-        page.getByRole("button", { name: "Dupliquer Rehaussement de cils" }),
+        page.getByRole("button", {
+          name: "Rehaussement de cils",
+          exact: true,
+        }),
       )
     ).click();
+    await page
+      .getByRole("button", { name: "Dupliquer Rehaussement de cils" })
+      .click();
 
     const sheet = page.getByRole("dialog");
     const name = sheet.getByLabel(/^Nom/);

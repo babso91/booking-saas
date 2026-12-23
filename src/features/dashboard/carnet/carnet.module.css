@@ -433,6 +433,13 @@
   text-align: left;
   cursor: pointer;
 }
+/* In glass the hour stands on the card, not across its edge. */
+:global([data-glass]) .entry {
+  margin-block: 5px;
+  padding-inline: 14px;
+  border-bottom: 0;
+  border-radius: 14px;
+}
 .entry:hover .who {
   text-decoration: underline;
   text-decoration-color: var(--line-strong);

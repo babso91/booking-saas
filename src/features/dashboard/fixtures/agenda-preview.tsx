@@ -142,11 +142,8 @@ export function AgendaPreview({
       onOpenAppointment={(visit) => setPanel({ kind: "visit", visit })}
       onOpenBlock={(block) => setPanel({ kind: "editBlock", block })}
       onCreateAt={(day, time) => setPanel({ kind: "create", date: day, time })}
-      banners={
-        <div className="shrink-0 px-4 pb-4 lg:px-10">
-          <DateJump date={anchor} onApply={setAnchor} />
-        </div>
-      }
+      dateJump={<DateJump compact date={anchor} onApply={setAnchor} />}
+      banners={null}
       panels={
         <Sheet
           open={panel !== null}

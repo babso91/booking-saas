@@ -615,6 +615,12 @@ export function AgendaView({
     </Sheet>
   );
 
+  const dateJump = <DateJump compact date={anchor} onApply={navigate} />;
+  // The designed agendas hold "another date" in their own header.
+  const overview =
+    (!todayRoom && format !== "classic") ||
+    view === "month" ||
+    (view === "week" && !wide);
   const viewPicker = (
     <nav
       aria-label="Vue de l’agenda"
@@ -628,7 +634,7 @@ export function AgendaView({
           setOverrideView(value);
         }}
       />
-      <DateJump date={anchor} onApply={navigate} />
+      {(overview || !designed) && dateJump}
       {shareSlug && <SharePlanning slug={shareSlug} anchor={anchor} />}
       {formatSettings ? (
         <label className="ml-auto flex min-w-0 items-center gap-2 text-sm text-ink-soft">
@@ -667,11 +673,7 @@ export function AgendaView({
     </nav>
   );
 
-  if (
-    (!todayRoom && format !== "classic") ||
-    view === "month" ||
-    (view === "week" && !wide)
-  ) {
+  if (overview) {
     return (
       <div className="flex min-h-0 flex-1 flex-col">
         {viewPicker}
@@ -721,6 +723,7 @@ export function AgendaView({
       <div className="flex min-h-0 flex-1 flex-col">
         {viewPicker}
         <Presentation
+          dateJump={dateJump}
           view={view}
           hideViewSwitch
           wide={wide}

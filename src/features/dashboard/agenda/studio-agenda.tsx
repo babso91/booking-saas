@@ -66,6 +66,8 @@ export type StudioAgendaProps = {
   onOpenAppointment: (appointment: AgendaAppointmentDto) => void;
   onOpenBlock: (block: AgendaBlockDto) => void;
   onCreateAt: (date: string, time: string) => void;
+  /** Another date, among the other tools of the header. */
+  dateJump?: ReactNode;
   /** Notices and errors, as the agenda says them. */
   banners: ReactNode;
   /** The agenda's own panels (details, forms). */
@@ -185,6 +187,11 @@ export function StudioAgenda(props: StudioAgendaProps) {
                 onToday={props.onToday}
                 isOnToday={onToday}
               />
+              {props.dateJump}
+              <CancelledChip
+                on={props.includeCancelled}
+                onChange={props.onIncludeCancelled}
+              />
               <button
                 type="button"
                 onClick={props.onNewBlock}
@@ -222,6 +229,7 @@ export function StudioAgenda(props: StudioAgendaProps) {
                   Aujourd’hui
                 </button>
               )}
+              {props.dateJump}
               <button
                 type="button"
                 onClick={props.onNewAppointment}
@@ -267,15 +275,6 @@ export function StudioAgenda(props: StudioAgendaProps) {
                 <ChevronRightIcon size={18} />
               </RoundButton>
             )}
-          </div>
-        ) : null}
-
-        {wide ? (
-          <div>
-            <CancelledChip
-              on={props.includeCancelled}
-              onChange={props.onIncludeCancelled}
-            />
           </div>
         ) : null}
       </header>

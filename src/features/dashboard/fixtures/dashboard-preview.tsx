@@ -1,9 +1,14 @@
 "use client";
 
 import { Crystal } from "@/features/appearance/optics/crystal";
-import { PreviewAdd, type PreviewItem } from "./preview-add";
 import { DateJump } from "@/features/agenda/components/date-jump";
-import { startTransition, useEffect, useState, type MouseEvent } from "react";
+import {
+  startTransition,
+  useEffect,
+  useMemo,
+  useState,
+  type MouseEvent,
+} from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Sheet } from "@/components/ui/sheet";
@@ -28,6 +33,14 @@ import { ClientNameTransition } from "../route-continuity";
 import { DashboardPreviewActions } from "../preview-context";
 import { NavigationSession } from "../room-navigation";
 import { areaIdentityKey } from "../area-identity";
+import { ClientDirectory } from "@/features/crm/components/client-directory";
+import { parseDirectoryQuery } from "@/features/crm/client/directory-state";
+import type { DirectoryClientDto } from "@/features/crm/types";
+import { CatalogActionsContext } from "@/features/services/client/catalog-actions";
+import { ServicesManager } from "@/features/services/components/services-manager";
+import { PreviewAddClient } from "./preview-add";
+import { sampleCatalogActions } from "./sample-catalog";
+import { readSampleClients, sampleClients } from "./sample-clients";
 import { useSamplePosition } from "./use-sample-position";
 import { SAMPLE_IDENTITY } from "./sample-identity";
 import { SAMPLE_TODAY, sampleWeek, sampleInstant } from "./sample-week";
@@ -60,9 +73,21 @@ const rooms = {
 } as const;
 type Room = keyof typeof rooms;
 
+/** A phone opens the preview over plain http, where browsers leave this out. */
+function allowHttp() {
+  if (typeof crypto.randomUUID === "function") return;
+  crypto.randomUUID = () => {
+    const hex = Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) =>
+      byte.toString(16).padStart(2, "0"),
+    ).join("");
+    return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+  };
+}
+
 export function DashboardPreview() {
   const initialQuery = useSearchParams();
   const [query, setQuery] = useState(() => new URLSearchParams(initialQuery));
+  useEffect(allowHttp, []);
   useEffect(() => {
     const restore = () => {
       const restored = new URLSearchParams(window.location.search);
@@ -73,7 +98,16 @@ export function DashboardPreview() {
   }, []);
   const { appearance } = useAppearance();
   const { finish } = useFinish();
-  const [added, setAdded] = useState<PreviewItem[]>([]);
+  const [clients, setClients] = useState(sampleClients);
+  const [adding, setAdding] = useState(false);
+  const directory = useMemo(
+    () => ({
+      read: readSampleClients(clients),
+      onCreate: () => setAdding(true),
+    }),
+    [clients],
+  );
+  const [catalog] = useState(sampleCatalogActions);
   const [detail, setDetail] = useState<string | null>(null);
   const current =
     (Object.keys(rooms) as Room[]).find(
@@ -84,9 +118,7 @@ export function DashboardPreview() {
       ?.date ?? SAMPLE_TODAY;
   const rdv = query.get("rdv");
   const clientId = current === "clients" ? query.get("fiche") : null;
-  const client = sampleWeek.appointments.find(
-    ({ client }) => client.id === clientId,
-  )?.client;
+  const client = clients.find(({ id }) => id === clientId);
   const names = Object.entries(sectionHref);
   // The URL captures the chosen material, colour and shape: it can be
   // bookmarked, refreshed, or copied without an account on the local instance.
@@ -187,14 +219,6 @@ export function DashboardPreview() {
       : style === "ecrin"
         ? EcrinAgendaPreview
         : CarnetAgendaPreview;
-  const unique = Array.from(
-    new Map(
-      sampleWeek.appointments.map((visit) => [
-        current === "clients" ? visit.client.displayName : visit.service.name,
-        visit,
-      ]),
-    ).entries(),
-  );
   return (
     <DashboardPreviewActions value={setDetail}>
       <div className="contents" onClickCapture={navigate}>
@@ -258,78 +282,20 @@ export function DashboardPreview() {
                       ))}
                   </div>
                 </section>
-              ) : current === "clients" || current === "services" ? (
-                <section className="mx-auto flex w-full max-w-3xl flex-col gap-3 overflow-y-auto p-5">
-                  <h1 className="font-display text-4xl">
-                    {current === "clients" ? "Clientes" : "Prestations"}
-                  </h1>
-                  <PreviewAdd
-                    key={current}
-                    section={current}
-                    onAdd={(item) => setAdded((items) => [item, ...items])}
+              ) : current === "clients" ? (
+                <ClientDirectory
+                  key={clients.length}
+                  initial={parseDirectoryQuery({})}
+                  scope={SAMPLE_IDENTITY}
+                  sample={directory}
+                />
+              ) : current === "services" ? (
+                <CatalogActionsContext value={catalog}>
+                  <ServicesManager
+                    scope={SAMPLE_IDENTITY}
+                    slug="atelier-maelys"
                   />
-                  {added
-                    .filter((item) => item.section === current)
-                    .map((item) => (
-                      <button
-                        type="button"
-                        key={item.id}
-                        className="glass-surface rounded-2xl border border-line bg-paper-raised p-4 text-left wrap-anywhere"
-                        onClick={() =>
-                          setDetail(item.name + " · " + item.summary)
-                        }
-                      >
-                        <Crystal />
-                        {item.name}
-                        <span className="block text-sm text-ink-soft">
-                          {item.summary}
-                        </span>
-                      </button>
-                    ))}
-                  {unique.map(([name, visit]) => {
-                    const content = (
-                      <>
-                        <Crystal />
-                        {current === "clients" ? (
-                          <ClientNameTransition id={visit.client.id}>
-                            {name}
-                          </ClientNameTransition>
-                        ) : (
-                          name
-                        )}
-                      </>
-                    );
-                    const className =
-                      "glass-surface rounded-2xl border border-line bg-paper-raised p-4 text-left";
-                    return current === "clients" ? (
-                      <Link
-                        key={name}
-                        prefetch={false}
-                        href={`/app/clients/${visit.client.id}`}
-                        data-client-origin={visit.client.id}
-                        className={className}
-                      >
-                        {content}
-                      </Link>
-                    ) : (
-                      <button
-                        key={name}
-                        type="button"
-                        className={className}
-                        onClick={() =>
-                          setDetail(
-                            visit.service.name +
-                              " · " +
-                              visit.durationMinutes +
-                              " min",
-                          )
-                        }
-                      >
-                        {content}
-                      </button>
-                    );
-                  })}
-                </section>
+                </CatalogActionsContext>
               ) : style === "classique" ? (
                 <ClassiquePreview
                   key={current + date}
@@ -349,6 +315,13 @@ export function DashboardPreview() {
             </AppShell>
           </NavigationSession>
         </BookingNotifications>
+        <PreviewAddClient
+          open={adding}
+          onClose={() => setAdding(false)}
+          onAdd={(item: DirectoryClientDto) =>
+            setClients((items) => [item, ...items])
+          }
+        />
         <Sheet
           open={detail !== null}
           onClose={() => setDetail(null)}
@@ -383,10 +356,15 @@ function ClassiquePreview({
         />
       ) : (
         <header className="flex flex-col gap-3 border-b border-line px-4 py-3 sm:px-6">
-          <h1 className="font-display text-3xl" aria-live="polite">
-            {formatFullDate(day)}
-          </h1>
-          <DateJump date={day} onApply={setAnchor} />
+          <div className="flex items-center justify-between gap-3">
+            <h1
+              className="font-display text-3xl first-letter:uppercase"
+              aria-live="polite"
+            >
+              {formatFullDate(day)}
+            </h1>
+            <DateJump compact date={day} onApply={setAnchor} />
+          </div>
           <AgendaDayStrip
             style="classique"
             anchor={day}

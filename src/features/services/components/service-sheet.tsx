@@ -18,11 +18,8 @@ import {
   type DraftScope,
 } from "@/features/businesses/client/draft-scope";
 import type { CatalogCategory } from "@/features/catalog/client/catalog-view";
-import {
-  createServiceAction,
-  updateServiceAction,
-} from "@/features/services/actions/services";
 
+import { useCatalogActions } from "../client/catalog-actions";
 import {
   clearServiceDraft,
   creationKey,
@@ -212,6 +209,7 @@ function CreateForm({
   onReload: () => void;
   onPreview?: (command: ServiceCommand) => void;
 }) {
+  const catalog = useCatalogActions();
   const [kept] = useState(() => readPendingCreation(storeKey));
   const [draft, setDraft] = useState<ServiceDraft>(
     () => kept?.draft ?? initial,
@@ -303,7 +301,7 @@ function CreateForm({
     setState("loading");
     onSavingChange(true);
     const result = await callAction(() =>
-      createServiceAction({ ...command, requestId }),
+      catalog.createServiceAction({ ...command, requestId }),
     );
     if (!alive.current) return;
     setState("idle");
@@ -479,6 +477,7 @@ function EditForm({
   readCurrent: (serviceId: string) => Promise<CurrentService>;
   onPreview?: (command: ServiceCommand) => void;
 }) {
+  const catalog = useCatalogActions();
   const [kept] = useState(() => readEditDraft(storeKey, service.id));
   // A kept draft started from an older version: compare before saving.
   const outdated = kept !== null && kept.base.version !== service.version;
@@ -564,7 +563,7 @@ function EditForm({
     setState("loading");
     onSavingChange(true);
     const result = await callAction(() =>
-      updateServiceAction({
+      catalog.updateServiceAction({
         serviceId: service.id,
         expectedVersion: base.version,
         changes,
