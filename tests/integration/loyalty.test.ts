@@ -1313,21 +1313,25 @@ describe("redemption", () => {
       "reward_unavailable",
     );
 
+    // A paused programme stops earning; points already earned stay spendable.
     await program(shop, { active: false });
     as(shop.owner);
-    failure(
+    const paused = ok(await getClientLoyaltyAction({ clientId: shop.client }));
+    expect(paused).toMatchObject({ programActive: false, balance: 20 });
+    expect(paused.rewards.find((r) => r.rewardId === cheap.id)).toMatchObject({
+      eligible: true,
+    });
+    expect(
+      paused.rewards.some((r) => r.unavailableReason === "program_inactive"),
+    ).toBe(false);
+    ok(
       await redeemRewardAction({
         clientId: shop.client,
         rewardId: cheap.id,
         requestId: randomUUID(),
       }),
-      "loyalty_program_inactive",
     );
-    expect(
-      ok(await getClientLoyaltyAction({ clientId: shop.client })).rewards.every(
-        (r) => !r.eligible && r.unavailableReason === "program_inactive",
-      ),
-    ).toBe(true);
+    expect(await balance(shop.client)).toBe(0);
   });
 
   it("cancel refunds once with a compensating entry; fulfilled is final", async () => {
@@ -1966,7 +1970,7 @@ describe("self-audit regressions", () => {
     expect(await balance(other)).toBe(10);
   });
 
-  it("a redemption racing a deactivation waits for it, then is refused", async () => {
+  it("a redemption racing a deactivation waits for it, then still spends", async () => {
     const shop = await newShop();
     await earn(shop, 1);
     const gift = await reward(shop, { pointsRequired: 10 });
@@ -1994,7 +1998,7 @@ describe("self-audit regressions", () => {
     );
     await waitUntilBlocked(redeem.pid);
     await closeTransaction(config, "commit");
-    expect(await pending).toBe("loyalty_program_inactive");
+    expect(await pending).toBe("ok");
     await closeTransaction(redeem, "rollback");
     expect(await balance(shop.client)).toBe(10);
   });

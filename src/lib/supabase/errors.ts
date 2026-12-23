@@ -75,6 +75,10 @@ const domainMessages: Record<string, AppErrorCode> = {
   invalid_email: "validation_error",
   invalid_phone: "validation_error",
   invalid_starts_at: "validation_error",
+  // Modules the owner chose per service (20261226100000_module_choices).
+  approval_required: "validation_error",
+  approval_not_required: "validation_error",
+  photos_not_allowed: "validation_error",
   travel_address_required: "validation_error",
   invalid_service_address: "validation_error",
   invalid_service_postal_code: "validation_error",
