@@ -307,6 +307,59 @@ it("corrects by adding, never by erasing", async () => {
   await db.query("delete from public.businesses where id=$1", [x.id]);
 });
 
+it("numbers payments sent at the same moment, without a gap or a double", async () => {
+  const x = await prepare();
+  const request = randomUUID();
+  const twice = { request, label: "product", amount: 700 };
+  const answers = await Promise.all([
+    ...Array.from({ length: 6 }, (_, i) =>
+      x.receive({ label: "product", amount: 100 + i }),
+    ),
+    x.receive(twice),
+    x.receive(twice),
+  ]);
+  expect(answers.map((answer) => answer.error)).toEqual(Array(8).fill(null));
+  expect(answers[6]!.data).toBe(answers[7]!.data);
+  const { rows } = await db.query(
+    `select r.number, r.chain = private.money_chain(r,
+       lag(r.chain) over (order by r.number)) as whole
+     from private.money_received r where r.business_id=$1 order by r.number`,
+    [x.id],
+  );
+  expect(rows).toEqual(
+    Array.from({ length: 7 }, (_, i) => ({ number: i + 1, whole: true })),
+  );
+  // The same request, for something else, is refused.
+  expect((await x.receive({ ...twice, amount: 800 })).error?.message).toContain(
+    "idempotency_conflict",
+  );
+});
+
+it("never asks to be paid again for a visit taken from a package", async () => {
+  const x = await prepare();
+  const visit = await x.visit();
+  const { rows } = await db.query(
+    `insert into private.session_packages(business_id,client_id,service_id,issue_request,title,sessions,remaining)
+     values ($1,$2,$3,$4,'Cinq séances',5,4) returning id`,
+    [x.id, x.clientId, x.serviceId, randomUUID()],
+  );
+  await db.query(
+    `insert into private.session_debits(business_id,package_id,appointment_id,request_id,starts_at)
+     select business_id,$2,id,$3,starts_at from public.appointments where id=$1`,
+    [visit, rows[0].id, randomUUID()],
+  );
+  expect((await x.book()).dueCount).toBe(0);
+  expect((await x.receive({ visit, due: 4000 })).error?.message).toContain(
+    "stale_payment",
+  );
+  // The session given back: the visit is hers to settle again.
+  await db.query(
+    "update private.session_debits set credited_at=now() where appointment_id=$1",
+    [visit],
+  );
+  expect((await x.book()).dueTotal).toBe(4000);
+});
+
 it("repeats a monthly expense until it stops", async () => {
   const x = await prepare();
   const spend = (label: string, day?: string, monthly = false) =>

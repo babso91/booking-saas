@@ -226,6 +226,8 @@ begin
  end if;
  on_day:=coalesce(p_day,(a.starts_at at time zone tz)::date,today);
  if on_day>today or on_day<today-366 then raise exception 'invalid_input' using errcode='22023',hint='day';end if;
+ -- One line at a time: a request sent twice at once finds its own line.
+ perform from private.money_books where business_id=p_business_id for update;
  select * into was from private.money_received where business_id=p_business_id and request_id=p_request_id;
  if found then
   if (was.kind,was.amount,was.method,was.appointment_id,was.label) is distinct from
