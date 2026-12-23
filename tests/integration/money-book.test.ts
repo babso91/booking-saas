@@ -364,9 +364,15 @@ it("counts a late payment the day it came in, else the day of the visit", async 
   const x = await prepare();
   const { today } = await x.book();
   const late = await x.visit();
-  const { data: id } = await x
-    .receive({ visit: late, due: 4000, day: today })
-    .throwOnError();
+  const sent = { request: randomUUID(), visit: late, due: 4000 };
+  const { data: id } = await x.receive({ ...sent, day: today }).throwOnError();
+  // Sent again: the same line, unless it now says another day.
+  for (const day of [today, undefined])
+    expect((await x.receive({ ...sent, day }).throwOnError()).data).toBe(id);
+  const other = new Date(Date.parse(today) - 5 * DAY).toISOString();
+  expect(
+    (await x.receive({ ...sent, day: other.slice(0, 10) })).error?.message,
+  ).toContain("idempotency_conflict");
   expect((await x.book()).todayReceived).toBe(4000);
   const then = await x.visit();
   await x.receive({ visit: then, due: 4000 }).throwOnError();

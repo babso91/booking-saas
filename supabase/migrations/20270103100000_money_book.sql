@@ -231,7 +231,9 @@ begin
  select * into was from private.money_received where business_id=p_business_id and request_id=p_request_id;
  if found then
   if (was.kind,was.amount,was.method,was.appointment_id,was.label) is distinct from
-   (p_kind,p_amount,p_method,p_appointment_id,v_label) then raise exception 'idempotency_conflict';end if;
+   (p_kind,p_amount,p_method,p_appointment_id,v_label)
+   -- Without a day, "today" may have changed since: midnight is no conflict.
+   or (p_day is not null and was.day is distinct from p_day) then raise exception 'idempotency_conflict';end if;
   return was.id;
  end if;
  if p_appointment_id is not null and p_kind<>'returned' then
