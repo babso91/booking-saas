@@ -1,11 +1,11 @@
+import { randomUUID } from "node:crypto";
+
 import { expect, it } from "vitest";
 
-import { createPublicBooking } from "@/features/appointments/data/public-booking";
 import { zonedLocalToUtc } from "@/lib/time/zoned";
 
 import {
   bookingClient,
-  bookingRequest,
   createBusiness,
   createProfessional,
   createService,
@@ -58,21 +58,26 @@ it("upgrades the live notification schema without changing existing bookings, re
   const business = await createBusiness(owner.userId);
   const serviceId = await createService(business.id, { durationMinutes: 45 });
   await setWeeklyHours(business.id, everyDay(["09:00", "18:00"]));
-  const book = (time: string, email: string) =>
-    createPublicBooking(
-      bookingClient(),
-      bookingRequest({
-        slug: business.slug,
-        serviceId,
-        startsAt: zonedLocalToUtc(
-          `${dateInDays(21)}T${time}`,
-          business.timezone,
-        ).toISOString(),
-        firstName: "Cliente",
-        email,
-      }),
-      randomIp(),
-    );
+  // The database function, not the app code: the app only calls functions of
+  // the latest schema, and this one exists on both sides of the upgrade.
+  const book = async (time: string, email: string) => {
+    const { data, error } = await bookingClient().rpc("create_public_booking", {
+      p_slug: business.slug,
+      p_service_id: serviceId,
+      p_starts_at: zonedLocalToUtc(
+        `${dateInDays(21)}T${time}`,
+        business.timezone,
+      ).toISOString(),
+      p_first_name: "Cliente",
+      p_email: email,
+      p_request_id: randomUUID(),
+      p_client_ip: randomIp(),
+      p_option_choice_ids: [],
+    });
+    if (error) throw error;
+    const [row] = data;
+    return { appointmentId: row!.appointment_id, status: row!.status };
+  };
 
   const originalBooking = await book("10:00", "before-upgrade@example.test");
   const unreadBooking = await book("11:00", "unread-upgrade@example.test");
