@@ -3,10 +3,10 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
+import { searchAgendaClients } from "@/features/agenda/data/lookups";
 import { serviceProcessing } from "@/features/availability/processing";
 import { runBusinessAction } from "@/features/businesses/actions/run-business-action";
 import { issuePackage, listPackages } from "@/features/packages";
-import { databaseException } from "@/lib/supabase/errors";
 
 import { packageIssueInputSchema, processingPhasesSchema } from "./model";
 
@@ -74,28 +74,15 @@ export async function searchClientsUiAction(input: unknown) {
   return runBusinessAction(
     searchClientsSchema,
     input,
-    async ({ client, businessId }, data) => {
-      const sanitized = data.query.replace(/[,%()\\]/g, " ").trim();
-      let query = client
-        .from("clients")
-        .select("id, first_name, last_name")
-        .eq("business_id", businessId)
-        .is("erased_at", null)
-        .order("first_name", { ascending: true })
-        .limit(50);
-
-      if (sanitized.length > 0) {
-        query = query.or(
-          `first_name.ilike.%${sanitized}%,last_name.ilike.%${sanitized}%,email.ilike.%${sanitized}%`,
-        );
-      }
-
-      const { data: rows, error } = await query;
-      if (error) throw databaseException(error);
-
-      return (rows ?? []).map((c) => ({
+    async (context, data) => {
+      const rows = await searchAgendaClients(
+        context.client,
+        context,
+        data.query,
+      );
+      return rows.map((c) => ({
         id: c.id,
-        displayName: [c.first_name, c.last_name].filter(Boolean).join(" "),
+        displayName: c.displayName,
       }));
     },
   );

@@ -83,6 +83,7 @@ export function PackagesProcessingStudio({
 
   // Packages state for the currently selected client
   const [clientId, setClientId] = useState(initialClients[0]?.id ?? "");
+  const activeClientIdRef = useRef(initialClients[0]?.id ?? "");
   const [packages, setPackages] =
     useState<PackageSummaryDto[]>(initialPackages);
   const [loadingPackages, setLoadingPackages] = useState(false);
@@ -90,6 +91,11 @@ export function PackagesProcessingStudio({
     initialPackagesLoadError,
   );
   const packagesReqSeq = useRef(0);
+
+  function selectClient(nextClientId: string) {
+    activeClientIdRef.current = nextClientId;
+    setClientId(nextClientId);
+  }
 
   // Issue package form (one stable requestId per draft so retries never duplicate)
   const [pkgServiceId, setPkgServiceId] = useState(services[0]?.id ?? "");
@@ -204,10 +210,20 @@ export function PackagesProcessingStudio({
 
   async function handleClientSearch(event: React.FormEvent) {
     event.preventDefault();
+    if (busy) return;
     setClientSearchError(null);
+    const trimmed = clientQuery.trim();
+    if (trimmed.length === 0) {
+      setClients(initialClients);
+      const nextId = initialClients[0]?.id ?? "";
+      selectClient(nextId);
+      setIssueRequestId(crypto.randomUUID());
+      await loadPackagesForClient(nextId);
+      return;
+    }
     setSearchingClients(true);
     const res = await callAction(() =>
-      searchClientsUiAction({ query: clientQuery.trim() }),
+      searchClientsUiAction({ query: trimmed }),
     );
     setSearchingClients(false);
     if (!res.ok) {
@@ -218,7 +234,7 @@ export function PackagesProcessingStudio({
     }
     setClients(res.data);
     const nextId = res.data[0]?.id ?? "";
-    setClientId(nextId);
+    selectClient(nextId);
     setIssueRequestId(crypto.randomUUID());
     await loadPackagesForClient(nextId);
   }
@@ -229,7 +245,8 @@ export function PackagesProcessingStudio({
     setServerError(null);
     setFeedback(null);
 
-    if (!clientId || !pkgServiceId) {
+    const submittedClientId = clientId;
+    if (!submittedClientId || !pkgServiceId) {
       setLocalError(
         `Sélectionne ${words.client === "cliente" ? "une cliente" : "un client"} et une prestation.`,
       );
@@ -250,7 +267,7 @@ export function PackagesProcessingStudio({
     const res = await callAction(() =>
       issuePackageUiAction({
         requestId: issueRequestId,
-        clientId,
+        clientId: submittedClientId,
         serviceId: pkgServiceId,
         sessions: parsedSessions,
         title: title.trim(),
@@ -260,14 +277,24 @@ export function PackagesProcessingStudio({
 
     if (res.ok) {
       setIssueRequestId(crypto.randomUUID());
-      setPackages((prev) => [
-        res.data,
-        ...prev.filter((p) => p.id !== res.data.id),
-      ]);
-      setPackagesError(false);
+      if (activeClientIdRef.current === submittedClientId) {
+        setPackages((prev) => [
+          res.data,
+          ...prev.filter((p) => p.id !== res.data.id),
+        ]);
+        setPackagesError(false);
+      }
       setFeedback(
         `Carnet « ${res.data.title} » (${res.data.sessions} séances) créé.`,
       );
+    } else if (res.error.code === "idempotency_conflict") {
+      setIssueRequestId(crypto.randomUUID());
+      setLocalError(
+        "Un carnet correspondant à cette demande existe peut-être déjà suite à une coupure. La liste vient d’être rechargée : vérifie ci-dessous avant de réessayer.",
+      );
+      if (activeClientIdRef.current === submittedClientId) {
+        void loadPackagesForClient(submittedClientId);
+      }
     } else {
       setServerError(res.error);
     }
@@ -411,6 +438,7 @@ export function PackagesProcessingStudio({
               type="submit"
               variant="secondary"
               size="md"
+              disabled={busy}
               state={searchingClients ? "loading" : "idle"}
               loadingLabel="Recherche…"
             >
@@ -440,10 +468,10 @@ export function PackagesProcessingStudio({
             <SelectField
               label={clientSingularCap}
               value={clientId}
-              disabled={clientsLoadError}
+              disabled={clientsLoadError || busy}
               onChange={(e) => {
                 const nextId = e.target.value;
-                setClientId(nextId);
+                selectClient(nextId);
                 setIssueRequestId(crypto.randomUUID());
                 void loadPackagesForClient(nextId);
               }}

@@ -192,4 +192,44 @@ describe("PackagesProcessingStudio", () => {
     ).toBeGreaterThanOrEqual(1);
     expect(screen.getByText(/Carnets indisponibles/i)).toBeTruthy();
   });
+
+  it("locks client selection while issuing and reloads packages on idempotency_conflict", async () => {
+    let resolveIssue!: (v: unknown) => void;
+    issueSpy.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveIssue = resolve;
+        }),
+    );
+
+    render(
+      <ClientTermProvider term="cliente">
+        <PackagesProcessingStudio
+          clients={sampleClients}
+          services={sampleServices}
+          initialPackages={[]}
+          initialProcessing={{ enabled: false }}
+        />
+      </ClientTermProvider>,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /Créer le carnet/i }));
+    const clientSelect = screen.getByLabelText(
+      /^Cliente$/i,
+    ) as HTMLSelectElement;
+    expect(clientSelect.disabled).toBe(true);
+
+    resolveIssue({
+      ok: false,
+      error: { code: "idempotency_conflict", message: "conflict" },
+    });
+
+    expect(
+      await screen.findByText(/existe peut-être déjà suite à une coupure/i),
+    ).toBeTruthy();
+    expect(listPackagesSpy).toHaveBeenCalledWith({
+      clientId: sampleClients[0]!.id,
+    });
+    expect(clientSelect.disabled).toBe(false);
+  });
 });
