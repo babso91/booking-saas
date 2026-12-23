@@ -12,7 +12,27 @@ import {
   buildShareTemplates,
   type OnboardingSnapshot,
 } from "../lib/checklist";
-import styles from "./onboarding-kit-view.module.css";
+
+const PRINT_CARD_STYLES = `
+@media print {
+  body * {
+    visibility: hidden !important;
+  }
+  [data-print-card="true"],
+  [data-print-card="true"] * {
+    visibility: visible !important;
+  }
+  [data-print-card="true"] {
+    position: fixed !important;
+    top: 24mm;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 100%;
+    max-width: 110mm;
+    box-shadow: none !important;
+  }
+}
+`;
 
 export function OnboardingKitView({
   businessName,
@@ -66,6 +86,7 @@ export function OnboardingKitView({
 
   return (
     <div className="mx-auto flex w-full max-w-4xl flex-col gap-6 px-4 py-8 sm:px-6">
+      <style>{PRINT_CARD_STYLES}</style>
       <header className="flex flex-col gap-2 print:hidden">
         <p className="text-[13px] font-medium tracking-wide text-ink-muted uppercase">
           Démarrage rapide · Kit partage
@@ -254,7 +275,7 @@ export function OnboardingKitView({
 
         <div
           data-print-card="true"
-          className={`${styles.printableCard} mx-auto flex w-full max-w-md flex-col items-center gap-2 rounded-2xl border border-line-strong bg-paper px-6 py-8 text-center`}
+          className="mx-auto flex w-full max-w-md flex-col items-center gap-2 rounded-2xl border border-line-strong bg-paper px-6 py-8 text-center"
         >
           <p className="text-[12px] font-medium tracking-widest text-ink-muted uppercase">
             Réservation en ligne
