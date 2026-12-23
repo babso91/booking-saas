@@ -8,7 +8,7 @@ import {
 
 import Link from "next/link";
 import { useToday } from "@/features/dashboard/use-today";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 
 import {
   dateOf,
@@ -38,8 +38,8 @@ import { useDayTones } from "../vivante/use-day-tones";
 // says what is going on and what comes next; the day runs left to right
 // under it (a barcode and a list on a phone); the week's figures close it,
 // then her own notes on what is still to come. Every figure is read from
-// her agenda; nothing is invented, nothing is money (bookings are not
-// takings: those come with the payment record, docs/DASHBOARD_EXPERIENCE.md).
+// her agenda; nothing is invented, bookings are not takings: her money
+// line comes from her own book.
 //
 // Her notes on clients stay out of the big, readable-from-afar zones: the
 // colour field only says that a note exists; the notes themselves are shown
@@ -67,7 +67,9 @@ export function StudioToday({
   date,
   serverNow,
   frozenNow,
+  money,
 }: {
+  money?: ReactNode;
   /** The agenda around today (its week), as the agenda reads it. */
   firstName?: string;
   agenda: AgendaDto;
@@ -102,6 +104,7 @@ export function StudioToday({
               agendaHref={agendaOf(model.date)}
             />
             <div className="flex flex-col gap-10">
+              {money}
               <WeekGrains model={model} tones={tones} />
               <Notes model={model} />
             </div>
@@ -121,6 +124,7 @@ export function StudioToday({
           />
           <Hero model={model} now={now} />
         </div>
+        {money ? <div className="px-4 lg:px-10">{money}</div> : null}
         <Day model={model} now={now} />
         <Figures model={model} />
         <Notes model={model} className="liquid-card mx-4 lg:mx-10" />

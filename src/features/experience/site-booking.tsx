@@ -11,6 +11,10 @@ import {
   fetchPublicBusiness,
   type PublicBusiness,
 } from "@/features/public-booking/client/api";
+import {
+  PaymentLookContext,
+  paymentLookOf,
+} from "@/features/public-booking/client/payment-look";
 import { PublicBooking } from "@/features/public-booking/components/public-booking";
 
 import { blendsIn, ctaColors } from "./engine/tokens";
@@ -286,30 +290,32 @@ export function SiteBooking({
         >
           <div className="mx-auto w-full max-w-xl pt-5">
             {source ? (
-              <PublicBooking
-                business={source.business}
-                catalog={source.catalog}
-                travelConfig={source.travelConfig ?? null}
-                cardKey={source.cardKey ?? null}
-                format={format}
-                preview={!booking}
-                gallery={
-                  format === "showcase" ? <BookingShowcase /> : undefined
-                }
-                servicePhoto={(id) => (
-                  <ServicePhoto
-                    id={id}
-                    sizes="80px"
-                    className="size-20 shrink-0 rounded-2xl"
-                  />
-                )}
-                backRef={backRef}
-                embedded
-                initialServiceId={initialServiceId}
-                initialDate={initialDate}
-                place={config.practical}
-                onPlace={setAt}
-              />
+              <PaymentLookContext value={paymentLookOf(config)}>
+                <PublicBooking
+                  business={source.business}
+                  catalog={source.catalog}
+                  travelConfig={source.travelConfig ?? null}
+                  cardKey={source.cardKey ?? null}
+                  format={format}
+                  preview={!booking}
+                  gallery={
+                    format === "showcase" ? <BookingShowcase /> : undefined
+                  }
+                  servicePhoto={(id) => (
+                    <ServicePhoto
+                      id={id}
+                      sizes="80px"
+                      className="size-20 shrink-0 rounded-2xl"
+                    />
+                  )}
+                  backRef={backRef}
+                  embedded
+                  initialServiceId={initialServiceId}
+                  initialDate={initialDate}
+                  place={config.practical}
+                  onPlace={setAt}
+                />
+              </PaymentLookContext>
             ) : previewSlug ? (
               loaded ? (
                 <p role="alert" className="text-sm text-ink-soft">

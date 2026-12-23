@@ -8,12 +8,14 @@ import {
   CalendarSyncIcon,
   CardIcon,
   ClockIcon,
+  CoinsIcon,
   GiftIcon,
   GlobeIcon,
   NoteIcon,
   PaletteIcon,
   PinIcon,
   SparkIcon,
+  StarIcon,
 } from "@/components/ui/icons";
 import { Sheet } from "@/components/ui/sheet";
 import { Crystal } from "@/features/appearance/optics/crystal";
@@ -55,11 +57,18 @@ const groups: { title: string; rooms: Room[] }[] = [
     ],
   },
   {
+    title: "Ton argent",
+    rooms: [
+      { section: "money", label: "Argent reçu", Icon: CoinsIcon },
+      { section: "payments", label: "Paiement en ligne", Icon: CardIcon },
+    ],
+  },
+  {
     title: "Ton espace",
     rooms: [
       { section: "site", label: "Mon site", Icon: GlobeIcon },
       { section: "appearance", label: "Apparence", Icon: PaletteIcon },
-      { section: "subscription", label: "Abonnement", Icon: CardIcon },
+      { section: "subscription", label: "Abonnement", Icon: StarIcon },
     ],
   },
 ];
@@ -120,7 +129,12 @@ export function SpaceMenu({
               <h3 className="font-display text-[19px] leading-tight text-ink">
                 {title}
               </h3>
-              <div className="glass-surface grid grid-cols-3 divide-x divide-line overflow-hidden rounded-2xl border border-line bg-paper">
+              <div
+                className={cn(
+                  "glass-surface grid divide-x divide-line overflow-hidden rounded-2xl border border-line bg-paper",
+                  rooms.length === 2 ? "grid-cols-2" : "grid-cols-3",
+                )}
+              >
                 <Crystal kind="card" />
                 {rooms.map((item) => room(item))}
               </div>

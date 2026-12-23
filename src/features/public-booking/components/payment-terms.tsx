@@ -3,7 +3,9 @@ import type { Ref } from "react";
 import { formatPrice } from "@/features/agenda/client/money";
 
 import type { PaymentPolicy, Quote } from "../client/api";
+import { usePaymentLook } from "../client/payment-look";
 import { depositWords, lateWords } from "../client/payment-terms";
+import styles from "./payment-step.module.css";
 
 /**
  * What is asked to book, said in full before she agrees: how much, when,
@@ -23,14 +25,14 @@ export function PaymentTerms({
 }: {
   policy: PaymentPolicy;
   amountCents: number;
-  quote: Quote;
+  quote: Pick<Quote, "priceCents" | "currency">;
   businessName: string;
   accepted: boolean;
   onAccept: (accepted: boolean) => void;
   /** She went on without agreeing: said beside the box. */
   missing: boolean;
   disabled: boolean;
-  inputRef: Ref<HTMLInputElement>;
+  inputRef?: Ref<HTMLInputElement>;
 }) {
   const amount = formatPrice(amountCents, quote.currency);
   const left = quote.priceCents - amountCents;
@@ -38,7 +40,8 @@ export function PaymentTerms({
   return (
     <section
       aria-labelledby="booking-payment-terms"
-      className="flex flex-col overflow-hidden rounded-2xl border border-line-strong bg-paper-raised"
+      data-look={usePaymentLook()}
+      className={`${styles.terms} flex flex-col overflow-hidden rounded-2xl border border-line-strong bg-paper-raised`}
     >
       <div className="flex flex-col gap-3 px-4 pt-4 pb-4">
         <div className="flex items-baseline justify-between gap-4">
@@ -48,7 +51,9 @@ export function PaymentTerms({
           >
             {deposit ? `${deposit.title} à régler` : "Débité aujourd’hui"}
           </h3>
-          <p className="font-display text-[30px] leading-none whitespace-nowrap text-ink tabular-nums">
+          <p
+            className={`${styles.termsSum} font-display text-[30px] leading-none whitespace-nowrap text-ink tabular-nums`}
+          >
             {deposit ? amount : formatPrice(0, quote.currency)}
           </p>
         </div>

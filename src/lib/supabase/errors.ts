@@ -54,6 +54,7 @@ const domainMessages: Record<string, AppErrorCode> = {
   invalid_category_order: "validation_error",
   stale_business_hours: "stale_business_hours",
   stale_appointment: "stale_appointment",
+  stale_payment: "stale_payment",
   invalid_status_transition: "invalid_status_transition",
   appointment_not_editable: "appointment_not_editable",
   idempotency_conflict: "idempotency_conflict",

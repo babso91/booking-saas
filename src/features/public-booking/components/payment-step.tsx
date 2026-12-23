@@ -11,8 +11,10 @@ import { formatPrice } from "@/features/agenda/client/money";
 import { dayLabel, wallDate, wallTime } from "../client/business-time";
 import { openCardFields, type CardFields } from "../client/card-fields";
 import { depositWords, minutesLeft } from "../client/payment-terms";
+import { usePaymentLook } from "../client/payment-look";
 import type { BookingFlow } from "../client/use-booking-flow";
 import { isAwaited } from "../client/use-payment";
+import { HeldTime } from "./held-time";
 import { linkAction, StepHeading, whatsLeft } from "./booking-parts";
 import styles from "./payment-step.module.css";
 
@@ -98,6 +100,7 @@ export function PaymentStep({
 /** What she is about to book, and how long it is kept for her. */
 function Ticket({ flow }: { flow: BookingFlow }) {
   const { held, phase } = flow.payment;
+  const look = usePaymentLook();
   const [now, setNow] = useState(() => Date.now());
   const counting = (phase === "card" || phase === "paying") && !!held;
   useEffect(() => {
@@ -107,29 +110,29 @@ function Ticket({ flow }: { flow: BookingFlow }) {
   }, [counting]);
   if (!held) return null;
   const { quote, localStartsAt, policy, amountCents, until } = held;
-  const minutes = minutesLeft(until, now);
   return (
-    <div className="overflow-hidden rounded-2xl border border-line bg-paper-raised">
-      <div className="flex items-end justify-between gap-4 px-4 py-4">
-        <p className="flex min-w-0 flex-col gap-1">
-          <span className="text-[16px] font-semibold wrap-anywhere text-ink">
-            {quote.serviceName}
-          </span>
-          <span className="text-[14.5px] text-ink-soft first-letter:uppercase">
-            {dayLabel(wallDate(localStartsAt))}{" "}
-            <span className="whitespace-nowrap">
-              à {wallTime(localStartsAt)}
-            </span>
-          </span>
-        </p>
-        <p className="flex shrink-0 flex-col items-end gap-1 text-right">
-          <span className="font-display text-[30px] leading-none text-ink tabular-nums">
+    <div
+      className={styles.ticket}
+      data-look={look}
+      data-still={counting ? undefined : ""}
+      // The whole hold is ten minutes: its drawing starts where it is.
+      ref={(node) => {
+        const left = Math.max(0, until - Date.now());
+        node?.style.setProperty("--left", `${left}ms`);
+        node?.style.setProperty("--from", `${Math.min(1, left / 600_000)}`);
+      }}
+    >
+      <div className={styles.face}>
+        {/* It runs out as the time does, without a ticking number. */}
+        <HeldTime key={`${until}${counting}`} look={look} />
+        <p className={styles.amount}>
+          <span className={styles.sum}>
             {formatPrice(
               policy.mode === "deposit" ? amountCents : 0,
               quote.currency,
             )}
           </span>
-          <span className="text-[12.5px] text-ink-soft">
+          <span className={styles.kind}>
             {policy.mode === "deposit"
               ? policy.label === "arrhes"
                 ? "d’arrhes"
@@ -138,28 +141,17 @@ function Ticket({ flow }: { flow: BookingFlow }) {
           </span>
         </p>
       </div>
+      <p className={styles.visit}>
+        <span>{quote.serviceName}</span>
+        <span className="first-letter:uppercase">
+          {dayLabel(wallDate(localStartsAt))}{" "}
+          <span className="whitespace-nowrap">à {wallTime(localStartsAt)}</span>
+        </span>
+      </p>
       {counting ? (
-        <div className="border-t border-line">
-          {/* Its line runs out as the time does, without a ticking number. */}
-          <span aria-hidden="true" className="block h-[3px] bg-sand">
-            <span
-              key={until}
-              className={styles.left}
-              ref={(node) => {
-                // The whole hold is ten minutes: the line starts where it is.
-                const left = Math.max(0, until - Date.now());
-                node?.style.setProperty("--left", `${left}ms`);
-                node?.style.setProperty("--from", `${left / 600_000}`);
-              }}
-            />
-          </span>
-          <p className="px-4 py-2.5 text-[13.5px] text-ink-soft">
-            Créneau gardé pour vous encore{" "}
-            <span className="font-semibold text-ink tabular-nums">
-              {minutes} min
-            </span>
-          </p>
-        </div>
+        <p className={styles.kept}>
+          Créneau gardé pour vous encore <b>{minutesLeft(until, now)} min</b>
+        </p>
       ) : null}
     </div>
   );

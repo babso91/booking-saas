@@ -34,10 +34,17 @@ import { ClientProfile } from "@/features/crm/components/client-profile";
 import { ClientDirectory } from "@/features/crm/components/client-directory";
 import { parseDirectoryQuery } from "@/features/crm/client/directory-state";
 import type { DirectoryClientDto } from "@/features/crm/types";
+import { PaymentSettingsContext } from "@/features/client-payments/payment-settings-actions";
+import { PaymentsRoom } from "@/features/money/components/payments-room";
+import { MoneyRoom } from "@/features/money/components/money-room";
+import { TodayMoney } from "@/features/money/components/today-money";
+import { MoneyActionsContext } from "@/features/money/money-actions";
 import { CatalogActionsContext } from "@/features/services/client/catalog-actions";
 import { ServicesManager } from "@/features/services/components/services-manager";
 import { PreviewAddClient } from "./preview-add";
 import { sampleCatalogActions } from "./sample-catalog";
+import { samplePaymentActions, samplePayments } from "./sample-payments";
+import { sampleMoney } from "./sample-money";
 import { sampleFileActions } from "./sample-file";
 import { readSampleClients, sampleClients } from "./sample-clients";
 import { useSamplePosition } from "./use-sample-position";
@@ -69,6 +76,8 @@ const rooms = {
   appearance: "apparence",
   clients: "clientes",
   services: "prestations",
+  money: "argent",
+  payments: "paiement",
 } as const;
 type Room = keyof typeof rooms;
 
@@ -117,6 +126,7 @@ export function DashboardPreview() {
     [clients],
   );
   const [catalog] = useState(sampleCatalogActions);
+  const [money] = useState(sampleMoney);
   const [detail, setDetail] = useState<string | null>(null);
   const current =
     (Object.keys(rooms) as Room[]).find(
@@ -260,8 +270,26 @@ export function DashboardPreview() {
                     slug="atelier-maelys"
                   />
                 </CatalogActionsContext>
+              ) : current === "money" ? (
+                <MoneyActionsContext value={money.actions}>
+                  <MoneyRoom
+                    key={query.get("visit")}
+                    initial={money.book()}
+                    visitId={query.get("visit") ?? undefined}
+                  />
+                </MoneyActionsContext>
+              ) : current === "payments" ? (
+                <PaymentSettingsContext value={samplePaymentActions}>
+                  <PaymentsRoom
+                    initial={samplePayments(query.get("stripe"))}
+                    businessName="Atelier Maëlys"
+                  />
+                </PaymentSettingsContext>
               ) : current === "today" ? (
-                <Today {...sampleToday} />
+                <Today
+                  {...sampleToday}
+                  money={<TodayMoney {...money.book()} />}
+                />
               ) : style === "classique" ? (
                 <ClassiquePreview key={date} date={date} onDetail={setDetail} />
               ) : (

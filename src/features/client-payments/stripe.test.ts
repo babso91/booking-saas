@@ -1,5 +1,5 @@
 import { createHmac } from "node:crypto";
-import { expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   signedEvent,
   connectTransport,
@@ -7,6 +7,7 @@ import {
   dispatchPayment,
 } from "./stripe";
 import { paymentRuleSchema } from "./contracts";
+import { connectAccount, dashboardLink } from "./onboarding";
 import type { AppSupabaseClient } from "@/lib/supabase/types";
 const now = 1700000000000;
 const raw = JSON.stringify({
@@ -147,4 +148,68 @@ it("does not hide a failed settlement after a transport timeout", async () => {
     p_success: false,
   });
   expect(send).toHaveBeenCalledTimes(1);
+});
+
+describe("her Stripe account", () => {
+  const business = "90febd5e-2b46-4413-b92b-b44ec5fb2802";
+  const admin = (data: unknown) =>
+    ({
+      rpc: vi.fn(() => ({ throwOnError: async () => ({ data }) })),
+    }) as unknown as AppSupabaseClient;
+  const account = { account: "acct_A", ready: false };
+  const origin = "http://localhost:3000";
+
+  it("sends her back to the payment page, whatever happened there", async () => {
+    const http = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(
+        Response.json({
+          id: "acct_A",
+          charges_enabled: false,
+          payouts_enabled: false,
+          metadata: { higani_business: business },
+        }),
+      )
+      .mockResolvedValueOnce(
+        Response.json({ url: "https://connect.stripe.com/setup/x" }),
+      );
+    expect(
+      await connectAccount(admin(account), business, "sk_test_x", origin, http),
+    ).toEqual({ ready: false, url: "https://connect.stripe.com/setup/x" });
+    const body = new URLSearchParams(String(http.mock.calls[1]![1]!.body));
+    expect(body.get("return_url")).toBe(
+      origin + "/app/settings/payments?connect=return",
+    );
+    expect(body.get("refresh_url")).toBe(
+      origin + "/app/settings/payments?connect=refresh",
+    );
+  });
+
+  it("opens only her own space, and only on Stripe's domain", async () => {
+    const answer = (url: string) =>
+      vi.fn<typeof fetch>().mockResolvedValue(Response.json({ url }));
+    const http = answer("https://connect.stripe.com/express/x");
+    expect(
+      await dashboardLink(admin(account), business, "sk_test_x", origin, http),
+    ).toEqual({ url: "https://connect.stripe.com/express/x" });
+    expect(http.mock.calls[0]![0]).toBe(
+      "https://api.stripe.com/v1/accounts/acct_A/login_links",
+    );
+    await expect(
+      dashboardLink(
+        admin(account),
+        business,
+        "sk_test_x",
+        origin,
+        answer("https://connect.stripe.com.evil.test/x"),
+      ),
+    ).rejects.toThrow();
+    await expect(
+      dashboardLink(admin(null), business, "sk_test_x", origin, http),
+    ).rejects.toMatchObject({ code: "not_found" });
+    // A live key never leaves an unsecured address.
+    await expect(
+      dashboardLink(admin(account), business, "sk_live_x", origin, http),
+    ).rejects.toMatchObject({ code: "booking_unavailable" });
+  });
 });

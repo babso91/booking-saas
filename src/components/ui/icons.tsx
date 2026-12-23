@@ -286,3 +286,18 @@ export const LogOutIcon = (props: IconProps) => (
     <path d="M14 4.5h4a1.5 1.5 0 0 1 1.5 1.5v12a1.5 1.5 0 0 1-1.5 1.5h-4M10 16l-4-4 4-4M6 12h10" />
   </Icon>
 );
+
+export const CoinsIcon = (props: IconProps) => (
+  <Icon {...props}>
+    <ellipse cx="9" cy="6.5" rx="5.5" ry="2.7" />
+    <path d="M3.5 6.5v4.7c0 1.5 2.5 2.7 5.5 2.7s5.5-1.2 5.5-2.7V6.5" />
+    <path d="M9.5 16.3v1.2c0 1.5 2.5 2.7 5.5 2.7s5.5-1.2 5.5-2.7v-4.7c0-1.3-1.7-2.3-4-2.6" />
+    <path d="M14.8 15.5c3.1 0 5.7-1.2 5.7-2.7" />
+  </Icon>
+);
+
+export const StarIcon = (props: IconProps) => (
+  <Icon {...props}>
+    <path d="M12 4l2.4 5 5.6.8-4 3.9 1 5.5-5-2.7-5 2.7 1-5.5-4-3.9 5.6-.8z" />
+  </Icon>
+);

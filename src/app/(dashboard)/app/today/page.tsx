@@ -9,6 +9,8 @@ import { ClassiqueToday } from "@/features/dashboard/classique/classique-today";
 import { readTodayWeek } from "@/features/dashboard/data/today-week";
 import { StudioToday } from "@/features/dashboard/components/studio-today";
 import { EcrinToday } from "@/features/dashboard/ecrin/ecrin-today";
+import { TodayMoney } from "@/features/money/components/today-money";
+import { readMoneyBook } from "@/features/money/data";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { readBusinessToday } from "@/lib/time/business-time";
 
@@ -28,11 +30,16 @@ export default async function TodayPage() {
   // before included (RLS: members only).
   const client = await createServerSupabaseClient();
   const today = await readBusinessToday(client, business.id);
-  const agenda = await readTodayWeek(
-    client,
-    { businessId: business.id, timezone: business.timezone },
-    today.date,
-  );
+  const [agenda, book] = await Promise.all([
+    readTodayWeek(
+      client,
+      { businessId: business.id, timezone: business.timezone },
+      today.date,
+    ),
+    // Her day never waits on it: a teammate, or a failure, has no money line.
+    readMoneyBook(client, business.id).catch(() => null),
+  ]);
+  const money = book ? <TodayMoney {...book} /> : null;
 
   return (
     <AppShell
@@ -46,6 +53,7 @@ export default async function TodayPage() {
           agenda={agenda}
           date={today.date}
           serverNow={Date.parse(today.now)}
+          money={money}
         />
       ) : appearance.style === "ecrin" ? (
         <EcrinToday
@@ -53,6 +61,7 @@ export default async function TodayPage() {
           agenda={agenda}
           date={today.date}
           serverNow={Date.parse(today.now)}
+          money={money}
         />
       ) : appearance.style === "classique" ? (
         <ClassiqueToday
@@ -60,6 +69,7 @@ export default async function TodayPage() {
           agenda={agenda}
           date={today.date}
           serverNow={Date.parse(today.now)}
+          money={money}
         />
       ) : (
         <StudioToday
@@ -67,6 +77,7 @@ export default async function TodayPage() {
           agenda={agenda}
           date={today.date}
           serverNow={Date.parse(today.now)}
+          money={money}
         />
       )}
     </AppShell>

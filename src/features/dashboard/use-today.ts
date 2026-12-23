@@ -1,7 +1,12 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useSyncExternalStore } from "react";
+import {
+  useEffect,
+  useMemo,
+  useSyncExternalStore,
+  type ReactNode,
+} from "react";
 
 import type { AgendaDto } from "@/features/agenda/data/agenda";
 
@@ -28,6 +33,8 @@ export type TodayProps = {
   serverNow: number;
   /** A fixed instant, for previews: the clock is not consulted. */
   frozenNow?: number;
+  /** Her day's money line; absent for a teammate, or when unread. */
+  money?: ReactNode;
 };
 
 /** Her day as it stands now, in every style: ticking, and read again. */

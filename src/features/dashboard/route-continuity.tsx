@@ -23,7 +23,7 @@ type Continuity = {
 const Context = createContext<Continuity | null>(null);
 const roomOrder = Object.keys(sectionHref) as DashboardSection[];
 
-function canMove(element: HTMLElement) {
+export function canMove(element: HTMLElement) {
   return (
     typeof element.animate === "function" &&
     element.closest<HTMLElement>("[data-motion]")?.dataset.motion ===

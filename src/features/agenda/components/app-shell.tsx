@@ -20,6 +20,7 @@ import {
   CalendarSyncIcon,
   CardIcon,
   ClockIcon,
+  CoinsIcon,
   GiftIcon,
   GlobeIcon,
   NoteIcon,
@@ -129,6 +130,8 @@ function AreaFrame({ business, current = "agenda", children }: ShellProps) {
     current === "hours" ||
     current === "travel" ||
     current === "loyalty" ||
+    current === "money" ||
+    current === "payments" ||
     current === "autofill" ||
     current === "site" ||
     current === "appearance";
@@ -212,6 +215,24 @@ function AreaFrame({ business, current = "agenda", children }: ShellProps) {
             className={item("services")}
           >
             <SparkIcon size={18} /> Prestations
+          </RoomLink>
+          <RoomLink
+            section="money"
+            current={current}
+            lane="classique-rail"
+            href="/app/money"
+            className={item("money")}
+          >
+            <CoinsIcon size={18} /> Argent reçu
+          </RoomLink>
+          <RoomLink
+            section="payments"
+            current={current}
+            lane="classique-rail"
+            href="/app/settings/payments"
+            className={item("payments")}
+          >
+            <CardIcon size={18} /> Paiement en ligne
           </RoomLink>
           <RoomLink
             section="loyalty"

@@ -26,8 +26,8 @@ import { useToday, type TodayProps } from "../use-today";
 
 // "Aujourd’hui" in Classique: her day as a printed programme. A band where
 // each visit sits at its hour, who is there now (else who comes next), the
-// programme in order, then the week. All read from her agenda (TodayModel,
-// as in every style): no money, and a client's note is only said to exist.
+// programme in order, then her money and the week. All read from her agenda
+// (TodayModel, as in every style); a client's note is only said to exist.
 
 const visitHref = ({ appointment }: TodayVisit) =>
   ({
@@ -44,7 +44,7 @@ const startOf = ({ appointment }: TodayVisit) =>
 const endOf = ({ appointment }: TodayVisit) => timeOf(appointment.localEndsAt);
 
 export function ClassiqueToday(props: TodayProps) {
-  const { firstName, date } = props;
+  const { firstName, date, money } = props;
   const { now, model } = useToday(props);
   return (
     <div className="min-h-0 flex-1 overflow-y-auto">
@@ -62,7 +62,10 @@ export function ClassiqueToday(props: TodayProps) {
             <Moment model={model} now={now} />
             {model.visits.length ? <Programme model={model} now={now} /> : null}
           </div>
-          <Week model={model} />
+          <div className="flex min-w-0 flex-col gap-5">
+            {money}
+            <Week model={model} />
+          </div>
         </div>
       </div>
     </div>

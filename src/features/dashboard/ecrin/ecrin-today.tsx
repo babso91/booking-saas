@@ -37,9 +37,9 @@ import { ecrinLookClass, ecrinLookLabel } from "./looks";
 // "Aujourd’hui" in Écrin: the day as an object. The dial in the middle says
 // the hour, what is going on and what comes next; beside it, the next visit
 // and those that follow, then what the day and the week hold. Everything
-// comes from her agenda's reading (TodayModel, the same as Studio's): no
-// money before the payment record exists, no invented state, and her notes
-// only when she asks.
+// comes from her agenda's reading (TodayModel, the same as Studio's) and
+// her money line from her own book: no invented state, and her notes only
+// when she asks.
 
 type OpenVisit = (
   appointment: AgendaAppointmentDto,
@@ -56,7 +56,9 @@ export function EcrinToday({
   serverNow,
   frozenNow,
   previewQuery,
+  money,
 }: {
+  money?: ReactNode;
   firstName?: string;
   agenda: AgendaDto;
   date: string;
@@ -134,7 +136,7 @@ export function EcrinToday({
           onOpen={openVisit}
           previewQuery={previewQuery}
         />
-        <Holdings model={model} />
+        <Holdings model={model} money={money} />
       </div>
       {selected ? (
         <EcrinVisitCard
@@ -552,7 +554,7 @@ function ClosureLine({ model }: { model: TodayModel }) {
 }
 
 /** What the day and the week hold; her notes on demand. */
-function Holdings({ model }: { model: TodayModel }) {
+function Holdings({ model, money }: { model: TodayModel; money?: ReactNode }) {
   const [notesShown, setNotesShown] = useState(false);
   const fill = (day: TodayModel["week"][number]) =>
     day.bookableMinutes > 0
@@ -568,6 +570,7 @@ function Holdings({ model }: { model: TodayModel }) {
       aria-label="Chiffres"
       className="mx-auto flex w-full max-w-[520px] flex-col gap-6 xl:col-start-3 xl:row-start-1 xl:max-w-none"
     >
+      {money}
       <div className="grid grid-cols-3 gap-3">
         <Pearl value={String(model.counts.total)} label="Aujourd’hui" />
         <Pearl value={String(model.counts.left)} label="À venir" />
