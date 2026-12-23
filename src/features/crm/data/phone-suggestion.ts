@@ -29,7 +29,7 @@ export async function getClientPhoneSuggestion(
 ): Promise<PhoneSuggestionDto | null> {
   const { data, error } = await (client.rpc as unknown as Rpc).call(
     client,
-    "crm_client_phone_suggestion",
+    "client_phone_suggestion",
     { p_business_id: context.businessId, p_client_id: clientId },
   );
   if (error) throw databaseException(error);
@@ -48,7 +48,7 @@ export async function resolveClientPhoneSuggestion(
 ): Promise<void> {
   const { error } = await (client.rpc as unknown as Rpc).call(
     client,
-    "crm_resolve_client_phone",
+    "client_phone_resolve",
     {
       p_business_id: context.businessId,
       p_client_id: input.clientId,

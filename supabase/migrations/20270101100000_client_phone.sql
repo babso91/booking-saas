@@ -194,7 +194,10 @@ as $$
     and not private.phone_compare_key(g.phone) = any (coalesce(r.dismissed, '{}'));
 $$;
 
-create function public.crm_client_phone_suggestion(p_business_id uuid, p_client_id uuid)
+-- Not crm_*: those run as the caller, under RLS. These two read a private
+-- table, so they run as their owner: member check first, then every row is
+-- taken by business and customer.
+create function public.client_phone_suggestion(p_business_id uuid, p_client_id uuid)
 returns jsonb
 language plpgsql
 stable
@@ -210,7 +213,7 @@ $$;
 -- Adds the proposed number to her record, or ignores it for good. The number
 -- is read again here, never received. Under her record's version, and for
 -- the proposal shown (p_source_id).
-create function public.crm_resolve_client_phone(
+create function public.client_phone_resolve(
   p_business_id uuid,
   p_client_id uuid,
   p_source_id uuid,
@@ -259,7 +262,7 @@ revoke all on function private.booking_request_phone_guard() from public, anon, 
 revoke all on function private.phone_compare_key(text) from public, anon, authenticated;
 revoke all on function private.client_phone_changed() from public, anon, authenticated;
 revoke all on function private.client_phone_suggestion(uuid, uuid) from public, anon, authenticated;
-revoke all on function public.crm_client_phone_suggestion(uuid, uuid) from public, anon, authenticated;
-revoke all on function public.crm_resolve_client_phone(uuid, uuid, uuid, integer, boolean) from public, anon, authenticated;
-grant execute on function public.crm_client_phone_suggestion(uuid, uuid) to authenticated;
-grant execute on function public.crm_resolve_client_phone(uuid, uuid, uuid, integer, boolean) to authenticated;
+revoke all on function public.client_phone_suggestion(uuid, uuid) from public, anon, authenticated;
+revoke all on function public.client_phone_resolve(uuid, uuid, uuid, integer, boolean) from public, anon, authenticated;
+grant execute on function public.client_phone_suggestion(uuid, uuid) to authenticated;
+grant execute on function public.client_phone_resolve(uuid, uuid, uuid, integer, boolean) to authenticated;

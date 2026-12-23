@@ -250,10 +250,30 @@ describe("another number given online", () => {
     const id = await booked("0700000002");
     const c = await card();
     const stranger = await createProfessional("client-phone-other");
-    await createBusiness(stranger.userId);
+    const other = await createBusiness(stranger.userId);
     await expect(
       getClientPhoneSuggestion(stranger.client, { businessId: pro.id }, c.id),
     ).rejects.toMatchObject({ code: "forbidden" });
+    // Neither under the owner's business, nor through her own.
+    for (const accept of [true, false]) {
+      await expect(
+        resolveClientPhoneSuggestion(
+          stranger.client,
+          { businessId: pro.id },
+          { clientId: c.id, sourceId: id, expectedVersion: c.version },
+          accept,
+        ),
+      ).rejects.toMatchObject({ code: "forbidden" });
+      await expect(
+        resolveClientPhoneSuggestion(
+          stranger.client,
+          { businessId: other.id },
+          { clientId: c.id, sourceId: id, expectedVersion: c.version },
+          accept,
+        ),
+      ).rejects.toMatchObject({ code: "client_not_found" });
+    }
+    expect((await card()).phone).toBe("0612345678");
 
     // An erasure waits for upcoming appointments.
     await db.query(
