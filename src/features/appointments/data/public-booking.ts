@@ -27,7 +27,8 @@ export type PublicBookingDto = {
 };
 
 /**
- * Creates a public booking through `public.create_public_booking`, a single
+ * Creates a public booking through `public.create_public_booking_with_travel`
+ * (`create_public_booking` plus a home visit's address), a single
  * transaction that re-validates the slot, finds or creates the client within
  * the business, inserts the appointment and queues the confirmation email
  * (outbox only). Double booking is ultimately prevented by the
@@ -44,21 +45,32 @@ export async function createPublicBooking(
   input: CreatePublicBookingInput,
   clientIp: string,
 ): Promise<PublicBookingDto> {
-  const { data, error } = await client.rpc("create_public_booking", {
-    p_slug: input.slug,
-    p_service_id: input.serviceId,
-    p_starts_at: input.startsAt,
-    p_first_name: input.firstName,
-    p_email: input.email,
-    p_request_id: input.requestId,
-    p_client_ip: clientIp,
-    p_last_name: input.lastName,
-    p_phone: input.phone,
-    p_option_choice_ids: input.optionChoiceIds ?? [],
-    p_expected_price_cents: input.expectedPriceCents,
-    p_expected_duration_minutes: input.expectedDurationMinutes,
-    p_quote_ref: input.quoteRef,
-  });
+  // One transaction: a home visit's address and travel fee are written with
+  // the appointment, or nothing is (create_public_booking_with_travel).
+  const { data, error } = await client.rpc(
+    "create_public_booking_with_travel",
+    {
+      p_slug: input.slug,
+      p_service_id: input.serviceId,
+      p_starts_at: input.startsAt,
+      p_first_name: input.firstName,
+      p_email: input.email,
+      p_request_id: input.requestId,
+      p_client_ip: clientIp,
+      p_last_name: input.lastName,
+      p_phone: input.phone,
+      p_option_choice_ids: input.optionChoiceIds ?? [],
+      p_expected_price_cents: input.expectedPriceCents,
+      p_expected_duration_minutes: input.expectedDurationMinutes,
+      p_quote_ref: input.quoteRef,
+      p_service_address: input.travel?.address,
+      p_service_postal_code: input.travel?.postalCode,
+      p_service_city: input.travel?.city,
+      p_service_lat: input.travel?.lat,
+      p_service_lng: input.travel?.lng,
+      p_access_notes: input.travel?.accessNotes,
+    },
+  );
 
   if (error) {
     throw databaseException(error);
