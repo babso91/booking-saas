@@ -186,8 +186,9 @@ describe("preview", () => {
       businessId: business.id,
       clientId,
       serviceId: service,
-      startsAt: `${shiftDays(tuesday, 7)}T09:30:00.000Z`,
-      endsAt: `${shiftDays(tuesday, 7)}T10:30:00.000Z`,
+      // 9:30 in winter, 10:30 in summer: over 10:00–11:00 either way.
+      startsAt: `${shiftDays(tuesday, 7)}T08:30:00.000Z`,
+      endsAt: `${shiftDays(tuesday, 7)}T09:30:00.000Z`,
     });
     const p = await ok<SeriesPreview>(
       preview(`${tuesday}T10:00:00`, { count: 3 }),

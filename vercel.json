@@ -8,6 +8,7 @@
       "codex/processing-packages": false,
       "claude-cloud/travel-atomic-booking": false,
       "claude-cloud/travel-buffer-public": false,
+      "claude-cloud/modules-choice": false,
       "ui/higani-lot-127-142-160": false,
       "codex/dashboard-native-optics": false,
       "codex/dashboard-glass-loading": false,
