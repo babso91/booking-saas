@@ -453,3 +453,34 @@ it("creates the counter lazily and keeps usage on an upgrade, then stops at canc
   expect(await reserve(appointments[1]!)).not.toBeNull();
   expect(await quota(id)).toMatchObject({ included_used: 2 });
 });
+
+it("stops SMS reminders when the owner turns them off and resumes when turned back on", async () => {
+  const { id, appointments } = await arrange();
+  await provision(id, "signature");
+  expect(await candidates(id)).toHaveLength(2);
+
+  const off = await owner.client.rpc("set_reminder_settings", {
+    p_business_id: id,
+    p_sms: false,
+  });
+  expect(off).toMatchObject({
+    error: null,
+    data: { emailRemindersEnabled: true, smsRemindersEnabled: false },
+  });
+  expect(await reserve(appointments[0]!)).toBeNull();
+  expect(await candidates(id)).toEqual([]);
+  expect(await quota(id)).toMatchObject({ included_used: 0 });
+
+  // Only the owner or an admin chooses.
+  const foreign = await outsider.client.rpc("set_reminder_settings", {
+    p_business_id: id,
+    p_sms: true,
+  });
+  expect(foreign.error?.message).toBe("forbidden");
+
+  await owner.client.rpc("set_reminder_settings", {
+    p_business_id: id,
+    p_sms: true,
+  });
+  expect(await reserve(appointments[0]!)).not.toBeNull();
+});

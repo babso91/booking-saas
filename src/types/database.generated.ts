@@ -251,13 +251,13 @@ isOneToOne: true
                   ]
                 },"business_settings": {
                   Row: {
-                    "automatic_reactivation_enabled": boolean,"buffer_minutes": number,"business_id": string,"cancellation_lead_minutes": number | null,"client_term": string,"created_at": string,"currency": string,"maximum_booking_advance_days": number,"minimum_booking_notice_minutes": number,"reactivation_after_days": number,"reschedule_lead_minutes": number | null,"slot_interval_minutes": number,"updated_at": string,"waitlist_enabled": boolean
+                    "automatic_reactivation_enabled": boolean,"buffer_minutes": number,"business_id": string,"cancellation_lead_minutes": number | null,"client_term": string,"created_at": string,"currency": string,"email_reminders_enabled": boolean,"maximum_booking_advance_days": number,"minimum_booking_notice_minutes": number,"reactivation_after_days": number,"reschedule_lead_minutes": number | null,"slot_interval_minutes": number,"sms_reminders_enabled": boolean,"updated_at": string,"waitlist_enabled": boolean
                   }
                   Insert: {
-                    "automatic_reactivation_enabled"?: boolean,"buffer_minutes"?: number,"business_id": string,"cancellation_lead_minutes"?: number | null,"client_term"?: string,"created_at"?: string,"currency"?: string,"maximum_booking_advance_days"?: number,"minimum_booking_notice_minutes"?: number,"reactivation_after_days"?: number,"reschedule_lead_minutes"?: number | null,"slot_interval_minutes"?: number,"updated_at"?: string,"waitlist_enabled"?: boolean
+                    "automatic_reactivation_enabled"?: boolean,"buffer_minutes"?: number,"business_id": string,"cancellation_lead_minutes"?: number | null,"client_term"?: string,"created_at"?: string,"currency"?: string,"email_reminders_enabled"?: boolean,"maximum_booking_advance_days"?: number,"minimum_booking_notice_minutes"?: number,"reactivation_after_days"?: number,"reschedule_lead_minutes"?: number | null,"slot_interval_minutes"?: number,"sms_reminders_enabled"?: boolean,"updated_at"?: string,"waitlist_enabled"?: boolean
                   }
                   Update: {
-                    "automatic_reactivation_enabled"?: boolean,"buffer_minutes"?: number,"business_id"?: string,"cancellation_lead_minutes"?: number | null,"client_term"?: string,"created_at"?: string,"currency"?: string,"maximum_booking_advance_days"?: number,"minimum_booking_notice_minutes"?: number,"reactivation_after_days"?: number,"reschedule_lead_minutes"?: number | null,"slot_interval_minutes"?: number,"updated_at"?: string,"waitlist_enabled"?: boolean
+                    "automatic_reactivation_enabled"?: boolean,"buffer_minutes"?: number,"business_id"?: string,"cancellation_lead_minutes"?: number | null,"client_term"?: string,"created_at"?: string,"currency"?: string,"email_reminders_enabled"?: boolean,"maximum_booking_advance_days"?: number,"minimum_booking_notice_minutes"?: number,"reactivation_after_days"?: number,"reschedule_lead_minutes"?: number | null,"slot_interval_minutes"?: number,"sms_reminders_enabled"?: boolean,"updated_at"?: string,"waitlist_enabled"?: boolean
                   }
                   Relationships: [
                     {
@@ -1719,6 +1719,11 @@ isOneToOne: false
               "appointment_id": string,"business_name": string,"currency": string,"duration_minutes": number,"ends_at": string,"options": Json,"price_cents": number,"replayed": boolean,"service_name": string,"starts_at": string,"status": string,"timezone": string
             }[]
                            },
+"create_public_booking_with_travel":
+{ Args: { "p_access_notes"?: string,"p_client_ip": unknown,"p_email": string,"p_expected_duration_minutes"?: number,"p_expected_price_cents"?: number,"p_first_name": string,"p_last_name"?: string,"p_option_choice_ids"?: (string)[],"p_phone"?: string,"p_quote_ref"?: string,"p_request_id": string,"p_service_address"?: string,"p_service_city"?: string,"p_service_id": string,"p_service_lat"?: number,"p_service_lng"?: number,"p_service_postal_code"?: string,"p_slug": string,"p_starts_at": string }; Returns: {
+              "appointment_id": string,"business_name": string,"currency": string,"duration_minutes": number,"ends_at": string,"options": Json,"price_cents": number,"replayed": boolean,"service_name": string,"starts_at": string,"status": string,"timezone": string
+            }[]
+                           },
 "create_service":
 { Args: { "p_active"?: boolean,"p_business_id": string,"p_category_id"?: string,"p_description"?: string,"p_display_order"?: number,"p_duration_minutes": number,"p_name": string,"p_price_cents": number,"p_request_id": string }; Returns: {
               "service_id": string,"status": string
@@ -2313,6 +2318,9 @@ isOneToOne: false
       } },
 "set_business_legal_profile":
 { Args: { "p_address": string,"p_business_id": string,"p_contact_email": string,"p_legal_name": string,"p_registration_number": string }; Returns: Json
+                           },
+"set_reminder_settings":
+{ Args: { "p_business_id": string,"p_email"?: boolean,"p_sms"?: boolean }; Returns: Json
                            },
 "set_service_options":
 { Args: { "p_business_id": string,"p_deleted_choice_ids"?: (string)[],"p_deleted_option_ids"?: (string)[],"p_expected_version": number,"p_options": Json,"p_service_id": string }; Returns: number

@@ -36,7 +36,7 @@ Le prix utilisé est l'**instantané du rendez-vous** (`price_cents_snapshot`), 
 - programme inactif : aucune complétion ne rapporte ;
 - l'activation n'est pas rétroactive, même par réouverture : l'éligibilité d'un rendez-vous est fixée **une fois pour toutes à sa première complétion** (programme actif ou non à cet instant), dans `private.loyalty_appointment_eligibility`. Un rendez-vous terminé programme inactif ne rapportera jamais de points automatiques, même rouvert et terminé à nouveau après l'activation ; seul un ajustement manuel peut le créditer volontairement. Un rendez-vous terminé programme actif reste éligible (réouvertures, générations), y compris après une désactivation puis une réactivation ;
 - désactiver ne retire aucun point ;
-- avec un programme inactif, les récompenses ne peuvent pas être attribuées, mais les soldes et l'historique restent lisibles.
+- avec un programme inactif, les points déjà gagnés restent utilisables : les récompenses peuvent encore être attribuées (migration `20261226100000`).
 
 ## Cycle de vie d'un rendez-vous
 
@@ -114,7 +114,7 @@ Chaque action renvoie `ActionResult<T>` : `{ ok: true, data }` ou `{ ok: false, 
 | `adjustPointsAction`            | `clientId, requestId, pointsDelta, reason`                                                   | `{ entryId }`                                                                |
 | `reverseAdjustmentAction`       | `entryId, reason?`                                                                           | `{ entryId }`                                                                |
 
-- **Éligibilité :** `eligible` est vrai si le programme est actif, la récompense active et disponible, et le solde suffisant. Sinon, `unavailableReason` vaut `program_inactive`, `inactive`, `service_missing` ou `currency_missing`, et `missingPoints` indique les points manquants, calculés sur le solde signé : `max(0, coût − solde)` (solde −10, coût 10 → 20). Un solde négatif n'autorise jamais un rachat.
+- **Éligibilité :** `eligible` est vrai si la récompense est active et disponible, et le solde suffisant, même quand le programme est en pause. Sinon, `unavailableReason` vaut `inactive`, `service_missing` ou `currency_missing`, et `missingPoints` indique les points manquants, calculés sur le solde signé : `max(0, coût − solde)` (solde −10, coût 10 → 20). Un solde négatif n'autorise jamais un rachat.
 - **Historique :** chaque écriture porte :
   - `reversesEntryId` / `reversedByEntryId` : afficher « annulé » sans recalcul ;
   - `awardGeneration` ;
@@ -137,7 +137,7 @@ Chaque action renvoie `ActionResult<T>` : `{ ok: true, data }` ou `{ ok: false, 
 | `stale_loyalty_program`         | 409       | programme modifié depuis la lecture                                |
 | `stale_reward`                  | 409       | récompense modifiée depuis la lecture                              |
 | `idempotency_conflict`          | 409       | même `requestId`, autre commande                                   |
-| `loyalty_program_inactive`      | 409       | attribution avec un programme inactif                              |
+| `loyalty_program_inactive`      | 409       | attribution sans programme enregistré                              |
 | `reward_unavailable`            | 409       | récompense désactivée ou prestation offerte supprimée              |
 | `insufficient_points`           | 409       | solde insuffisant (attribution, débit manuel)                      |
 | `invalid_redemption_transition` | 409       | utiliser une attribution annulée, annuler une attribution utilisée |

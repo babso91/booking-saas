@@ -7,7 +7,9 @@
       "codex/client-payments-connect": false,
       "fix/dashboard-booking-membership": false,
       "codex/processing-packages": false,
+      "claude-cloud/travel-atomic-booking": false,
       "claude-cloud/travel-buffer-public": false,
+      "claude-cloud/modules-choice": false,
       "ui/higani-lot-127-142-160": false,
       "codex/client-receipts": false,
       "claude-cloud/lot-2": false,
@@ -31,7 +33,8 @@
       "ui/higani-qr-adresse": false,
       "ui/higani-me-contacter": false,
       "gemini/travel-lot1-quick-actions-guard": false,
-      "gemini/travel-lot2-lot4-studio-agenda": false
+      "gemini/travel-lot2-lot4-studio-agenda": false,
+      "ui/higani-modules": false
     }
   }
 }

@@ -508,6 +508,38 @@ describe("reminder the day before", () => {
       attempt_count: 0,
     });
   });
+
+  it("is dropped when the owner turned e-mail reminders off; confirmations still go", async () => {
+    const { business, service } = await setup();
+    const booking = await book(
+      business,
+      service,
+      local(business, dateInDays(4), "09:00"),
+    );
+    const [reminder] = await emailOf(
+      booking.appointmentId,
+      "appointment_reminder",
+    );
+    await db.query(
+      "update public.business_settings set email_reminders_enabled = false where business_id = $1",
+      [business.id],
+    );
+
+    const transport = new MemoryTransport();
+    await makeDue(reminder!.id);
+    await worker(transport, business.id);
+    expect(transport.sent.map((m) => m.subject)).toEqual([
+      "Rendez-vous confirmé – Studio Mila Lashes",
+    ]);
+    const [after] = await emailOf(
+      booking.appointmentId,
+      "appointment_reminder",
+    );
+    expect(after).toMatchObject({
+      status: "cancelled",
+      last_error: "reminders_disabled",
+    });
+  });
 });
 
 describe("cancelled appointments", () => {
