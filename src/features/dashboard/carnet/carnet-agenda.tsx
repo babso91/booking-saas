@@ -235,7 +235,7 @@ export function CarnetAgenda(props: StudioAgendaProps) {
             className={styles.scroll}
           >
             <div className={cn(styles.spread, styles.daySpread)}>
-              <div className={`liquid-card ${styles.page}`}>
+              <div className={styles.page}>
                 {flow && data ? (
                   <CarnetEntries
                     flow={flow}

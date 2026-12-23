@@ -225,32 +225,6 @@
 }
 
 /* The settings sheet: an index, not a menu of cards. */
-.index {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  border-top: 1px solid var(--ink);
-}
-.index li {
-  border-bottom: 1px solid var(--line);
-}
-.index a {
-  display: flex;
-  align-items: center;
-  min-height: 52px;
-  font-size: 19px;
-  font-style: italic;
-  color: var(--ink);
-}
-.index a[aria-current="page"] {
-  color: var(--accent-strong);
-}
-@media (min-width: 900px) {
-  .phoneOnly {
-    display: none;
-  }
-}
-
 /* ——— Running head ——— */
 
 .head {
@@ -338,7 +312,7 @@
 }
 
 .folio {
-  margin-bottom: 12px;
+  margin-bottom: 16px;
   font-family: var(--mono);
   font-size: 11.5px;
   letter-spacing: 0.08em;
@@ -835,7 +809,7 @@ button.pause {
 /* A phone's page has little height: the date stays large, not huge. */
 @media (max-width: 767px) {
   .agendaTitle .folio {
-    margin-bottom: 2px;
+    margin-bottom: 7px;
   }
   .agendaTitle .dateline {
     flex-direction: row;

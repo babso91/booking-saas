@@ -10,7 +10,6 @@ import {
   RoomIndicator,
   RoomLink,
 } from "@/features/dashboard/room-navigation";
-import Link from "next/link";
 import { useState, type ReactNode } from "react";
 
 import { NavigationTabs } from "@/features/dashboard/components/navigation-tabs";
@@ -20,7 +19,6 @@ import {
   CalendarIcon,
   CalendarSyncIcon,
   CardIcon,
-  ChevronRightIcon,
   ClockIcon,
   GiftIcon,
   GlobeIcon,
@@ -31,9 +29,9 @@ import {
   UserIcon,
   UsersIcon,
 } from "@/components/ui/icons";
-import { Sheet } from "@/components/ui/sheet";
 import { useDashboardStyle } from "@/features/appearance/components/appearance-provider";
 import { SignOutButton } from "@/features/auth/components/sign-out-button";
+import { SpaceMenu } from "@/features/dashboard/components/space-menu";
 import { ReportProblem } from "@/features/support/components/report-problem";
 import { SectionTip } from "@/features/dashboard/section-tip";
 import { StudioShell } from "@/features/dashboard/components/studio-shell";
@@ -389,107 +387,12 @@ function AreaFrame({ business, current = "agenda", children }: ShellProps) {
         </button>
       </nav>
 
-      <Sheet
+      <SpaceMenu
         open={accountOpen}
         onClose={() => setAccountOpen(false)}
-        title={business.name}
-        description="Ton espace professionnel"
-      >
-        <div className="flex flex-col gap-4">
-          <Link
-            href={LOYALTY}
-            onClick={() => setAccountOpen(false)}
-            aria-current={current === "loyalty" ? "page" : undefined}
-            className="flex min-h-14 items-center gap-3 rounded-2xl border border-line bg-paper px-4 text-[15px] font-medium text-ink transition-colors hover:border-line-strong"
-          >
-            <GiftIcon size={20} className="text-ink-soft" />
-            <span className="flex-1">Fidélité</span>
-            <ChevronRightIcon size={18} className="text-ink-muted" />
-          </Link>
-          <Link
-            href={FORMS}
-            onClick={() => setAccountOpen(false)}
-            aria-current={current === "forms" ? "page" : undefined}
-            className="flex min-h-14 items-center gap-3 rounded-2xl border border-line bg-paper px-4 text-[15px] font-medium text-ink transition-colors hover:border-line-strong"
-          >
-            <NoteIcon size={20} className="text-ink-soft" />
-            <span className="flex-1">Fiches pré-RDV</span>
-            <ChevronRightIcon size={18} className="text-ink-muted" />
-          </Link>
-          <Link
-            href={AUTOFILL}
-            onClick={() => setAccountOpen(false)}
-            aria-current={current === "autofill" ? "page" : undefined}
-            className="flex min-h-14 items-center gap-3 rounded-2xl border border-line bg-paper px-4 text-[15px] font-medium text-ink transition-colors hover:border-line-strong"
-          >
-            <BellIcon size={20} className="text-ink-soft" />
-            <span className="flex-1">Remplissage</span>
-            <ChevronRightIcon size={18} className="text-ink-muted" />
-          </Link>
-          <Link
-            href={HOURS}
-            onClick={() => setAccountOpen(false)}
-            aria-current={current === "hours" ? "page" : undefined}
-            className="flex min-h-14 items-center gap-3 rounded-2xl border border-line bg-paper px-4 text-[15px] font-medium text-ink transition-colors hover:border-line-strong"
-          >
-            <ClockIcon size={20} className="text-ink-soft" />
-            <span className="flex-1">Horaires</span>
-            <ChevronRightIcon size={18} className="text-ink-muted" />
-          </Link>
-          <Link
-            href={TRAVEL}
-            onClick={() => setAccountOpen(false)}
-            aria-current={current === "travel" ? "page" : undefined}
-            className="flex min-h-14 items-center gap-3 rounded-2xl border border-line bg-paper px-4 text-[15px] font-medium text-ink transition-colors hover:border-line-strong"
-          >
-            <PinIcon size={20} className="text-ink-soft" />
-            <span className="flex-1">Déplacements</span>
-            <ChevronRightIcon size={18} className="text-ink-muted" />
-          </Link>
-          <Link
-            href={CALENDAR_SETTINGS}
-            onClick={() => setAccountOpen(false)}
-            aria-current={current === "calendar" ? "page" : undefined}
-            className="flex min-h-14 items-center gap-3 rounded-2xl border border-line bg-paper px-4 text-[15px] font-medium text-ink transition-colors hover:border-line-strong"
-          >
-            <CalendarSyncIcon size={20} className="text-ink-soft" />
-            <span className="flex-1">Google Calendar</span>
-            <ChevronRightIcon size={18} className="text-ink-muted" />
-          </Link>
-          <Link
-            href={SITE}
-            onClick={() => setAccountOpen(false)}
-            aria-current={current === "site" ? "page" : undefined}
-            className="flex min-h-14 items-center gap-3 rounded-2xl border border-line bg-paper px-4 text-[15px] font-medium text-ink transition-colors hover:border-line-strong"
-          >
-            <GlobeIcon size={20} className="text-ink-soft" />
-            <span className="flex-1">Mon site</span>
-            <ChevronRightIcon size={18} className="text-ink-muted" />
-          </Link>
-          <Link
-            href={APPEARANCE}
-            onClick={() => setAccountOpen(false)}
-            aria-current={current === "appearance" ? "page" : undefined}
-            className="flex min-h-14 items-center gap-3 rounded-2xl border border-line bg-paper px-4 text-[15px] font-medium text-ink transition-colors hover:border-line-strong"
-          >
-            <PaletteIcon size={20} className="text-ink-soft" />
-            <span className="flex-1">Apparence</span>
-            <ChevronRightIcon size={18} className="text-ink-muted" />
-          </Link>
-          <Link
-            href="/app/abonnement"
-            onClick={() => setAccountOpen(false)}
-            className="flex min-h-14 items-center gap-3 rounded-2xl border border-line bg-paper px-4 text-[15px] font-medium text-ink transition-colors hover:border-line-strong"
-          >
-            <CardIcon size={20} className="text-ink-soft" />
-            <span className="flex-1">Abonnement</span>
-            <ChevronRightIcon size={18} className="text-ink-muted" />
-          </Link>
-          <PublicLink slug={business.slug} />
-          <ReportProblem tone="app" where="Espace pro · menu" />
-          <SignOutButton />
-        </div>
-      </Sheet>
+        business={business}
+        current={current}
+      />
     </div>
   );
 }

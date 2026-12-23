@@ -5,9 +5,7 @@ import { Crystal } from "@/features/appearance/optics/crystal";
 import { useId, useLayoutEffect, useRef, type ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
-import { CalendarIcon, PlusIcon } from "@/components/ui/icons";
 import { Notice } from "@/components/ui/notice";
-import { StatusBadge } from "@/features/agenda/components/status-badge";
 import { isHexColor } from "@/lib/color/contrast";
 import { cn } from "@/lib/cn";
 
@@ -15,6 +13,8 @@ import {
   accentKeptAsIs,
   defaultAccent,
   defaultAppearance,
+  paletteFor,
+  variablesOf,
   type ModePreference,
   type MotionPreference,
 } from "../appearance";
@@ -22,28 +22,26 @@ import {
   accentPresets,
   ambiances,
   carnetPapers,
-  ecrinPalettes,
   inkPresets,
   signaturePresets,
   STUDIO_SIGNATURE,
   stonePresets,
   styles,
-  studioPalettes,
   type AmbianceId,
   type StyleId,
 } from "../palettes";
 import { TabShape } from "@/features/dashboard/components/navigation-tabs";
-import { dayTones, toneAt } from "@/features/dashboard/vivante/tones";
 import { defaultFinish, openingNames, tabNames, type Finish } from "../finish";
 import { useFinish } from "./finish-provider";
 import { useAppearance } from "./appearance-provider";
 import { DashboardImageControl } from "./dashboard-image-control";
 import { useDashboardMedia } from "./dashboard-media-provider";
+import { Dial, StylePortrait } from "./style-portrait";
 import { revealTheme } from "../optics/reveal-theme";
 import { inkOriginOf, type InkOrigin } from "../optics/ink-mask";
 
 // "Apparence": her area, her way. Every choice applies at once to the whole
-// area (the preview below is made of the real components), and is kept on her
+// area (and to the small portrait of her day that follows her), and is kept on her
 // account: this page says where that stands. Readability is not hers to lose: an accent that would not
 // read is adjusted, and the panel says so.
 
@@ -112,10 +110,18 @@ export function AppearanceSettings({
         ? inkPresets
         : accentPresets;
   const own = defaultAccent(appearance.style, appearance.ambiance);
+  const custom =
+    appearance.accent !== null &&
+    !presets.some((preset) => preset.color === appearance.accent);
+  // The four styles, in the light she is in.
+  const light =
+    (appearance.mode === "glass" ? finish.lighting : appearance.mode) === "dark"
+      ? "dark"
+      : "light";
 
   return (
     <div ref={root} className="min-h-0 flex-1 overflow-y-auto">
-      <div className="mx-auto flex w-full max-w-3xl flex-col gap-8 px-4 pt-6 pb-16 sm:px-6 lg:px-8 lg:pt-10">
+      <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 pt-6 pb-16 sm:px-6 lg:grid lg:max-w-6xl lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start lg:gap-x-12 lg:gap-y-8 lg:px-8 lg:pt-10">
         <header className="flex flex-col gap-2">
           <h1 className="font-display text-[34px] leading-none text-ink sm:text-[42px]">
             Apparence
@@ -141,10 +147,21 @@ export function AppearanceSettings({
             </span>
           </Notice>
         ) : null}
-        <div className="sticky top-2 z-10 -mb-8 h-0">
+        {/* The mirror: her day in small, always in sight while she adjusts. */}
+        <div className="sticky top-0 z-20 mx-auto w-full max-w-[420px] lg:top-10 lg:col-start-2 lg:row-span-3 lg:row-start-1">
+          <div className="rounded-[18px] shadow-[0_18px_40px_-20px_rgb(var(--shadow-rgb)/0.6)]">
+            <StylePortrait
+              id={appearance.style}
+              opening={finish.opening}
+              accent={appearance.accent}
+            />
+          </div>
+          <p className="mt-4 hidden text-[13.5px] leading-relaxed text-ink-soft lg:block">
+            Ta journée, en petit : chaque choix s’y voit tout de suite.
+          </p>
           <p
             role="status"
-            className="w-fit rounded-full border border-line bg-paper-raised px-3 py-1 text-[13px] text-ink-soft empty:hidden"
+            className="absolute top-2 right-2 rounded-full border border-line bg-paper-raised px-3 py-1 text-[13px] text-ink-soft empty:hidden"
           >
             {sync === "saving" || sync === "retrying" || sync === "paused"
               ? syncWords[sync]
@@ -155,21 +172,13 @@ export function AppearanceSettings({
         </div>
         <fieldset
           disabled={sync === "unavailable"}
-          className="contents min-w-0"
+          className="flex min-w-0 flex-col gap-10"
         >
-          {media?.canEditLogo && (
-            <Group
-              legend="Logo de l’établissement"
-              description="Visible par ton équipe dans tous les univers de l’espace pro."
-            >
-              <DashboardImageControl kind="logo" />
-            </Group>
-          )}
           <Group
             legend="Style"
             description="La mise en scène de tout ton espace. Les rubriques et les mots restent les mêmes."
           >
-            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
               {(Object.keys(styles) as StyleId[]).map((id) => (
                 <Choice
                   key={id}
@@ -186,7 +195,25 @@ export function AppearanceSettings({
                     );
                   }}
                 >
-                  <StyleSwatch id={id} />
+                  <span
+                    className="block"
+                    style={variablesOf(
+                      paletteFor(
+                        id,
+                        appearance.ambiance,
+                        light,
+                        appearance.mode === "glass" || appearance.style === id
+                          ? appearance.accent
+                          : null,
+                      ),
+                    )}
+                  >
+                    <StylePortrait
+                      id={id}
+                      opening={finish.opening}
+                      accent={appearance.accent}
+                    />
+                  </span>
                   <span className="mt-3 block text-[15px] font-semibold text-ink">
                     {styles[id].name}
                   </span>
@@ -198,6 +225,76 @@ export function AppearanceSettings({
             </div>
           </Group>
 
+          {studio ? (
+            <Group
+              legend="L’ouverture de ta journée"
+              description="Ce que tu vois en arrivant sur Aujourd’hui. Vivante, l’heure et tes rendez-vous s’écrivent en grains de ta couleur."
+            >
+              <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
+                {(Object.keys(openingNames) as Finish["opening"][]).map(
+                  (id) => (
+                    <Choice
+                      key={id}
+                      name="opening"
+                      value={id}
+                      checked={finish.opening === id}
+                      onSelect={() => changeFinish({ opening: id })}
+                    >
+                      <span
+                        className="block"
+                        style={variablesOf(
+                          paletteFor(
+                            "studio",
+                            appearance.ambiance,
+                            light,
+                            appearance.accent,
+                          ),
+                        )}
+                      >
+                        <StylePortrait
+                          id="studio"
+                          opening={id}
+                          accent={appearance.accent}
+                        />
+                      </span>
+                      <span className="mt-3 block text-[15px] font-semibold text-ink">
+                        {openingNames[id]}
+                      </span>
+                    </Choice>
+                  ),
+                )}
+              </div>
+            </Group>
+          ) : appearance.style === "ecrin" ? (
+            <Group
+              legend="Ton cadran"
+              description="Vivant, tes rendez-vous sont des grains de ta couleur sur l’anneau, et tu tournes l’aiguille pour parcourir ta journée."
+            >
+              <div className="grid grid-cols-2 gap-3">
+                {(
+                  [
+                    ["affiche", "Gravé"],
+                    ["nuit", "Vivant"],
+                  ] as const
+                ).map(([id, label]) => (
+                  <Choice
+                    key={id}
+                    name="opening"
+                    value={id}
+                    checked={
+                      (finish.opening === "affiche") === (id === "affiche")
+                    }
+                    onSelect={() => changeFinish({ opening: id })}
+                  >
+                    <Dial living={id !== "affiche"} className="mx-auto h-24" />
+                    <span className="mt-3 block text-center text-[15px] font-semibold text-ink">
+                      {label}
+                    </span>
+                  </Choice>
+                ))}
+              </div>
+            </Group>
+          ) : null}
           {studio || ecrin ? null : (
             <Group legend={carnet ? "Ton papier" : "Ambiance"}>
               <div className="grid gap-3 sm:grid-cols-3">
@@ -220,6 +317,89 @@ export function AppearanceSettings({
               </div>
             </Group>
           )}
+
+          <Group
+            legend={
+              studio
+                ? "Ta couleur signature"
+                : ecrin
+                  ? "Ta pierre"
+                  : carnet
+                    ? "Ton encre"
+                    : "Couleur d’accent"
+            }
+            description={
+              studio
+                ? "Elle remplit le bloc « maintenant », marque l’heure et tes repères."
+                : ecrin
+                  ? "Elle colore l’aiguille du cadran, le créneau en cours et tes repères."
+                  : carnet
+                    ? "Elle écrit tes repères, tes renvois et l’heure actuelle."
+                    : "Elle souligne les liens, les repères et l’heure actuelle dans ton agenda."
+            }
+          >
+            <div className="grid grid-cols-4 gap-x-1 gap-y-3 min-[420px]:grid-cols-5 sm:grid-cols-8">
+              <Choice
+                name="accent"
+                bead={own}
+                checked={appearance.accent === null}
+                onSelect={() => set({ accent: null })}
+              >
+                {studio
+                  ? "Cobalt, celle du Studio"
+                  : ecrin
+                    ? "Améthyste, celle de l’Écrin"
+                    : carnet
+                      ? "Celle de ton papier"
+                      : "Celle de l’ambiance"}
+              </Choice>
+              {presets
+                .filter(
+                  (preset) => !studio || preset.color !== STUDIO_SIGNATURE,
+                )
+                .map((preset) => (
+                  <Choice
+                    key={preset.color}
+                    name="accent"
+                    bead={preset.color}
+                    checked={appearance.accent === preset.color}
+                    onSelect={() => set({ accent: preset.color })}
+                  >
+                    {preset.name}
+                  </Choice>
+                ))}
+              <label className={beadLabel}>
+                <span
+                  className={cn(beadStone, custom && beadChosen)}
+                  style={{
+                    background: custom
+                      ? appearance.accent!
+                      : "conic-gradient(from 200deg, #e5484d, #f0a020, #3fa45b, #2f7de1, #8f5fe8, #e5489b, #e5484d)",
+                  }}
+                >
+                  <input
+                    type="color"
+                    value={appearance.accent ?? own}
+                    onChange={(event) => {
+                      const value = event.target.value.toUpperCase();
+                      if (isHexColor(value)) set({ accent: value });
+                    }}
+                    className="size-full cursor-pointer opacity-0"
+                  />
+                </span>
+                Une autre couleur
+              </label>
+            </div>
+            {adjusted ? (
+              <p className="mt-2 text-[13px] text-ink-soft">
+                {appearance.mode === "glass"
+                  ? "Le verre prend ta teinte. Les textes utilisent une nuance plus soutenue pour rester lisibles."
+                  : studio
+                    ? "Tes grands aplats gardent ta couleur ; dans le texte, elle est un peu plus soutenue pour rester lisible."
+                    : "Ajustée pour rester lisible sur ton fond : la teinte est gardée, un peu plus soutenue."}
+              </p>
+            ) : null}
+          </Group>
 
           <Group legend="Mode d’affichage">
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
@@ -352,60 +532,6 @@ export function AppearanceSettings({
               </Group>
             </>
           )}
-          {studio ? (
-            <Group
-              legend="L’ouverture de ta journée"
-              description="Ce que tu vois en arrivant sur Aujourd’hui. Vivante, l’heure et tes rendez-vous s’écrivent en grains de ta couleur."
-            >
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                {(Object.keys(openingNames) as Finish["opening"][]).map(
-                  (id) => (
-                    <Choice
-                      key={id}
-                      name="opening"
-                      value={id}
-                      checked={finish.opening === id}
-                      onSelect={() => changeFinish({ opening: id })}
-                    >
-                      <OpeningSwatch id={id} accent={appearance.accent} />
-                      <span className="mt-3 block text-[15px] font-semibold text-ink">
-                        {openingNames[id]}
-                      </span>
-                    </Choice>
-                  ),
-                )}
-              </div>
-            </Group>
-          ) : appearance.style === "ecrin" ? (
-            <Group
-              legend="Ton cadran"
-              description="Vivant, tes rendez-vous sont des grains de ta couleur sur l’anneau, et tu tournes l’aiguille pour parcourir ta journée."
-            >
-              <div className="grid grid-cols-2 gap-3">
-                {(
-                  [
-                    ["affiche", "Gravé"],
-                    ["nuit", "Vivant"],
-                  ] as const
-                ).map(([id, label]) => (
-                  <Choice
-                    key={id}
-                    name="opening"
-                    value={id}
-                    checked={
-                      (finish.opening === "affiche") === (id === "affiche")
-                    }
-                    onSelect={() => changeFinish({ opening: id })}
-                  >
-                    <DialSwatch living={id !== "affiche"} />
-                    <span className="mt-3 block text-center text-[15px] font-semibold text-ink">
-                      {label}
-                    </span>
-                  </Choice>
-                ))}
-              </div>
-            </Group>
-          ) : null}
           <Group legend="Barre de navigation">
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
               {(Object.keys(tabNames) as Finish["tabs"][]).map((id) => (
@@ -472,96 +598,14 @@ export function AppearanceSettings({
             </div>
           </Group>
 
-          <Group
-            legend={
-              studio
-                ? "Ta couleur signature"
-                : ecrin
-                  ? "Ta pierre"
-                  : carnet
-                    ? "Ton encre"
-                    : "Couleur d’accent"
-            }
-            description={
-              studio
-                ? "Elle remplit le bloc « maintenant », marque l’heure et tes repères."
-                : ecrin
-                  ? "Elle colore l’aiguille du cadran, le créneau en cours et tes repères."
-                  : carnet
-                    ? "Elle écrit tes repères, tes renvois et l’heure actuelle."
-                    : "Elle souligne les liens, les repères et l’heure actuelle dans ton agenda."
-            }
-          >
-            <div className="flex flex-wrap gap-2">
-              <Choice
-                name="accent"
-                compact
-                checked={appearance.accent === null}
-                onSelect={() => set({ accent: null })}
-              >
-                <span className="flex items-center gap-2 text-[14px] font-medium text-ink">
-                  <span
-                    aria-hidden="true"
-                    className="size-4 rounded-full border border-line-strong"
-                    style={{
-                      background: own,
-                    }}
-                  />
-                  {studio
-                    ? "Cobalt, celle du Studio"
-                    : ecrin
-                      ? "Améthyste, celle de l’Écrin"
-                      : carnet
-                        ? "Celle de ton papier"
-                        : "Celle de l’ambiance"}
-                </span>
-              </Choice>
-              {presets
-                .filter(
-                  (preset) => !studio || preset.color !== STUDIO_SIGNATURE,
-                )
-                .map((preset) => (
-                  <Choice
-                    key={preset.color}
-                    name="accent"
-                    compact
-                    checked={appearance.accent === preset.color}
-                    onSelect={() => set({ accent: preset.color })}
-                  >
-                    <span className="flex items-center gap-2 text-[14px] font-medium text-ink">
-                      <span
-                        aria-hidden="true"
-                        className="size-4 rounded-full"
-                        style={{ background: preset.color }}
-                      />
-                      {preset.name}
-                    </span>
-                  </Choice>
-                ))}
-            </div>
-            <label className="mt-3 flex min-h-12 w-fit cursor-pointer items-center gap-3 rounded-2xl border border-line bg-paper-raised px-3 text-[14px] font-medium text-ink">
-              <input
-                type="color"
-                value={appearance.accent ?? own}
-                onChange={(event) => {
-                  const value = event.target.value.toUpperCase();
-                  if (isHexColor(value)) set({ accent: value });
-                }}
-                className="size-9 cursor-pointer rounded-lg border border-line bg-transparent p-0.5"
-              />
-              Une autre couleur
-            </label>
-            {adjusted ? (
-              <p className="mt-2 text-[13px] text-ink-soft">
-                {appearance.mode === "glass"
-                  ? "Le verre prend ta teinte. Les textes utilisent une nuance plus soutenue pour rester lisibles."
-                  : studio
-                    ? "Tes grands aplats gardent ta couleur ; dans le texte, elle est un peu plus soutenue pour rester lisible."
-                    : "Ajustée pour rester lisible sur ton fond : la teinte est gardée, un peu plus soutenue."}
-              </p>
-            ) : null}
-          </Group>
-
+          {media?.canEditLogo && (
+            <Group
+              legend="Logo de l’établissement"
+              description="Visible par ton équipe dans tous les univers de l’espace pro."
+            >
+              <DashboardImageControl kind="logo" />
+            </Group>
+          )}
           <Group
             legend="Animations"
             description="Si ton appareil demande moins d’animations, c’est toujours respecté."
@@ -598,13 +642,6 @@ export function AppearanceSettings({
               ))}
             </div>
           </Group>
-
-          <section aria-label="Aperçu" className="flex flex-col gap-3">
-            <h2 className="font-display text-[22px] leading-tight text-ink">
-              Aperçu
-            </h2>
-            <Preview />
-          </section>
 
           <div>
             <Button
@@ -652,88 +689,20 @@ function Group({
   );
 }
 
+const beadLabel =
+  "flex min-w-0 cursor-pointer flex-col items-center gap-2 rounded-2xl py-1 text-center text-[12.5px] leading-tight text-ink-soft has-[:checked]:font-semibold has-[:checked]:text-ink has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent";
+const beadStone =
+  "size-11 shrink-0 rounded-full shadow-[inset_0_0_0_1px_rgb(0_0_0/0.14)] outline-2 outline-offset-3 outline-transparent transition-[outline-color,scale] duration-200 active:scale-95";
+const beadChosen = "outline-ink!";
+
 /** A radio as a card: the whole card is the target, the focus ring shows. */
-/** Écrin's dial in small: three visits on the ring, plain or in grains. */
-function DialSwatch({ living }: { living: boolean }) {
-  return (
-    <svg viewBox="0 0 96 96" aria-hidden="true" className="mx-auto h-24">
-      <circle
-        cx="48"
-        cy="48"
-        r="44"
-        fill="var(--paper-raised)"
-        stroke="var(--line-strong)"
-      />
-      {[
-        ["M14 62A37 37 0 0 1 17 27", "var(--ink-muted)"],
-        ["M27 18A37 37 0 0 1 59 13", "var(--accent)"],
-        ["M73 21A37 37 0 0 1 84 58", "var(--ink)"],
-      ].map(([d = "", stroke]) =>
-        (living ? [-2.6, 0, 2.6] : [0]).map((aside, row) => (
-          <path
-            key={d + aside}
-            d={d}
-            fill="none"
-            stroke={stroke}
-            strokeWidth={living ? 1.9 : 6}
-            strokeLinecap="round"
-            strokeDasharray={living ? "0 3.1" : undefined}
-            strokeDashoffset={row * 1.4}
-            transform={`translate(48 48) scale(${1 + aside / 37}) translate(-48 -48)`}
-          />
-        )),
-      )}
-    </svg>
-  );
-}
-
-/** The opening in small: the hour, and her day under it. */
-function OpeningSwatch({
-  id,
-  accent,
-}: {
-  id: Finish["opening"];
-  accent: string | null;
-}) {
-  const tones = dayTones(id, accent);
-  const at = (along: number) =>
-    tones ? toneAt(tones, along) : "var(--on-signature)";
-  return (
-    <span
-      aria-hidden="true"
-      className="flex h-24 flex-col justify-between rounded-xl p-3"
-      style={{ background: tones?.field ?? "var(--signature)" }}
-    >
-      <span
-        className="font-condensed w-fit bg-clip-text text-[46px] leading-[0.8] font-black text-transparent tabular-nums"
-        style={{
-          backgroundImage: `linear-gradient(90deg, ${at(0)}, ${at(0.5)}, ${at(1)})`,
-        }}
-      >
-        14.05
-      </span>
-      <span className="flex h-2.5 gap-1.5">
-        {[3, 2, 4, 2].map((long, index) => (
-          <i
-            key={index}
-            style={{
-              flex: long,
-              borderRadius: 99,
-              background: index === 2 && tones ? tones.loud : at(index / 3),
-            }}
-          />
-        ))}
-      </span>
-    </span>
-  );
-}
-
 function Choice({
   name,
   value,
   checked,
   onSelect,
   compact,
+  bead,
   children,
 }: {
   name: string;
@@ -741,6 +710,8 @@ function Choice({
   checked: boolean;
   onSelect: (origin: InkOrigin) => void;
   compact?: boolean;
+  /** A colour: a stone of it with its name under, instead of a card. */
+  bead?: string;
   children: ReactNode;
 }) {
   const pointer = useRef<InkOrigin | null>(null);
@@ -757,15 +728,27 @@ function Choice({
       onKeyDown={() => {
         pointer.current = null;
       }}
-      className={cn(
-        "glass-surface relative flex cursor-pointer flex-col rounded-2xl border bg-paper-raised transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent",
-        compact ? "min-h-12 justify-center px-3.5 py-2" : "p-3.5",
-        checked
-          ? "border-ink ring-1 ring-ink"
-          : "border-line hover:border-line-strong",
-      )}
+      className={
+        bead
+          ? beadLabel
+          : cn(
+              "glass-surface relative flex cursor-pointer flex-col rounded-2xl border bg-paper-raised transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent",
+              compact ? "min-h-12 justify-center px-3.5 py-2" : "p-3.5",
+              checked
+                ? "border-ink ring-1 ring-ink"
+                : "border-line hover:border-line-strong",
+            )
+      }
     >
-      <Crystal kind="card" />
+      {bead ? (
+        <span
+          aria-hidden="true"
+          className={cn(beadStone, checked && beadChosen)}
+          style={{ background: bead }}
+        />
+      ) : (
+        <Crystal kind="card" />
+      )}
       <input
         type="radio"
         name={name}
@@ -782,137 +765,6 @@ function Choice({
       />
       {children}
     </label>
-  );
-}
-
-/** A thumbnail of each style: its ground, its big moment, its type. */
-function StyleSwatch({ id }: { id: StyleId }) {
-  if (id === "carnet") {
-    const palette = carnetPapers.atelier.light;
-    return (
-      <span
-        aria-hidden="true"
-        className="flex h-20 flex-col justify-center gap-1 overflow-hidden rounded-xl border px-3"
-        style={{
-          background: palette.paper,
-          borderColor: palette.line,
-          color: palette.ink,
-        }}
-      >
-        <span
-          className="text-[30px] leading-none font-light italic"
-          style={{ fontFamily: "var(--font-carnet-serif), Georgia, serif" }}
-        >
-          Mardi
-        </span>
-        <span className="block h-px" style={{ background: palette.accent }} />
-        <span
-          className="text-[10px] tracking-[0.04em]"
-          style={{ fontFamily: "var(--font-carnet-mono), monospace" }}
-        >
-          14:30 Camille¹
-        </span>
-      </span>
-    );
-  }
-  if (id === "ecrin") {
-    const palette = ecrinPalettes.light;
-    return (
-      <span
-        aria-hidden="true"
-        className="grid h-20 place-items-center rounded-xl border"
-        style={{ background: palette.paper, borderColor: palette.line }}
-      >
-        <svg viewBox="0 0 64 64" className="size-16">
-          <circle
-            cx="32"
-            cy="32"
-            r="30"
-            fill={palette.paperRaised}
-            stroke={palette.line}
-          />
-          <path
-            d="M14.7 42 A20 20 0 0 1 19 16.8"
-            fill="none"
-            stroke={palette.inkMuted}
-            strokeWidth="5"
-            strokeLinecap="round"
-          />
-          <path
-            d="M26 12.9 A20 20 0 0 1 41 14.1"
-            fill="none"
-            stroke={palette.accent}
-            strokeWidth="5"
-            strokeLinecap="round"
-          />
-          <path
-            d="M47 18.8 A20 20 0 0 1 49.3 42"
-            fill="none"
-            stroke={palette.ink}
-            strokeWidth="5"
-            strokeLinecap="round"
-          />
-        </svg>
-      </span>
-    );
-  }
-  if (id === "studio") {
-    const palette = studioPalettes.light;
-    return (
-      <span
-        aria-hidden="true"
-        className="flex h-20 flex-col gap-1.5 rounded-xl border p-2"
-        style={{ background: palette.paper, borderColor: palette.line }}
-      >
-        <span
-          className="font-condensed flex flex-1 items-end rounded-lg px-2 pb-1 text-[26px] leading-none font-black"
-          style={{ background: STUDIO_SIGNATURE, color: "#FFFFFF" }}
-        >
-          14.05
-        </span>
-        <span className="flex gap-1">
-          {[3, 1, 2, 2].map((flex, index) => (
-            <span
-              key={index}
-              className="h-2 rounded-sm"
-              style={{ flex, background: palette.ink }}
-            />
-          ))}
-        </span>
-      </span>
-    );
-  }
-  const palette = ambiances.atelier.light;
-  return (
-    <span
-      aria-hidden="true"
-      className="flex h-20 gap-2 rounded-xl border p-2"
-      style={{ background: palette.paper, borderColor: palette.line }}
-    >
-      <span
-        className="w-1/4 rounded-lg"
-        style={{ background: palette.paperRaised }}
-      />
-      <span className="flex flex-1 flex-col gap-1.5 pt-1">
-        <span
-          className="text-[17px] leading-none"
-          style={{ color: palette.ink, fontFamily: "var(--font-serif)" }}
-        >
-          Agenda
-        </span>
-        {[0.9, 0.6].map((width) => (
-          <span
-            key={width}
-            className="h-2 rounded-sm"
-            style={{
-              width: `${width * 100}%`,
-              background: palette.accentSoft,
-              borderLeft: `3px solid ${palette.accent}`,
-            }}
-          />
-        ))}
-      </span>
-    </span>
   );
 }
 
@@ -945,68 +797,5 @@ function AmbianceSwatch({ id, paper }: { id: AmbianceId; paper?: boolean }) {
         );
       })}
     </span>
-  );
-}
-
-/** A day of her agenda, drawn with the area's own components. */
-function Preview() {
-  return (
-    <div className="glass-surface flex flex-col gap-3 rounded-[28px] border border-line bg-paper p-4 sm:p-5">
-      <Crystal kind="card" />
-      <div className="flex items-center justify-between gap-3">
-        <span className="flex items-center gap-2 text-[14px] text-ink-soft">
-          <CalendarIcon size={18} /> Aujourd’hui
-        </span>
-        <span className="font-display text-[26px] leading-none text-ink">
-          3 rendez-vous
-        </span>
-      </div>
-      <div className="relative flex items-center gap-2" aria-hidden="true">
-        <span className="size-2 rounded-full bg-accent" />
-        <span className="h-px flex-1 bg-accent" />
-      </div>
-      <ul className="flex flex-col gap-2">
-        {(
-          [
-            ["9:30", "Volume russe", "Camille (exemple)", "completed"],
-            ["11:00", "Rehaussement de cils", "Inès (exemple)", "confirmed"],
-          ] as const
-        ).map(([time, service, client, status]) => (
-          <li
-            key={time}
-            className="glass-surface flex items-center gap-3 rounded-2xl border border-line bg-paper-raised px-4 py-3"
-          >
-            <span className="w-12 shrink-0 text-[14px] font-semibold text-ink tabular-nums">
-              {time}
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="block truncate text-[15px] font-medium text-ink">
-                {service}
-              </span>
-              <span className="block truncate text-[13px] text-ink-muted">
-                {client}
-              </span>
-            </span>
-            <StatusBadge status={status} />
-          </li>
-        ))}
-      </ul>
-      <Notice tone="success">Rendez-vous enregistré (exemple).</Notice>
-      <div className="flex flex-wrap gap-2">
-        <Button size="md" icon={<PlusIcon size={18} />}>
-          Nouveau rendez-vous
-        </Button>
-        <Button size="md" variant="secondary">
-          Voir la semaine
-        </Button>
-      </div>
-      <p className="text-[13px] text-ink-soft">
-        Exemple : rien de ce qui s’affiche ici n’est enregistré. Les{" "}
-        <span className="font-medium text-accent underline underline-offset-2">
-          liens
-        </span>{" "}
-        prennent ton accent.
-      </p>
-    </div>
   );
 }

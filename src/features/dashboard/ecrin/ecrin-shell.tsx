@@ -8,27 +8,15 @@ import { RoomLink, RoomIndicator } from "../room-navigation";
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
 
-import { PublicLink } from "@/components/shared/public-link";
 import {
-  BellIcon,
   CalendarIcon,
-  CardIcon,
-  CalendarSyncIcon,
-  ChevronRightIcon,
-  ClockIcon,
   GiftIcon,
-  GlobeIcon,
-  NoteIcon,
-  PaletteIcon,
-  PinIcon,
   SparkIcon,
   UsersIcon,
 } from "@/components/ui/icons";
-import { Sheet } from "@/components/ui/sheet";
-import { SignOutButton } from "@/features/auth/components/sign-out-button";
-import { ReportProblem } from "@/features/support/components/report-problem";
 import { cn } from "@/lib/cn";
 
+import { SpaceMenu } from "../components/space-menu";
 import type { DashboardSection } from "../sections";
 import { initialsOf, sectionHref } from "../sections";
 
@@ -70,30 +58,6 @@ const rooms: {
   { section: "loyalty", label: "Fidélité", icon: GiftIcon, wide: true },
 ];
 
-const more: {
-  section: DashboardSection;
-  label: string;
-  icon: typeof GiftIcon;
-  phoneOnly?: boolean;
-}[] = [
-  // In the capsule from md; on a phone, here.
-  {
-    section: "services",
-    label: "Prestations",
-    icon: SparkIcon,
-    phoneOnly: true,
-  },
-  { section: "loyalty", label: "Fidélité", icon: GiftIcon, phoneOnly: true },
-  { section: "forms", label: "Fiches pré-RDV", icon: NoteIcon },
-  { section: "autofill", label: "Remplissage", icon: BellIcon },
-  { section: "hours", label: "Horaires", icon: ClockIcon },
-  { section: "travel", label: "Déplacements", icon: PinIcon },
-  { section: "calendar", label: "Google Calendar", icon: CalendarSyncIcon },
-  { section: "site", label: "Mon site", icon: GlobeIcon },
-  { section: "appearance", label: "Apparence", icon: PaletteIcon },
-  { section: "subscription", label: "Abonnement", icon: CardIcon },
-];
-
 export function EcrinShell({
   business,
   current,
@@ -104,11 +68,9 @@ export function EcrinShell({
   children: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
-  const inMore = more.some(
-    (item) => item.section === current && !item.phoneOnly,
-  );
-
-  const inMobileMore = more.some((item) => item.section === current);
+  const inBar = rooms.find((item) => item.section === current);
+  const inMore = !inBar;
+  const inMobileMore = !inBar || Boolean(inBar.wide);
 
   return (
     <div className="glass-ground ecrin-ground flex h-dvh flex-col overflow-hidden text-ink">
@@ -196,34 +158,13 @@ export function EcrinShell({
         {children}
       </main>
 
-      <Sheet
+      <SpaceMenu
         open={open}
         onClose={() => setOpen(false)}
-        title={business.name}
-        description="Ton espace professionnel"
-      >
-        <div className="flex flex-col gap-3">
-          {more.map((item) => (
-            <Link
-              key={item.section}
-              href={sectionHref[item.section]}
-              onClick={() => setOpen(false)}
-              aria-current={current === item.section ? "page" : undefined}
-              className={cn(
-                "ecrin-object ecrin-press min-h-14 items-center gap-3 rounded-[20px] px-4 text-[15px] text-ink",
-                item.phoneOnly ? "flex md:hidden" : "flex",
-              )}
-            >
-              <item.icon size={20} className="text-ink-soft" />
-              <span className="flex-1">{item.label}</span>
-              <ChevronRightIcon size={18} className="text-ink-soft" />
-            </Link>
-          ))}
-          <PublicLink slug={business.slug} className="mt-2" />
-          <ReportProblem tone="app" where="Espace pro · menu" />
-          <SignOutButton />
-        </div>
-      </Sheet>
+        business={business}
+        current={current}
+        services="md:hidden"
+      />
     </div>
   );
 }

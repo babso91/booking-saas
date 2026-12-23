@@ -3,27 +3,16 @@
 import { Crystal } from "@/features/appearance/optics/crystal";
 import Link from "next/link";
 import { useId, useRef, useState, type CSSProperties } from "react";
-import { PublicLink } from "@/components/shared/public-link";
 import {
-  BellIcon,
   CalendarIcon,
-  CardIcon,
   ClockIcon,
   UsersIcon,
   SparkIcon,
   MenuIcon,
-  PaletteIcon,
-  GiftIcon,
-  CalendarSyncIcon,
-  GlobeIcon,
-  NoteIcon,
-  PinIcon,
 } from "@/components/ui/icons";
-import { Sheet } from "@/components/ui/sheet";
 import { useFinish } from "@/features/appearance/components/finish-provider";
 import type { Finish } from "@/features/appearance/finish";
-import { SignOutButton } from "@/features/auth/components/sign-out-button";
-import { ReportProblem } from "@/features/support/components/report-problem";
+import { SpaceMenu } from "./space-menu";
 import { sectionHref, type DashboardSection } from "../sections";
 
 const main = [
@@ -32,18 +21,6 @@ const main = [
   { section: "clients", label: "Clientes", Icon: UsersIcon },
   { section: "services", label: "Prestations", Icon: SparkIcon },
 ] as const;
-const more = [
-  { section: "appearance", label: "Apparence", Icon: PaletteIcon },
-  { section: "hours", label: "Horaires", Icon: ClockIcon },
-  { section: "travel", label: "Déplacements", Icon: PinIcon },
-  { section: "loyalty", label: "Fidélité", Icon: GiftIcon },
-  { section: "forms", label: "Fiches pré-RDV", Icon: NoteIcon },
-  { section: "autofill", label: "Remplissage", Icon: BellIcon },
-  { section: "calendar", label: "Google Calendar", Icon: CalendarSyncIcon },
-  { section: "site", label: "Mon site", Icon: GlobeIcon },
-  { section: "subscription", label: "Abonnement", Icon: CardIcon },
-] as const;
-
 export function TabShape({ kind }: { kind: Finish["tabs"] }) {
   const id = useId()
     .replaceAll(":", "")
@@ -331,30 +308,13 @@ export function NavigationTabs({
           <span>Plus</span>
         </button>
       </nav>
-      <Sheet
+      <SpaceMenu
         open={open}
         onClose={() => setOpen(false)}
+        business={business}
+        current={current}
         returnFocus={trigger}
-        title={business.name}
-      >
-        <div className="grid gap-2">
-          {more.map(({ section, label, Icon }) => (
-            <Link
-              className="glass-surface flex min-h-12 items-center gap-3 rounded-2xl border border-line px-4 font-medium"
-              key={section}
-              href={sectionHref[section]}
-              aria-current={current === section ? "page" : undefined}
-              onClick={() => setOpen(false)}
-            >
-              <Icon size={20} />
-              {label}
-            </Link>
-          ))}
-          <PublicLink slug={business.slug} />
-          <ReportProblem tone="app" where="Espace pro · menu" />
-          <SignOutButton />
-        </div>
-      </Sheet>
+      />
     </>
   );
 }

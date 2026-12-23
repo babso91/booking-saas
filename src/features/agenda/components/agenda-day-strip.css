@@ -65,6 +65,12 @@
 .agenda-days > button[aria-pressed="true"] {
   color: var(--day-selected);
 }
+/* As wide as the day under it, and no wider. */
+.agenda-days[data-agenda-days="classique"] {
+  width: 100%;
+  max-width: 64rem;
+  margin-inline: auto;
+}
 .agenda-days[data-agenda-days="studio"] {
   --day-height: 60px;
   --day-radius: 14px;

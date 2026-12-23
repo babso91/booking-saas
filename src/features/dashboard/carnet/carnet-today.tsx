@@ -59,7 +59,7 @@ export function CarnetToday({
   return (
     <div data-page-scroll="" tabIndex={0} className={styles.scroll}>
       <div className={styles.spread}>
-        <div className={`liquid-card ${styles.page}`}>
+        <div className={styles.page}>
           <p className={styles.folio}>{folioOf(date)}</p>
           <Dateline date={date} />
           <DayBrief model={model} firstName={firstName} className="mt-3">
