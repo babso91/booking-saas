@@ -12,6 +12,7 @@ import {
   buildShareTemplates,
   type OnboardingSnapshot,
 } from "../lib/checklist";
+import styles from "./onboarding-kit-view.module.css";
 
 export function OnboardingKitView({
   businessName,
@@ -65,7 +66,7 @@ export function OnboardingKitView({
 
   return (
     <div className="mx-auto flex w-full max-w-4xl flex-col gap-6 px-4 py-8 sm:px-6">
-      <header className="flex flex-col gap-2">
+      <header className="flex flex-col gap-2 print:hidden">
         <p className="text-[13px] font-medium tracking-wide text-ink-muted uppercase">
           Démarrage rapide · Kit partage
         </p>
@@ -79,12 +80,14 @@ export function OnboardingKitView({
       </header>
 
       {copyError ? (
-        <Notice tone="error" title="Copie impossible">
-          {copyError}
-        </Notice>
+        <div className="print:hidden">
+          <Notice tone="error" title="Copie impossible">
+            {copyError}
+          </Notice>
+        </div>
       ) : null}
 
-      <section className="flex flex-col gap-4 rounded-2xl border border-line bg-paper-raised p-6">
+      <section className="flex flex-col gap-4 rounded-2xl border border-line bg-paper-raised p-6 print:hidden">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <p className="text-[17px] font-semibold text-ink">
@@ -192,7 +195,7 @@ export function OnboardingKitView({
         </div>
       </section>
 
-      <section className="flex flex-col gap-4 rounded-2xl border border-line bg-paper-raised p-6">
+      <section className="flex flex-col gap-4 rounded-2xl border border-line bg-paper-raised p-6 print:hidden">
         <div>
           <h2 className="text-[18px] font-semibold text-ink">
             Messages prêts à copier (bio, Google Maps, WhatsApp)
@@ -234,8 +237,8 @@ export function OnboardingKitView({
         </div>
       </section>
 
-      <section className="flex flex-col gap-3 rounded-2xl border border-line bg-paper-raised p-6">
-        <div className="flex flex-wrap items-center justify-between gap-3">
+      <section className="flex flex-col gap-3 rounded-2xl border border-line bg-paper-raised p-6 print:border-0 print:bg-transparent print:p-0">
+        <div className="flex flex-wrap items-center justify-between gap-3 print:hidden">
           <div>
             <h2 className="text-[18px] font-semibold text-ink">
               Carte comptoir / carte de visite
@@ -249,7 +252,10 @@ export function OnboardingKitView({
           </Button>
         </div>
 
-        <div className="mx-auto flex w-full max-w-md flex-col items-center gap-2 rounded-2xl border border-line-strong bg-paper px-6 py-8 text-center">
+        <div
+          data-print-card="true"
+          className={`${styles.printableCard} mx-auto flex w-full max-w-md flex-col items-center gap-2 rounded-2xl border border-line-strong bg-paper px-6 py-8 text-center`}
+        >
           <p className="text-[12px] font-medium tracking-widest text-ink-muted uppercase">
             Réservation en ligne
           </p>
@@ -264,10 +270,12 @@ export function OnboardingKitView({
           </p>
         </div>
 
-        <Notice tone="info">
-          Ton adresse directe utilise ton lien actuel <code>/b/…</code>. Tes{" "}
-          {words.clients} n’ont aucune application à installer.
-        </Notice>
+        <div className="print:hidden">
+          <Notice tone="info">
+            Ton adresse directe utilise ton lien actuel <code>/b/…</code>. Tes{" "}
+            {words.clients} n’ont aucune application à installer.
+          </Notice>
+        </div>
       </section>
     </div>
   );

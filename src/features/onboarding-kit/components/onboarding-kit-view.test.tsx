@@ -98,4 +98,28 @@ describe("OnboardingKitView", () => {
     ).toBeTruthy();
     expect(screen.getAllByText("État indisponible")).toHaveLength(2);
   });
+
+  it("isolates the counter card for printing and hides surrounding sections", () => {
+    const { container } = render(
+      <OnboardingKitView
+        businessName="Cabinet Sophie"
+        bookingUrl="https://higani.com/b/cabinet-sophie"
+        snapshot={{
+          activeServicesCount: 1,
+          weeklyHoursCount: 1,
+          clientsCount: 1,
+          sitePublished: true,
+          calendarConnected: true,
+        }}
+      />,
+    );
+
+    const card = container.querySelector('[data-print-card="true"]');
+    expect(card).toBeTruthy();
+    expect(card?.textContent).toContain("Cabinet Sophie");
+    expect(card?.textContent).toContain("https://higani.com/b/cabinet-sophie");
+    expect(container.querySelector("header")?.className).toContain(
+      "print:hidden",
+    );
+  });
 });

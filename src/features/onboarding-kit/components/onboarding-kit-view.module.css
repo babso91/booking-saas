@@ -1,0 +1,20 @@
+@media print {
+  :global(body *) {
+    visibility: hidden !important;
+  }
+
+  .printableCard,
+  .printableCard * {
+    visibility: visible !important;
+  }
+
+  .printableCard {
+    position: fixed !important;
+    top: 24mm;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 100%;
+    max-width: 110mm;
+    box-shadow: none !important;
+  }
+}
