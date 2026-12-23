@@ -131,6 +131,10 @@ export const errorCopy: Record<
     message:
       "Une autre fiche cliente a déjà cette adresse email. Ouvre-la plutôt que d’en créer une seconde.",
   },
+  phone_suggestion_stale: {
+    title: "Numéro plus proposé",
+    message: "Recharge la fiche pour voir la dernière proposition.",
+  },
   stale_client: {
     title: "Modifiée entre-temps",
     message: "Cette fiche a changé. Recharge-la avant de réessayer.",

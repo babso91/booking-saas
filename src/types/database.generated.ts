@@ -251,13 +251,13 @@ isOneToOne: true
                   ]
                 },"business_settings": {
                   Row: {
-                    "automatic_reactivation_enabled": boolean,"buffer_minutes": number,"business_id": string,"cancellation_lead_minutes": number | null,"client_term": string,"created_at": string,"currency": string,"email_reminders_enabled": boolean,"maximum_booking_advance_days": number,"minimum_booking_notice_minutes": number,"reactivation_after_days": number,"reschedule_lead_minutes": number | null,"slot_interval_minutes": number,"sms_reminders_enabled": boolean,"updated_at": string,"waitlist_enabled": boolean
+                    "automatic_reactivation_enabled": boolean,"buffer_minutes": number,"business_id": string,"cancellation_lead_minutes": number | null,"client_term": string,"created_at": string,"currency": string,"email_reminders_enabled": boolean,"maximum_booking_advance_days": number,"minimum_booking_notice_minutes": number,"reactivation_after_days": number,"require_client_phone": boolean,"reschedule_lead_minutes": number | null,"slot_interval_minutes": number,"sms_reminders_enabled": boolean,"updated_at": string,"waitlist_enabled": boolean
                   }
                   Insert: {
-                    "automatic_reactivation_enabled"?: boolean,"buffer_minutes"?: number,"business_id": string,"cancellation_lead_minutes"?: number | null,"client_term"?: string,"created_at"?: string,"currency"?: string,"email_reminders_enabled"?: boolean,"maximum_booking_advance_days"?: number,"minimum_booking_notice_minutes"?: number,"reactivation_after_days"?: number,"reschedule_lead_minutes"?: number | null,"slot_interval_minutes"?: number,"sms_reminders_enabled"?: boolean,"updated_at"?: string,"waitlist_enabled"?: boolean
+                    "automatic_reactivation_enabled"?: boolean,"buffer_minutes"?: number,"business_id": string,"cancellation_lead_minutes"?: number | null,"client_term"?: string,"created_at"?: string,"currency"?: string,"email_reminders_enabled"?: boolean,"maximum_booking_advance_days"?: number,"minimum_booking_notice_minutes"?: number,"reactivation_after_days"?: number,"require_client_phone"?: boolean,"reschedule_lead_minutes"?: number | null,"slot_interval_minutes"?: number,"sms_reminders_enabled"?: boolean,"updated_at"?: string,"waitlist_enabled"?: boolean
                   }
                   Update: {
-                    "automatic_reactivation_enabled"?: boolean,"buffer_minutes"?: number,"business_id"?: string,"cancellation_lead_minutes"?: number | null,"client_term"?: string,"created_at"?: string,"currency"?: string,"email_reminders_enabled"?: boolean,"maximum_booking_advance_days"?: number,"minimum_booking_notice_minutes"?: number,"reactivation_after_days"?: number,"reschedule_lead_minutes"?: number | null,"slot_interval_minutes"?: number,"sms_reminders_enabled"?: boolean,"updated_at"?: string,"waitlist_enabled"?: boolean
+                    "automatic_reactivation_enabled"?: boolean,"buffer_minutes"?: number,"business_id"?: string,"cancellation_lead_minutes"?: number | null,"client_term"?: string,"created_at"?: string,"currency"?: string,"email_reminders_enabled"?: boolean,"maximum_booking_advance_days"?: number,"minimum_booking_notice_minutes"?: number,"reactivation_after_days"?: number,"require_client_phone"?: boolean,"reschedule_lead_minutes"?: number | null,"slot_interval_minutes"?: number,"sms_reminders_enabled"?: boolean,"updated_at"?: string,"waitlist_enabled"?: boolean
                   }
                   Relationships: [
                     {
@@ -1889,7 +1889,7 @@ isOneToOne: false
                            },
 "get_public_business":
 { Args: { "p_slug": string }; Returns: {
-              "cancellation_policy": string,"client_term": string,"currency": string,"description": string,"location": string,"logo_path": string,"maximum_booking_advance_days": number,"minimum_booking_notice_minutes": number,"name": string,"slot_interval_minutes": number,"slug": string,"timezone": string,"today": string,"waitlist_enabled": boolean
+              "cancellation_policy": string,"client_term": string,"currency": string,"description": string,"location": string,"logo_path": string,"maximum_booking_advance_days": number,"minimum_booking_notice_minutes": number,"name": string,"require_client_phone": boolean,"slot_interval_minutes": number,"slug": string,"timezone": string,"today": string,"waitlist_enabled": boolean
             }[]
                            },
 "get_public_business_hours":

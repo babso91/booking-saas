@@ -31,6 +31,7 @@ const BUSINESS: PublicBusiness = {
   slotIntervalMinutes: 30,
   waitlistEnabled: false,
   clientTerm: "cliente",
+  requireClientPhone: false,
   cancellationPolicy: null,
 };
 

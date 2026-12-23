@@ -43,6 +43,7 @@ const business: PublicBusiness = {
   maximumBookingAdvanceDays: 30,
   waitlistEnabled: false,
   clientTerm: "client",
+  requireClientPhone: false,
 };
 const services: PublicService[] = [
   {
