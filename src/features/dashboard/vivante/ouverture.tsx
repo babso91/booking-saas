@@ -1,22 +1,17 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useRef, type ReactNode } from "react";
 
 import {
   formatDayMonth,
   formatWeekdayLong,
 } from "@/features/agenda/client/dates";
-import type {
-  LivingDay,
-  LivingEngine,
-} from "@/features/experience/living/engine";
 import { cn } from "@/lib/cn";
 
-import { positionOf, type TodayModel } from "../client/today-model";
+import type { TodayModel } from "../client/today-model";
 import styles from "./ouverture.module.css";
 import type { DayTones } from "./tones";
-
-const STEP = 5 * 60_000;
+import { along, STEP, useLivingDay } from "./use-living-day";
 
 /**
  * Her day opened in living grains (journee.js): they write the hour and,
@@ -48,106 +43,21 @@ export function LivingOpening({
   children: ReactNode;
 }) {
   const root = useRef<HTMLElement>(null);
-  const [engine, setEngine] = useState<LivingEngine | null>(null);
   const { span, visits } = model;
-  const place = (instant: number) =>
-    Math.min(100, Math.max(0, positionOf(span, instant)));
+  const place = (instant: number) => along(model, instant) * 100;
   const looked = at ?? now;
   const hour = time?.replace(":", ".") ?? "··.··";
-
-  useEffect(() => {
-    const page = root.current;
-    if (!page) return;
-    // One canvas a life: a freed WebGL context never comes back.
-    const canvas = document.createElement("canvas");
-    canvas.setAttribute("aria-hidden", "true");
-    page.prepend(canvas);
-    let stopped = false;
-    let made: LivingEngine | null = null;
-    const seen = new IntersectionObserver(([entry]) =>
-      // Out of sight nothing is drawn; untouched, it rests: she keeps this open all day.
-      made?.rest(entry?.isIntersecting ? 45 : 0),
-    );
-    void import("@/features/experience/living/engine")
-      .then(({ createEngine }) => {
-        if (stopped) return;
-        made = createEngine(canvas, page);
-        seen.observe(page);
-        setEngine(made);
-      })
-      // Out of reach: her day stands without it.
-      .catch((error: unknown) => console.error(error));
-    return () => {
-      stopped = true;
-      seen.disconnect();
-      made?.destroy();
-      canvas.remove();
-      setEngine(null);
-    };
-  }, []);
-
-  const day: LivingDay = {
-    now: place(now) / 100,
-    at: place(looked) / 100,
-    hour,
-    visits: visits.map((visit) => ({
-      a: place(visit.start) / 100,
-      b: place(visit.end) / 100,
-      lane: visit.lane,
-      lanes: visit.lanes,
-      state: visit.state,
-    })),
-  };
-  // As text: the same day never moves a grain.
-  const told = JSON.stringify(day);
-  const latest = useRef(told);
-  useEffect(() => {
-    latest.current = told;
-    engine?.moment("day", JSON.parse(told) as LivingDay);
-  }, [engine, told]);
-
-  const dress = JSON.stringify(tones);
-  useEffect(() => {
-    if (!engine) return;
-    let stale = false;
-    void Promise.all([
-      import("./journee"),
-      // Drawn with her figures, not with the ones that wait for them.
-      document.fonts.ready,
-    ]).then(
-      ([world]) => {
-        if (stale) return;
-        engine.use(world.default, {
-          name: "",
-          sign: {},
-          pick: {},
-          colour: JSON.parse(dress) as DayTones,
-          face: {
-            family: "",
-            weight: 900,
-            upper: false,
-            track: 0,
-            lead: 1,
-            scale: 1,
-          },
-        });
-        engine.moment("day", JSON.parse(latest.current) as LivingDay);
-      },
-      (error) => console.error(error),
-    );
-    return () => {
-      stale = true;
-    };
-  }, [engine, dress]);
+  useLivingDay(root, { model, now, at, hour, tones });
 
   const slide = (event: React.PointerEvent<HTMLElement>) => {
     const box = event.currentTarget.getBoundingClientRect();
-    const along = Math.min(
+    const reached = Math.min(
       1,
       Math.max(0, (event.clientX - box.left) / box.width),
     );
     onAt(
-      Math.round((span.start + along * (span.end - span.start)) / STEP) * STEP,
+      Math.round((span.start + reached * (span.end - span.start)) / STEP) *
+        STEP,
     );
   };
 

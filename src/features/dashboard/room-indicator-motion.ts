@@ -19,7 +19,9 @@ export function useSelectionIndicator(
     if (!element || !marks) return;
     // Place the persistent lens after measuring the previous position
     // in the cleanup, before measuring the new target.
-    if (column !== undefined) element.style.gridColumn = String(column);
+    // Both lines: placed absolutely, an open end would run to the last column.
+    if (column !== undefined)
+      element.style.gridColumn = `${column} / ${column + 1}`;
     const box = element.getBoundingClientRect();
     const visible = box.width > 0 && box.height > 0;
     const previous = visible ? marks.get(lane) : undefined;

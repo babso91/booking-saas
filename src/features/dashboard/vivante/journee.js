@@ -10,6 +10,8 @@ import {
 import { rgb } from "@/features/experience/living/gl";
 import { flock } from "@/features/experience/living/swarm";
 
+/** Écrin's dial (ecrin/dial.ts), in its own units: 300° round, its capsules in this band. */
+const DIAL = { box: 556, radius: 216, band: 24, sweep: (5 * Math.PI) / 3 };
 const FLAT = [1, 0, 0, 0, 1, 0, 0, 0, 1];
 /** Of the grains: those that write the hour; the others are her day. */
 const HOUR = 0.6;
@@ -65,7 +67,6 @@ const journee = {
     const { gl } = kit,
       side = innerWidth > 900 ? 250 : 158,
       N = side * side,
-      H = Math.floor(N * HOUR),
       rnd = seeded("journée"),
       swarm = flock(kit, N, rnd),
       // Each grain keeps its own luck: a figure that stays does not stir.
@@ -148,7 +149,8 @@ const journee = {
         paint.slice(from * 4, end * 4),
       ]);
     let wrote = ""; // Her day as last written: sliding along it only changes the hour.
-    const tone = [0, 0, 0];
+    const tone = [0, 0, 0],
+      spot = [0, 0];
     /** That point of her colours (0 to 1), as toneAt in tones.ts. */
     function between(m, grain) {
       const glint = (colour.dark ? 0.4 : 0.08) * Math.sin(Math.PI * m);
@@ -176,9 +178,13 @@ const journee = {
           };
         },
         parts = [...root.querySelectorAll("[data-figure]")],
-        band = root.querySelector("[data-band]");
-      if (!parts.length || !band) return;
-      const type = parseFloat(getComputedStyle(parts[0]).fontSize),
+        ring = root.querySelector("[data-ring]"),
+        band = ring ?? root.querySelector("[data-band]"),
+        // On a dial the hour is already said: every grain is her day.
+        H = parts.length ? Math.floor(N * HOUR) : 0;
+      if (!band) return;
+      const B = seat(band),
+        type = parts[0] ? parseFloat(getComputedStyle(parts[0]).fontSize) : 0,
         drawn = parts.map((el) => {
           const b = seat(el);
           return {
@@ -187,15 +193,16 @@ const journee = {
             s: figure(el.textContent, type, b.w, b.h),
           };
         }),
-        x0 = drawn[0].b.x,
-        x1 = drawn.at(-1).b.x + drawn.at(-1).b.w,
+        x0 = drawn[0]?.b.x ?? 0,
+        x1 = drawn.length ? drawn.at(-1).b.x + drawn.at(-1).b.w : 1,
         // A colon needs fewer grains; two figures always get the same number.
         share = drawn.map((_, i) =>
           drawn.length === 5 && i === 2 ? 0.05 : 0.2375,
         ),
         // An hour covers four fifths of a square of its type, whatever it says.
         size = clamp(Math.sqrt((0.8 * type * type) / H) * 2, 1.4, 9);
-      origin = [f.w / 2, drawn[0].b.y + drawn[0].b.h / 2, 0];
+      const middle = drawn[0]?.b ?? B;
+      origin = [f.w / 2, middle.y + middle.h / 2, 0];
       let i = 0;
       drawn.forEach(({ b, s, text }, n) => {
         const end =
@@ -239,12 +246,25 @@ const journee = {
 
       // Her day: a thin stream, thick where someone is booked.
       const { visits, now, at } = day,
-        B = seat(band),
+        // Her day runs along a line, or round the dial: `u` along it, `v` across.
+        scale = ring ? B.w / DIAL.box : 1,
+        reach = ring ? DIAL.radius * scale * DIAL.sweep : B.w,
+        thick = ring ? DIAL.band * scale : B.h * 0.5,
         mid = B.y + B.h / 2,
-        thick = B.h * 0.5,
+        lay = (u, v) => {
+          if (!ring) {
+            spot[0] = B.x + u - origin[0];
+            spot[1] = mid + v - origin[1];
+            return;
+          }
+          const angle = (u / reach - 0.5) * DIAL.sweep,
+            r = DIAL.radius * scale - v;
+          spot[0] = B.x + B.w / 2 + r * Math.sin(angle) - origin[0];
+          spot[1] = mid - r * Math.cos(angle) - origin[1];
+        },
         spans = visits.map((v) => ({
           ...v,
-          w: Math.max(6, (v.b - v.a) * B.w - 3),
+          w: Math.max(6, (v.b - v.a) * reach - 3),
         })),
         long = spans.reduce((s, v) => s + v.w / v.lanes, 0),
         flow = Math.floor((N - H) * (long ? 0.12 : 1)),
@@ -263,7 +283,7 @@ const journee = {
         const running = v.state === "now",
           held = running || looked[n],
           tall = (thick / v.lanes) * (held ? 1.3 : 1),
-          y = mid + (v.lane - (v.lanes - 1) / 2) * (thick / v.lanes) * 1.08,
+          y = (v.lane - (v.lanes - 1) / 2) * (thick / v.lanes) * 1.08,
           r = Math.min(tall / 2, v.w / 2),
           end = Math.min(
             N - flow,
@@ -283,13 +303,14 @@ const journee = {
             // The ends are round.
             e = Math.max(r - u, u - (v.w - r), 0),
             half = tall / 2 - r + Math.sqrt(Math.max(r * r - e * e, 0)),
-            t = v.a + u / B.w,
+            t = v.a + u / reach,
             past = v.state === "done" || (running && t < now),
             grain = (d - 0.5) * 0.14;
+          lay(v.a * reach + 1.5 + u, y + (c * 2 - 1) * half);
           set(
             i,
-            B.x + v.a * B.w + 1.5 + u - origin[0],
-            y + (c * 2 - 1) * half - origin[1],
+            spot[0],
+            spot[1],
             (d - 0.5) * (held ? 46 : 22),
             body * (0.7 + 0.6 * d) * (held ? 1.12 : 1),
             running
@@ -306,14 +327,20 @@ const journee = {
         const a = luck[i * 3],
           c = luck[i * 3 + 1],
           d = luck[i * 3 + 2];
+        lay(a * reach, (c + d - 1) * (3 + 5 * Math.sin(a * 21) ** 2));
         set(
           i,
-          B.x + a * B.w - origin[0],
-          mid + (c + d - 1) * (3 + 5 * Math.sin(a * 21) ** 2) - origin[1],
+          spot[0],
+          spot[1],
           (d - 0.5) * 30,
           1.7,
           tones.ink,
-          a < now ? 0.22 : 0.6,
+          // On the dial the visits stay pure: the stream only joins them.
+          ring && spans.some((v) => a >= v.a && a < v.b)
+            ? 0
+            : a < now
+              ? 0.22
+              : 0.6,
         );
       }
       gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
@@ -347,7 +374,7 @@ const journee = {
 
     let lean = 0;
     return {
-      ground: [...rgb(colour.field), 1],
+      ground: colour.clear ? [0, 0, 0, 0] : [...rgb(colour.field), 1],
       measure(f) {
         figures.clear();
         made.clear();
@@ -442,10 +469,12 @@ const journee = {
             solid: [0, 0],
             faith: [0, 0],
             stamp: C,
+            veil: colour.clear ? 1 : 0,
             round_: 1,
             turn2: 0,
           },
           N,
+          colour.clear,
         );
       },
       free() {

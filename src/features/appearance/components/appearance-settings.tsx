@@ -376,6 +376,35 @@ export function AppearanceSettings({
                 )}
               </div>
             </Group>
+          ) : appearance.style === "ecrin" ? (
+            <Group
+              legend="Ton cadran"
+              description="Vivant, tes rendez-vous sont des grains de ta couleur sur l’anneau, et tu tournes l’aiguille pour parcourir ta journée."
+            >
+              <div className="grid grid-cols-2 gap-3">
+                {(
+                  [
+                    ["affiche", "Gravé"],
+                    ["nuit", "Vivant"],
+                  ] as const
+                ).map(([id, label]) => (
+                  <Choice
+                    key={id}
+                    name="opening"
+                    value={id}
+                    checked={
+                      (finish.opening === "affiche") === (id === "affiche")
+                    }
+                    onSelect={() => changeFinish({ opening: id })}
+                  >
+                    <DialSwatch living={id !== "affiche"} />
+                    <span className="mt-3 block text-center text-[15px] font-semibold text-ink">
+                      {label}
+                    </span>
+                  </Choice>
+                ))}
+              </div>
+            </Group>
           ) : null}
           <Group legend="Barre de navigation">
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
@@ -624,6 +653,40 @@ function Group({
 }
 
 /** A radio as a card: the whole card is the target, the focus ring shows. */
+/** Écrin's dial in small: three visits on the ring, plain or in grains. */
+function DialSwatch({ living }: { living: boolean }) {
+  return (
+    <svg viewBox="0 0 96 96" aria-hidden="true" className="mx-auto h-24">
+      <circle
+        cx="48"
+        cy="48"
+        r="44"
+        fill="var(--paper-raised)"
+        stroke="var(--line-strong)"
+      />
+      {[
+        ["M14 62A37 37 0 0 1 17 27", "var(--ink-muted)"],
+        ["M27 18A37 37 0 0 1 59 13", "var(--accent)"],
+        ["M73 21A37 37 0 0 1 84 58", "var(--ink)"],
+      ].map(([d = "", stroke]) =>
+        (living ? [-2.6, 0, 2.6] : [0]).map((aside, row) => (
+          <path
+            key={d + aside}
+            d={d}
+            fill="none"
+            stroke={stroke}
+            strokeWidth={living ? 1.9 : 6}
+            strokeLinecap="round"
+            strokeDasharray={living ? "0 3.1" : undefined}
+            strokeDashoffset={row * 1.4}
+            transform={`translate(48 48) scale(${1 + aside / 37}) translate(-48 -48)`}
+          />
+        )),
+      )}
+    </svg>
+  );
+}
+
 /** The opening in small: the hour, and her day under it. */
 function OpeningSwatch({
   id,

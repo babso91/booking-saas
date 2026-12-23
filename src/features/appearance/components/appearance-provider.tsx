@@ -36,6 +36,7 @@ import {
 import type { StyleId } from "../palettes";
 import { FinishProvider, useFinish } from "./finish-provider";
 import type { Finish } from "../finish";
+import { dayRoom, dayTones } from "@/features/dashboard/vivante/tones";
 import { recordSheetTrigger } from "@/components/ui/sheet-motion";
 import { LiquidFilters } from "../optics/liquid-filters";
 import { AccountNotice } from "./account-notice";
@@ -88,6 +89,17 @@ function AppearanceFrame({
     () => appearanceCss(appearance, finish.lighting),
     [appearance, finish.lighting],
   );
+  // Her living day colours the whole area: its rooms, its bar, its sheets.
+  const room = useMemo(() => {
+    const day =
+      appearance.style === "studio" &&
+      dayTones(finish.opening, appearance.accent);
+    return day
+      ? `[data-appearance]{${Object.entries(dayRoom(day))
+          .map(([name, value]) => `${name}:${value}`)
+          .join(";")}}`
+      : "";
+  }, [appearance.style, appearance.accent, finish.opening]);
 
   useLayoutEffect(() => {
     const root = document.documentElement;
@@ -118,7 +130,7 @@ function AppearanceFrame({
 
   return (
     <Context.Provider value={value}>
-      <style>{css}</style>
+      <style>{css + room}</style>
       <div
         data-appearance=""
         onClickCapture={(event) => recordSheetTrigger(event.target)}

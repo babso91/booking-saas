@@ -30,7 +30,7 @@ void main(){ int i=gl_VertexID; ivec2 c=cell(i); float m=part(i), r=rnd(i,4.), s
   // On a dark ground one grain in thirty is a wide, faint halo: the swarm gives light.
   own=mix(faith.x,faith.y,m); soft=glow>.5&&own<.5&&i%30==0&&!loose(i)?1.:0.; if(soft>.5){ size=res.x>900.?62.:44.; a.a*=.1; }
   float px=size*s*dpr*(1.-.25*fly); gl_PointSize=clamp(px,1.,190.); float w=(px<1.?px:1.)*dim*(1.-.45*fly)*(1.-smoothstep(3.4,6.5,s)); if(loose(i)) w*=.4; col=vec4(a.rgb,a.a*w); float an=turn2*(r*6.2832+t*(r-.5)*1.6+v.x*.004); rot=vec2(cos(an),sin(an)); if(glow>.5) col.a=-col.a; }`;
-const DOT = `in vec4 col; flat in vec2 rot; flat in float soft,own; uniform sampler2D stamp; uniform float round_; out vec4 o; void main(){ vec2 q=gl_PointCoord-.5; float a, k=abs(col.a); if(soft>.5){ float d=max(0.,1.-length(q)*2.); a=d*d; } else if(round_>.5){ a=smoothstep(.5,.36,length(q)); } else { q=mat2(rot.x,rot.y,-rot.y,rot.x)*q*1.36+.5; a=q.x<0.||q.y<0.||q.x>1.||q.y>1.?0.:texture(stamp,q).a; } a*=k; if(a<.0015) discard; o=vec4(clamp(col.rgb,0.,1.)*a,col.a<0.?a*(soft>.5?0.:mix(.72,1.,own)):a); }`;
+const DOT = `in vec4 col; flat in vec2 rot; flat in float soft,own; uniform sampler2D stamp; uniform float round_,veil; out vec4 o; void main(){ vec2 q=gl_PointCoord-.5; float a, k=abs(col.a); if(soft>.5){ float d=max(0.,1.-length(q)*2.); a=d*d; } else if(round_>.5){ a=smoothstep(.5,.36,length(q)); } else { q=mat2(rot.x,rot.y,-rot.y,rot.x)*q*1.36+.5; a=q.x<0.||q.y<0.||q.x>1.||q.y>1.?0.:texture(stamp,q).a; } a*=k; if(a<.0015) discard; o=vec4(clamp(col.rgb,0.,1.)*a,col.a<0.?a*(soft>.5?veil:mix(.72,1.,max(own,veil))):a); }`;
 
 export function flock(kit, N, rnd) {
   const { gl } = kit,
@@ -88,10 +88,16 @@ export function flock(kit, N, rnd) {
         [now, next] = [next, now];
       }
     },
-    show(uniforms, alive) {
+    /** `clear`: on a see-through canvas, laid over what is behind it. */
+    show(uniforms, alive, clear) {
       gl.disable(gl.DEPTH_TEST);
       gl.enable(gl.BLEND);
-      gl.blendFuncSeparate(gl.ONE, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE);
+      gl.blendFuncSeparate(
+        gl.ONE,
+        gl.ONE_MINUS_SRC_ALPHA,
+        clear ? gl.ONE : gl.ZERO,
+        clear ? gl.ONE_MINUS_SRC_ALPHA : gl.ONE,
+      );
       seen.use(uniforms);
       gl.bindVertexArray(now.v);
       gl.drawArrays(gl.POINTS, 0, alive);

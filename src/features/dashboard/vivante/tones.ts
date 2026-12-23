@@ -81,6 +81,23 @@ export function dayTones(opening: Finish["opening"], accent: string | null) {
     dark: luminance(field) < 0.18,
   };
 }
+
+/**
+ * On Écrin's dial everything stays in her stone: her colour for who is there
+ * now, and what comes next going from it to the ink of the engraving.
+ */
+export function dialTones(paper: string, ink: string, accent: string) {
+  const dark = luminance(paper) < 0.18;
+  return {
+    field: paper,
+    ink,
+    main: blend(accent, ink, dark ? 0.3 : 0.1),
+    other: blend(accent, ink, dark ? 0.85 : 0.6),
+    loud: accent,
+    dark,
+  };
+}
+
 export type DayTones = NonNullable<ReturnType<typeof dayTones>>;
 
 /**
@@ -96,6 +113,13 @@ export const toneAt = ({ main, other, ink, dark }: DayTones, along: number) =>
       )
     : blend(blend(main, other, along), ink, 0.08 * Math.sin(Math.PI * along));
 
+/** That colour at full light. */
+function lit(colour: string) {
+  const channels = rgb01(colour);
+  const most = Math.max(...channels);
+  return hex(channels.map((channel) => channel / most));
+}
+
 /**
  * A visit filled with the colour of its hour, `along` her day (0 to 1); what
  * is over fades. Now, absent and cancelled keep their own look.
@@ -103,36 +127,48 @@ export const toneAt = ({ main, other, ink, dark }: DayTones, along: number) =>
 export function hourFill(tones: DayTones, look: VisitLookId, along: number) {
   const over = look === "completed" || look === "past";
   if (!over && look !== "ahead") return undefined;
-  const tone = toneAt(tones, Math.min(1, Math.max(0, along)));
-  const backgroundColor = over ? blend(tones.field, tone, 0.24) : tone;
+  const hour = Math.min(1, Math.max(0, along));
+  // At night grains add up to light: a flat takes the colour they reach, or it turns olive.
+  // Softened, so that only who is there now speaks up.
+  const tone = tones.dark
+    ? blend(lit(hour < 0.5 ? tones.main : tones.other), tones.ink, 0.5)
+    : toneAt(tones, hour);
+  const backgroundColor = over
+    ? blend(tones.field, tone, tones.dark ? 0.2 : 0.24)
+    : tone;
   return { backgroundColor, color: textOn(backgroundColor) };
 }
 
 /** Everything around her day, on the same field: the room, its bell, its sheets. */
-export function dayRoom({ field, ink, loud }: DayTones) {
+export function dayRoom({ field, ink, main, loud }: DayTones) {
   const over = (amount: number) => blend(field, ink, amount);
   const light = contrast(ink, "#000000") > contrast(ink, "#ffffff");
-  const palette = variablesOf({
-    ...studioPalettes[light ? "dark" : "light"],
-    paper: field,
-    paperRaised: over(0.07),
-    sand: over(0.1),
-    sandDeep: over(0.16),
-    line: over(0.18),
-    lineStrong: over(0.38),
-    ink,
-    inkSoft: readable(over(0.76), field, 4.5, ink),
-    inkMuted: readable(over(0.62), field, 4.5, ink),
-    accent: loud,
-    accentStrong: loud,
-    accentSoft: over(0.12),
-    signature: loud,
-    onSignature: textOn(loud),
-  });
-  // The glass takes this room's colour, not the light of the others.
+  const rail = light ? over(0.07) : ink;
   return {
-    ...palette,
-    backgroundImage: "none",
+    ...variablesOf({
+      ...studioPalettes[light ? "dark" : "light"],
+      paper: field,
+      paperRaised: over(0.07),
+      sand: over(0.1),
+      sandDeep: over(0.16),
+      line: over(0.18),
+      lineStrong: over(0.38),
+      ink,
+      inkSoft: readable(over(0.76), field, 4.5, ink),
+      inkMuted: readable(over(0.62), field, 4.5, ink),
+      accent: loud,
+      accentStrong: loud,
+      accentSoft: over(0.12),
+      signature: loud,
+      onSignature: textOn(loud),
+    }),
+    "color-scheme": light ? "dark" : "light",
+    "--background": field,
+    "--foreground": ink,
+    "--glass-rail-base": rail,
+    "--glass-rail-ink": light ? ink : field,
+    "--glass-tint": light ? main : textOn(ink) === "#ffffff" ? main : field,
+    // The glass takes this room's colour, not the light of the others.
     ...(light ? { "--liquid-surface-scene": "none" } : null),
-  } as React.CSSProperties;
+  } as Record<string, string>;
 }

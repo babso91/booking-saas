@@ -27,7 +27,7 @@ import type {
   AgendaDto,
 } from "@/features/agenda/data/agenda";
 import { ChevronRightIcon } from "@/components/ui/icons";
-import { zoneOf } from "@/features/agenda/client/zone";
+import { wallOf, zoneOf } from "@/features/agenda/client/zone";
 import { cn } from "@/lib/cn";
 
 import { visitLookOf } from "../agenda/visit-look";
@@ -38,6 +38,7 @@ import {
   type TodayVisit,
 } from "../client/today-model";
 import { EcrinVisitCard, visitHref } from "./ecrin-visit-card";
+import { useDialTones } from "../vivante/cadran";
 import { EcrinDial } from "./ecrin-dial";
 import { ecrinLookClass, ecrinLookLabel } from "./looks";
 
@@ -90,6 +91,14 @@ export function EcrinToday({
     () => todayModel(agenda, date, now),
     [agenda, date, now],
   );
+
+  const living = useDialTones();
+  // Where she turned the hand; back to engraved, there is no hand to turn.
+  const [turned, setAt] = useState<number | null>(null);
+  const at = living ? turned : null;
+  const atTime =
+    (at !== null && wallOf(zoneOf(agenda), at)?.slice(11, 16)) || "";
+  const there = whoIsThere(model, at ?? now);
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const source = useRef<HTMLElement | null>(null);
@@ -144,8 +153,21 @@ export function EcrinToday({
             model={model}
             now={now}
             onOpen={(appointment) => openVisit(appointment)}
+            living={living}
+            at={at}
+            onAt={setAt}
+            said={at === null ? "maintenant" : `${atTime}, ${there.said}`}
           >
-            <DialSays model={model} now={now} onOpen={openVisit} />
+            {at === null ? (
+              <DialSays model={model} now={now} onOpen={openVisit} />
+            ) : (
+              <DialSaysAt
+                {...there}
+                time={atTime}
+                onOpen={openVisit}
+                onNow={() => setAt(null)}
+              />
+            )}
           </EcrinDial>
         </section>
 
@@ -171,6 +193,92 @@ export function EcrinToday({
   );
 }
 
+/** Who is with her at that instant, or who comes next. */
+function whoIsThere(model: TodayModel, at: number) {
+  const visit = model.visits.find((one) => one.start <= at && at < one.end);
+  const pause = model.pauses.find((one) => one.start <= at && at < one.end);
+  const next = model.visits.find((one) => one.start > at);
+  return {
+    visit,
+    next,
+    said:
+      visit?.appointment.client.displayName ??
+      pause?.label ??
+      (next ? "Libre" : "Plus personne"),
+  };
+}
+
+function DialSaysAt({
+  visit,
+  next,
+  said,
+  time,
+  onOpen,
+  onNow,
+}: ReturnType<typeof whoIsThere> & {
+  time: string;
+  onOpen: OpenVisit;
+  onNow: () => void;
+}) {
+  return (
+    <>
+      <p className={cn(caps, "max-w-full truncate")}>
+        {visit
+          ? visit.appointment.service.name
+          : next
+            ? `Jusqu’à ${timeOf(next.appointment.localStartsAt)}`
+            : "Jusqu’au soir"}
+      </p>
+      <p className={hours}>
+        {time.slice(0, 2)}
+        <span className="mx-[0.04em] align-[0.5em] text-[0.4em] text-ink-soft">
+          h
+        </span>
+        {time.slice(3)}
+      </p>
+      {visit ? (
+        <VisitName appointment={visit.appointment} onOpen={onOpen} />
+      ) : (
+        <p className={named}>{said}</p>
+      )}
+      <button
+        type="button"
+        onClick={onNow}
+        className="relative cursor-pointer rounded-md text-[clamp(12.5px,3.4vw,15px)] leading-snug text-accent underline underline-offset-4 after:absolute after:inset-x-0 after:top-1/2 after:min-h-11 after:-translate-y-1/2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+      >
+        Revenir à maintenant
+      </button>
+    </>
+  );
+}
+
+const hours =
+  "text-[clamp(44px,14.5vw,84px)] leading-[0.95] font-extralight tracking-[-0.02em] text-ink tabular-nums";
+const named =
+  "font-engraved line-clamp-2 text-[clamp(15px,4.4vw,22px)] leading-tight tracking-[0.02em] text-ink [overflow-wrap:anywhere]";
+
+function VisitName({
+  appointment,
+  onOpen,
+}: {
+  appointment: AgendaAppointmentDto;
+  onOpen: OpenVisit;
+}) {
+  return (
+    <button
+      type="button"
+      aria-haspopup="dialog"
+      onClick={(event) => onOpen(appointment, event.currentTarget)}
+      className="group relative flex max-w-full cursor-pointer items-center justify-center gap-1 rounded-md font-engraved text-[clamp(15px,4.4vw,22px)] leading-tight text-ink after:absolute after:inset-x-0 after:top-1/2 after:min-h-11 after:-translate-y-1/2 hover:text-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+    >
+      <span className="line-clamp-2 [overflow-wrap:anywhere]">
+        {appointment.client.displayName}
+      </span>
+      <ChevronRightIcon size={14} className="shrink-0 text-accent" />
+    </button>
+  );
+}
+
 function DialSays({
   model,
   now,
@@ -182,7 +290,7 @@ function DialSays({
 }) {
   const { phase, current, currents, next, visits } = model;
   const clock = (
-    <p className="text-[clamp(44px,14.5vw,84px)] leading-[0.95] font-extralight tracking-[-0.02em] text-ink tabular-nums">
+    <p className={hours}>
       {model.nowTime ? (
         <>
           {model.nowTime.slice(0, 2)}
@@ -196,23 +304,9 @@ function DialSays({
       )}
     </p>
   );
-  const name = (text: string) => (
-    <p className="font-engraved line-clamp-2 text-[clamp(15px,4.4vw,22px)] leading-tight tracking-[0.02em] text-ink [overflow-wrap:anywhere]">
-      {text}
-    </p>
-  );
+  const name = (text: string) => <p className={named}>{text}</p>;
   const visitName = (appointment: AgendaAppointmentDto) => (
-    <button
-      type="button"
-      aria-haspopup="dialog"
-      onClick={(event) => onOpen(appointment, event.currentTarget)}
-      className="group relative flex max-w-full cursor-pointer items-center justify-center gap-1 rounded-md font-engraved text-[clamp(15px,4.4vw,22px)] leading-tight text-ink after:absolute after:inset-x-0 after:top-1/2 after:min-h-11 after:-translate-y-1/2 hover:text-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-    >
-      <span className="line-clamp-2 [overflow-wrap:anywhere]">
-        {appointment.client.displayName}
-      </span>
-      <ChevronRightIcon size={14} className="shrink-0 text-accent" />
-    </button>
+    <VisitName appointment={appointment} onOpen={onOpen} />
   );
   const hint = (text: string) => (
     <p className="text-[clamp(12.5px,3.4vw,15px)] leading-snug text-accent">

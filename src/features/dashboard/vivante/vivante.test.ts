@@ -10,7 +10,7 @@ import {
   SAMPLE_TODAY,
 } from "../fixtures/sample-week";
 import { gapBefore } from "./suite";
-import { dayRoom, dayTones } from "./tones";
+import { dayRoom, dayTones, hourFill } from "./tones";
 
 const tints = [
   ...signaturePresets.map(({ color }) => color),
@@ -41,6 +41,14 @@ describe("her living day", () => {
             contrast(tones[key], tones.field),
             `${tint} ${key}`,
           ).toBeGreaterThanOrEqual(3);
+        for (const along of [0, 0.3, 0.5, 0.8, 1])
+          for (const look of ["ahead", "past"] as const) {
+            const { backgroundColor, color } = hourFill(tones, look, along)!;
+            expect(
+              contrast(color, backgroundColor),
+              `${tint} ${look} ${along}`,
+            ).toBeGreaterThanOrEqual(4.5);
+          }
         const room = dayRoom(tones) as Record<string, string>;
         for (const key of ["--ink-soft", "--ink-muted", "--accent"])
           expect(

@@ -1,8 +1,11 @@
 // @vitest-environment jsdom
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
+import { defaultAppearance } from "@/features/appearance/appearance";
+import { AppearanceProvider } from "@/features/appearance/components/appearance-provider";
+import { defaultFinish } from "@/features/appearance/finish";
 import type { AgendaDto } from "@/features/agenda/data/agenda";
 
 import {
@@ -148,5 +151,41 @@ describe("EcrinToday", () => {
     renderAt("11:00", "2026-11-01");
     expect(dial().getByText("Jour de fermeture")).toBeTruthy();
     expect(screen.getByText(/Ton espace est fermé/)).toBeTruthy();
+  });
+
+  it("engraved, there is no hand to turn; living, she turns her day and comes back", async () => {
+    vi.stubGlobal(
+      "IntersectionObserver",
+      class {
+        observe() {}
+        disconnect() {}
+      },
+    );
+    renderAt("14:05").unmount();
+    expect(screen.queryByRole("slider")).toBeNull();
+    const now = Date.parse(sampleInstant(SAMPLE_TODAY, "14:05"));
+    render(
+      <AppearanceProvider
+        initial={{ ...defaultAppearance, style: "ecrin" }}
+        initialFinish={{ ...defaultFinish, opening: "nuit" }}
+      >
+        <EcrinToday
+          agenda={sampleWeek}
+          date={SAMPLE_TODAY}
+          serverNow={now}
+          frozenNow={now}
+        />
+      </AppearanceProvider>,
+    );
+    const hand = await screen.findByRole("slider", {
+      name: "Parcourir ta journée",
+    });
+    fireEvent.change(hand, {
+      target: { value: Date.parse(sampleInstant(SAMPLE_TODAY, "16:30")) },
+    });
+    expect(dial().getByText("Nadia Haddad")).toBeTruthy();
+    expect(hand.getAttribute("aria-valuetext")).toBe("16:30, Nadia Haddad");
+    await userEvent.click(dial().getByText("Revenir à maintenant"));
+    expect(dial().getByText("Sarah Benali")).toBeTruthy();
   });
 });
