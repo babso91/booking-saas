@@ -6,6 +6,7 @@ import type { GroupQuoteDto } from "@/features/group-quotes/model";
 
 const trustedClientIpMock = vi.fn();
 const acceptPublicGroupQuoteMock = vi.fn();
+const kickMock = vi.fn();
 
 vi.mock("@/lib/client-identity", () => ({
   trustedClientIp: (...args: unknown[]) => trustedClientIpMock(...args),
@@ -18,6 +19,10 @@ vi.mock("@/lib/supabase/admin", () => ({
 vi.mock("@/features/group-quotes/data", () => ({
   acceptPublicGroupQuote: (...args: unknown[]) =>
     acceptPublicGroupQuoteMock(...args),
+}));
+
+vi.mock("@/features/group-quotes/acceptance-email", () => ({
+  kickQuoteAcceptedEmail: (...args: unknown[]) => kickMock(...args),
 }));
 
 import { POST } from "./route";
@@ -115,6 +120,7 @@ describe("POST /api/public/quotes/[token]/accept", () => {
       token,
       "203.0.113.10",
     );
+    expect(kickMock).toHaveBeenCalledWith(expect.anything(), acceptedQuote.id);
   });
 
   it("maps rate_limited and quote_expired exceptions to proper HTTP statuses", async () => {
@@ -137,5 +143,6 @@ describe("POST /api/public/quotes/[token]/accept", () => {
     );
     const res2 = await POST(req2, makeContext(token));
     expect(res2.status).toBe(409);
+    expect(kickMock).not.toHaveBeenCalled();
   });
 });

@@ -1,3 +1,4 @@
+import { sendQuoteAcceptedEmails } from "@/features/group-quotes/acceptance-email";
 import { syncStripeSubscriptions } from "@/features/platform-billing/sync";
 import { sendWelcome } from "@/features/platform-billing/welcome";
 import { isAuthorizedCronRequest } from "@/lib/cron-auth";
@@ -39,7 +40,18 @@ async function handle(request: Request) {
   } catch {
     console.error("Welcome emails not sent.");
   }
-  return Response.json({ data, stripe, welcomes });
+  // Quotes (20261230100000): emails to send again, then the 12-month purge.
+  let quoteEmails = 0;
+  try {
+    quoteEmails = await sendQuoteAcceptedEmails(service, null);
+  } catch {
+    console.error("Quote acceptance emails not sent.");
+  }
+  const purge = await (
+    service.rpc as unknown as (f: string) => Promise<{ error: unknown }>
+  ).call(service, "group_quotes_purge");
+  if (purge.error) console.error("Quotes purge failed.");
+  return Response.json({ data, stripe, welcomes, quoteEmails });
 }
 
 export const GET = handle;

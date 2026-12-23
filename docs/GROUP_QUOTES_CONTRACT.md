@@ -134,17 +134,18 @@ Index recommandés :
   - **Intégration dans `public.privacy_erase_client(p_business_id, p_client_id, p_expected_version)` :** mettre à jour `private.group_quotes` pour `where business_id = p_business_id and client_id = p_client_id` avec les règles ci-dessus, dans la même transaction que l’effacement des rendez-vous et notes.
   - **Cas sans `client_id` (prospect hors CRM) :** la RPC pro `public.erase_group_quote_personal_data(p_business_id, p_quote_id)` applique exactement le même effacement ciblé sur un devis individuel.
 
-## 6. Rétention / purge & décisions produit en attente de Babso
+## 6. Décisions de Babso (23/12/2026)
 
-### Rétention proposée par Cloud (en attente de validation par Babso)
+- **E-mail à la pro à l’acceptation :** envoyé une seule fois au compte propriétaire juste après la réponse à la cliente, repris par `/api/cron/platform` en cas d’échec (`src/features/group-quotes/acceptance-email.ts`).
+- **Rétention :** devis `expired` ou `revoked` supprimés 12 mois après leur échéance ou leur retrait (`public.group_quotes_purge`, même cron). Devis `accepted` conservés.
+- **Encore ouvert :** mentions légales du devis (SIRET, adresse, TVA).
 
-- **Devis `expired` ou `revoked` :** purge automatique après **12 mois** (après `expires_at` pour les expirés, après `revoked_at` pour les retirés).
-- **Devis `accepted` :** conservés (preuve d’accord ; les données personnelles restent effaçables sur demande RGPD selon § 5).
+Migration : `20261230100000_group_quotes.sql`. Écarts avec le texte ci-dessus :
 
-### Deux choix produit ouverts pour Babso (non codés avant sa décision)
-
-1. **Notification de la pro à l’acceptation d’un devis :** aujourd’hui, l’acceptation est enregistrée en base mais rien ne prévient activement la pro (e-mail, notification dans l’agenda/app…). À trancher par Babso avant implémentation.
-2. **Mentions légales du devis :** affichage des mentions réglementaires (SIRET, adresse professionnelle, régime de TVA / franchise en base art. 293 B du CGI, mention « Devis gratuit » / conditions). À trancher par Babso avant implémentation.
+- l’effacement d’une cliente passe par un déclencheur sur `clients.erased_at`, sans redéfinir `privacy_erase_client` ;
+- une création rejouée (même `request_id`) garde le devis et active le lien de la dernière réponse, l’ancien lien ne marche plus ;
+- `clientId` n’est jamais renvoyé à la page publique ;
+- `depositPercent` est ignoré (0) quand `depositMode` vaut `none`.
 
 ## 7. Écarts hors lot
 

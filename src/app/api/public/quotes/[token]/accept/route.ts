@@ -1,5 +1,6 @@
 import type { NextRequest } from "next/server";
 
+import { kickQuoteAcceptedEmail } from "@/features/group-quotes/acceptance-email";
 import { acceptPublicGroupQuote } from "@/features/group-quotes/data";
 import { trustedClientIp } from "@/lib/client-identity";
 import { AppException } from "@/lib/errors";
@@ -30,11 +31,9 @@ export async function POST(
     }
     const { token } = await ctx.params;
     const clientIp = trustedClientIp(request);
-    const quote = await acceptPublicGroupQuote(
-      createAdminSupabaseClient() as AppSupabaseClient,
-      token,
-      clientIp,
-    );
+    const service = createAdminSupabaseClient() as AppSupabaseClient;
+    const quote = await acceptPublicGroupQuote(service, token, clientIp);
+    kickQuoteAcceptedEmail(service, quote.id);
     return jsonOk(quote);
   } catch (error) {
     return jsonError(error);
