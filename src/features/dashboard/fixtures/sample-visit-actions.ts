@@ -53,6 +53,7 @@ export function sampleVisitActions(): VisitActions {
       live: true,
       state: "held" as const,
       refundCents: null,
+      waiting: false,
       service: visit.service.name,
       client: visit.client.displayName,
       startsAt: visit.startsAt,

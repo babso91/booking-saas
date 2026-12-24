@@ -181,6 +181,14 @@ export async function consumeConnect(
   e: NonNullable<ReturnType<typeof signedEvent>>,
 ) {
   const obj = e.data.object;
+  if (e.account && e.type.startsWith("refund.") && obj.object === "refund") {
+    const { data, error } = await admin.rpc("client_refund_event", {
+      p_account: e.account,
+      p_object: obj,
+    });
+    if (error) throw new AppException("internal");
+    return data;
+  }
   const meta = z
     .union([z.object({ checkout: z.uuid() }), z.object({ balance: z.uuid() })])
     .safeParse(obj.metadata);
@@ -270,7 +278,11 @@ export async function dispatchPayment(
     p_id: j.checkoutId,
     // SQL accepts NULL for an unknown reference. Generated RPC types omit nullability.
     p_ref: (result?.id ?? null) as string,
-    p_success: result?.status === "succeeded",
+    // A refund the balance cannot cover yet waits at Stripe, up to 45 days:
+    // neither done nor refused, its signed event will tell. Null, as above.
+    p_success: (j.action === "refund" && result?.status === "pending"
+      ? null
+      : result?.status === "succeeded") as boolean,
   });
   if (settled.error || !settled.data) throw new AppException("internal");
   return true;

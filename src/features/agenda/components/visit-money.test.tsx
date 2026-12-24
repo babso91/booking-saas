@@ -22,6 +22,7 @@ const held: OnlineMoney = {
   live: true,
   state: "held",
   refundCents: null,
+  waiting: false,
   refundIfCustomerCancels: 1425,
   refundIfAbsent: 0,
   service: visit.service.name,

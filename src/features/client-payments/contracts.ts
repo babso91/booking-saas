@@ -87,10 +87,15 @@ export const onlineMoneySchema = z.array(
     amount: z.int().positive(),
     /** False: a test payment. */
     live: z.boolean(),
-    /** review: the refund did not go through, to settle by hand. */
+    /** review: Stripe refused or gave up the refund, to settle by hand. */
     state: z.enum(["held", "refunding", "refunded", "review"]),
     /** What goes, or went, back; null while held. */
     refundCents: z.int().positive().nullable(),
+    /**
+     * While refunding: Stripe waits for the professional's balance to cover it
+     * and then sends it by itself. Never to be paid by hand meanwhile.
+     */
+    waiting: z.boolean(),
     /** While held: to say before cancelling, or marking an absence. */
     refundIfCustomerCancels: z.int().nonnegative().nullable(),
     refundIfAbsent: z.int().nonnegative().nullable(),

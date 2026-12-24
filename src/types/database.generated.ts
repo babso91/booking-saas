@@ -1670,6 +1670,9 @@ isOneToOne: false
 "client_payment_settle":
 { Args: { "p_id": string,"p_ref": string,"p_success": boolean }; Returns: boolean
                            },
+"client_refund_event":
+{ Args: { "p_account": string,"p_object": Json }; Returns: string
+                           },
 "client_request_fee":
 { Args: { "p_appointment_id": string,"p_business_id": string }; Returns: boolean
                            },
