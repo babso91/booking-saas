@@ -4,20 +4,21 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
 import { runBusinessAction } from "@/features/businesses/actions/run-business-action";
-import {
-  bookingPolicySchema,
-  type BookingPolicy,
-} from "@/features/booking-policy/schemas";
+import { bookingPolicySchema } from "@/features/booking-policy/schemas";
 import { databaseException } from "@/lib/supabase/errors";
 import { AppException } from "@/lib/errors";
 
-// Sets her Hub policy (owner or admin). Appointments already made keep the
-// policy they were made under (docs/CLIENT_HUB_CONTRACT.md).
+// Sets the Client Hub policy (owner or admin). Appointments already made keep
+// the policy they were made under (docs/CLIENT_HUB_CONTRACT.md).
 export async function setBookingPolicyAction(input: unknown) {
   const result = await runBusinessAction(
-    bookingPolicySchema,
+    bookingPolicySchema.extend({ businessId: z.uuid() }),
     input,
-    async ({ client, businessId }, data) => {
+    async ({ client, businessId, role }, data) => {
+      // A form left open while another business was chosen changes neither.
+      if (businessId !== data.businessId || role === "practitioner") {
+        throw new AppException("forbidden");
+      }
       const { data: saved, error } = await (
         client.rpc as unknown as (
           fn: string,
@@ -30,46 +31,6 @@ export async function setBookingPolicyAction(input: unknown) {
         p_business_id: businessId,
         p_cancellation_lead_minutes: data.cancellationLeadMinutes,
         p_reschedule_lead_minutes: data.rescheduleLeadMinutes,
-      });
-      if (error) throw databaseException(error);
-      return saved as BookingPolicy;
-    },
-  );
-  if (result.ok) revalidatePath("/app", "layout");
-  return result;
-}
-
-/** The owner edits cancellation without changing the rescheduling policy. */
-export async function setCancellationPolicyAction(input: unknown) {
-  const result = await runBusinessAction(
-    z.object({
-      businessId: z.uuid(),
-      cancellationLeadMinutes:
-        bookingPolicySchema.shape.cancellationLeadMinutes,
-    }),
-    input,
-    async ({ client, businessId, role }, data) => {
-      if (businessId !== data.businessId || role === "practitioner") {
-        throw new AppException("forbidden");
-      }
-      const { data: current, error: readError } = await client
-        .from("business_settings")
-        .select("reschedule_lead_minutes")
-        .eq("business_id", businessId)
-        .single();
-      if (readError) throw databaseException(readError);
-      const { data: saved, error } = await (
-        client.rpc as unknown as (
-          fn: string,
-          args: object,
-        ) => Promise<{
-          data: unknown;
-          error: Parameters<typeof databaseException>[0] | null;
-        }>
-      )("set_booking_policy", {
-        p_business_id: businessId,
-        p_cancellation_lead_minutes: data.cancellationLeadMinutes,
-        p_reschedule_lead_minutes: current.reschedule_lead_minutes,
       });
       if (error) throw databaseException(error);
       return bookingPolicySchema.parse(saved);

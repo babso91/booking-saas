@@ -11,6 +11,10 @@ import {
   startPaymentAction,
 } from "@/features/platform-billing/actions";
 import {
+  CancelSubscription,
+  SubscriptionNotice,
+} from "@/features/platform-billing/components/cancellation";
+import {
   Invoices,
   type Invoice,
 } from "@/features/platform-billing/components/invoices";
@@ -69,21 +73,39 @@ export default async function SubscriptionPage({
             readCard={getPaymentCardAction}
           />
         ) : (
-          <PlanCheckout
-            offers={(offers.data as unknown as { offers: Offer[] }).offers}
-            summary={summary.data as unknown as Summary}
-            paidBefore={paidBefore}
-            startPayment={startPaymentAction}
-            interrupted={paiement === "annule"}
-            footer={
-              <Invoices
-                invoices={
-                  invoices?.ok ? (invoices.data as unknown as Invoice[]) : []
-                }
-                openPortal={paidBefore ? openBillingPortalAction : undefined}
+          <>
+            {paidBefore ? (
+              <SubscriptionNotice
+                summary={summary.data as unknown as Summary}
               />
-            }
-          />
+            ) : null}
+            <PlanCheckout
+              offers={(offers.data as unknown as { offers: Offer[] }).offers}
+              summary={summary.data as unknown as Summary}
+              paidBefore={paidBefore}
+              startPayment={startPaymentAction}
+              interrupted={paiement === "annule"}
+              footer={
+                <>
+                  <Invoices
+                    invoices={
+                      invoices?.ok
+                        ? (invoices.data as unknown as Invoice[])
+                        : []
+                    }
+                    openPortal={
+                      paidBefore ? openBillingPortalAction : undefined
+                    }
+                  />
+                  {paidBefore ? (
+                    <CancelSubscription
+                      summary={summary.data as unknown as Summary}
+                    />
+                  ) : null}
+                </>
+              }
+            />
+          </>
         )}
       </main>
     </div>

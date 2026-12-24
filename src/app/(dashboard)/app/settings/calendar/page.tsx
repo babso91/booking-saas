@@ -26,6 +26,7 @@ export default async function CalendarSettingsPage({
     >
       <CalendarSettings
         callbackResult={typeof calendar === "string" ? calendar : null}
+        timeZone={business.timezone}
       />
     </AppShell>
   );

@@ -37,6 +37,9 @@ const summary = (over: Partial<Summary>): Summary => ({
   state: "active",
   revision: 1,
   renewsAt: null,
+  graceUntil: null,
+  cancellation: null,
+  upcomingAppointments: 0,
   pending: null,
   ...over,
 });

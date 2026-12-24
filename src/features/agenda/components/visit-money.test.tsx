@@ -60,6 +60,7 @@ function open(
         onEdit={() => {}}
         onUpdated={updated}
         onRefresh={async () => null}
+        onRepeated={() => {}}
       />
     </VisitActionsContext>,
   );
@@ -123,6 +124,13 @@ describe("cancelling a visit paid online", () => {
     fireEvent.click(screen.getByRole("radio", { name: /C’est moi/ }));
     confirm();
     await waitFor(() => expect(cancel).toHaveBeenCalled());
+  });
+
+  it("given back in part, it says what is still kept", async () => {
+    open(async () => ok([{ ...held, state: "refunded", refundCents: 1000 }]));
+    expect(
+      await screen.findByText(/10,00.*rendus, 18,50.*gardés/),
+    ).toBeTruthy();
   });
 
   const card = (feeIfCustomerCancels: number): OnlineMoney => ({

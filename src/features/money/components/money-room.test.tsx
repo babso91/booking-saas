@@ -42,6 +42,16 @@ it("a stuck refund comes first, and says what is left to do", () => {
   ).toHaveLength(2);
 });
 
+it("someone who paid as the slot went is not shown a visit, but how to reach them", () => {
+  show(sampleRefunds.filter((item) => item.appointmentId === null));
+  const list = within(screen.getByRole("region", { name: "Remboursements" }));
+  expect(list.getByText(/n’a pas de rendez-vous/)).toBeTruthy();
+  expect(
+    list.getByRole("link", { name: "awa@example.com" }).getAttribute("href"),
+  ).toBe("mailto:awa@example.com");
+  expect(list.queryByRole("link", { name: "Voir le rendez-vous" })).toBeNull();
+});
+
 it("a refund handed over in cash is asked twice, then leaves the list and the total", async () => {
   show(sampleRefunds);
   fireEvent.click(

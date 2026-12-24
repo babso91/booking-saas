@@ -172,6 +172,7 @@ describe("LOT 4 — Agenda & AppointmentDetails at-home display", () => {
         onEdit={vi.fn()}
         onUpdated={vi.fn()}
         onRefresh={async () => null}
+        onRepeated={vi.fn()}
       />,
     );
 
@@ -194,6 +195,7 @@ describe("LOT 4 — Agenda & AppointmentDetails at-home display", () => {
         onEdit={vi.fn()}
         onUpdated={vi.fn()}
         onRefresh={async () => null}
+        onRepeated={vi.fn()}
       />,
     );
 

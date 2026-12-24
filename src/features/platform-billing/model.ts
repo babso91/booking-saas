@@ -28,7 +28,11 @@ export type Summary = {
   cadence: Cadence;
   state: "trialing" | "active" | "past_due" | "ended";
   revision: number;
+  /** null once it stops, or while a payment is late. */
   renewsAt: string | null;
+  graceUntil: string | null;
+  cancellation: { effectiveAt: string; requestedAt: string } | null;
+  upcomingAppointments: number;
   pending: Pending | null;
 };
 

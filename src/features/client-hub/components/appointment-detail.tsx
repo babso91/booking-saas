@@ -14,6 +14,7 @@ import {
 import { formatPrice } from "@/features/agenda/client/money";
 import { serviceLinkPath } from "@/features/catalog/service-link";
 import { directionsHref } from "@/features/experience/practical";
+import { Notice } from "@/components/ui/notice";
 import { AddToCalendar } from "@/features/public-booking/components/booking-confirmation";
 
 import { fetchAppointment, fetchBalance } from "../client/api";
@@ -29,6 +30,7 @@ import type { ClientHubPracticalDto } from "../types";
 import { DateTile, HubErrorNotice, Loading, Pill, Skeleton } from "./hub-parts";
 import { HubPage, bookingHref, hubHref } from "./hub-shell";
 import { AppointmentCancellation } from "./appointment-cancel";
+import { AppointmentMove } from "./appointment-move";
 import { AppointmentBalance } from "./balance";
 
 export function HubAppointmentDetail({
@@ -70,6 +72,7 @@ function Detail({
   cardKey: string | null;
 }) {
   const [openedAt] = useState(() => Date.now());
+  const [moved, setMoved] = useState(false);
   const read = useHubRead(`${id}:${appointmentId}`, (signal) =>
     fetchAppointment(id, appointmentId, signal),
   );
@@ -149,6 +152,13 @@ function Detail({
         className="flex flex-col gap-5"
         aria-labelledby="appointment-title"
       >
+        {moved && upcoming ? (
+          <Notice tone="success" title="Rendez-vous déplacé">
+            C’est maintenant {longDay(appointment.startsAt, zone)} à{" "}
+            {timeOf(appointment.startsAt, zone)}. Si vous aviez ajouté l’ancien
+            à votre agenda, pensez à le remplacer.
+          </Notice>
+        ) : null}
         <div className="grain relative isolate flex animate-rise flex-col gap-6 overflow-hidden rounded-[32px] border border-line bg-[linear-gradient(150deg,#fffcf8_0%,#f6ebe1_100%)] p-5 sm:p-8">
           <div
             aria-hidden="true"
@@ -240,6 +250,20 @@ function Detail({
               </p>
             ) : null}
           </div>
+          <AppointmentMove
+            key={`move:${appointment.id}:${appointment.actions?.version ?? "none"}`}
+            businessId={id}
+            appointment={appointment}
+            paidOnline={
+              balance.status === "ready" && balance.data.ifCancelled !== null
+            }
+            onMoved={() => {
+              setMoved(true);
+              read.reload();
+              balance.reload();
+            }}
+            onStale={read.reload}
+          />
           <AppointmentCancellation
             key={`${appointment.id}:${appointment.actions?.version ?? "none"}`}
             businessId={id}

@@ -9,7 +9,8 @@ import { BookingRhythmEditor } from "@/features/availability/components/booking-
 import { BusinessHoursEditor } from "@/features/availability/components/business-hours-editor";
 import { ClosuresEditor } from "@/features/availability/components/closures-editor";
 import { DateHoursEditor } from "@/features/availability/components/date-hours-editor";
-import { CancellationPolicyEditor } from "@/features/booking-policy/components/cancellation-policy-editor";
+import { BookingPolicyEditor } from "@/features/booking-policy/components/booking-policy-editor";
+import { ClientPhoneEditor } from "@/features/booking-policy/components/client-phone-editor";
 import { ReminderSettingsEditor } from "@/features/notifications/components/reminder-settings-editor";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { databaseException } from "@/lib/supabase/errors";
@@ -30,7 +31,7 @@ export default async function BusinessHoursPage() {
       )
         .from("business_settings")
         .select(
-          "cancellation_lead_minutes, minimum_booking_notice_minutes, maximum_booking_advance_days, slot_interval_minutes, buffer_minutes, email_reminders_enabled, sms_reminders_enabled",
+          "cancellation_lead_minutes, reschedule_lead_minutes, minimum_booking_notice_minutes, maximum_booking_advance_days, slot_interval_minutes, buffer_minutes, email_reminders_enabled, sms_reminders_enabled, require_client_phone",
         )
         .eq("business_id", business.id)
         .single()
@@ -50,10 +51,15 @@ export default async function BusinessHoursPage() {
         scheduleOptions={
           settings?.data ? (
             <>
-              <CancellationPolicyEditor
+              <BookingPolicyEditor
                 businessId={business.id}
-                leadMinutes={settings.data.cancellation_lead_minutes}
+                initial={{
+                  cancellationLeadMinutes:
+                    settings.data.cancellation_lead_minutes,
+                  rescheduleLeadMinutes: settings.data.reschedule_lead_minutes,
+                }}
               />
+              <ClientPhoneEditor initial={settings.data.require_client_phone} />
               <ReminderSettingsEditor
                 businessId={business.id}
                 initial={{

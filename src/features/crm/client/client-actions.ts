@@ -23,6 +23,11 @@ import {
   updateClientAction,
 } from "../actions/client-management";
 import {
+  acceptClientPhoneSuggestionAction,
+  dismissClientPhoneSuggestionAction,
+  getClientPhoneSuggestionAction,
+} from "../actions/phone-suggestion";
+import {
   createClientNoteAction,
   deleteClientNoteAction,
   listClientNotesAction,
@@ -42,6 +47,9 @@ const live = {
   deleteClientNoteAction,
   getClientRecordAction,
   updateClientAction,
+  getClientPhoneSuggestionAction,
+  acceptClientPhoneSuggestionAction,
+  dismissClientPhoneSuggestionAction,
   exportClientDataAction,
   eraseClientDataAction,
   getClientHubAccessAction,

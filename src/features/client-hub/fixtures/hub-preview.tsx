@@ -105,11 +105,18 @@ function installFakes(state: HubPreviewState) {
               deadlineAt: new Date(startsAt - 86_400_000).toISOString(),
               reason: null,
             },
-            reschedule: {
-              allowed: false,
-              deadlineAt: null,
-              reason: "policy_unavailable",
-            },
+            reschedule:
+              state === "annuler"
+                ? {
+                    allowed: true,
+                    deadlineAt: new Date(startsAt - 86_400_000).toISOString(),
+                    reason: null,
+                  }
+                : {
+                    allowed: false,
+                    deadlineAt: null,
+                    reason: "policy_cutoff_passed",
+                  },
           },
         }
       : {}),
@@ -122,6 +129,37 @@ function installFakes(state: HubPreviewState) {
         balance = { ...balance, refunding: false, refundedCents: back };
       }, 8_000);
   };
+  const move = (startsAt: string) => {
+    visit = {
+      ...visit,
+      startsAt,
+      endsAt: new Date(Date.parse(startsAt) + 90 * 60_000).toISOString(),
+      actions: visit.actions && { ...visit.actions, version: 2 },
+    };
+  };
+  // Closed on Sundays, a full Wednesday, a few hours left the other days.
+  const slotsOn = (date: string) => {
+    const weekday = new Date(`${date}T12:00Z`).getUTCDay();
+    const hours = [0, 3].includes(weekday)
+      ? []
+      : ["09:00", "10:30", "11:15", "14:00", "15:45", "17:30"].filter(
+          (_, index) => (index + weekday) % 3 !== 0,
+        );
+    return {
+      date,
+      timezone: place.timezone,
+      slots: hours.map((hour) => {
+        // The device's own zone: this preview is tried from France.
+        const at = Date.parse(`${date}T${hour}:00`);
+        return {
+          startsAt: new Date(at).toISOString(),
+          endsAt: new Date(at + 90 * 60_000).toISOString(),
+          localStartsAt: `${date}T${hour}:00`,
+          localEndsAt: `${date}T${hour}:00`,
+        };
+      }),
+    };
+  };
   window.fetch = async (input, init) => {
     const url = new URL(
       input instanceof Request ? input.url : String(input),
@@ -130,18 +168,22 @@ function installFakes(state: HubPreviewState) {
     if (!url.pathname.startsWith("/api/client-hub/")) return real(input, init);
     await wait(250);
     if (url.pathname.endsWith("/cancel")) cancel();
+    if (url.pathname.endsWith("/reschedule"))
+      move(JSON.parse(String(init?.body)).startsAt);
     const data = url.pathname.endsWith("/me")
       ? profile
-      : url.pathname.endsWith("/balance")
-        ? init?.method === "POST"
-          ? {
-              paymentId: VISIT,
-              account: "acct_apercu",
-              amount: balance.dueCents,
-              clientSecret: "apercu",
-            }
-          : balance
-        : visit;
+      : url.pathname.endsWith("/reschedule-slots")
+        ? slotsOn(url.searchParams.get("date")!)
+        : url.pathname.endsWith("/balance")
+          ? init?.method === "POST"
+            ? {
+                paymentId: VISIT,
+                account: "acct_apercu",
+                amount: balance.dueCents,
+                clientSecret: "apercu",
+              }
+            : balance
+          : visit;
     return new Response(JSON.stringify({ data }), {
       headers: {
         "Content-Type": "application/json",

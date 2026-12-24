@@ -61,6 +61,7 @@ import {
 } from "./pending-booking";
 import { cleanAddress } from "./card-fields";
 import { amountOf } from "./payment-terms";
+import { useOffer } from "./use-offer";
 import { usePayment } from "./use-payment";
 
 // The public booking journey, as state and actions only: no markup, no
@@ -84,6 +85,8 @@ import { usePayment } from "./use-payment";
 //   result from a doubt.
 // - idempotency_conflict is never retried with a new id automatically: a
 //   new request is the customer's explicit choice.
+// - An offer or a code (use-offer.ts) is read once she reviews: its total is
+//   then the price everywhere, sent with its reference.
 // - A service with a payment rule never goes through /api/bookings: her card
 //   is asked first (use-payment.ts), and the same refusals lead to the same
 //   steps.
@@ -194,6 +197,8 @@ export type FlowNotice =
   | "options_changed"
   /** The price or duration changed since it was shown: shown again. */
   | "quote_changed"
+  /** The offer she was shown is used up: the price without it is shown. */
+  | "promotion_exhausted"
   /** A payment is asked since she arrived: shown, then accepted. */
   | "payment_required"
   /** Her booking in progress, taken back after a reload or a closed sheet. */
@@ -211,6 +216,7 @@ const DEFINITE = new Set<BookingError["code"]>([
   "options_required",
   "option_choice_unavailable",
   "quote_changed",
+  "promotion_exhausted",
   "payment_required",
 ]);
 
@@ -461,8 +467,46 @@ export function useBookingFlow({
     isMobileService && slot && travelConfig
       ? validateTravelAddress(travelAddress, slot, travelConfig)
       : null;
+  const offer = useOffer({
+    slug,
+    target:
+      step === "review" && !preview && service && slot && slotQuote
+        ? {
+            serviceId: service.id,
+            optionChoiceIds: choiceIds,
+            startsAt: slot.startsAt,
+          }
+        : null,
+    // Booked meanwhile by herself, or held for her to pay: the slot would
+    // look taken, and the price she agreed to must not move.
+    frozen:
+      pending !== null ||
+      submit.status === "sending" ||
+      (payment.held !== null &&
+        payment.held.command.startsAt === slot?.startsAt),
+    onSlotGone: () => {
+      if (!command || !slot) return;
+      backToSlots(command, slot.localStartsAt);
+      setNotice("slot_unavailable");
+    },
+    onChanged: () => setNotice("quote_changed"),
+  });
+  /** An offer that leaves less than the deposit asked cannot be paid online. */
+  const reduced =
+    offer.quote &&
+    slotQuote &&
+    (policy === null ||
+      amountOf(policy, offer.quote.totalCents) !== null ||
+      amountOf(policy, slotQuote.priceCents) === null)
+      ? offer.quote
+      : null;
+  /** What she agrees to: the slot's quote, at the reduced price if any. */
+  const agreed: Quote | null =
+    slotQuote && reduced
+      ? { ...slotQuote, priceCents: reduced.totalCents }
+      : slotQuote;
   const command: BookingCommand | null =
-    service && slot && slotQuote
+    service && slot && agreed
       ? {
           slug,
           serviceId: service.id,
@@ -473,8 +517,9 @@ export function useBookingFlow({
           // a duration that changed since is refused by the server
           // (quote_changed), never booked silently. A request already
           // pending from before is resent as it was (resendPending).
-          expectedPriceCents: slotQuote.priceCents,
-          expectedDurationMinutes: slotQuote.durationMinutes,
+          expectedPriceCents: agreed.priceCents,
+          expectedDurationMinutes: agreed.durationMinutes,
+          ...(reduced ? { quoteRef: reduced.quoteRef } : {}),
           ...(validatedTravel?.ok ? { travel: validatedTravel.travel } : {}),
         }
       : null;
@@ -485,7 +530,7 @@ export function useBookingFlow({
     payment.phase === "paying";
   /** The amount asked for the price she sees; what she accepts is both. */
   const priceShown =
-    slotQuote?.priceCents ??
+    agreed?.priceCents ??
     (slots.status === "ready" ? slots.quote.priceCents : null);
   const amountCents =
     policy && priceShown !== null ? amountOf(policy, priceShown) : null;
@@ -637,7 +682,9 @@ export function useBookingFlow({
         return;
       }
     }
-    if (Object.keys(checkContact(contact)).length > 0) {
+    if (
+      Object.keys(checkContact(contact, business.requireClientPhone)).length > 0
+    ) {
       setStep("contact");
       return;
     }
@@ -747,7 +794,9 @@ export function useBookingFlow({
     }
     setTravelErrors({});
     settleResumed();
-    if (Object.keys(checkContact(contact)).length > 0) {
+    if (
+      Object.keys(checkContact(contact, business.requireClientPhone)).length > 0
+    ) {
       setStep("contact");
     } else {
       setSubmit({ status: "idle" });
@@ -766,7 +815,7 @@ export function useBookingFlow({
   /** Whether the details are valid (then on to the review). */
   function submitContact(): boolean {
     if (sending.current) return false;
-    const errors = checkContact(contact);
+    const errors = checkContact(contact, business.requireClientPhone);
     setContactErrors(errors);
     if (Object.keys(errors).length > 0) return false;
     setSubmit({ status: "idle" });
@@ -833,7 +882,9 @@ export function useBookingFlow({
             }
             setStep(
               target === "review" &&
-                Object.keys(checkContact(draft.contact)).length === 0
+                Object.keys(
+                  checkContact(draft.contact, business.requireClientPhone),
+                ).length === 0
                 ? "review"
                 : "contact",
             );
@@ -876,7 +927,7 @@ export function useBookingFlow({
 
   /** Books what was reviewed (or resends the same unconfirmed request). */
   function confirm() {
-    if (!command || !fingerprint) return;
+    if (!command || !fingerprint || offer.reading || offer.applying) return;
     if (pending && pending.key.fingerprint !== fingerprint) return;
     if (pending) void send(pending);
     else if (policy) void openPayment();
@@ -890,8 +941,7 @@ export function useBookingFlow({
 
   /** Holds the slot, then asks her card; her terms accepted first. */
   async function openPayment() {
-    if (!command || !slot || !slotQuote || !policy || amountCents === null)
-      return;
+    if (!command || !slot || !agreed || !policy || amountCents === null) return;
     if (!accepted || paymentBlocked || sending.current) return;
     setSubmit({ status: "idle" });
     setNotice(null);
@@ -899,7 +949,7 @@ export function useBookingFlow({
       fingerprint: fingerprintOf({ command, terms }),
       command,
       localStartsAt: slot.localStartsAt,
-      quote: slotQuote,
+      quote: agreed,
       policy,
       amountCents,
     });
@@ -1087,6 +1137,7 @@ export function useBookingFlow({
         optionsChanged(sent.serviceId);
         return;
       case "payment_required":
+      case "promotion_exhausted":
       case "quote_changed": {
         // Read the quote again for the same answers and day. Same slot
         // still offered: the review shows the new price and duration
@@ -1097,6 +1148,7 @@ export function useBookingFlow({
         restoreSelection(sent);
         setSubmit({ status: "idle" });
         setNotice(error.code);
+        offer.drop();
         // The payment rule may be what changed: read again too.
         setRuleReads((reads) => reads + 1);
         setSlot(null);
@@ -1135,7 +1187,7 @@ export function useBookingFlow({
           setStep("address");
           return;
         }
-        const errors = serverContactErrors(error.fieldErrors);
+        const errors = serverContactErrors(error.fieldErrors, sent.phone);
         if (Object.keys(errors).length > 0) {
           restoreContact(sent);
           setContactErrors(errors);
@@ -1210,7 +1262,20 @@ export function useBookingFlow({
     service,
     answers,
     /** The quote of the chosen slot: what the review shows and sends. */
-    slotQuote,
+    slotQuote: agreed,
+    /** An offer or a code, for the slot she reviews. */
+    offer: {
+      reduced,
+      /** The price without it. */
+      fullCents: slotQuote?.priceCents ?? null,
+      reading: offer.reading,
+      applying: offer.applying,
+      code: reduced ? offer.code : null,
+      codeError:
+        offer.code && !reduced
+          ? `Le code ${offer.code} ne peut pas être utilisé avec le paiement en ligne de cette prestation.`
+          : offer.codeError,
+    },
     today,
     days,
     date,
@@ -1264,6 +1329,8 @@ export function useBookingFlow({
       changeContact,
       submitContact,
       goTo,
+      applyCode: offer.applyCode,
+      removeCode: offer.removeCode,
       confirm,
       resendPending,
       abandonPending,

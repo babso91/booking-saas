@@ -140,6 +140,7 @@ const api = {
       (serviceId: string, date: string, choices?: string) => Promise<Response>
     >(),
   booking: vi.fn<(body: Record<string, unknown>) => Promise<Response>>(),
+  offer: vi.fn<(body: Record<string, unknown>) => Promise<Response>>(),
   calendar:
     vi.fn<
       (serviceId: string, from: string, through: string) => Promise<Response>
@@ -174,6 +175,7 @@ beforeEach(() => {
       quote: quoteOf(serviceId),
     }),
   );
+  api.offer.mockImplementation(() => ok({ discountCents: 0 }));
   api.business.mockImplementation(() =>
     ok({ business, services, catalog: catalogOf(services) }),
   );
@@ -187,6 +189,8 @@ beforeEach(() => {
     if (url.pathname === "/api/bookings") {
       return api.booking(JSON.parse(String(init?.body)));
     }
+    if (url.pathname.endsWith("/offer-quote"))
+      return api.offer(JSON.parse(String(init?.body)));
     if (url.pathname.endsWith("/availability")) {
       if (url.searchParams.has("through"))
         return api.calendar(
@@ -248,6 +252,11 @@ const toReview = async () => {
 };
 const confirmButton = () =>
   screen.getByRole("button", { name: /Confirmer la réservation/ });
+/** Nothing is confirmed before the offer for this slot is known. */
+const readyToConfirm = () =>
+  waitFor(() =>
+    expect((confirmButton() as HTMLButtonElement).disabled).toBe(false),
+  );
 const flush = () => act(async () => {});
 
 describe("the business and its services", () => {
@@ -1849,6 +1858,7 @@ describe("her catalogue, with options (CATALOG_CONTRACT.md § 8, § 10)", () => 
     api.booking.mockImplementationOnce(() =>
       ok({ booking: bookingFor({ priceCents: 5000 }) }, 201),
     );
+    await readyToConfirm();
     fireEvent.click(confirmButton());
     await screen.findByRole("heading", { name: "Rendez-vous confirmé" });
     const [first, second] = bookingBodies();
@@ -1887,6 +1897,7 @@ describe("her catalogue, with options (CATALOG_CONTRACT.md § 8, § 10)", () => 
     api.booking.mockImplementationOnce(() =>
       ok({ booking: bookingFor({ priceCents: 5000 }) }, 201),
     );
+    await readyToConfirm();
     fireEvent.click(confirmButton());
     await screen.findByRole("heading", { name: "Rendez-vous confirmé" });
     const [first, , third] = bookingBodies();
@@ -2196,6 +2207,7 @@ describe("her booking in progress, taken back (point 67)", () => {
     api.booking.mockImplementationOnce(() =>
       ok({ booking: bookingFor() }, 201),
     );
+    await readyToConfirm();
     fireEvent.click(confirmButton());
     await screen.findByRole("heading", { name: "Rendez-vous confirmé" });
     expect(bookingBodies()).toHaveLength(1);
@@ -2307,5 +2319,86 @@ describe("chosen, sending, booked: never confused (point 70)", () => {
     );
     await screen.findByRole("heading", { name: "Rendez-vous confirmé" });
     expect(screen.queryByText(/Envoi de votre réservation/)).toBeNull();
+  });
+});
+
+describe("offers and codes (OFFER_QUOTE_CONTRACT.md)", () => {
+  const quote = (over: Record<string, unknown> = {}) => ({
+    quoteRef: "abcdefghijklmnop",
+    discountCents: 2200,
+    totalCents: 8800,
+    discountLabel: "Bienvenue",
+    discountSource: "code",
+    ...over,
+  });
+  const typeCode = async (code: string) => {
+    fireEvent.click(
+      await screen.findByRole("button", { name: "J’ai un code" }),
+    );
+    fireEvent.change(screen.getByLabelText("Votre code"), {
+      target: { value: code },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Appliquer" }));
+  };
+
+  it("a code: the usual price struck, the reduced one booked with its reference", async () => {
+    api.offer.mockImplementation((body) =>
+      ok(body.coupon === "HIVER20" ? quote() : { discountCents: 0 }),
+    );
+    api.booking.mockImplementationOnce(() =>
+      ok({ booking: bookingFor({ priceCents: 8800 }) }, 201),
+    );
+    renderPage();
+    await toReview();
+    await readyToConfirm();
+    await typeCode("hiver20");
+    expect(await screen.findByText("HIVER20")).toBeTruthy();
+    expect(screen.getByText(/^110,00\s€$/).tagName).toBe("S");
+    expect(screen.getByText(/^88,00\s€$/)).toBeTruthy();
+    await readyToConfirm();
+    fireEvent.click(confirmButton());
+    await screen.findByRole("heading", { name: "Rendez-vous confirmé" });
+    expect(bookingBodies()[0]).toMatchObject({
+      quoteRef: "abcdefghijklmnop",
+      expectedPriceCents: 8800,
+    });
+  });
+
+  it("a refused code: said next to the field, the usual price kept", async () => {
+    api.offer.mockImplementation((body) =>
+      body.coupon ? refuse(422, "coupon_refused") : ok({ discountCents: 0 }),
+    );
+    renderPage();
+    await toReview();
+    await readyToConfirm();
+    await typeCode("FAUX");
+    expect(
+      await screen.findByText(/Le code FAUX ne peut pas être utilisé/),
+    ).toBeTruthy();
+    expect(screen.getByText(/^110,00\s€$/).tagName).not.toBe("S");
+  });
+
+  it("the last use gone meanwhile: nothing booked, the usual price shown before she confirms again", async () => {
+    api.offer.mockImplementationOnce(() =>
+      ok(quote({ discountSource: "offer" })),
+    );
+    api.booking.mockImplementationOnce(() =>
+      refuse(409, "promotion_exhausted"),
+    );
+    api.booking.mockImplementationOnce(() =>
+      ok({ booking: bookingFor() }, 201),
+    );
+    renderPage();
+    await toReview();
+    await screen.findByText(/^88,00\s€$/);
+    fireEvent.click(confirmButton());
+    expect(await screen.findByText("Cette offre est épuisée")).toBeTruthy();
+    await readyToConfirm();
+    expect(screen.getByText(/^110,00\s€$/).tagName).not.toBe("S");
+    fireEvent.click(confirmButton());
+    await screen.findByRole("heading", { name: "Rendez-vous confirmé" });
+    const [, second] = bookingBodies();
+    expect(second!.quoteRef).toBeUndefined();
+    expect(second!.expectedPriceCents).toBe(11000);
   });
 });

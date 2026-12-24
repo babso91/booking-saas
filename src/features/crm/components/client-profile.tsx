@@ -33,6 +33,7 @@ import type {
   ClientNoteDto,
   ClientProfileDto,
   ClientTimelineEvent,
+  ClientRecordDto,
   UpdateClientResultDto,
 } from "@/features/crm/types";
 import { ClientHubAccess } from "@/features/client-hub/components/client-hub-access";
@@ -62,6 +63,7 @@ import {
   type Rhythm,
 } from "../client/rhythm";
 import { CrmError } from "./crm-error";
+import { PhoneSuggestion } from "./phone-suggestion";
 import { EditClientSheet } from "./edit-client";
 import {
   DeleteNoteDialog,
@@ -310,9 +312,8 @@ export function ClientProfile({
     );
   }
 
-  function clientSaved(result: UpdateClientResultDto) {
-    const { client } = result;
-    setSaved(result);
+  /** The record as it was just written, shown at once, then read again. */
+  function recordWritten(client: ClientRecordDto) {
     setProfile((value) =>
       value.status === "ready"
         ? {
@@ -333,6 +334,11 @@ export function ClientProfile({
     );
     // A newer read supersedes any older one still in flight.
     setProfileRun((value) => value + 1);
+  }
+
+  function clientSaved(result: UpdateClientResultDto) {
+    setSaved(result);
+    recordWritten(result.client);
     setAnnouncement(
       result.changed ? "Fiche mise à jour." : "Aucune modification.",
     );
@@ -512,6 +518,13 @@ export function ClientProfile({
       <RelationshipHeader
         profile={data}
         onEditClient={() => setEditingClient(true)}
+      />
+      <PhoneSuggestion
+        key={`phone:${scope.userId}:${scope.businessId}:${clientId}`}
+        clientId={clientId}
+        phone={data.client.phone}
+        timezone={data.timezone}
+        onAccepted={recordWritten}
       />
       <NextAppointment profile={data} />
       <Visits profile={data} />
