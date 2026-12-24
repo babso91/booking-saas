@@ -9,7 +9,7 @@ import {
   dayLabel,
 } from "@/features/public-booking/client/business-time";
 
-import { launchBrowser, signIn } from "./support/browser";
+import { launchBrowser, signIn, subjectTo } from "./support/browser";
 import { capture } from "./support/capture";
 import { expectAccessible } from "./support/ecrin";
 import { HUB_URL, startIngress } from "./support/hub-ingress";
@@ -133,6 +133,8 @@ async function herVisit(page: Page, email: string, businessId: string) {
     [businessId, email],
   );
   expect(rows).toHaveLength(1);
+  // Sent at once, as for an unpaid booking: it opens her visit to her.
+  await subjectTo(env.mailpitUrl, email, /confirm/i);
   await page.goto("/espace/connexion");
   await signIn(page, env.mailpitUrl, email);
   const path = `/espace/${businessId}/rendez-vous/${rows[0]!.id}`;
