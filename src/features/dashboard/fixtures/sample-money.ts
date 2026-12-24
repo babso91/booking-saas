@@ -1,3 +1,4 @@
+import type { OnlineMoney } from "@/features/client-payments/contracts";
 import type { MoneyBook, MoneyLine } from "@/features/money/model";
 import type { MoneyActions } from "@/features/money/money-actions";
 
@@ -64,6 +65,11 @@ const start: MoneyLine[] = [
   line(4, "2026-10-26", 6000, "card", "Lucie Perrin", "Rehaussement de cils", {
     corrected: true,
   }),
+  line(12, "2026-10-26", 1400, "online", "Karim Vidal", "Pose volume", {
+    source: "online",
+    kind: "returned",
+    label: "acompte",
+  }),
   spent(5, "2026-10-24", 4680, "Produits"),
   line(6, "2026-10-24", 1800, "cash", null, null, { label: "product" }),
   line(7, "2026-10-23", 8500, "card", "Nora Benali", "Pose mixte"),
@@ -81,6 +87,38 @@ const past = [
   ["2026-08-01", 61000, 40900],
   ["2026-09-01", 171500, 58300],
 ] as const;
+
+/** One goes back by itself, one is stuck. */
+export const sampleRefunds: OnlineMoney[] = [
+  {
+    id: id(80),
+    appointmentId: id(80),
+    label: "acompte",
+    amount: 2850,
+    live: true,
+    state: "refunding",
+    refundCents: 1425,
+    refundIfCustomerCancels: null,
+    refundIfAbsent: null,
+    service: "Pose volume russe",
+    client: "Hugo Lambert",
+    startsAt: "2026-10-29T09:00:00.000Z",
+  },
+  {
+    id: id(81),
+    appointmentId: id(81),
+    label: "total",
+    amount: 6500,
+    live: true,
+    state: "review",
+    refundCents: 6500,
+    refundIfCustomerCancels: null,
+    refundIfAbsent: null,
+    service: "Rehaussement & teinture",
+    client: "Inès Faure",
+    startsAt: "2026-10-22T14:00:00.000Z",
+  },
+];
 
 export function sampleMoney() {
   let lines = start;
@@ -131,7 +169,7 @@ export function sampleMoney() {
       })),
       {
         month: "2026-10-01",
-        received: total(counted, "received"),
+        received: total(counted, "received") - total(counted, "returned"),
         spent: total(counted, "spent"),
       },
     ];
@@ -165,6 +203,7 @@ export function sampleMoney() {
   };
 
   const actions: MoneyActions = {
+    getOnlineMoneyAction: () => ok(sampleRefunds),
     getMoneyBookAction: (input) =>
       ok(book((input as { month?: string }).month)),
     receiveMoneyAction: (input) => {

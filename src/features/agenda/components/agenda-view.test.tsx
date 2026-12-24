@@ -769,6 +769,7 @@ describe("existing appointment", () => {
         appointmentId: loaded.id,
         expectedVersion: 2,
         reason: "Malade",
+        requestedByClient: false,
       }),
     );
     expect(await within(panel()).findByText("Annulé")).toBeTruthy();
@@ -776,7 +777,7 @@ describe("existing appointment", () => {
 
   it.each([
     ["Marquer terminé", "completed", "Terminé"],
-    ["Marquer absente", "no_show", "Absente"],
+    ["Marquer une absence", "no_show", "Absente"],
   ] as const)(
     "%s: confirmed, then shows the server's status",
     async (label, status, text) => {
@@ -1249,7 +1250,7 @@ describe("links with the customer profiles", () => {
     renderAgenda();
     const details = await openAppointment(user, /Camille Roux/);
     const link = within(details).getByRole("link", {
-      name: /Voir sa fiche cliente/,
+      name: /Voir sa fiche/,
     });
     expect(link.getAttribute("href")).toBe(`/app/clients/${booked.client.id}`);
     expect(link.textContent).toContain("Camille Roux");

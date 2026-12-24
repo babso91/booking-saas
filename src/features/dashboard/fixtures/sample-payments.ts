@@ -33,6 +33,7 @@ export const samplePayments = (stripe: string | null): PaymentSettings => ({
   status:
     stripe === "aucun" ? "none" : stripe === "encours" ? "started" : "ready",
   currency: "EUR",
+  cancelLeadMinutes: 1440,
   services: rows.map(([name, priceCents, rule], index) => ({
     id: id(index + 1),
     name,

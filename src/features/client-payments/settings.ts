@@ -14,5 +14,7 @@ export type ServiceRule = {
 export type PaymentSettings = {
   status: ConnectStatus;
   currency: string;
+  /** « À temps » for every service: the cancellation delay already set. */
+  cancelLeadMinutes: number;
   services: ServiceRule[];
 };

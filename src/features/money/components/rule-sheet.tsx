@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import Link from "next/link";
+import { useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { ChoiceChips } from "@/components/ui/choice-chips";
@@ -17,6 +18,7 @@ import type { ServiceRule } from "@/features/client-payments/settings";
 import { useClientWords } from "@/features/experience/studio/wording";
 import {
   amountOf,
+  inTimeWords,
   lateWords,
 } from "@/features/public-booking/client/payment-terms";
 import { PaymentTerms } from "@/features/public-booking/components/payment-terms";
@@ -26,6 +28,7 @@ import {
 } from "@/features/services/client/service-form";
 
 import { euros } from "../model";
+import { Split } from "./split";
 
 type Kind = "none" | "acompte" | "arrhes" | "total" | "card";
 
@@ -48,6 +51,7 @@ export function RuleSheet({
   services,
   rule,
   currency,
+  cancelLeadMinutes,
   businessName,
   onClose,
   onSaved,
@@ -57,6 +61,8 @@ export function RuleSheet({
   services: ServiceRule[];
   rule: PaymentRule;
   currency: string;
+  /** « À temps » : the cancellation delay, the same for every service. */
+  cancelLeadMinutes: number;
   businessName: string;
   onClose: () => void;
   /** Saved for these ones; `skipped`: too cheap to carry it, unchanged. */
@@ -77,7 +83,9 @@ export function RuleSheet({
         : rule.label,
   );
   const set = rule.mode === "none" ? null : rule;
-  const [share, setShare] = useState(set?.unit === "percent" ? set.value : 30);
+  const [share, setShare] = useState(
+    set?.unit === "percent" && set.label !== "total" ? set.value : 30,
+  );
   const [fixed, setFixed] = useState(set?.unit === "cents");
   const [amount, setAmount] = useState(
     set?.unit === "cents" ? priceInput(set.value) : "",
@@ -91,13 +99,16 @@ export function RuleSheet({
   const [rest, setRest] = useState(
     rule.mode === "deposit" && rule.label !== "total" && !!rule.balanceOnline,
   );
-  // Kept as they were until this sheet asks for them.
-  const keepLate =
-    rule.mode === "deposit" && rule.label === "total" ? rule.keepLate : 0;
-  const keepOnTime =
+  /** Never guessed: the whole price is a lot to keep. */
+  const [keepLate, setKeepLate] = useState(
+    rule.mode === "deposit" && rule.label === "total" ? rule.keepLate : null,
+  );
+  const [keepOnTime, setKeepOnTime] = useState(
     rule.mode === "deposit" && rule.label !== "total"
       ? (rule.keepOnTime ?? 100)
-      : 100;
+      : 100,
+  );
+  const lateBar = useRef<HTMLInputElement>(null);
   const [all, setAll] = useState(false);
   const [tried, setTried] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -126,7 +137,7 @@ export function RuleSheet({
               label: kind,
               unit: "percent",
               value: 100,
-              keepLate,
+              keepLate: keepLate ?? 0,
             }
           : {
               mode: "deposit",
@@ -135,7 +146,9 @@ export function RuleSheet({
               keepOnTime,
               ...how,
             };
-  const policy = next.mode === "none" ? null : { ...next, revision: "" };
+  const policy =
+    next.mode === "none" ? null : { ...next, cancelLeadMinutes, revision: "" };
+  const unsaid = whole && keepLate === null;
   const cents = policy && amountOf(policy, service.priceCents);
   const carries = (item: ServiceRule) =>
     !policy || amountOf(policy, item.priceCents) !== null;
@@ -147,6 +160,7 @@ export function RuleSheet({
   async function save() {
     setTried(true);
     if (busy || wrong) return;
+    if (unsaid) return lateBar.current?.focus();
     setBusy(true);
     setError(null);
     if (all) {
@@ -178,12 +192,7 @@ export function RuleSheet({
         }
       : describeError(error)
     : null;
-  const kinds: {
-    value: Kind;
-    title: string;
-    text: string;
-    hidden?: boolean;
-  }[] = [
+  const kinds: { value: Kind; title: string; text: string }[] = [
     {
       value: "none",
       title: "Rien",
@@ -197,15 +206,12 @@ export function RuleSheet({
     {
       value: "arrhes",
       title: "Des arrhes",
-      text: `Payées tout de suite aussi. ${she ? "Elle" : "Ton client"} peut annuler en te les laissant ; si c’est toi qui annules, tu lui dois le double.`,
+      text: "Payées tout de suite aussi. Si c’est toi qui annules, la loi te fait devoir le double : Higani rend la somme payée, tu règles l’autre moitié.",
     },
     {
       value: "total",
       title: "Tout le prix",
       text: `${she ? "Elle" : "La personne"} règle toute la prestation en réservant.`,
-      // shortcut: only shown where it is already chosen, open it to all once
-      // a cancelled visit is refunded without anyone asking.
-      hidden: rule.mode !== "deposit" || rule.label !== "total",
     },
     {
       value: "card",
@@ -237,30 +243,28 @@ export function RuleSheet({
           <legend className="mb-3 text-[15px] font-medium text-ink">
             Pour réserver, tu demandes
           </legend>
-          {kinds
-            .filter((item) => !item.hidden)
-            .map((item) => (
-              <label
-                key={item.value}
-                className="flex cursor-pointer items-start gap-3 rounded-2xl border border-line px-4 py-3.5 transition-colors has-checked:border-ink has-checked:bg-paper-raised has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ink"
-              >
-                <input
-                  type="radio"
-                  name="payment-kind"
-                  checked={kind === item.value}
-                  onChange={() => setKind(item.value)}
-                  className="mt-0.5 size-5 shrink-0 cursor-pointer accent-[var(--ink)] outline-none"
-                />
-                <span className="flex flex-col gap-0.5">
-                  <span className="text-[16px] font-semibold text-ink">
-                    {item.title}
-                  </span>
-                  <span className="text-[14px] leading-snug text-ink-soft">
-                    {item.text}
-                  </span>
+          {kinds.map((item) => (
+            <label
+              key={item.value}
+              className="flex cursor-pointer items-start gap-3 rounded-2xl border border-line px-4 py-3.5 transition-colors has-checked:border-ink has-checked:bg-paper-raised has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ink"
+            >
+              <input
+                type="radio"
+                name="payment-kind"
+                checked={kind === item.value}
+                onChange={() => setKind(item.value)}
+                className="mt-0.5 size-5 shrink-0 cursor-pointer accent-[var(--ink)] outline-none"
+              />
+              <span className="flex flex-col gap-0.5">
+                <span className="text-[16px] font-semibold text-ink">
+                  {item.title}
                 </span>
-              </label>
-            ))}
+                <span className="text-[14px] leading-snug text-ink-soft">
+                  {item.text}
+                </span>
+              </span>
+            </label>
+          ))}
         </fieldset>
 
         {policy ? (
@@ -313,6 +317,42 @@ export function RuleSheet({
                 />
               </label>
             ) : null}
+            {kind === "card" ? null : (
+              <div className="flex flex-col gap-1">
+                <Split
+                  key={String(whole)}
+                  inputRef={whole ? lateBar : undefined}
+                  legend={
+                    whole
+                      ? "Annulation trop tard, ou absence"
+                      : `${she ? "Elle" : "La personne"} annule à temps`
+                  }
+                  hint={
+                    whole
+                      ? `À temps, c’est ${inTimeWords(cancelLeadMinutes)} : tout est rendu. Après, tu choisis ce que tu gardes.`
+                      : `À temps, c’est ${inTimeWords(cancelLeadMinutes)}. Trop tard ou en cas d’absence, tu gardes tout.`
+                  }
+                  percent={whole ? keepLate : keepOnTime}
+                  cents={all ? null : cents}
+                  currency={currency}
+                  error={
+                    tried && unsaid
+                      ? "Glisse la barre pour dire ce que tu gardes."
+                      : undefined
+                  }
+                  onChange={whole ? setKeepLate : setKeepOnTime}
+                />
+                <p className="mt-1 text-[13.5px] leading-snug text-ink-muted">
+                  Si c’est toi qui annules, tout est rendu.{" "}
+                  <Link
+                    href="/app/settings/hours"
+                    className="underline underline-offset-4"
+                  >
+                    Changer le délai
+                  </Link>
+                </p>
+              </div>
+            )}
             {kind === "card" ? (
               <>
                 <ChoiceChips
@@ -389,7 +429,7 @@ export function RuleSheet({
             })}
           </ul>
         ) : null}
-        {policy && cents && !all ? (
+        {policy && cents && !all && !unsaid ? (
           <div className="flex flex-col gap-3">
             <p className="text-[15px] font-medium text-ink">
               Ce que ta {she ? "cliente" : "clientèle"} lit avant de réserver

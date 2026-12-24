@@ -163,7 +163,11 @@ export function lineDetail(line: MoneyLine) {
       : "Dépense";
   const how = methodLabels[line.method ?? ""] ?? "Paiement";
   return line.source === "online"
-    ? `${onlineLabels[line.label ?? ""] ?? "Paiement"} · en ligne`
+    ? `${
+        line.kind === "returned"
+          ? "Remboursement"
+          : (onlineLabels[line.label ?? ""] ?? "Paiement")
+      } · en ligne`
     : how;
 }
 

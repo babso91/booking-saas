@@ -5,14 +5,18 @@ import {
 
 export const metadata = { title: "Espace client · Aperçu" };
 
-// One past visit of a fictional customer: nothing is sent, no card is read.
-// ?etat=reste|domicile|regle|rendu|lent (lent: no answer ever comes).
+// One visit of a fictional customer: nothing is sent, no card is read.
+// ?etat=reste|domicile|regle|rendu|lent (lent: no answer ever comes), or an
+// upcoming one to cancel: annuler|garde; annule: cancelled and given back.
 const STATES: HubPreviewState[] = [
   "reste",
   "domicile",
   "regle",
   "rendu",
   "lent",
+  "annuler",
+  "garde",
+  "annule",
 ];
 
 export default async function HubPreviewPage({

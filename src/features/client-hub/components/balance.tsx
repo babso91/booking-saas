@@ -9,8 +9,7 @@ import { formatPrice } from "@/features/agenda/client/money";
 import type { BalanceDto } from "@/features/client-payments/contracts";
 import { CardForm } from "@/features/public-booking/components/card-form";
 
-import { fetchBalance } from "../client/api";
-import { useHubRead } from "../client/session";
+import type { useHubRead } from "../client/session";
 import { useBalance } from "../client/use-balance";
 import type { ClientHubAppointmentDetailDto } from "../types";
 import styles from "./balance.module.css";
@@ -22,25 +21,28 @@ type Visit = {
   cardKey: string;
 };
 
+export type BalanceRead = ReturnType<typeof useHubRead<BalanceDto>>;
+
 /**
  * The rest of a visit, paid online when the professional offers it: a
  * receipt whose last part is only sketched until it is settled.
  */
-export function AppointmentBalance(visit: Visit) {
-  const { businessId, appointment } = visit;
-  const read = useHubRead(`${businessId}:${appointment.id}:balance`, (signal) =>
-    fetchBalance(businessId, appointment.id, signal),
-  );
+export function AppointmentBalance({
+  read,
+  ...visit
+}: Visit & { read: BalanceRead }) {
   if (read.status === "loading") return null;
   if (read.status === "error")
     return (
       <HubErrorNotice error={read.error} onRetry={read.reload}>
-        Impossible de savoir s’il reste quelque chose à régler pour ce
-        rendez-vous.
+        {visit.appointment.status === "confirmed" ||
+        visit.appointment.status === "completed"
+          ? "Impossible de savoir s’il reste quelque chose à régler pour ce rendez-vous."
+          : "Impossible de savoir si quelque chose doit vous être rendu pour ce rendez-vous."}
       </HubErrorNotice>
     );
-  const { dueCents, paidCents, refunding } = read.data;
-  return dueCents !== null || paidCents > 0 || refunding ? (
+  const { dueCents, paidCents, refunding, refundedCents } = read.data;
+  return dueCents !== null || paidCents > 0 || refunding || refundedCents ? (
     <Receipt {...visit} initial={read.data} />
   ) : null;
 }
@@ -58,7 +60,7 @@ function Receipt({
     initial,
   });
   const { balance, phase, live, justNow } = pay;
-  const { totalCents, dueCents, paidCents, refunding } = balance;
+  const { totalCents, dueCents, paidCents, refunding, refundedCents } = balance;
   const salon = appointment.business.name;
   const price = (cents: number) => formatPrice(cents, appointment.currency);
   const title = useRef<HTMLHeadingElement>(null);
@@ -97,11 +99,25 @@ function Receipt({
             : "Voici ce qu’il reste à régler. Rien n’a été débité."}
         </Notice>
       ) : null}
-      {refunding ? (
-        <Notice tone="warning" title="Un paiement doit vous être rendu">
-          Cette somme n’était plus à régler. Votre banque peut mettre quelques
-          jours à l’afficher. Contactez {salon} si vous avez une question.
-        </Notice>
+      {refunding || refundedCents ? (
+        <div className={styles.back} data-done={!refunding || undefined}>
+          <h2 className={styles.title}>
+            {refunding ? null : <Tick />}
+            {refunding
+              ? "Un remboursement est en route"
+              : "Rendu sur votre carte"}{" "}
+            {refundedCents ? (
+              <span className={styles.sum}>{price(refundedCents)}</span>
+            ) : null}
+          </h2>
+          <p className={styles.note}>
+            {refunding && refundedCents
+              ? "Cette somme est déjà partie, une autre va suivre. "
+              : ""}
+            Votre banque peut mettre quelques jours à l’afficher. Une question ?
+            Contactez {salon}.
+          </p>
+        </div>
       ) : null}
 
       {shown > 0 ? (
@@ -128,15 +144,7 @@ function Receipt({
               data-now={justNow || undefined}
             />
             <h2 ref={title} tabIndex={-1} className={styles.title}>
-              {settled ? (
-                <svg viewBox="0 0 24 24" aria-hidden="true">
-                  <path
-                    pathLength={1}
-                    data-now={justNow || undefined}
-                    d="M4.5 12.8 9.6 18 19.5 6.6"
-                  />
-                </svg>
-              ) : null}
+              {settled ? <Tick now={justNow} /> : null}
               {settled ? "Réglé en ligne" : "Reste à régler"}{" "}
               <span className={styles.sum}>{price(shown)}</span>
             </h2>
@@ -232,6 +240,18 @@ function Receipt({
         {settled && justNow ? `${price(paidCents)} réglés en ligne.` : ""}
       </p>
     </section>
+  );
+}
+
+function Tick({ now }: { now?: boolean }) {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path
+        pathLength={1}
+        data-now={now || undefined}
+        d="M4.5 12.8 9.6 18 19.5 6.6"
+      />
+    </svg>
   );
 }
 

@@ -21,7 +21,15 @@ import type {
 const BUSINESS = "10000000-0000-4000-8000-000000000001";
 const VISIT = "20000000-0000-4000-8000-000000000001";
 
-export type HubPreviewState = "reste" | "domicile" | "regle" | "rendu" | "lent";
+export type HubPreviewState =
+  | "reste"
+  | "domicile"
+  | "regle"
+  | "rendu"
+  | "lent"
+  | "annuler"
+  | "garde"
+  | "annule";
 
 function installFakes(state: HubPreviewState) {
   const real = window.fetch.bind(window);
@@ -40,6 +48,18 @@ function installFakes(state: HubPreviewState) {
     balance = { ...balance, dueCents: null, paidCents: total - deposit };
   };
   if (state === "regle") settle();
+  // Not begun yet: an hour she may cancel, half of the deposit given back,
+  // or none of it.
+  const ahead = state === "annuler" || state === "garde";
+  const back = state === "garde" ? 0 : deposit / 2;
+  if (ahead)
+    balance = {
+      ...balance,
+      dueCents: null,
+      ifCancelled: { refundCents: back, keptCents: deposit - back },
+    };
+  if (state === "annule")
+    balance = { ...balance, dueCents: null, refundedCents: back };
   const place = {
     name: "Studio Mila",
     slug: "studio-mila",
@@ -56,10 +76,10 @@ function installFakes(state: HubPreviewState) {
       },
     ],
   };
-  const startsAt = Date.now() - 100 * 60_000;
-  const visit: ClientHubAppointmentDetailDto = {
+  const startsAt = Date.now() + (ahead ? 3 * 24 * 60 : -100) * 60_000;
+  let visit: ClientHubAppointmentDetailDto = {
     id: VISIT,
-    status: "confirmed",
+    status: state === "annule" ? "cancelled" : "confirmed",
     startsAt: new Date(startsAt).toISOString(),
     endsAt: new Date(startsAt + 90 * 60_000).toISOString(),
     serviceName: "Pose volume russe",
@@ -67,6 +87,31 @@ function installFakes(state: HubPreviewState) {
     priceCents: 9500,
     currency: "EUR",
     business: { ...place, cancellationPolicy: null },
+    ...(ahead
+      ? {
+          actions: {
+            version: 1,
+            cancel: {
+              allowed: true,
+              deadlineAt: new Date(startsAt - 86_400_000).toISOString(),
+              reason: null,
+            },
+            reschedule: {
+              allowed: false,
+              deadlineAt: null,
+              reason: "policy_unavailable",
+            },
+          },
+        }
+      : {}),
+  };
+  const cancel = () => {
+    visit = { ...visit, status: "cancelled", actions: null };
+    balance = { ...balance, ifCancelled: null, refunding: back > 0 };
+    if (back)
+      setTimeout(() => {
+        balance = { ...balance, refunding: false, refundedCents: back };
+      }, 8_000);
   };
   window.fetch = async (input, init) => {
     const url = new URL(
@@ -75,6 +120,7 @@ function installFakes(state: HubPreviewState) {
     );
     if (!url.pathname.startsWith("/api/client-hub/")) return real(input, init);
     await wait(250);
+    if (url.pathname.endsWith("/cancel")) cancel();
     const data = url.pathname.endsWith("/me")
       ? profile
       : url.pathname.endsWith("/balance")

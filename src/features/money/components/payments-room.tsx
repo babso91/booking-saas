@@ -291,6 +291,7 @@ export function PaymentsRoom({
           key={editing.id}
           service={editing}
           services={services}
+          cancelLeadMinutes={initial.cancelLeadMinutes}
           rule={editing.rule}
           currency={initial.currency}
           businessName={businessName}

@@ -8,15 +8,20 @@ import type { ClientHubAppointmentDetailDto } from "../types";
 import { cancelHubAppointment, type HubError } from "../client/api";
 import { longDay, timeOf } from "../client/format";
 import { useClientHub } from "../client/session";
+import { formatPrice } from "@/features/agenda/client/money";
+import type { BalanceRead } from "./balance";
 import { HubErrorNotice } from "./hub-parts";
 
 export function AppointmentCancellation({
   businessId,
   appointment,
+  money,
   onChanged,
 }: {
   businessId: string;
   appointment: ClientHubAppointmentDetailDto;
+  /** What was paid online; null: nothing ever is here. */
+  money: BalanceRead | null;
   onChanged: () => void;
 }) {
   const hub = useClientHub();
@@ -89,6 +94,8 @@ export function AppointmentCancellation({
         onClick={() => {
           setError(null);
           setOpen(true);
+          // What comes back depends on the hour: read again now.
+          money?.reload();
         }}
       >
         Annuler ce rendez-vous
@@ -111,13 +118,72 @@ export function AppointmentCancellation({
         cancelLabel="Garder mon rendez-vous"
         tone="danger"
         state={pending ? "loading" : "idle"}
+        confirmDisabled={money?.status === "loading"}
         onConfirm={() => void cancel()}
         onCancel={() => setOpen(false)}
       >
-        <p>
-          Le créneau sera libéré. Pour revenir, il faudra réserver à nouveau.
-        </p>
+        <div className="flex flex-col gap-4">
+          {money ? (
+            <WhatComesBack
+              money={money}
+              salon={appointment.business.name}
+              currency={appointment.currency}
+            />
+          ) : null}
+          <p>
+            Le créneau sera libéré. Pour revenir, il faudra réserver à nouveau.
+          </p>
+        </div>
       </ConfirmDialog>
     </div>
+  );
+}
+
+/** Of what was paid online: read before she confirms, never after. */
+function WhatComesBack({
+  money,
+  salon,
+  currency,
+}: {
+  money: BalanceRead;
+  salon: string;
+  currency: string;
+}) {
+  if (money.status === "loading")
+    return (
+      <p role="status" className="text-ink-soft">
+        Un instant, on regarde ce qui vous sera rendu…
+      </p>
+    );
+  if (money.status === "error")
+    return (
+      <HubErrorNotice error={money.error} onRetry={money.reload}>
+        Impossible de dire ce qui vous sera rendu. Si vous avez payé en ligne,
+        les conditions acceptées à la réservation s’appliquent.
+      </HubErrorNotice>
+    );
+  const back = money.data.ifCancelled;
+  if (!back) return null;
+  const price = (cents: number) => formatPrice(cents, currency);
+  return back.refundCents === 0 ? (
+    <p className="font-medium text-ink">
+      {salon} garde les {price(back.keptCents)} payés en ligne, comme convenu à
+      la réservation.
+    </p>
+  ) : (
+    <dl className="flex flex-col gap-1 border-y border-line py-3 tabular-nums">
+      <div className="flex items-baseline justify-between gap-4">
+        <dt className="text-ink">Rendu sur votre carte</dt>
+        <dd className="font-display text-[30px] leading-tight text-ink">
+          {price(back.refundCents)}
+        </dd>
+      </div>
+      {back.keptCents ? (
+        <div className="flex items-baseline justify-between gap-4 text-ink-soft">
+          <dt className="min-w-0 wrap-anywhere">Gardé par {salon}</dt>
+          <dd className="shrink-0 font-semibold">{price(back.keptCents)}</dd>
+        </div>
+      ) : null}
+    </dl>
   );
 }

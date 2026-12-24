@@ -53,7 +53,11 @@ let api: ReturnType<typeof fakeApi>;
 let balance: BalanceDto;
 const posts = () => api.to(/\/balance$/, "POST");
 
-function visit(startsAt = started) {
+function visit(
+  startsAt = started,
+  cancellable = false,
+  status: "confirmed" | "cancelled" = "confirmed",
+) {
   api.on(
     "GET",
     /\/appointments\/a1$/,
@@ -64,6 +68,20 @@ function visit(startsAt = started) {
         ...business(B1, "Studio Mila"),
         cancellationPolicy: null,
       },
+      status,
+      ...(cancellable
+        ? {
+            actions: {
+              version: 1,
+              cancel: { allowed: true, deadlineAt: startsAt, reason: null },
+              reschedule: {
+                allowed: false,
+                deadlineAt: null,
+                reason: "policy_unavailable",
+              },
+            },
+          }
+        : {}),
     }),
   );
 }
@@ -190,17 +208,52 @@ describe("the rest of a visit, paid from her space", () => {
     balance = { ...due, dueCents: null, refunding: true };
     show();
     expect(
-      await screen.findByText("Un paiement doit vous être rendu"),
+      await screen.findByText("Un remboursement est en route"),
     ).toBeTruthy();
     expect(screen.queryByRole("button", { name: /Payer/ })).toBeNull();
   });
 
-  it("nothing is asked before the visit begins, or without Stripe here", async () => {
-    visit(new Date(Date.now() + 86_400_000).toISOString());
-    const { unmount } = show();
-    await screen.findByRole("heading", { name: "Pose volume russe" });
-    unmount();
-    visit();
+  it("before cancelling, what comes back is read, then said", async () => {
+    const ahead = new Date(Date.now() + 3 * 86_400_000).toISOString();
+    balance = {
+      ...due,
+      dueCents: null,
+      ifCancelled: { refundCents: 1425, keptCents: 1425 },
+    };
+    visit(ahead, true);
+    api.on("POST", /\/cancel$/, () => {
+      visit(ahead, false, "cancelled");
+      balance = { ...balance, ifCancelled: null, refunding: true };
+      return ok({});
+    });
+    show();
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Annuler ce rendez-vous" }),
+    );
+    const confirm = () =>
+      screen.getByRole("button", { name: "Confirmer l’annulation" });
+    // Nothing is confirmed while the sum is not known.
+    expect(confirm().hasAttribute("disabled")).toBe(true);
+    expect(await screen.findByText("Gardé par Studio Mila")).toBeTruthy();
+    expect(screen.getAllByText(/^14,25/)).toHaveLength(2);
+    fireEvent.click(confirm());
+    expect(
+      await screen.findByText("Un remboursement est en route"),
+    ).toBeTruthy();
+  });
+
+  it("a sum given back is said on the cancelled visit", async () => {
+    balance = { ...due, dueCents: null, refundedCents: 1425 };
+    visit(started, false, "cancelled");
+    show();
+    expect(
+      await screen.findByRole("heading", {
+        name: /^Rendu sur votre carte 14,25/,
+      }),
+    ).toBeTruthy();
+  });
+
+  it("without Stripe here, nothing is asked", async () => {
     show(null);
     await screen.findByRole("heading", { name: "Pose volume russe" });
     expect(api.to(/\/balance$/)).toHaveLength(0);

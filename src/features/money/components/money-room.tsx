@@ -27,6 +27,8 @@ import {
   type UiResult,
 } from "@/features/auth/client/call-action";
 import { describeError } from "@/features/auth/client/error-copy";
+import { civilDate } from "@/features/client-hub/client/format";
+import type { OnlineMoney } from "@/features/client-payments/contracts";
 import { monthOf } from "@/features/dashboard/carnet/folio";
 import { canMove } from "@/features/dashboard/route-continuity";
 import {
@@ -62,9 +64,14 @@ type Method = (typeof receivedMethods)[number] | "offered" | "gift_card";
 
 export function MoneyRoom({
   initial,
+  refunds: firstRefunds,
+  timezone,
   visitId,
 }: {
   initial: MoneyBook;
+  /** Money paid online on its way back, or stuck; null: unread. */
+  refunds: OnlineMoney[] | null;
+  timezone: string;
   /** The visit whose payment she came to note. */
   visitId?: string;
 }) {
@@ -72,6 +79,7 @@ export function MoneyRoom({
   const actions = useMoneyActions();
   const [hidden, toggleHidden] = useHiddenMoney();
   const [book, setBook] = useState(initial);
+  const [refunds, setRefunds] = useState(firstRefunds);
   const [opened, setOpened] = useState(visitId ?? null);
   const [gone, setGone] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -109,9 +117,17 @@ export function MoneyRoom({
     else setError(result.error);
   }
 
+  async function readRefunds() {
+    const result = await callAction(() => actions.getOnlineMoneyAction({}));
+    // What was known stays on screen when it cannot be read again.
+    if (result.ok) setRefunds(result.data);
+  }
+
   // Left open overnight, "today" would still be yesterday.
   const wake = useEffectEvent(() => {
-    if (document.visibilityState === "visible" && !busy) void read();
+    if (document.visibilityState !== "visible" || busy) return;
+    void read();
+    void readRefunds();
   });
   useEffect(() => {
     const onWake = () => wake();
@@ -299,6 +315,45 @@ export function MoneyRoom({
               >
                 {copy.message}
               </Notice>
+            ) : null}
+
+            {refunds === null ? (
+              <Notice
+                tone="warning"
+                title="Les remboursements n’ont pas pu être lus"
+                action={
+                  <TextAction onClick={() => void readRefunds()}>
+                    Réessayer
+                  </TextAction>
+                }
+              >
+                Le reste de la page est à jour.
+              </Notice>
+            ) : refunds.length ? (
+              <section aria-labelledby="money-refunds" className={styles.list}>
+                <h2 id="money-refunds">Remboursements</h2>
+                <ul>
+                  {[...refunds]
+                    // What waits for her comes first.
+                    .sort(
+                      (a, b) =>
+                        Number(b.state === "review") -
+                        Number(a.state === "review"),
+                    )
+                    .map((item) => (
+                      <Refund
+                        key={item.id}
+                        item={item}
+                        day={civilDate(item.startsAt, timezone)}
+                        currency={book.currency}
+                        open={opened === item.id}
+                        onToggle={() =>
+                          setOpened(opened === item.id ? null : item.id)
+                        }
+                      />
+                    ))}
+                </ul>
+              </section>
             ) : null}
 
             <section aria-labelledby="money-due" className={styles.list}>
@@ -754,8 +809,10 @@ function Line({
       >
         <div>
           <p className={styles.act}>
-            {line.source === "online" ? (
-              "Payé en ligne : cette ligne vient de Stripe et ne se modifie pas ici. Si tu rembourses depuis Stripe, elle reste comptée dans ton total."
+            {line.kind === "returned" ? (
+              "Rendu en ligne : Stripe a remis cette somme sur sa carte. Elle est retirée de ton total ce jour-là."
+            ) : line.source === "online" ? (
+              "Payé en ligne : cette ligne vient de Stripe et ne se modifie pas ici. Si tu rembourses toi-même depuis Stripe, elle reste comptée dans ton total."
             ) : line.corrected ? (
               "Cette ligne a été annulée. Elle reste visible, sans compter."
             ) : line.source === "spent" ? (
@@ -775,6 +832,82 @@ function Line({
               </TextAction>
             )}
           </p>
+        </div>
+      </div>
+    </li>
+  );
+}
+
+/** Paid online for a visit that did not take place: on its way back. */
+function Refund({
+  item,
+  day,
+  currency,
+  open,
+  onToggle,
+}: {
+  item: OnlineMoney;
+  /** The visit's own day. */
+  day: string;
+  currency: string;
+  open: boolean;
+  onToggle: () => void;
+}) {
+  const how = `refund-${item.id}`;
+  const stuck = item.state === "review";
+  const amount = item.refundCents ?? item.amount;
+  return (
+    <li className={styles.due} data-open={open ? "" : undefined}>
+      <button
+        type="button"
+        className={styles.dueRow}
+        aria-expanded={open}
+        aria-controls={how}
+        onClick={onToggle}
+      >
+        <span className={styles.when}>
+          <b>{formatDayMonth(day).replace(".", "")}</b>
+        </span>
+        <span className={styles.who}>
+          <b>{item.client ?? "Sans nom"}</b>
+          <span data-stuck={stuck || undefined}>
+            {stuck ? "À rendre toi-même" : "Part tout seul"}
+            {item.live ? "" : " · test"}
+          </span>
+        </span>
+        <span className={styles.soonChip} data-stuck={stuck || undefined}>
+          −<Amount value={amount} currency={currency} />
+        </span>
+      </button>
+      <div
+        id={how}
+        className={styles.fold}
+        data-fold={open ? undefined : ""}
+        inert={!open}
+      >
+        <div>
+          <div className={styles.how}>
+            <p>
+              {stuck
+                ? "Stripe n’a pas pu rendre cette somme, le plus souvent parce que l’argent n’est plus sur ton compte Stripe. Rends-la depuis ton espace Stripe, ou directement à la personne. Higani ne voit pas ce geste : la ligne reste affichée."
+                : "Tu n’as rien à faire : la somme revient sur sa carte en quelques jours. Après une absence, l’argent part au bout de 24 h. Si c’était une erreur, remets le rendez-vous en confirmé avant."}
+            </p>
+            <div className={styles.others}>
+              {stuck ? (
+                <Link href="/app/settings/payments">
+                  Mes paiements en ligne
+                </Link>
+              ) : null}
+              <Link
+                href={{
+                  pathname: "/app",
+                  query: { date: day, rdv: item.appointmentId },
+                }}
+              >
+                Voir le rendez-vous
+              </Link>
+            </div>
+          </div>
         </div>
       </div>
     </li>

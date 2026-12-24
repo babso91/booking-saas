@@ -5,7 +5,8 @@ import { z } from "zod";
 import { runBusinessAction } from "@/features/businesses/actions/run-business-action";
 import { databaseException } from "@/lib/supabase/errors";
 
-import { onlineMoneySchema, paymentRuleSchema } from "./contracts";
+import { paymentRuleSchema } from "./contracts";
+import { readOnlineMoney } from "./data";
 
 const saveRuleSchema = z.strictObject({
   serviceId: z.uuid(),
@@ -43,14 +44,8 @@ export async function getOnlineMoneyAction(input: unknown) {
   return runBusinessAction(
     z.strictObject({ appointmentId: z.uuid().optional() }),
     input,
-    async ({ client, businessId }, { appointmentId }) => {
-      const { data, error } = await client.rpc("client_online_money", {
-        p_business_id: businessId,
-        p_appointment_id: appointmentId,
-      });
-      if (error) throw databaseException(error);
-      return onlineMoneySchema.parse(data);
-    },
+    ({ client, businessId }, { appointmentId }) =>
+      readOnlineMoney(client, businessId, appointmentId),
   );
 }
 

@@ -38,7 +38,7 @@ type PreviewPanel =
   | { kind: "editBlock"; block: AgendaBlockDto };
 
 export function AgendaPreview({
-  week,
+  week: opened,
   date,
   now,
   initialView,
@@ -46,6 +46,7 @@ export function AgendaPreview({
   Presentation,
 }: AgendaPreviewProps & { Presentation: ComponentType<StudioAgendaProps> }) {
   const wide = useMediaQuery("(min-width: 768px)") ?? true;
+  const [week, setWeek] = useState(opened);
   const {
     view,
     setView,
@@ -157,11 +158,19 @@ export function AgendaPreview({
         >
           {panel?.kind === "visit" && (
             <AppointmentDetails
+              key={`${panel.visit.id}:${panel.visit.version}`}
               appointment={panel.visit}
-              preview
               zone={sample.zone}
               onEdit={() => setPanel({ kind: "edit", visit: panel.visit })}
-              onUpdated={close}
+              onUpdated={(visit) => {
+                setWeek({
+                  ...week,
+                  appointments: week.appointments.map((item) =>
+                    item.id === visit.id ? visit : item,
+                  ),
+                });
+                setPanel({ kind: "visit", visit });
+              }}
               onRefresh={async () => null}
             />
           )}

@@ -4,13 +4,19 @@ import { formatPrice } from "@/features/agenda/client/money";
 
 import type { PaymentPolicy, Quote } from "../client/api";
 import { usePaymentLook } from "../client/payment-look";
-import { depositWords, lateWords } from "../client/payment-terms";
+import {
+  DEFAULT_CANCEL_LEAD,
+  depositWords,
+  goesBack,
+  inTimeWords,
+  lateWords,
+} from "../client/payment-terms";
 import styles from "./payment-step.module.css";
 
 /**
  * What is asked to book, said in full before she agrees: how much, when,
- * and what happens if she cancels. Never « remboursable »: a deposit does
- * not come back by itself, and a card kept is not a hold on her money.
+ * and what comes back depending on who cancels. Never « remboursable »: some
+ * of it may be kept, and a card kept is not a hold on her money.
  */
 export function PaymentTerms({
   policy,
@@ -58,17 +64,19 @@ export function PaymentTerms({
           </p>
         </div>
         {policy.mode === "deposit" ? (
-          <ul className="flex flex-col gap-1.5 text-[14px] leading-snug text-ink-soft">
-            <li>
+          <>
+            <p className="text-[14px] leading-snug text-ink-soft">
               {left > 0
                 ? `Il vous restera ${formatPrice(left, quote.currency)} à régler, sur ${formatPrice(quote.priceCents, quote.currency)}${policy.balanceOnline ? " : sur place, ou en ligne depuis votre espace une fois le rendez-vous commencé" : ""}.`
                 : "La prestation sera entièrement réglée."}
-            </li>
-            <li>
-              Si le rendez-vous est annulé, cette somme ne vous est pas rendue
-              automatiquement : voyez avec {businessName}.
-            </li>
-          </ul>
+            </p>
+            <IfCancelled
+              policy={policy}
+              amountCents={amountCents}
+              currency={quote.currency}
+              businessName={businessName}
+            />
+          </>
         ) : (
           <ul className="flex flex-col gap-1.5 text-[14px] leading-snug text-ink-soft">
             <li>
@@ -117,6 +125,62 @@ export function PaymentTerms({
         </p>
       ) : null}
     </section>
+  );
+}
+
+/** Who cancels, and what comes back: read before paying, never after. */
+function IfCancelled({
+  policy,
+  amountCents,
+  currency,
+  businessName,
+}: {
+  policy: Extract<PaymentPolicy, { mode: "deposit" }>;
+  amountCents: number;
+  currency: string;
+  businessName: string;
+}) {
+  const { inTime, late } = goesBack(policy, amountCents);
+  const said = (cents: number) =>
+    cents === 0
+      ? "Rien n’est rendu"
+      : cents === amountCents
+        ? "Tout est rendu"
+        : `${formatPrice(cents, currency)} rendus`;
+  const cases: [string, number][] = [
+    [`${businessName} annule`, amountCents],
+    ...(inTime === late
+      ? ([["Vous annulez, ou ne venez pas", late]] as [string, number][])
+      : ([
+          [
+            `Vous annulez ${inTimeWords(policy.cancelLeadMinutes ?? DEFAULT_CANCEL_LEAD)}`,
+            inTime,
+          ],
+          ["Vous annulez plus tard, ou ne venez pas", late],
+        ] as [string, number][])),
+  ];
+  return (
+    <>
+      <dl className="flex flex-col divide-y divide-line border-y border-line text-[14px] leading-snug">
+        {cases.map(([who, cents]) => (
+          <div
+            key={who}
+            className="flex items-baseline justify-between gap-4 py-2.5"
+          >
+            <dt className="min-w-0 wrap-anywhere text-ink-soft">{who}</dt>
+            <dd className="shrink-0 font-semibold text-ink tabular-nums">
+              {said(cents)}
+            </dd>
+          </div>
+        ))}
+      </dl>
+      <p className="text-[13.5px] leading-snug text-ink-soft">
+        {policy.label === "arrhes"
+          ? `Ce sont des arrhes : si ${businessName} annule, la même somme vous est due en plus, à régler directement avec ${businessName}. `
+          : ""}
+        Ce qui est rendu revient sur votre carte en quelques jours.
+      </p>
+    </>
   );
 }
 

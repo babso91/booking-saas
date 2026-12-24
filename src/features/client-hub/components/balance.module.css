@@ -136,6 +136,19 @@
   color: var(--ink-soft);
 }
 
+/* On its way back, it is only sketched; given back, it is there. */
+.back {
+  display: grid;
+  gap: 12px;
+  padding: 22px;
+  border: 1.5px dashed var(--line-strong);
+  border-radius: 28px;
+}
+.back[data-done] {
+  border: 1px solid var(--line);
+  background: var(--paper-raised);
+}
+
 .fold {
   display: grid;
   grid-template-rows: 0fr;

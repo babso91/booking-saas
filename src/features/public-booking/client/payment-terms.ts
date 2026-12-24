@@ -1,3 +1,5 @@
+import { durationLabel } from "@/features/services/client/service-form";
+
 import type { PaymentPolicy } from "./api";
 
 // What her clients are asked before they book, in figures and in words. The
@@ -24,6 +26,28 @@ export const lateWords = (delayDays: number) =>
   delayDays <= 2
     ? `moins de ${delayDays * 24} h avant`
     : `moins de ${delayDays} jours avant`;
+
+/** Without a delay of her own, the server takes this one. */
+export const DEFAULT_CANCEL_LEAD = 1440;
+
+/** « au moins 24 h avant », « au moins 3 jours avant ». */
+export const inTimeWords = (minutes: number) =>
+  minutes === 0
+    ? "avant le début"
+    : `au moins ${minutes > 2880 && minutes % 1440 === 0 ? `${minutes / 1440} jours` : durationLabel(minutes)} avant`;
+
+/** What goes back if the customer cancels: rounded as the server does. */
+export function goesBack(
+  policy: Extract<PaymentPolicy, { mode: "deposit" }>,
+  amountCents: number,
+) {
+  const without = (kept: number) =>
+    amountCents - Math.round((amountCents * kept) / 100);
+  return {
+    inTime: without(policy.keepOnTime ?? (policy.label === "total" ? 0 : 100)),
+    late: without(policy.keepLate ?? 100),
+  };
+}
 
 /** Until when the slot is kept, in whole minutes, said without a false precision. */
 export const minutesLeft = (until: number, now: number) =>

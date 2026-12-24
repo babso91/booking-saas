@@ -16,7 +16,7 @@ import { serviceLinkPath } from "@/features/catalog/service-link";
 import { directionsHref } from "@/features/experience/practical";
 import { AddToCalendar } from "@/features/public-booking/components/booking-confirmation";
 
-import { fetchAppointment } from "../client/api";
+import { fetchAppointment, fetchBalance } from "../client/api";
 import {
   appointmentStatus,
   duration,
@@ -72,6 +72,12 @@ function Detail({
   const [openedAt] = useState(() => Date.now());
   const read = useHubRead(`${id}:${appointmentId}`, (signal) =>
     fetchAppointment(id, appointmentId, signal),
+  );
+  // What was paid online: the rest once it has begun, and what comes back if
+  // it is cancelled.
+  const balance = useHubRead(
+    cardKey ? `${id}:${appointmentId}:balance` : null,
+    (signal) => fetchBalance(id, appointmentId, signal),
   );
   const back = (
     <Link
@@ -198,12 +204,17 @@ function Detail({
           ) : null}
         </div>
 
-        {/* Never due before the visit has begun. */}
-        {cardKey && Date.parse(appointment.startsAt) <= openedAt ? (
+        {/* Never due before the visit has begun: until then, a failed read
+            is said where it matters, before cancelling. */}
+        {cardKey &&
+        (balance.status === "ready" ||
+          Date.parse(appointment.startsAt) <= openedAt ||
+          appointment.status !== "confirmed") ? (
           <AppointmentBalance
             businessId={id}
             appointment={appointment}
             cardKey={cardKey}
+            read={balance}
           />
         ) : null}
 
@@ -233,7 +244,11 @@ function Detail({
             key={`${appointment.id}:${appointment.actions?.version ?? "none"}`}
             businessId={id}
             appointment={appointment}
-            onChanged={read.reload}
+            money={cardKey ? balance : null}
+            onChanged={() => {
+              read.reload();
+              balance.reload();
+            }}
           />
           <p className="flex items-start gap-2 rounded-2xl bg-sand/60 px-4 py-3 text-[14px] leading-relaxed text-ink-soft">
             <InfoIcon size={17} className="mt-0.5 shrink-0" />

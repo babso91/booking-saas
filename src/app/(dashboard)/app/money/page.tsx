@@ -4,6 +4,8 @@ import { z } from "zod";
 import { Notice } from "@/components/ui/notice";
 import { AppShell } from "@/features/agenda/components/app-shell";
 import { requireReadyBusiness } from "@/features/auth/data/guards";
+import { getBusinessContext } from "@/features/businesses/data/business-context";
+import { readOnlineMoney } from "@/features/client-payments/data";
 import { areaIdentityOf } from "@/features/dashboard/area-identity";
 import { MoneyRoom } from "@/features/money/components/money-room";
 import { readMoneyBook } from "@/features/money/data";
@@ -21,15 +23,18 @@ export default async function MoneyPage({
   // rendered into the payload of its redirect response.
   const { user, business } = await requireReadyBusiness();
   const visit = z.uuid().safeParse((await searchParams).visit);
-  const book = await readMoneyBook(
-    await createServerSupabaseClient(),
-    business.id,
-  ).catch((error: unknown) => {
-    // A teammate has no access to the owner's money: said, not an error.
-    if (error instanceof AppException && error.code === "forbidden")
-      return null;
-    throw error;
-  });
+  const client = await createServerSupabaseClient();
+  const [book, refunds, { timezone }] = await Promise.all([
+    readMoneyBook(client, business.id).catch((error: unknown) => {
+      // A teammate has no access to the owner's money: said, not an error.
+      if (error instanceof AppException && error.code === "forbidden")
+        return null;
+      throw error;
+    }),
+    // Unread, the room says so: her book is still hers to open.
+    readOnlineMoney(client, business.id).catch(() => null),
+    getBusinessContext(client),
+  ]);
 
   return (
     <AppShell
@@ -41,6 +46,8 @@ export default async function MoneyPage({
         <MoneyRoom
           key={visit.data}
           initial={book}
+          refunds={refunds}
+          timezone={timezone}
           visitId={visit.success ? visit.data : undefined}
         />
       ) : (

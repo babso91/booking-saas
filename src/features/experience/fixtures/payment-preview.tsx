@@ -20,13 +20,6 @@ import { installStripe, wait } from "./fake-stripe";
 // journey itself is the real one.
 
 function installFakes(policy: PaymentPolicy, catalog: PublicCatalog) {
-  // Missing over plain http, which is how a phone reaches this page.
-  crypto.randomUUID ??= () => {
-    const hex = Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) =>
-      byte.toString(16).padStart(2, "0"),
-    ).join("");
-    return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-4${hex.slice(13, 16)}-8${hex.slice(17, 20)}-${hex.slice(20)}`;
-  };
   const real = window.fetch.bind(window);
   const services = catalog.groups.flatMap((group) => group.services);
   let sent = 0;

@@ -38,13 +38,15 @@ import { PaymentSettingsContext } from "@/features/client-payments/payment-setti
 import { PaymentsRoom } from "@/features/money/components/payments-room";
 import { MoneyRoom } from "@/features/money/components/money-room";
 import { TodayMoney } from "@/features/money/components/today-money";
+import { VisitActionsContext } from "@/features/agenda/client/visit-actions";
 import { MoneyActionsContext } from "@/features/money/money-actions";
 import { CatalogActionsContext } from "@/features/services/client/catalog-actions";
 import { ServicesManager } from "@/features/services/components/services-manager";
 import { PreviewAddClient } from "./preview-add";
 import { sampleCatalogActions } from "./sample-catalog";
 import { samplePaymentActions, samplePayments } from "./sample-payments";
-import { sampleMoney } from "./sample-money";
+import { sampleMoney, sampleRefunds } from "./sample-money";
+import { sampleVisitActions } from "./sample-visit-actions";
 import { sampleFileActions } from "./sample-file";
 import { readSampleClients, sampleClients } from "./sample-clients";
 import { useSamplePosition } from "./use-sample-position";
@@ -127,6 +129,7 @@ export function DashboardPreview() {
   );
   const [catalog] = useState(sampleCatalogActions);
   const [money] = useState(sampleMoney);
+  const [visitActions] = useState(sampleVisitActions);
   const [detail, setDetail] = useState<string | null>(null);
   const current =
     (Object.keys(rooms) as Room[]).find(
@@ -275,6 +278,8 @@ export function DashboardPreview() {
                   <MoneyRoom
                     key={query.get("visit")}
                     initial={money.book()}
+                    refunds={sampleRefunds}
+                    timezone="Europe/Paris"
                     visitId={query.get("visit") ?? undefined}
                   />
                 </MoneyActionsContext>
@@ -293,11 +298,13 @@ export function DashboardPreview() {
               ) : style === "classique" ? (
                 <ClassiquePreview key={date} date={date} onDetail={setDetail} />
               ) : (
-                <Agenda
-                  key={date + (rdv ?? "")}
-                  {...previewAgenda}
-                  initialVisitId={rdv ?? undefined}
-                />
+                <VisitActionsContext value={visitActions}>
+                  <Agenda
+                    key={date + (rdv ?? "")}
+                    {...previewAgenda}
+                    initialVisitId={rdv ?? undefined}
+                  />
+                </VisitActionsContext>
               )}
             </AppShell>
           </NavigationSession>
