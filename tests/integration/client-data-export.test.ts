@@ -307,7 +307,7 @@ describe("point 205: erasing her data", () => {
     expect(erased.data).toMatchObject({ erased: true });
 
     expect(await recordOf(ines)).toMatchObject({
-      first_name: "Cliente effacée",
+      first_name: "Personne effacée",
       last_name: null,
       email: null,
       phone: null,
@@ -327,7 +327,7 @@ describe("point 205: erasing her data", () => {
     for (const appointment of appointments)
       expect(appointment).toMatchObject({
         service_name_snapshot: "Rehaussement",
-        client_first_name_snapshot: "Cliente effacée",
+        client_first_name_snapshot: "Personne effacée",
         client_last_name_snapshot: null,
         client_email_snapshot: null,
         client_phone_snapshot: null,
@@ -478,7 +478,7 @@ describe("point 205: erasing her data", () => {
     await expect(
       db.query(
         `update public.appointments
-            set client_first_name_snapshot = 'Cliente effacée', client_email_snapshot = null
+            set client_first_name_snapshot = 'Personne effacée', client_email_snapshot = null
           where id = $1`,
         [theirs],
       ),
