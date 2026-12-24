@@ -60,7 +60,15 @@ function Receipt({
     initial,
   });
   const { balance, phase, live, justNow } = pay;
-  const { totalCents, dueCents, paidCents, refunding, refundedCents } = balance;
+  const {
+    totalCents,
+    dueCents,
+    paidCents,
+    refunding,
+    refundedCents,
+    refundedByHandCents,
+  } = balance;
+  const onCard = refundedCents - refundedByHandCents;
   const salon = appointment.business.name;
   const price = (cents: number) => formatPrice(cents, appointment.currency);
   const title = useRef<HTMLHeadingElement>(null);
@@ -105,7 +113,9 @@ function Receipt({
             {refunding ? null : <Tick />}
             {refunding
               ? "Un remboursement est en route"
-              : "Rendu sur votre carte"}{" "}
+              : refundedByHandCents
+                ? "Déjà rendu"
+                : "Rendu sur votre carte"}{" "}
             {refundedCents ? (
               <span className={styles.sum}>{price(refundedCents)}</span>
             ) : null}
@@ -116,7 +126,13 @@ function Receipt({
               : ""}
             {refunding
               ? `La somme revient sur la carte qui a payé. Si elle tarde, contactez ${salon}.`
-              : `Votre banque peut mettre quelques jours à l’afficher. Une question ? Contactez ${salon}.`}
+              : refundedByHandCents
+                ? `${
+                    onCard
+                      ? `Dont ${price(onCard)} sur votre carte et ${price(refundedByHandCents)} en espèces ou par virement.`
+                      : `${salon} vous a rendu cette somme en espèces ou par virement.`
+                  } Une question ? Contactez ${salon}.`
+                : `Votre banque peut mettre quelques jours à l’afficher. Une question ? Contactez ${salon}.`}
           </p>
         </div>
       ) : null}

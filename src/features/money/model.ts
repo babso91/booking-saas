@@ -154,6 +154,14 @@ export function lineTitle(line: MoneyLine) {
   );
 }
 
+/** A refund goes back on the card, unless the owner handed it over. */
+export const givenBy = (method?: string | null) =>
+  method === "cash"
+    ? "en espèces"
+    : method === "transfer"
+      ? "par virement"
+      : "en ligne";
+
 export function lineDetail(line: MoneyLine) {
   if (line.source === "spent")
     return line.monthly
@@ -162,13 +170,11 @@ export function lineDetail(line: MoneyLine) {
         : "Tous les mois"
       : "Dépense";
   const how = methodLabels[line.method ?? ""] ?? "Paiement";
-  return line.source === "online"
-    ? `${
-        line.kind === "returned"
-          ? "Remboursement"
-          : (onlineLabels[line.label ?? ""] ?? "Paiement")
-      } · en ligne`
-    : how;
+  return line.source !== "online"
+    ? how
+    : line.kind === "returned"
+      ? `Remboursement · ${givenBy(line.method)}`
+      : `${onlineLabels[line.label ?? ""] ?? "Paiement"} · en ligne`;
 }
 
 /** Whether a line weighs on the month's total. */

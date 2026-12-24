@@ -3,16 +3,23 @@ import type { OnlineMoney } from "@/features/client-payments/contracts";
 
 import { sampleWeek } from "./sample-week";
 
-// Invented visits paid online: the preview cancels, marks an absence and
+// Invented visits paid online, or with a card kept: the preview cancels, marks an absence and
 // takes it back for real, and forgets everything on reload.
 
+const card = (amount: number, feeIfCustomerCancels: number) => ({
+  label: "fee" as const,
+  state: "card" as const,
+  amount,
+  feeIfCustomerCancels,
+  feeIfAbsent: amount,
+});
 const paid: Record<
   string,
-  Pick<
-    OnlineMoney,
-    "label" | "amount" | "refundIfCustomerCancels" | "refundIfAbsent"
-  >[]
+  (Pick<OnlineMoney, "label" | "amount"> & Partial<OnlineMoney>)[]
 > = {
+  // A card kept: too late to cancel for free, then still in time.
+  "Rose Aubert": [card(2400, 2400)],
+  "Jade Fournier": [card(2850, 0)],
   // Half of it kept in time, all of it later.
   "Nadia Haddad": [
     {
@@ -47,15 +54,17 @@ export function sampleVisitActions(): VisitActions {
   );
   let money: OnlineMoney[] = sampleWeek.appointments.flatMap((visit) =>
     (paid[visit.client.displayName] ?? []).map((item, index) => ({
-      ...item,
       id: visit.id.replace("-8000-", `-a00${index}-`),
       appointmentId: visit.id,
       live: true,
       state: "held" as const,
       refundCents: null,
       waiting: false,
+      refundIfCustomerCancels: null,
+      refundIfAbsent: null,
       feeIfCustomerCancels: null,
       feeIfAbsent: null,
+      ...item,
       service: visit.service.name,
       client: visit.client.displayName,
       startsAt: visit.startsAt,
@@ -85,7 +94,15 @@ export function sampleVisitActions(): VisitActions {
   return {
     getOnlineMoneyAction: (input) => {
       const { appointmentId } = input as { appointmentId: string };
-      return ok(money.filter((item) => item.appointmentId === appointmentId));
+      return ok(
+        money.filter(
+          (item) =>
+            item.appointmentId === appointmentId &&
+            // As the server does: a card is of use while the visit stands.
+            (item.state !== "card" ||
+              visits.get(appointmentId)!.status === "confirmed"),
+        ),
+      );
     },
     cancelAppointmentAction: (input) => {
       const { appointmentId, reason, requestedByClient } = input as {
@@ -110,7 +127,7 @@ export function sampleVisitActions(): VisitActions {
         giveBack(appointmentId, (item) => item.refundIfAbsent!);
       else
         money = money.map((item) =>
-          item.appointmentId === appointmentId
+          item.appointmentId === appointmentId && item.state === "refunding"
             ? { ...item, state: "held", refundCents: null }
             : item,
         );

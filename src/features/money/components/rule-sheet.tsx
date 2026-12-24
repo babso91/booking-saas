@@ -371,7 +371,9 @@ export function RuleSheet({
                     Prélever sans me demander
                     <span className="block text-[13.5px] text-ink-muted">
                       {automatic
-                        ? "Les frais partent dès que le cas se présente."
+                        ? delay
+                          ? "Les frais partent tout seuls. Si on te prévient par téléphone ou par message, c’est toujours toi qui décides."
+                          : "Les frais partent dès que l’absence est notée."
                         : "C’est toi qui décides, à chaque fois, dans « Ton argent »."}
                     </span>
                   </span>

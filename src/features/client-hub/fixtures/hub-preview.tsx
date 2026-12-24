@@ -29,7 +29,8 @@ export type HubPreviewState =
   | "lent"
   | "annuler"
   | "garde"
-  | "annule";
+  | "annule"
+  | "remis";
 
 function installFakes(state: HubPreviewState) {
   const real = window.fetch.bind(window);
@@ -61,6 +62,13 @@ function installFakes(state: HubPreviewState) {
     };
   if (state === "annule")
     balance = { ...balance, dueCents: null, refundedCents: back };
+  if (state === "remis")
+    balance = {
+      ...balance,
+      dueCents: null,
+      refundedCents: deposit,
+      refundedByHandCents: deposit,
+    };
   const place = {
     name: "Studio Mila",
     slug: "studio-mila",
@@ -80,7 +88,7 @@ function installFakes(state: HubPreviewState) {
   const startsAt = Date.now() + (ahead ? 3 * 24 * 60 : -100) * 60_000;
   let visit: ClientHubAppointmentDetailDto = {
     id: VISIT,
-    status: state === "annule" ? "cancelled" : "confirmed",
+    status: state === "annule" || state === "remis" ? "cancelled" : "confirmed",
     startsAt: new Date(startsAt).toISOString(),
     endsAt: new Date(startsAt + 90 * 60_000).toISOString(),
     serviceName: "Pose volume russe",

@@ -11,8 +11,8 @@ import { formatPrice } from "../client/money";
 import { useVisitActions } from "../client/visit-actions";
 import { TextAction } from "./agenda-error";
 
-// What was paid online for a visit, and what becomes of it when the visit
-// does not take place. The server decides the sums; they are said before.
+// What was paid online for a visit, or the card kept for it, and what becomes
+// of it when the visit does not take place. The server decides the sums; they are said before.
 
 export type VisitMoney = {
   items: OnlineMoney[];
@@ -27,7 +27,7 @@ export function useVisitMoney(visit: {
   source: string;
 }): VisitMoney {
   const { getOnlineMoneyAction } = useVisitActions();
-  // Only a visit booked online can have been paid online.
+  // Only a visit booked online can have been paid online, or kept a card.
   const possible = visit.source === "public";
   const [items, setItems] = useState<OnlineMoney[]>([]);
   const [state, setState] = useState<VisitMoney["state"]>(
@@ -41,10 +41,7 @@ export function useVisitMoney(visit: {
       getOnlineMoneyAction({ appointmentId: visit.id }),
     );
     if (mine !== turn.current) return;
-    // shortcut: a card kept is not shown yet, until this screen asks who
-    // cancels for it too.
-    if (result.ok)
-      setItems(result.data.filter((item) => item.state !== "card"));
+    if (result.ok) setItems(result.data);
     setState(result.ok ? "read" : "failed");
   }, [getOnlineMoneyAction, possible, visit.id]);
   useEffect(() => {
@@ -62,20 +59,54 @@ const labels: Record<OnlineMoney["label"], string> = {
   arrhes: "arrhes",
   total: "tout le prix",
   balance: "reste du prix",
-  fee: "carte enregistrée",
+  fee: "frais",
 };
 
-/** What the sums still held become, added up. */
+/** What the sums still held, and the fees agreed, become, added up. */
 export function heldMoney(items: OnlineMoney[]) {
-  const held = items.filter((item) => item.state === "held");
   const add = (of: (item: OnlineMoney) => number | null) =>
-    held.reduce((sum, item) => sum + (of(item) ?? 0), 0);
+    items.reduce((sum, item) => sum + (of(item) ?? 0), 0);
+  const held = (of: (item: OnlineMoney) => number | null) =>
+    add((item) => (item.state === "held" ? of(item) : 0));
   return {
-    total: add((item) => item.amount),
-    ifCustomer: add((item) => item.refundIfCustomerCancels),
-    ifAbsent: add((item) => item.refundIfAbsent),
-    arrhes: add((item) => (item.label === "arrhes" ? item.amount : 0)),
+    total: held((item) => item.amount),
+    ifCustomer: held((item) => item.refundIfCustomerCancels),
+    ifAbsent: held((item) => item.refundIfAbsent),
+    arrhes: held((item) => (item.label === "arrhes" ? item.amount : 0)),
+    feeIfCustomer: add((item) => item.feeIfCustomerCancels),
+    feeIfAbsent: add((item) => item.feeIfAbsent),
   };
+}
+
+/** Who cancels changes something: money goes back, or a fee can be asked. */
+export function mattersWhoCancels(money: VisitMoney) {
+  const { total, feeIfCustomer } = heldMoney(money.items);
+  return money.state === "failed" || total + feeIfCustomer > 0;
+}
+
+/** A card kept: nothing was paid, only a fee was agreed. */
+export function CardKept({
+  item,
+  currency,
+}: {
+  item: OnlineMoney;
+  currency: string;
+}) {
+  return (
+    <>
+      {item.feeIfAbsent
+        ? `${formatPrice(item.amount, currency)} de frais possibles`
+        : "Plus de frais possibles"}
+      {item.live ? "" : <span className="text-ink-soft"> · test</span>}
+      <span className="block text-[14px] text-ink-soft">
+        {item.feeIfAbsent
+          ? item.feeIfCustomerCancels
+            ? "Rien n’est payé. Il est trop tard pour annuler sans frais."
+            : "Rien n’est payé. Annuler reste sans frais pour l’instant."
+          : "Le rendez-vous a changé depuis la réservation."}
+      </span>
+    </>
+  );
 }
 
 /** One line per payment, in the visit's own facts. */
@@ -117,8 +148,8 @@ export function PaidOnline({
 export type Canceller = "pro" | "client";
 
 /**
- * Asked only when money paid online is at stake: nothing is chosen in
- * advance, the answer decides who keeps it.
+ * Asked only when money is at stake: nothing is chosen in advance, the answer
+ * decides who keeps it, or whether a fee can be asked.
  */
 export function WhoCancels({
   money,
@@ -139,9 +170,9 @@ export function WhoCancels({
   firstRef: Ref<HTMLInputElement>;
 }) {
   if (money.state === "reading") return <Reading />;
-  const { total, ifCustomer, arrhes } = heldMoney(money.items);
+  const { total, ifCustomer, arrhes, feeIfCustomer } = heldMoney(money.items);
   const failed = money.state === "failed";
-  if (!failed && total === 0) return null;
+  if (!mattersWhoCancels(money)) return null;
   const price = (cents: number) => formatPrice(cents, currency);
   const choices: [Canceller, string, string][] = [
     [
@@ -149,18 +180,29 @@ export function WhoCancels({
       "C’est moi",
       failed
         ? "Tout ce qui a été payé en ligne est rendu."
-        : `${price(total)} sont rendus.${
+        : [
+            total ? `${price(total)} sont rendus.` : "",
             arrhes
-              ? ` Ce sont des arrhes : la loi demande le double, donc ${price(arrhes)} de plus, à régler toi-même.`
-              : ""
-          }`,
+              ? `Ce sont des arrhes : la loi demande le double, donc ${price(arrhes)} de plus, à régler toi-même.`
+              : "",
+            feeIfCustomer ? "Aucuns frais ne sont prélevés sur sa carte." : "",
+          ]
+            .filter(Boolean)
+            .join(" "),
     ],
     [
       "client",
       clientName,
       failed
         ? "Ta règle décide de ce que tu gardes."
-        : shared(ifCustomer, total, price),
+        : [
+            total ? shared(ifCustomer, total, price) : "",
+            feeIfCustomer
+              ? `Trop tard pour annuler sans frais. Rien ne part tout seul : tu pourras prélever ${price(feeIfCustomer)} sur sa carte dans « Ton argent », pendant 30 jours.`
+              : "",
+          ]
+            .filter(Boolean)
+            .join(" "),
     ],
   ];
   return (
@@ -220,12 +262,18 @@ export function IfAbsent({
 }) {
   if (money.state === "reading") return <Reading />;
   if (money.state === "failed") return <Unread onRetry={money.read} />;
-  const { total, ifAbsent } = heldMoney(money.items);
-  if (total === 0) return null;
+  const { total, ifAbsent, feeIfAbsent } = heldMoney(money.items);
+  if (total + feeIfAbsent === 0) return null;
   const price = (cents: number) => formatPrice(cents, currency);
   return (
     <p className="text-[15px] leading-snug text-ink">
-      {shared(ifAbsent, total, price)}
+      {total ? shared(ifAbsent, total, price) : null}
+      {feeIfAbsent ? (
+        <span className="block">
+          {price(feeIfAbsent)} de frais sont prévus. Ils suivent ta règle :
+          prélevés tout seuls, ou quand tu le demandes dans « Ton argent ».
+        </span>
+      ) : null}
       {ifAbsent ? (
         <span className="mt-1 block text-[14px] text-ink-soft">
           L’argent part dans 24 h. En cas d’erreur, remets le rendez-vous en

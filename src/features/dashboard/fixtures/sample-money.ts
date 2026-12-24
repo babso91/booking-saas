@@ -145,6 +145,7 @@ export const sampleRefunds: OnlineMoney[] = [
 
 export function sampleMoney() {
   let lines = start;
+  let refunds = sampleRefunds;
   let due = sampleWeek.appointments
     .filter(
       (visit) =>
@@ -171,6 +172,15 @@ export function sampleMoney() {
       startsAt: "2026-10-24T10:30",
       amount: 2000,
       absent: true,
+      state: "ask",
+    },
+    {
+      appointmentId: id(91),
+      client: "Paul Carlier",
+      service: "Pose mixte",
+      startsAt: "2026-10-26T18:00",
+      amount: 2500,
+      absent: false,
       state: "ask",
     },
   ];
@@ -226,7 +236,26 @@ export function sampleMoney() {
   };
 
   const actions: MoneyActions = {
-    getOnlineMoneyAction: () => ok(sampleRefunds),
+    getOnlineMoneyAction: () => ok(refunds),
+    markRefundGivenAction: (input) => {
+      const data = input as { id: string; method: string };
+      const item = refunds.find((refund) => refund.id === data.id)!;
+      refunds = refunds.filter((refund) => refund !== item);
+      add({
+        id: item.id,
+        source: "online",
+        kind: "returned",
+        amount: item.refundCents ?? item.amount,
+        method: data.method,
+        label: item.label,
+        day: SAMPLE_TODAY,
+        live: true,
+        corrected: false,
+        client: item.client,
+        service: item.service,
+      });
+      return ok(true);
+    },
     getMoneyBookAction: (input) =>
       ok(book((input as { month?: string }).month)),
     receiveMoneyAction: (input) => {
@@ -277,8 +306,11 @@ export function sampleMoney() {
         ];
       return ok(true);
     },
-    chargeFeeAction: () => {
-      fees = fees.map((item) => ({ ...item, state: "asked" as const }));
+    chargeFeeAction: (input) => {
+      const { visitId } = input as { visitId: string };
+      fees = fees.map((item) =>
+        item.appointmentId === visitId ? { ...item, state: "asked" } : item,
+      );
       return ok(true);
     },
     spendMoneyAction: (input) => {

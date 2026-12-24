@@ -124,6 +124,44 @@ describe("cancelling a visit paid online", () => {
     await waitFor(() => expect(cancel).toHaveBeenCalled());
   });
 
+  const card = (feeIfCustomerCancels: number): OnlineMoney => ({
+    ...held,
+    label: "fee",
+    state: "card",
+    amount: 2400,
+    refundIfCustomerCancels: null,
+    refundIfAbsent: null,
+    feeIfCustomerCancels,
+    feeIfAbsent: 2400,
+  });
+
+  it("a card kept is never called paid; too late, who cancels is asked", async () => {
+    const { cancel } = open(async () => ok([card(2400)]));
+    expect(await screen.findByText("Carte enregistrée")).toBeTruthy();
+    expect(screen.queryByText("Payé en ligne")).toBeNull();
+    ask();
+    expect(
+      await screen.findByRole("radio", { name: /C’est moi.*Aucuns frais/ }),
+    ).toBeTruthy();
+    fireEvent.click(
+      screen.getByRole("radio", { name: /Rien ne part tout seul.*24,00/ }),
+    );
+    confirm();
+    await waitFor(() => expect(cancel).toHaveBeenCalled());
+    expect(cancel.mock.calls[0]![0]).toMatchObject({ requestedByClient: true });
+  });
+
+  it("a card kept, still in time: nothing to ask", async () => {
+    const { cancel } = open(async () => ok([card(0)]));
+    expect(await screen.findByText(/sans frais pour l’instant/)).toBeTruthy();
+    ask();
+    await waitFor(() => {
+      confirm();
+      expect(cancel).toHaveBeenCalled();
+    });
+    expect(screen.queryByText("Qui annule ?")).toBeNull();
+  });
+
   it("nothing paid online: nothing is asked, nor read for a visit noted by hand", async () => {
     const { cancel, money } = open(undefined, { ...visit, source: "manual" });
     ask();

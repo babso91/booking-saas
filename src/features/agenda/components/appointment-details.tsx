@@ -25,8 +25,9 @@ import { AgendaError, TextAction } from "./agenda-error";
 import { AppointmentHistory } from "./appointment-history";
 import { StatusBadge } from "./status-badge";
 import {
-  heldMoney,
+  CardKept,
   IfAbsent,
+  mattersWhoCancels,
   PaidOnline,
   useVisitMoney,
   WhoCancels,
@@ -112,8 +113,9 @@ export function AppointmentDetails({
   const started = openedAt >= Date.parse(appointment.startsAt);
   const status = appointment.status;
 
-  /** Money paid online is at stake: who cancels decides who keeps it. */
-  const asksWho = money.state === "failed" || heldMoney(money.items).total > 0;
+  const asksWho = mattersWhoCancels(money);
+  const card = money.items.find((item) => item.state === "card");
+  const paid = money.items.filter((item) => item !== card);
 
   function ask(transition: Transition) {
     setWho(null);
@@ -226,9 +228,14 @@ export function AppointmentDetails({
             · prix convenu à la réservation
           </span>
         </Detail>
-        {money.items.length ? (
+        {paid.length ? (
           <Detail icon={<CoinsIcon size={17} />} label="Payé en ligne">
-            <PaidOnline items={money.items} currency={appointment.currency} />
+            <PaidOnline items={paid} currency={appointment.currency} />
+          </Detail>
+        ) : null}
+        {card ? (
+          <Detail icon={<CoinsIcon size={17} />} label="Carte enregistrée">
+            <CardKept item={card} currency={appointment.currency} />
           </Detail>
         ) : null}
         <Detail icon={<UserIcon size={17} />} label="Origine">

@@ -254,6 +254,23 @@ describe("the rest of a visit, paid from her space", () => {
     ).toBeTruthy();
   });
 
+  it("handed over by the professional: the card is never named for that part", async () => {
+    balance = {
+      ...due,
+      dueCents: null,
+      refundedCents: 2850,
+      refundedByHandCents: 1425,
+    };
+    visit(started, false, "cancelled");
+    show();
+    expect(
+      await screen.findByRole("heading", { name: /^Déjà rendu 28,50/ }),
+    ).toBeTruthy();
+    expect(
+      screen.getByText(/Dont 14,25.*sur votre carte et 14,25.*en espèces/),
+    ).toBeTruthy();
+  });
+
   it("without Stripe here, nothing is asked", async () => {
     show(null);
     await screen.findByRole("heading", { name: "Pose volume russe" });
