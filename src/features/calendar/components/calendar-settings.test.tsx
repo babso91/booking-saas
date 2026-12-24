@@ -29,6 +29,8 @@ const actions = {
   reactivateCalendarOutboundAction: vi.fn(),
   disableCalendarOutboundAction: vi.fn(),
   retryCalendarOutboundAction: vi.fn(),
+  syncGoogleCalendarNowAction: vi.fn(),
+  listCalendarConflictsAction: vi.fn(),
 };
 
 vi.mock("@/features/calendar/actions/calendar", () =>
@@ -186,7 +188,12 @@ async function renderSettings(
 ) {
   actions.getCalendarIntegrationStatusAction.mockResolvedValue(ok(inbound));
   actions.getCalendarOutboundStatusAction.mockResolvedValue(ok(appointments));
-  const view = render(<CalendarSettings callbackResult={callbackResult} />);
+  const view = render(
+    <CalendarSettings
+      callbackResult={callbackResult}
+      timeZone="Europe/Paris"
+    />,
+  );
   await flush();
   return view;
 }
@@ -204,6 +211,7 @@ const switchFor = (name: string) =>
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
   Object.values(actions).forEach((mock) => mock.mockReset());
+  actions.listCalendarConflictsAction.mockResolvedValue(ok([]));
   openGoogle.mockReset();
   window.history.replaceState(null, "", "/app/settings/calendar");
 });
@@ -760,7 +768,7 @@ describe("errors and the way back from Google", () => {
       fail("internal"),
     );
     actions.getCalendarOutboundStatusAction.mockResolvedValue(fail("internal"));
-    render(<CalendarSettings callbackResult={null} />);
+    render(<CalendarSettings callbackResult={null} timeZone="Europe/Paris" />);
     await flush();
     expect(screen.getByRole("alert")).toBeTruthy();
     actions.getCalendarIntegrationStatusAction.mockResolvedValue(
@@ -1079,5 +1087,66 @@ describe("the 'nothing to do' promise follows the real state", () => {
   it("never while the Google connection must be renewed", async () => {
     await renderSettings(connected({}, "reauth_required"), HEALTHY);
     expect(screen.queryByText(PROMISE)).toBeNull();
+  });
+});
+
+describe("appointments a Google event overlaps", () => {
+  const overlap = (
+    appointmentId: string,
+    eventStartsAt: string,
+    eventEndsAt: string,
+  ) => ({
+    appointmentId,
+    appointmentStartsAt: "2027-03-11T09:00:00.000Z",
+    appointmentEndsAt: "2027-03-11T10:30:00.000Z",
+    calendarId: PERSO.id,
+    eventStartsAt,
+    eventEndsAt,
+  });
+  const A = "10000000-0000-4000-8000-000000000001";
+  const B = "10000000-0000-4000-8000-000000000002";
+
+  it("names each one once, in the business's hours, and opens it in the agenda", async () => {
+    actions.listCalendarConflictsAction.mockResolvedValue(
+      ok([
+        overlap(A, "2027-03-11T10:00:00.000Z", "2027-03-11T11:00:00.000Z"),
+        overlap(A, "2027-03-11T08:30:00.000Z", "2027-03-11T09:15:00.000Z"),
+        overlap(B, "2027-03-10T23:00:00.000Z", "2027-03-12T23:00:00.000Z"),
+      ]),
+    );
+    await renderSettings(connected(), HEALTHY);
+    const found = section(/2 rendez-vous chevauchent/);
+    const [first, second] = found.getAllByRole("link");
+    expect(first!.getAttribute("href")).toBe(`/app?date=2027-03-11&rdv=${A}`);
+    expect(first!.textContent).toMatch(/jeudi 11 mars/);
+    expect(first!.textContent).toMatch(/10:00 – 11:30/);
+    expect(first!.textContent).toMatch(/Google : 11:00 – 12:00 · Camille/);
+    expect(first!.textContent).toMatch(/Google : 09:30 – 10:15/);
+    expect(second!.textContent).toMatch(/Google : toute la journée/);
+  });
+
+  it("says nothing without one, and answers when she synchronises herself", async () => {
+    await renderSettings(connected(), HEALTHY);
+    expect(screen.queryByText(/ne chevauche ton agenda/)).toBeNull();
+    actions.syncGoogleCalendarNowAction.mockResolvedValue(
+      ok({ outcomes: { [PERSO.id]: "synced" }, calendars: [PERSO, SPORT] }),
+    );
+    fireEvent.click(button("Synchroniser maintenant"));
+    await flush();
+    await flush();
+    expect(screen.getByText("À jour à l’instant.")).toBeTruthy();
+    expect(screen.getByText(/ne chevauche ton agenda/)).toBeTruthy();
+    expect(actions.listCalendarConflictsAction).toHaveBeenCalledTimes(2);
+  });
+
+  it("never claims to be up to date when a calendar was not", async () => {
+    await renderSettings(connected(), HEALTHY);
+    actions.syncGoogleCalendarNowAction.mockResolvedValue(
+      ok({ outcomes: { [PERSO.id]: "stale" }, calendars: [PERSO, SPORT] }),
+    );
+    fireEvent.click(button("Synchroniser maintenant"));
+    await flush();
+    await flush();
+    expect(screen.queryByText("À jour à l’instant.")).toBeNull();
   });
 });

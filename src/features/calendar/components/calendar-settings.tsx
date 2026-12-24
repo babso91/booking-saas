@@ -33,6 +33,7 @@ import {
   retryCalendarOutboundAction,
   startGoogleCalendarConnectAction,
   startGoogleCalendarWriteAuthorizationAction,
+  syncGoogleCalendarNowAction,
   updateBlockingCalendarsAction,
 } from "@/features/calendar/actions/calendar";
 import type {
@@ -59,6 +60,7 @@ import {
   type OutboundCta,
   type OutboundView,
 } from "../client/settings-copy";
+import { CalendarConflicts } from "./calendar-conflicts";
 
 /** Gentle re-reads while something settles server-side: no polling loop. */
 const SETTLE_DELAYS = [3_000, 8_000, 20_000, 45_000, 90_000];
@@ -75,6 +77,7 @@ type Busy =
   | "disable"
   | "disconnect"
   | "refresh"
+  | "sync"
   | `calendar:${string}`;
 
 type Failure = {
@@ -91,8 +94,11 @@ type Failure = {
  */
 export function CalendarSettings({
   callbackResult,
+  timeZone,
 }: {
   callbackResult: string | null;
+  /** The business's zone: overlaps are told in its hours. */
+  timeZone: string;
 }) {
   const [inbound, setInbound] = useState<CalendarIntegrationStatusDto | null>(
     null,
@@ -106,6 +112,7 @@ export function CalendarSettings({
   const [confirm, setConfirm] = useState<"disable" | "disconnect" | null>(null);
   const [notice, setNotice] = useState(() => callbackNotice(callbackResult));
   const [settleStep, setSettleStep] = useState(0);
+  const [synced, setSynced] = useState(false);
 
   const alive = useRef(true);
   const busyRef = useRef<Busy | null>(null);
@@ -322,6 +329,18 @@ export function CalendarSettings({
       },
     );
 
+  const syncNow = () =>
+    run(
+      "sync",
+      "availability",
+      () => syncGoogleCalendarNowAction(),
+      ({ outcomes, calendars }) => {
+        setInbound((value) => (value ? { ...value, calendars } : value));
+        setSynced(Object.values(outcomes).every((item) => item === "synced"));
+        settleAgain();
+      },
+    );
+
   const disable = () =>
     run(
       "disable",
@@ -480,8 +499,18 @@ export function CalendarSettings({
               busy={busy}
               onToggle={(calendar, on) => void toggleCalendar(calendar, on)}
               onRefresh={() => void refreshList()}
+              onSync={() => void syncNow()}
+              synced={synced}
               error={errorFor("availability")}
             />
+
+            {inbound.calendars.some((calendar) => calendar.blocking) ? (
+              <CalendarConflicts
+                calendars={inbound.calendars}
+                timeZone={timeZone}
+                synced={synced}
+              />
+            ) : null}
 
             <AppointmentsSection
               status={outbound}
@@ -709,6 +738,8 @@ function AvailabilitySection({
   busy,
   onToggle,
   onRefresh,
+  onSync,
+  synced,
   error,
 }: {
   calendars: ConnectedCalendarDto[];
@@ -716,8 +747,12 @@ function AvailabilitySection({
   busy: Busy | null;
   onToggle: (calendar: ConnectedCalendarDto, on: boolean) => void;
   onRefresh: () => void;
+  onSync: () => void;
+  synced: boolean;
   error: ReactNode;
 }) {
+  const linkClass =
+    "flex min-h-11 w-fit cursor-pointer items-center gap-2 text-[14px] font-medium text-ink-soft underline decoration-line-strong underline-offset-4 hover:text-ink disabled:cursor-not-allowed disabled:opacity-50";
   return (
     <Card aria-labelledby="calendar-availability">
       <SectionHeading
@@ -798,15 +833,31 @@ function AvailabilitySection({
           Reconnecte Google pour modifier cette sélection.
         </p>
       ) : (
-        <button
-          type="button"
-          onClick={onRefresh}
-          disabled={busy !== null}
-          className="flex w-fit cursor-pointer items-center gap-2 text-[14px] font-medium text-ink-soft underline decoration-line-strong underline-offset-4 hover:text-ink disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          {busy === "refresh" ? <Spinner size={14} /> : null}
-          Actualiser la liste
-        </button>
+        <div className="-my-2 flex flex-wrap items-center gap-x-6">
+          {calendars.some((calendar) => calendar.blocking) ? (
+            <button
+              type="button"
+              onClick={onSync}
+              disabled={busy !== null}
+              className={linkClass}
+            >
+              {busy === "sync" ? <Spinner size={14} /> : null}
+              Synchroniser maintenant
+            </button>
+          ) : null}
+          <button
+            type="button"
+            onClick={onRefresh}
+            disabled={busy !== null}
+            className={linkClass}
+          >
+            {busy === "refresh" ? <Spinner size={14} /> : null}
+            Actualiser la liste
+          </button>
+          <span role="status" className="text-[14px] text-success">
+            {synced && busy === null ? "À jour à l’instant." : ""}
+          </span>
+        </div>
       )}
       {error}
     </Card>
