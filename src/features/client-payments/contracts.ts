@@ -72,6 +72,8 @@ export type BalanceDto = {
   refunding: boolean;
   /** What already went back. */
   refundedCents: number;
+  /** The part of it handed over by the professional: not on the card. */
+  refundedByHandCents: number;
   /**
    * What goes back and what is kept if the customer cancels now; null when
    * nothing was paid online, or once the visit has begun.
@@ -83,12 +85,16 @@ export const onlineMoneySchema = z.array(
   z.object({
     id: z.uuid(),
     appointmentId: z.uuid(),
-    label: z.enum(["acompte", "arrhes", "total", "balance"]),
+    label: z.enum(["acompte", "arrhes", "total", "balance", "fee"]),
+    /** For a card kept (`fee`): the fee agreed when booking, not taken. */
     amount: z.int().positive(),
     /** False: a test payment. */
     live: z.boolean(),
-    /** review: Stripe refused or gave up the refund, to settle by hand. */
-    state: z.enum(["held", "refunding", "refunded", "review"]),
+    /**
+     * review: Stripe refused or gave up the refund, to settle by hand.
+     * card: nothing was paid, a card is kept for a visit still to come.
+     */
+    state: z.enum(["held", "refunding", "refunded", "review", "card"]),
     /** What goes, or went, back; null while held. */
     refundCents: z.int().positive().nullable(),
     /**
@@ -99,10 +105,22 @@ export const onlineMoneySchema = z.array(
     /** While held: to say before cancelling, or marking an absence. */
     refundIfCustomerCancels: z.int().nonnegative().nullable(),
     refundIfAbsent: z.int().nonnegative().nullable(),
+    /**
+     * For a card: the fee the owner may then ask in « Ton argent »; 0 when the
+     * customer is still in time. Never taken by itself after such a
+     * cancellation, and never when the professional cancels.
+     */
+    feeIfCustomerCancels: z.int().nonnegative().nullable(),
+    feeIfAbsent: z.int().nonnegative().nullable(),
     service: z.string(),
     client: z.string().nullable(),
     startsAt: z.iso.datetime({ offset: true }),
   }),
 );
 export type OnlineMoney = z.infer<typeof onlineMoneySchema>[number];
+/** A refund in `review`, handed over in cash or by transfer instead. */
+export const refundGivenSchema = z.strictObject({
+  id: z.uuid(),
+  method: z.enum(["cash", "transfer"]),
+});
 export type CheckoutDto = z.infer<typeof holdSchema> & { clientSecret: string };

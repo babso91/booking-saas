@@ -54,6 +54,8 @@ export function sampleVisitActions(): VisitActions {
       state: "held" as const,
       refundCents: null,
       waiting: false,
+      feeIfCustomerCancels: null,
+      feeIfAbsent: null,
       service: visit.service.name,
       client: visit.client.displayName,
       startsAt: visit.startsAt,

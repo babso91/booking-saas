@@ -6,7 +6,7 @@ Branche autonome sur 2aea4f7a. La migration 20261221100000_client_payments_strip
 
 1. POST de même origine sur `/api/client-payments/connect` depuis une session propriétaire. Le serveur crée une fois le compte Express, interroge Stripe et lie le compte à l'établissement de la session. Si `ready=false`, rediriger le propriétaire vers `url`, lien à usage unique. Sur /app?connect=return ou refresh, rappeler le POST pour vérifier les capacités ou redemander un lien. La redirection seule ne vaut jamais activation.
 2. RPC authentifiée `client_payment_rule(p_business_id, p_service_id, p_rule?)`. Sans règle en argument, lecture. Le propriétaire écrit une règle validée selon `src/features/client-payments/contracts.ts`. Unité cents ou percent (entier 1–100). Pour une avance, choisir mode deposit et label acompte ou arrhes. Pour la carte enregistrée, choisir mode card_hold, label fee, automatic et delayDays entre 0 et 30. Le délai en jours de 24 h sert de préavis pour l’annulation tardive et d’attente après le début du rendez-vous en cas d’absence. Le mode none désactive l’obligation pour les nouvelles réservations.
-3. Débit manuel éligible via `client_request_fee(p_business_id,p_appointment_id)` par le propriétaire. Le cron traite également le mode automatique. Seuls une absence effectivement marquée ou un événement d’annulation tardive du client dans le Hub sont retenus. Ni un simple retard ni une annulation par le pro ne déclenchent un débit. Si le Hub refuse l’annulation hors délai, aucun événement n’est émis. Aucune déduction depuis un texte libre.
+3. Débit manuel éligible via `client_request_fee(p_business_id,p_appointment_id)` par le propriétaire. Le cron traite également le mode automatique. Sont retenus une absence effectivement marquée, une annulation tardive par la personne dans le Hub, et une annulation tardive dite au ou à la pro (voir « Carte enregistrée, annulation par téléphone »). Ni un simple retard ni une annulation par le ou la pro ne déclenchent un débit. Si le Hub refuse l’annulation hors délai, aucun événement n’est émis. Aucune déduction depuis un texte libre.
 
 ## Raccordement client
 
@@ -51,7 +51,18 @@ Migration 20270105100000_refund_on_cancellation.sql. Décidé par Babso le 24/12
 - **Solde Stripe trop bas** : Stripe garde le remboursement en attente, l’envoie seul dès que le solde suffit, et abandonne après 45 jours. Pendant ce temps, l’état reste `refunding` avec `waiting: true`. Ne jamais proposer de rendre la somme à la main à ce moment : la personne serait remboursée deux fois. Cas courant : les frais Stripe du paiement ne sont pas rendus, donc le solde d’un compte tout neuf ne couvre pas un remboursement complet.
 - `review` : Stripe a refusé ou abandonné, la somme reste à rendre. L’événement signé de Stripe corrige l’état tout seul, y compris pour un remboursement du même montant fait à la main dans Stripe. Un remboursement réussi qui échoue ensuite (carte clôturée) revient en `review`.
 
-Limites connues : ni reçu séparé pour le reste, ni e-mail annonçant le remboursement, ni nouvel essai d’un remboursement en `review` depuis Higani, ni moyen de dire qu’une somme a été rendue hors de Stripe (la ligne reste affichée).
+- **Rendu autrement** : `markRefundGivenAction({ id, method })`, `method` valant `cash` ou `transfer`, propriétaire seul, uniquement pour une ligne en `review`. La ligne disparaît, « Ton argent » ajoute un `returned` avec ce moyen, et un nouvel échec annoncé par Stripe ne la fait pas revenir. `stale_payment` : Stripe a rendu la somme entre-temps, ou c’est déjà noté ; relire. Pas de retour en arrière : demander confirmation, et rappeler de vérifier dans Stripe que la somme n’est pas déjà partie.
+- Côté client, `BalanceDto.refundedByHandCents` est la part de `refundedCents` qui n’est pas revenue sur la carte.
+
+### Carte enregistrée, annulation par téléphone
+
+- `getOnlineMoneyAction({ appointmentId })` ajoute une ligne `label: "fee"`, `state: "card"` tant que le rendez-vous est confirmé : `amount` (frais acceptés, rien n’est pris), `feeIfCustomerCancels` (0 si la personne est encore à temps), `feeIfAbsent`.
+- À temps ou trop tard : le délai de la règle (`delayDays`), pas celui des remboursements.
+- `cancelAppointmentAction({ …, requestedByClient: true })` rend les frais possibles à demander dans « Ton argent » (`chargeFeeAction`) pendant 30 jours. Ils ne partent jamais seuls après une annulation dite par téléphone, même avec `automatic: true`.
+- Le ou la pro annule : jamais de frais. Un rendez-vous déjà annulé par le ou la pro ne peut plus être attribué à la personne (`stale_appointment`).
+- Prix, prestation ou fiche changés depuis la réservation : les frais ne sont plus dus, les deux montants valent 0.
+
+Limites connues : ni reçu séparé pour le reste, ni e-mail annonçant le remboursement, ni nouvel essai d’un remboursement en `review` depuis Higani. Une somme notée comme rendue en espèces, puis remboursée aussi depuis Stripe, n’est pas signalée.
 
 ## Exploitation et vérifications avant activation
 

@@ -350,6 +350,7 @@ it("lets the customer pay the rest once the visit has begun, and counts it once"
     paidCents: 0,
     refunding: false,
     refundedCents: 0,
+    refundedByHandCents: 0,
     ifCancelled: { refundCents: 0, keptCents: DEPOSIT },
   });
   await expect(pay(x, visit, token, REST).opened).rejects.toMatchObject({
@@ -413,6 +414,7 @@ it("lets the customer pay the rest once the visit has begun, and counts it once"
     paidCents: REST,
     refunding: false,
     refundedCents: 0,
+    refundedByHandCents: 0,
     ifCancelled: null,
   });
   const { rows } = await db.query(
@@ -795,6 +797,119 @@ it("leaves a refund to Stripe while the balance is short, and believes only its 
       })
     ).error?.code,
   ).toBe("42501");
+});
+
+it("closes a refund Stripe gave up once it was handed over, and never asks for it again", async () => {
+  const x = await shop();
+  const { revision } = await x.rule(deposit);
+  const { visit, intent, begin, token, cookie } = await x.booked(
+    revision,
+    DEPOSIT,
+  );
+  await begin();
+  const { paymentId } = await pay(x, visit, token, REST).opened;
+  await consumeConnect(
+    admin,
+    x.event("balance", paymentId, intentOf(paymentId), REST),
+  );
+  const given = (id: unknown, method: string, client = x.owner.client) =>
+    client.rpc("client_refund_given", {
+      p_business_id: x.id,
+      p_id: id as string,
+      p_method: method,
+    });
+  const ids = async () =>
+    Object.fromEntries((await x.money(visit)).map((m) => [m.label, m.id]));
+  // Still held, then on its way: nothing to hand over.
+  expect((await given((await ids()).acompte, "cash")).data).toBe(false);
+  await x.cancel(visit, false);
+  const { acompte, balance } = await ids();
+  expect((await given(acompte, "cash")).data).toBe(false);
+  let made = 0;
+  while (
+    await dispatchPayment(admin, async () => ({
+      id: `re_${(made += 1)}`,
+      status: "failed",
+    }))
+  );
+  expect(await x.money()).toMatchObject([
+    { state: "review" },
+    { state: "review" },
+  ]);
+
+  const other = await createProfessional("other");
+  const helper = await createProfessional("helper");
+  await db.query(
+    "insert into public.business_members(business_id,user_id,role) values($1,$2,'admin')",
+    [x.id, helper.userId],
+  );
+  for (const client of [other.client, helper.client, anonClient()])
+    expect((await given(acompte, "cash", client)).error?.code).toBe("42501");
+  expect((await given(acompte, "gift")).error).toBeTruthy();
+  expect((await given(acompte, null as never)).error?.message).toBe(
+    "invalid_input",
+  );
+  // Another business's owner, naming her own business: not hers to close.
+  const elsewhere = await shop();
+  expect(
+    (
+      await elsewhere.owner.client.rpc("client_refund_given", {
+        p_business_id: elsewhere.id,
+        p_id: acompte as string,
+        p_method: "cash",
+      })
+    ).data,
+  ).toBe(false);
+
+  expect((await given(acompte, "cash")).data).toBe(true);
+  expect((await given(acompte, "cash")).data).toBe(false);
+  expect((await left(x, visit, cookie)).data).toMatchObject({
+    refunding: true,
+    refundedCents: DEPOSIT,
+    refundedByHandCents: DEPOSIT,
+  });
+  expect((await given(balance, "transfer")).data).toBe(true);
+  expect(await x.money()).toEqual([]);
+  expect((await left(x, visit, cookie)).data).toMatchObject({
+    refunding: false,
+    refundedCents: PRICE,
+    refundedByHandCents: PRICE,
+  });
+  // Stripe repeats that its own attempt failed: it stays settled.
+  for (const [id, of, amount] of [
+    ["re_1", intent, DEPOSIT],
+    ["re_2", intentOf(paymentId), REST],
+  ] as const)
+    expect(
+      await consumeConnect(admin, {
+        id: "evt_" + randomUUID(),
+        account: x.account,
+        livemode: true,
+        type: "refund.failed",
+        data: {
+          object: {
+            id,
+            object: "refund",
+            payment_intent: of,
+            amount,
+            currency: "eur",
+            status: "failed",
+          },
+        },
+      }),
+    ).toBe("ignored");
+  expect(await x.money()).toEqual([]);
+  expect(await refunds()).toEqual([]);
+  const { rows } = await db.query(
+    "select kind,amount,method from private.money_in($1,'UTC') order by kind,amount",
+    [x.id],
+  );
+  expect(rows).toEqual([
+    { kind: "received", amount: DEPOSIT, method: "online" },
+    { kind: "received", amount: REST, method: "online" },
+    { kind: "returned", amount: DEPOSIT, method: "cash" },
+    { kind: "returned", amount: REST, method: "transfer" },
+  ]);
 });
 
 it("accepts Stripe's event before its answer", async () => {

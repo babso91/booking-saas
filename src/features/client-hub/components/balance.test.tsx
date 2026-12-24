@@ -44,6 +44,7 @@ const due: BalanceDto = {
   paidCents: 0,
   refunding: false,
   refundedCents: 0,
+  refundedByHandCents: 0,
   ifCancelled: null,
 };
 const settled = { ...due, dueCents: null, paidCents: 6650 };

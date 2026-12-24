@@ -25,6 +25,8 @@ const held: OnlineMoney = {
   waiting: false,
   refundIfCustomerCancels: 1425,
   refundIfAbsent: 0,
+  feeIfCustomerCancels: null,
+  feeIfAbsent: null,
   service: visit.service.name,
   client: visit.client.displayName,
   startsAt: visit.startsAt,

@@ -1673,6 +1673,9 @@ isOneToOne: false
 "client_refund_event":
 { Args: { "p_account": string,"p_object": Json }; Returns: string
                            },
+"client_refund_given":
+{ Args: { "p_business_id": string,"p_id": string,"p_method": string }; Returns: boolean
+                           },
 "client_request_fee":
 { Args: { "p_appointment_id": string,"p_business_id": string }; Returns: boolean
                            },

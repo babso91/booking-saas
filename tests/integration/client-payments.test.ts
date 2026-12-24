@@ -335,6 +335,124 @@ it("charges only a documented late customer cancellation, never a business cance
   expect(await dispatchPayment(admin, send)).toBe(false);
 });
 
+/** A card kept ten days before; the visit is seven days ahead: too late. */
+async function cardKept(delayDays = 10, automatic = false) {
+  const x = await prepare(true, automatic, delayDays);
+  const { checkoutId } = await x.start();
+  await consumeConnect(admin, x.event(checkoutId));
+  const visit = (await x.appts())[0].id as string;
+  const at = { p_business_id: x.id, p_appointment_id: visit };
+  return {
+    ...x,
+    checkoutId,
+    visit,
+    money: async () =>
+      (await x.owner.client.rpc("client_online_money", at).throwOnError())
+        .data as Record<string, unknown>[],
+    forCustomer: (version = 1) =>
+      x.owner.client.rpc("agenda_cancel_for_client", {
+        ...at,
+        p_expected_version: version,
+      }),
+    byPro: () =>
+      x.owner.client
+        .rpc("agenda_set_appointment_status", {
+          ...at,
+          p_expected_version: 1,
+          p_status: "cancelled",
+        })
+        .throwOnError(),
+    ask: async () =>
+      (await x.owner.client.rpc("client_request_fee", at).throwOnError()).data,
+    fees: async () =>
+      (
+        (
+          await x.owner.client
+            .rpc("money_book", { p_business_id: x.id })
+            .throwOnError()
+        ).data as { fees: Record<string, unknown>[] }
+      ).fees,
+  };
+}
+
+it.each([true, false])(
+  "lets the owner ask the fee of a late cancellation told by phone, never by itself, automatic=%s",
+  async (automatic) => {
+    const x = await cardKept(10, automatic);
+    expect(await x.money()).toMatchObject([
+      {
+        label: "fee",
+        state: "card",
+        amount: 1200,
+        refundCents: null,
+        refundIfCustomerCancels: null,
+        refundIfAbsent: null,
+        feeIfCustomerCancels: 1200,
+        feeIfAbsent: 1200,
+      },
+    ]);
+    // Nothing went out: no refund to follow either.
+    expect(
+      (
+        await x.owner.client
+          .rpc("client_online_money", { p_business_id: x.id })
+          .throwOnError()
+      ).data,
+    ).toEqual([]);
+    expect(await x.ask()).toBe(false);
+    await x.forCustomer().throwOnError();
+    // Sent twice by a slow phone: the same cancellation.
+    await x.forCustomer().throwOnError();
+    expect(await x.money()).toEqual([]);
+    const send = vi.fn(async () => ({ id: "pi_phone", status: "succeeded" }));
+    expect(await dispatchPayment(admin, send)).toBe(false);
+    expect(await x.fees()).toMatchObject([
+      { appointmentId: x.visit, state: "ask", absent: false, amount: 1200 },
+    ]);
+    expect(await x.ask()).toBe(true);
+    expect(await x.ask()).toBe(false);
+    expect(await dispatchPayment(admin, send)).toBe(true);
+    expect(send).toHaveBeenCalledExactlyOnceWith(
+      x.account,
+      "payment_intents",
+      x.checkoutId + ":fee",
+      expect.objectContaining({ amount: "1200", payment_method: "pm_test" }),
+    );
+    expect(await x.fees()).toEqual([]);
+  },
+);
+
+it("asks no fee for a cancellation in time, nor for the professional's own", async () => {
+  const early = await cardKept(2, true);
+  expect(await early.money()).toMatchObject([
+    { feeIfCustomerCancels: 0, feeIfAbsent: 1200 },
+  ]);
+  await early.forCustomer().throwOnError();
+  const mine = await cardKept(10, true);
+  await mine.byPro();
+  // Another screen, left open, says the customer did: too late to say so.
+  expect((await mine.forCustomer()).error?.message).toBe("stale_appointment");
+  // A visit changed since: the fee was agreed for another one.
+  const changed = await cardKept(10, true);
+  await db.query(
+    "update public.appointments set price_cents_snapshot=price_cents_snapshot+100 where id=$1",
+    [changed.visit],
+  );
+  expect(await changed.money()).toMatchObject([
+    { feeIfCustomerCancels: 0, feeIfAbsent: 0 },
+  ]);
+  const { rows } = await db.query<{ version: number }>(
+    "select version from public.appointments where id=$1",
+    [changed.visit],
+  );
+  await changed.forCustomer(rows[0]!.version).throwOnError();
+  for (const x of [early, mine, changed]) {
+    expect(await x.ask()).toBe(false);
+    expect(await x.fees()).toEqual([]);
+  }
+  expect(await dispatchPayment(admin, vi.fn())).toBe(false);
+});
+
 it("keeps payment RPCs server-only and checks both identifiers over HTTP", async () => {
   const x = await prepare();
   const { checkoutId } = await x.start();

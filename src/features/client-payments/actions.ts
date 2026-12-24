@@ -3,9 +3,10 @@
 import { z } from "zod";
 
 import { runBusinessAction } from "@/features/businesses/actions/run-business-action";
+import { AppException } from "@/lib/errors";
 import { databaseException } from "@/lib/supabase/errors";
 
-import { paymentRuleSchema } from "./contracts";
+import { paymentRuleSchema, refundGivenSchema } from "./contracts";
 import { readOnlineMoney } from "./data";
 
 const saveRuleSchema = z.strictObject({
@@ -46,6 +47,24 @@ export async function getOnlineMoneyAction(input: unknown) {
     input,
     ({ client, businessId }, { appointmentId }) =>
       readOnlineMoney(client, businessId, appointmentId),
+  );
+}
+
+/** Owner only. Refused once Stripe sent it after all: read again. */
+export async function markRefundGivenAction(input: unknown) {
+  return runBusinessAction(
+    refundGivenSchema,
+    input,
+    async ({ client, businessId }, { id, method }) => {
+      const { data, error } = await client.rpc("client_refund_given", {
+        p_business_id: businessId,
+        p_id: id,
+        p_method: method,
+      });
+      if (error) throw databaseException(error);
+      if (!data) throw new AppException("stale_payment");
+      return data;
+    },
   );
 }
 

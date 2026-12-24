@@ -41,7 +41,10 @@ export function useVisitMoney(visit: {
       getOnlineMoneyAction({ appointmentId: visit.id }),
     );
     if (mine !== turn.current) return;
-    if (result.ok) setItems(result.data);
+    // shortcut: a card kept is not shown yet, until this screen asks who
+    // cancels for it too.
+    if (result.ok)
+      setItems(result.data.filter((item) => item.state !== "card"));
     setState(result.ok ? "read" : "failed");
   }, [getOnlineMoneyAction, possible, visit.id]);
   useEffect(() => {
@@ -59,6 +62,7 @@ const labels: Record<OnlineMoney["label"], string> = {
   arrhes: "arrhes",
   total: "tout le prix",
   balance: "reste du prix",
+  fee: "carte enregistrée",
 };
 
 /** What the sums still held become, added up. */
