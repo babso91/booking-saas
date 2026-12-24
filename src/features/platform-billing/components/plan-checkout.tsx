@@ -62,7 +62,7 @@ export function PlanCheckout({
   startPayment?: StartPayment;
   /** Back from Stripe without paying (`?paiement=annule`). */
   interrupted: boolean;
-  /** Shown under the offers only (her invoices and payment). */
+  /** Under the offers or a scheduled change: invoices, payment, stopping. */
   footer?: ReactNode;
 }) {
   const calm = useReducedMotion();
@@ -467,6 +467,7 @@ export function PlanCheckout({
                 Retour au tableau de bord
               </Link>
             )}
+            {footer}
           </motion.section>
         )}
       </AnimatePresence>
