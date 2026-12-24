@@ -25,6 +25,10 @@ import {
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminSupabaseClient: () => admin,
 }));
+const kick = vi.hoisted(() => vi.fn());
+vi.mock("@/features/notifications/data/kick", () => ({
+  kickEmailOutbox: kick,
+}));
 const admin = bookingClient();
 async function prepare(card = false, automatic = false, delayDays = 0) {
   const owner = await createProfessional("connect");
@@ -418,8 +422,41 @@ it.each([true, false])(
       { kind: "received", amount: 1200, label: "fee" },
       { kind: "returned", amount: 1200, label: "fee" },
     ]);
+    // Her card was closed since: the fee is the professional's again.
+    expect(
+      await consumeConnect(admin, {
+        ...e,
+        id: "evt_" + randomUUID(),
+        type: "refund.failed",
+        data: { object: { ...refund, status: "failed" } },
+      }),
+    ).toBe("held");
+    expect(
+      (await db.query("select kind from private.money_in($1,'UTC')", [x.id]))
+        .rows,
+    ).toEqual([{ kind: "received" }]);
+    expect(await dispatchPayment(admin, send)).toBe(false);
   },
 );
+
+it("asks again for a fee when the absence it was asked for was taken back", async () => {
+  const x = await cardKept(0, true);
+  const status = (value: string, days = 0) =>
+    db.query(
+      "update public.appointments set starts_at=starts_at-make_interval(days=>$3),ends_at=ends_at-make_interval(days=>$3),status=$2 where id=$1",
+      [x.visit, value, days],
+    );
+  await status("no_show", 10);
+  expect(await x.ask()).toBe(true);
+  await status("confirmed");
+  await status("no_show");
+  const send = vi.fn(async () => ({ id: "pi_fee", status: "succeeded" }));
+  // Not at once: this absence has its own day, unless asked for.
+  expect(await dispatchPayment(admin, send)).toBe(false);
+  expect(await x.ask()).toBe(true);
+  expect(await dispatchPayment(admin, send)).toBe(true);
+  expect(send).toHaveBeenCalledTimes(1);
+});
 
 it("takes no automatic fee for an absence marked by mistake", async () => {
   const x = await cardKept(0, true);
@@ -696,8 +733,12 @@ it("keeps payment RPCs server-only and checks both identifiers over HTTP", async
     appointmentId: null,
   });
   expect(await consumeConnect(admin, x.event(checkoutId))).toBe("confirmed");
+  expect(kick).not.toHaveBeenCalled();
+  const appointmentId = (await x.appts())[0].id;
   expect((await (await poll(requestId)).json()).data).toEqual({
     state: "confirmed",
-    appointmentId: (await x.appts())[0].id,
+    appointmentId,
   });
+  // Her confirmation email leaves at once.
+  expect(kick).toHaveBeenCalledExactlyOnceWith({ appointmentId });
 });

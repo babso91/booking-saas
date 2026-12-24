@@ -137,7 +137,8 @@ begin
  -- As it stands at the end of the transaction.
  select * into v from public.appointments where id=new.id;
  if not found then return null;end if;
- update private.client_checkouts set fee_after=case when v.status='no_show' then now()+interval '24 hours' end
+ -- A fee asked for an absence taken back is not asked for the next one.
+ update private.client_checkouts set manual_requested_at=null,fee_after=case when v.status='no_show' then now()+interval '24 hours' end
   where appointment_id=v.id and rule->>'mode'='card_hold' and fee_state is null;
  if v.status in ('confirmed','completed') then
   -- She came after all: what had not left yet stays.
@@ -364,7 +365,7 @@ begin
  order by ck.created_at limit 1 for update of ck skip locked;
  if found then
   update private.client_checkouts set first_attempt=coalesce(first_attempt,now()),leased_until=now()+interval '5 minutes',
-  fee_state='charging' where id=c.id;
+  fee_state='charging',fee_intent=null where id=c.id;
   return jsonb_build_object('checkoutId',c.id,'account',c.account_id,'customer',c.customer,
   'amount',case when c.state='refund_due' then coalesce(c.refund_amount,c.amount) else c.amount end,
   'method',c.method,'intent',c.intent,'action',case when c.state='refund_due' then 'refund' else 'charge' end);
@@ -374,7 +375,7 @@ begin
   and (refund_after is null or refund_after<=now())
  order by created_at limit 1 for update skip locked;
  if not found then return null;end if;
- update private.client_balance_payments set state='refunding',first_attempt=coalesce(first_attempt,now()),
+ update private.client_balance_payments set state='refunding',refund_ref=null,first_attempt=coalesce(first_attempt,now()),
   leased_until=now()+interval '5 minutes' where id=b.id;
  return jsonb_build_object('checkoutId',b.id,'account',b.account_id,'amount',b.amount,'customer',null,
   'method',null,'intent',b.intent,'action','refund');
@@ -418,22 +419,24 @@ begin
 end;$$;
 
 -- What became of a refund, whoever made it: sent by Higani, or by hand from
--- Stripe for the same sum, even before the visit is cancelled. A refund that
--- failed never succeeds afterwards.
+-- Stripe, for the sum planned or for all of it, even before the visit is
+-- cancelled. The last reference is kept: what failed never succeeds after.
 create or replace function public.client_refund_event(p_account text,p_object jsonb)
 returns text language plpgsql security definer set search_path='' as $$
 declare ref text:=p_object->>'id'; pi text:=p_object->>'payment_intent'; cents int:=(p_object->>'amount')::int;
+ sent text:=p_object#>>'{metadata,client_payment}';
 begin
  if ref is null or pi is null or p_object->>'currency' is distinct from 'eur' then return 'ignored';end if;
  if p_object->>'status'='succeeded' then
-  update private.client_checkouts set state='refunded',fee_state='paid',fee_intent=ref,refunded_at=now(),booking=null
+  update private.client_checkouts set state='refunded',fee_state='paid',fee_intent=ref,refunded_at=now(),booking=null,
+   refund_amount=nullif(cents,amount)
    where account_id=p_account and intent=pi and rule->>'mode'='deposit'
-   and state in ('confirmed','refund_due') and coalesce(refund_amount,amount)=cents
-   and (fee_state is distinct from 'review' or fee_intent is distinct from ref);
+   and state in ('confirmed','refund_due') and cents in (amount,coalesce(refund_amount,amount))
+   and (fee_state='charging' or fee_intent is distinct from ref);
   if found then return 'refunded';end if;
   update private.client_balance_payments set state='refunded',refund_ref=ref,refunded_at=now()
    where account_id=p_account and intent=pi and amount=cents and state in ('paid','refund_due','refunding','review')
-   and (state<>'review' or refund_ref is distinct from ref);
+   and (state='refunding' or refund_ref is distinct from ref);
   if found then return 'refunded';end if;
   -- The fee taken on a kept card: only by hand, from Stripe.
   update private.client_checkouts set state='refunded',refunded_at=now()
@@ -441,30 +444,64 @@ begin
    and fee_state='paid' and amount=cents;
   if found then return 'refunded';end if;
  elsif p_object->>'status'='pending' then
-  -- Stripe holds it until the balance covers it, and its answer to Higani was
-  -- lost: never shown as stuck, it would be handed over a second time.
-  update private.client_checkouts set fee_state='charging',fee_intent=ref
-   where account_id=p_account and intent=pi and state='refund_due' and fee_state in ('charging','review')
-   and fee_intent is null and p_object#>>'{metadata,client_payment}'=id::text;
+  -- Stripe holds it until the balance covers it. Sent by Higani, whose answer
+  -- was lost, or by hand: it is on its way, never to be made a second time.
+  update private.client_checkouts set state='refund_due',fee_state='charging',fee_intent=ref
+   where account_id=p_account and intent=pi and rule->>'mode'='deposit' and (
+    sent=id::text and state='refund_due' and fee_state in ('charging','review') and fee_intent is null
+    or sent is null and state in ('confirmed','refund_due') and (fee_state is null or fee_state='review')
+     and cents in (amount,coalesce(refund_amount,amount)) and fee_intent is distinct from ref);
   if found then return 'waiting';end if;
   update private.client_balance_payments set state='refunding',refund_ref=ref
-   where account_id=p_account and intent=pi and state in ('refunding','review')
-   and refund_ref is null and p_object#>>'{metadata,client_payment}'=id::text;
+   where account_id=p_account and intent=pi and (
+    sent=id::text and state in ('refunding','review') and refund_ref is null
+    or sent is null and state in ('paid','refund_due','review') and amount=cents and refund_ref is distinct from ref);
   if found then return 'waiting';end if;
  elsif p_object->>'status' in ('failed','canceled') then
-  -- The money is back on the professional's balance: still owed, unless
-  -- it was handed over since.
+  -- By hand, for a visit that stands: the money is the professional's again.
+  update private.client_checkouts c set state='confirmed',fee_state=null,refund_amount=null,refund_after=null,refunded_at=null
+   where account_id=p_account and intent=pi and fee_intent=ref and state in ('refund_due','refunded')
+   and first_attempt is null and refund_method is null
+   and exists(select from public.appointments where id=c.appointment_id and status in ('confirmed','completed'));
+  if found then return 'held';end if;
+  update private.client_balance_payments b set state='paid',refund_after=null,refunded_at=null
+   where account_id=p_account and intent=pi and refund_ref=ref and state in ('refunding','refunded')
+   and first_attempt is null and refund_method is null
+   and exists(select from public.appointments where id=b.appointment_id and status in ('confirmed','completed'));
+  if found then return 'held';end if;
+  update private.client_checkouts set state='confirmed',refunded_at=null
+   where account_id=p_account and fee_intent=pi and rule->>'mode'='card_hold' and state='refunded' and amount=cents;
+  if found then return 'held';end if;
+  -- Otherwise the money is back on the professional's balance: still owed,
+  -- unless it was handed over since.
   update private.client_checkouts set state='refund_due',fee_state='review',fee_intent=ref,refunded_at=null
    where account_id=p_account and intent=pi and refund_method is null and (fee_intent=ref and state in ('refund_due','refunded')
-    or fee_state='charging' and fee_intent is null and state='refund_due' and p_object#>>'{metadata,client_payment}'=id::text);
+    or fee_state='charging' and fee_intent is null and state='refund_due' and sent=id::text);
   if found then return 'review';end if;
   update private.client_balance_payments set state='review',refund_ref=ref,refunded_at=null
    where account_id=p_account and intent=pi and refund_method is null and (refund_ref=ref and state in ('refunding','refunded','review')
-    or state='refunding' and refund_ref is null and p_object#>>'{metadata,client_payment}'=id::text);
+    or state='refunding' and refund_ref is null and sent=id::text);
   if found then return 'review';end if;
  end if;
  return 'ignored';
 end;$$;
+
+-- The invoice of a visit deducts what was paid in advance and kept, not a
+-- deposit given back since. Not yet sent, for an absence taken back: kept.
+create or replace function private.deposit_kept(p_appointment_id uuid)
+returns int language sql stable security definer set search_path='' as $$
+ select c.amount-case when c.state='refunded' or c.state='refund_due' and c.fee_state is not null
+  then coalesce(c.refund_amount,c.amount) else 0 end
+ from private.client_checkouts c where c.appointment_id=p_appointment_id and c.rule->>'mode'='deposit'
+$$;
+revoke all on function private.deposit_kept(uuid) from public;
+do $$
+declare def text:=pg_get_functiondef('private.capture_client_document()'::regprocedure); was text:='amount:=coalesce(amount,0);';
+begin
+ if position('deposit_kept' in def)>0 then return;end if;
+ if position(was in def)=0 then raise exception 'capture_client_document changed';end if;
+ execute replace(def,was,'amount:=least(coalesce(amount,0),private.deposit_kept(a.id));');
+end$$;
 
 -- Received the day it came, returned the day it left: a past month never
 -- changes. Money refused at once (a slot already gone) was never hers.

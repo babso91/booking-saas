@@ -83,8 +83,12 @@ export function call(
   );
 }
 
-/** The code emailed to `address` (Mailpit). */
-export async function codeFor(mailpitUrl: string, address: string) {
+/** The subject of the newest such email to `address` (Mailpit). */
+export async function subjectTo(
+  mailpitUrl: string,
+  address: string,
+  wanted: RegExp,
+) {
   for (let attempt = 0; attempt < 100; attempt += 1) {
     const response = await fetch(
       `${mailpitUrl}/api/v1/search?query=${encodeURIComponent(`to:"${address}"`)}`,
@@ -92,12 +96,18 @@ export async function codeFor(mailpitUrl: string, address: string) {
     const body = (await response.json()) as {
       messages?: { Subject: string }[];
     };
-    const subject = body.messages?.[0]?.Subject;
-    if (subject) return subject.slice(0, 8);
+    const found = body.messages?.find((message) =>
+      wanted.test(message.Subject),
+    );
+    if (found) return found.Subject;
     await new Promise((resolve) => setTimeout(resolve, 100));
   }
-  throw new Error(`No code was emailed to ${address}`);
+  throw new Error(`Nothing matching ${wanted} was emailed to ${address}`);
 }
+
+/** The code emailed to `address`. */
+export const codeFor = async (mailpitUrl: string, address: string) =>
+  (await subjectTo(mailpitUrl, address, /^\d{8}/)).slice(0, 8);
 
 /** Asks a code; the verification request, ready to be sent by `page`. */
 export async function prepareSignIn(
