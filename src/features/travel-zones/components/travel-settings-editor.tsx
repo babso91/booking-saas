@@ -338,7 +338,7 @@ export function TravelSettingsEditor({
     {
       id: "local",
       title: "À mon local",
-      description: `Tes ${words.clients} viennent te retrouver au salon ou à ton espace.`,
+      description: `Tes ${words.clients} viennent te retrouver là où tu travailles.`,
     },
     {
       id: "mobile",

@@ -312,7 +312,7 @@ export const metadata: Metadata = {
     template: "%s · Booking SaaS",
   },
   description:
-    "Réservation, gestion clientes et fidélisation pour les indépendantes beauté.",
+    "Réservation, suivi des clients et fidélisation pour tous les métiers sur rendez-vous.",
 };
 
 export const viewport: Viewport = {

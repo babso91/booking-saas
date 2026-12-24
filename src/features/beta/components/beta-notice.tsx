@@ -23,7 +23,7 @@ export function BetaNotice({ reason }: { reason: "signup" | "onboarding" }) {
           }
         >
           Pour créer ton espace, ouvre le lien personnel reçu dans ton
-          invitation : il t’amène ici, prête à commencer.
+          invitation : il t’amène ici, et tu peux commencer.
         </AuthHeading>
         <p className="animate-rise text-[15px] text-ink-soft [animation-delay:120ms]">
           Déjà un compte ?{" "}

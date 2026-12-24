@@ -18,7 +18,7 @@ export const errorCopy: Record<
   // Neutral and exact: neither confirms that an account exists nor promises
   // an email (none is sent when the address is already confirmed).
   email_taken: {
-    title: "Déjà inscrite ?",
+    title: "Déjà un compte ?",
     message:
       "Si tu as déjà commencé ton inscription avec cette adresse, connecte-toi ou reprends depuis le dernier email reçu.",
   },
@@ -431,12 +431,12 @@ export const errorCopy: Record<
   auth_unavailable: {
     title: "Connexion momentanément indisponible",
     message:
-      "On ne peut pas vérifier ta connexion pour le moment. Tu es toujours connectée : réessaie dans un instant.",
+      "On ne peut pas vérifier ta connexion pour le moment. Ta session reste ouverte : réessaie dans un instant.",
   },
   context_changed: {
     title: "Session changée",
     message:
-      "Tu t’es connectée avec un autre compte ou une autre activité. Recharge la page.",
+      "Ce navigateur est passé sur un autre compte ou une autre activité. Recharge la page.",
   },
   atelier_access_expired: {
     title: "Projet indisponible",

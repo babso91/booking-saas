@@ -560,7 +560,7 @@ function AccountSheet({
       onClose={() => (pending ? undefined : onClose())}
       returnFocus={returnFocus}
       title="Mon compte"
-      description="Connectée avec un code envoyé par email."
+      description="Connexion avec un code envoyé par email."
     >
       <div className="flex flex-col gap-5">
         <div className="flex items-center gap-3 rounded-2xl border border-line bg-paper px-4 py-3.5">
@@ -586,8 +586,8 @@ function AccountSheet({
 
         {error ? (
           <HubErrorNotice error={error}>
-            La déconnexion n’a pas été confirmée : vous êtes peut-être encore
-            connectée. Réessayez.
+            La déconnexion n’a pas été confirmée : votre espace est peut-être
+            encore ouvert. Réessayez.
           </HubErrorNotice>
         ) : null}
 

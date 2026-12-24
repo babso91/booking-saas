@@ -56,7 +56,7 @@ export function DetailsStep({
           enterKeyHint="next"
           placeholder="06 12 34 56 78"
           leadingIcon={<PhoneIcon size={18} />}
-          hint="Pour que tes clientes puissent te joindre en cas de besoin."
+          hint="Pour que ta clientèle puisse te joindre en cas de besoin."
           value={draft.phone}
           onChange={(event) => update("phone", event.target.value)}
           error={errors.phone}

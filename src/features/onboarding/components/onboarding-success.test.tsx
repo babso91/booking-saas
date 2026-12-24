@@ -38,7 +38,7 @@ describe("OnboardingSuccess (/app/welcome)", () => {
     render(<OnboardingSuccess businessName="Studio Mila" progress={fresh} />);
     expect(document.body.textContent).not.toMatch(/arrive bientôt/i);
     expect(document.body.textContent).toMatch(
-      /tes clientes pourront réserver en ligne/,
+      /ta clientèle pourra réserver en ligne/,
     );
     const site = screen.getByRole("link", { name: /Ton site/ });
     expect(site.getAttribute("href")).toBe("/app/site");

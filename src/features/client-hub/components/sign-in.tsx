@@ -94,8 +94,8 @@ function checkEmail(value: string): string | null {
 
 const reasons: Record<Exclude<SignedOutReason, null>, string> = {
   expired: "Votre session a expiré. Reconnectez-vous avec un nouveau code.",
-  "signed-out": "Vous êtes déconnectée. À bientôt !",
-  elsewhere: "Vous avez été déconnectée depuis un autre onglet.",
+  "signed-out": "Vous avez quitté votre espace. À bientôt !",
+  elsewhere: "Votre espace a été fermé depuis un autre onglet.",
 };
 
 export function SignIn({ returnTo }: { returnTo?: string }) {
@@ -712,7 +712,7 @@ function Showcase() {
       <div className="pointer-events-none absolute -bottom-48 -left-24 size-[480px] animate-drift rounded-full bg-[radial-gradient(circle_at_center,rgba(255,252,248,0.9),transparent_60%)] [animation-delay:-8s]" />
 
       <p className="relative max-w-sm text-[13px] font-medium tracking-[0.16em] text-ink-soft uppercase">
-        Votre espace cliente
+        Votre espace client
       </p>
 
       <div className="relative my-10 flex flex-1 items-center justify-center">

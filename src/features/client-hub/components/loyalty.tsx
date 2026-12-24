@@ -174,8 +174,8 @@ function HowItWorks({ business }: { business: ClientHubBusinessDto }) {
           rendez-vous terminé.
         </li>
         <li>
-          Une récompense disponible se demande sur place : c’est votre
-          professionnelle qui l’attribue et l’utilise lors d’un rendez-vous.
+          Une récompense disponible se demande sur place : c’est {business.name}{" "}
+          qui l’attribue et l’utilise lors d’un rendez-vous.
         </li>
         <li>
           Aucune réduction ne s’applique automatiquement à une réservation en

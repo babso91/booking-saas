@@ -2,7 +2,6 @@
 // product name is not decided yet: keep every mention behind this constant.
 export const brand = {
   name: "Booking",
-  tagline: "L’agenda des indépendantes beauté",
 } as const;
 
 // Host shown in booking-link previews ("booking.app/b/studio-mila"). Derived

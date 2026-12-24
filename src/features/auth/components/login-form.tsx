@@ -89,7 +89,7 @@ export function LoginForm({
   return (
     <div className="flex flex-col gap-9">
       <AuthHeading eyebrow="Espace pro" title="Bon retour.">
-        Connecte-toi pour retrouver ton agenda et tes clientes.
+        Connecte-toi pour retrouver ton agenda et ta clientèle.
       </AuthHeading>
 
       <form
@@ -192,7 +192,7 @@ export function LoginForm({
           {state === "loading"
             ? "Connexion en cours"
             : state === "success"
-              ? "Connectée. Redirection vers ton espace."
+              ? "Connexion réussie. Redirection vers ton espace."
               : ""}
         </p>
       </form>

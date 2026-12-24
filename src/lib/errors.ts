@@ -4,7 +4,7 @@ import type { ZodError } from "zod";
 // the contract with the frontend; the message is a French default for display.
 export const appErrorMessages = {
   validation_error: "Certaines informations sont invalides.",
-  unauthenticated: "Vous devez être connectée pour effectuer cette action.",
+  unauthenticated: "Connectez-vous pour effectuer cette action.",
   no_business: "Aucune activité n’est associée à ce compte.",
   forbidden: "Vous n’avez pas accès à cette ressource.",
   not_found: "Élément introuvable.",
@@ -159,7 +159,7 @@ export const appErrorMessages = {
   context_changed:
     "Votre session a changé (autre compte ou autre activité). Rechargez la page.",
   auth_unavailable:
-    "La connexion ne peut pas être vérifiée pour le moment. Vous êtes toujours connectée : réessayez dans un instant.",
+    "La connexion ne peut pas être vérifiée pour le moment. Votre session reste ouverte : réessayez dans un instant.",
   atelier_access_expired: "Ce projet Atelier n’est pas accessible.",
   atelier_quote_changed: "Le devis de ce projet a changé : relisez-le.",
   atelier_out_of_scope:
@@ -182,7 +182,7 @@ export const appErrorMessages = {
   version_conflict:
     "Ces informations ont changé entre-temps. Rechargez puis réessayez.",
   last_owner:
-    "C’est la seule propriétaire : son accès ne peut pas être retiré.",
+    "C’est le seul compte propriétaire : son accès ne peut pas être retiré.",
   upcoming_appointments:
     "Cette personne a des rendez-vous à venir : déplacez-les ou annulez-les avant de la retirer de la réservation.",
   permission_denied: "Votre rôle ne permet pas cette action.",

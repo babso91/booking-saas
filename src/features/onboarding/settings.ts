@@ -129,7 +129,7 @@ export function summarizeBookingSettings(settings: {
       ? "sans pause entre deux rendez-vous"
       : `avec ${settings.bufferMinutes} min de pause entre deux rendez-vous`;
 
-  return `Tes clientes pourront réserver ${formatHorizon(
+  return `Ta clientèle pourra réserver ${formatHorizon(
     settings.maximumBookingAdvanceDays,
   )}, ${formatNotice(settings.minimumBookingNoticeMinutes)}, ${buffer}.`;
 }

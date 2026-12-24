@@ -19,7 +19,7 @@ export default function AuthUnavailable() {
         Nous ne pouvons pas vérifier votre connexion.
       </h1>
       <p className="mt-4 text-stone-600">
-        Le service de connexion ne répond pas. Vous n’êtes pas déconnectée et
+        Le service de connexion ne répond pas. Votre session reste ouverte et
         vos informations sont intactes. Réessayez dans un instant.
       </p>
       <Link className="mt-8 font-medium text-rose-700" href="/app">
