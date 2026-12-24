@@ -74,14 +74,14 @@ it("closes a booked day: one cancelled, one moved, her customers told in her wor
     .click();
   await planner.getByLabel("Nouvelle date pour Inès Visite").fill(later);
   await planner
-    .getByLabel(/Un mot pour tes clientes/)
+    .getByLabel(/Un mot pour tes clients/)
     .fill("Fermeture imprévue, désolée !");
   expect(await planner.innerText()).toContain(
-    "1 rendez-vous annulé, 1 rendez-vous reporté. 1 cliente sera prévenue par e-mail.",
+    "1 rendez-vous annulé, 1 rendez-vous reporté. 1 personne sera prévenue par e-mail.",
   );
   expect(await noSideScroll(page)).toBe(true);
   await planner
-    .getByRole("button", { name: "Fermer et prévenir mes clientes" })
+    .getByRole("button", { name: "Fermer et prévenir mes clients" })
     .click();
   await page
     .getByRole("dialog", { name: /^Fermer le / })
@@ -89,7 +89,7 @@ it("closes a booked day: one cancelled, one moved, her customers told in her wor
     .click();
   await page
     .getByText(
-      "Fermeture enregistrée. Rendez-vous : 1 annulé, 1 reporté. 1 cliente prévenue par e-mail.",
+      "Fermeture enregistrée. Rendez-vous : 1 annulé, 1 reporté. 1 personne prévenue par e-mail.",
     )
     .waitFor();
 

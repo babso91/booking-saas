@@ -6,7 +6,7 @@ import { AppShell } from "@/features/agenda/components/app-shell";
 import { ClientProfile } from "@/features/crm/components/client-profile";
 
 export const metadata: Metadata = {
-  title: "Fiche cliente",
+  title: "Fiche",
 };
 
 export default async function ClientProfilePage({

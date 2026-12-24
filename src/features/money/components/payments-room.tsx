@@ -47,7 +47,7 @@ export function PaymentsRoom({
   back?: "return" | "refresh";
 }) {
   const look = useDashboardStyle();
-  const { client, clients } = useClientWords();
+  const { clients, yourClient } = useClientWords();
   const actions = usePaymentSettings();
   const [status, setStatus] = useState<ConnectStatus>(initial.status);
   const [services, setServices] = useState(initial.services);
@@ -231,7 +231,7 @@ export function PaymentsRoom({
               <h2 id="payment-rules">À la réservation</h2>
               <p className={styles.empty}>
                 {ready
-                  ? `Prestation par prestation, ce que ta ${client === "cliente" ? "cliente" : "clientèle"} doit faire pour réserver.`
+                  ? `Prestation par prestation, ce que ${yourClient} doit faire pour réserver.`
                   : "Tu choisiras ici ce que chaque prestation demande, dès que ton compte Stripe sera prêt."}
               </p>
               {services.length ? (

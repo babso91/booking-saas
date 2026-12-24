@@ -71,9 +71,9 @@ const tipCopy: Partial<Record<DashboardSection, Copy>> = {
       "Tous tes rendez-vous, au jour, à la semaine ou au mois. Ajoute un rendez-vous, ou bloque un créneau quand tu n’es pas disponible.",
   },
   clients: {
-    title: "Tes clients",
+    title: "Ta clientèle",
     text: (clients) =>
-      `Retrouve tes ${clients}, leurs rendez-vous et tes notes sur chacun.`,
+      `Retrouve tes ${clients}, leurs rendez-vous et tes notes.`,
   },
   services: {
     title: "Tes prestations",
@@ -93,7 +93,7 @@ const tipCopy: Partial<Record<DashboardSection, Copy>> = {
   loyalty: {
     title: "Fidélité",
     text: (clients) =>
-      `Récompense tes ${clients} fidèles : ils gagnent des points selon tes règles, et tu choisis les récompenses.`,
+      `Tes ${clients} gagnent des points selon tes règles, et tu choisis les récompenses.`,
   },
   hours: {
     title: "Tes horaires",

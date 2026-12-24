@@ -33,7 +33,7 @@ export const statusMeta: Record<
     icon: BanIcon,
   },
   no_show: {
-    label: "Absente",
+    label: "Absence",
     badge: "bg-warning-soft text-warning",
     card: "border-l-warning bg-warning-soft/60",
     icon: UserOffIcon,

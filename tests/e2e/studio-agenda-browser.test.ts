@@ -115,9 +115,9 @@ describe("Studio 2 in a browser", () => {
         .getByRole("button", { name: /Nour Visite/ })
         .first()
         .waitFor();
-      await dock.getByRole("link", { name: "Clientes" }).click();
+      await dock.getByRole("link", { name: "Clients" }).click();
       await page
-        .getByRole("heading", { name: "Clientes", exact: true })
+        .getByRole("heading", { name: "Clients", exact: true })
         .waitFor();
       await dock.getByRole("link", { name: "Agenda" }).click();
       const pane = page.locator("[data-studio-day-scroll]");

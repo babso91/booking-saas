@@ -191,7 +191,7 @@ it.skipIf(process.env.DASHBOARD_PREVIEW !== "1")(
         name: "Navigation principale",
       });
       const today = nav.getByRole("link", { name: "Aujourd’hui", exact: true });
-      const clients = nav.getByRole("link", { name: "Clientes", exact: true });
+      const clients = nav.getByRole("link", { name: "Clients", exact: true });
       const current = page.locator("[aria-current=page]");
 
       await today.and(current).waitFor();
@@ -354,7 +354,7 @@ it.skipIf(process.env.DASHBOARD_PREVIEW !== "1")(
       ).toBe(true);
       await edit.getByRole("button", { name: "Changer", exact: true }).click();
       await edit
-        .getByRole("searchbox", { name: "Rechercher une cliente" })
+        .getByRole("searchbox", { name: "Rechercher un client" })
         .fill("Léa");
       await edit.getByRole("button", { name: "Léa Fontaine" }).click();
       await edit.getByRole("button", { name: "Retour", exact: true }).click();
@@ -468,7 +468,7 @@ it("keeps the client anchor through the real profile load and back to a filtered
     });
     await page
       .getByRole("main")
-      .getByRole("link", { name: "Clientes", exact: true })
+      .getByRole("link", { name: "Clients", exact: true })
       .click();
     await page.waitForURL(/clients\?q=Lina/);
     await row.waitFor();

@@ -230,7 +230,7 @@ export function ClientLoyalty({
         >
           {load.error.code === "unauthenticated"
             ? undefined
-            : "La fidélité de cette cliente n’a pas pu être chargée."}
+            : "Sa fidélité n’a pas pu être chargée."}
         </CrmError>
       </Frame>
     );
@@ -748,9 +748,9 @@ function RedemptionDialog({
           {action.kind === "fulfil" ? (
             <>
               <p>
-                Tu confirmes avoir appliqué cette récompense à ta cliente. C’est
-                définitif : une récompense utilisée ne peut plus être annulée.
-                Aucun paiement n’est enregistré.
+                Tu confirmes avoir appliqué cette récompense. C’est définitif :
+                une récompense utilisée ne peut plus être annulée. Aucun
+                paiement n’est enregistré.
               </p>
               {visits.length > 0 ? (
                 <SelectField
@@ -771,8 +771,8 @@ function RedemptionDialog({
           ) : (
             <>
               <p>
-                Les {points(redemption.pointsSpent)} sont rendus à ta cliente :
-                son solde passe de {points(balance)} à{" "}
+                Les {points(redemption.pointsSpent)} sont rendus : son solde
+                passe de {points(balance)} à{" "}
                 {points(balance + redemption.pointsSpent)}.
               </p>
               <TextAreaField

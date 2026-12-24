@@ -137,7 +137,7 @@ describe("StudioToday", () => {
       expect(day.getAllByRole("listitem")).toHaveLength(13);
       expect(
         within(day.getByRole("link", { name: /Zoé Petit/ })).getByText(
-          "Absente",
+          "Absence",
         ),
       ).toBeTruthy();
     });

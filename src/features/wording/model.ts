@@ -1,35 +1,85 @@
 import { z } from "zod";
 
-// Formulations (03/12) : comment ses clients sont nommés (business_settings
-// .client_term) et comment l'app s'adresse à la pro (profiles.address_form).
-// Pur, partagé par le serveur, les écrans et les e-mails.
+// Formulations (03/12) : comment les personnes qui réservent sont nommées
+// (business_settings.client_term…) et comment l'app s'adresse au ou à la pro
+// (profiles.address_form). Pur, partagé par le serveur, les écrans et les e-mails.
 
-export const clientTerms = ["client", "cliente"] as const;
-export const addressForms = ["feminine", "masculine", "neutral"] as const;
-
-export type ClientTerm = (typeof clientTerms)[number];
-export type AddressForm = (typeof addressForms)[number];
-
-export const clientTermSchema = z.enum(clientTerms);
-/** null : pas de choix, tournures sans accord. */
-export const addressFormSchema = z.enum(addressForms).nullable();
+/** Le mot, son pluriel et son genre : « élève », « élèves », « un ». */
+export type ClientTerm = { one: string; many: string; feminine: boolean };
 
 /** Sans choix enregistré. */
-export const DEFAULT_CLIENT_TERM: ClientTerm = "client";
+export const CLIENT: ClientTerm = {
+  one: "client",
+  many: "clients",
+  feminine: false,
+};
+export const CLIENTE: ClientTerm = {
+  one: "cliente",
+  many: "clientes",
+  feminine: true,
+};
 
-/** « client », « clientes », « Client »… selon le choix de l'établissement. */
-export function clientWord(
-  term: ClientTerm,
-  options: { plural?: boolean; capital?: boolean } = {},
-) {
-  const word = `${term}${options.plural ? "s" : ""}`;
-  return options.capital ? word[0]!.toUpperCase() + word.slice(1) : word;
+export const TERM_MAX = 20;
+const word = z
+  .string()
+  .transform((value) => {
+    const text = value.normalize("NFC").replace(/\s+/g, " ").trim();
+    // « Élève », la majuscule du clavier ; « VIP » reste tel quel.
+    return /^\p{Lu}(?!\p{Lu})/u.test(text)
+      ? text[0]!.toLowerCase() + text.slice(1)
+      : text;
+  })
+  .pipe(
+    z
+      .string()
+      .min(2)
+      .max(TERM_MAX)
+      .regex(/^\p{L}[\p{L} ’'-]*$/u),
+  );
+export const clientTermSchema = z.object({
+  one: word,
+  many: word,
+  feminine: z.boolean(),
+});
+
+/** Le pluriel le plus probable, proposé et modifiable. */
+export function pluralOf(one: string) {
+  if (!one || /[sxz]$/i.test(one)) return one;
+  if (/al$/.test(one)) return one.slice(0, -1) + "ux";
+  return one + (/(eau|eu)$/.test(one) ? "x" : "s");
 }
 
-/** L'accord qui suit le genre de ses clients (« une cliente », « un client »). */
-export function clientForm(term: ClientTerm): "feminine" | "masculine" {
-  return term === "cliente" ? "feminine" : "masculine";
+const capital = (text: string) => (text[0] ?? "").toUpperCase() + text.slice(1);
+
+/** Les tournures dont l'app a besoin, accordées et élidées. */
+export function clientWords({ one, many, feminine }: ClientTerm) {
+  // shortcut: every « h » elides (« l’habitué »), « le héros » would need a list.
+  const elides = /^[aàâeéèêëiîïoôöuùûüœæh]/i.test(one);
+  const the = elides ? `l’${one}` : `${feminine ? "la" : "le"} ${one}`;
+  return {
+    client: one,
+    clients: many,
+    Client: capital(one),
+    Clients: capital(many),
+    aClient: `${feminine ? "une" : "un"} ${one}`,
+    noClient: `${feminine ? "aucune" : "aucun"} ${one}`,
+    NoClient: `${feminine ? "Aucune" : "Aucun"} ${one}`,
+    theClient: the,
+    TheClient: capital(the),
+    yourClient: `${feminine && !elides ? "ta" : "ton"} ${one}`,
+    YourClient: `${feminine && !elides ? "Ta" : "Ton"} ${one}`,
+    feminine,
+  };
 }
+export type ClientWords = ReturnType<typeof clientWords>;
+
+/** « Avis des élèves » : le titre de ses avis, sauf si le sien est écrit. */
+export const reviewsTitle = (clients: string) => `Avis des ${clients}`;
+
+export const addressForms = ["feminine", "masculine", "neutral"] as const;
+export type AddressForm = (typeof addressForms)[number];
+/** null : pas de choix, tournures sans accord. */
+export const addressFormSchema = z.enum(addressForms).nullable();
 
 /**
  * La forme qui s'accorde : féminine, masculine, ou la tournure sans accord

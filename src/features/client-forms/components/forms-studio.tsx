@@ -236,7 +236,6 @@ export function FormsStudio({ businessName }: { businessName: string }) {
   }
 
   const attestationField = draft.fields.find((f) => f.type === "attestation");
-  const clientArticle = words.client === "cliente" ? "la cliente" : "le client";
 
   return (
     <div className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-4 py-6 sm:px-6">
@@ -361,7 +360,7 @@ export function FormsStudio({ businessName }: { businessName: string }) {
 
             <div className="grid gap-3 sm:grid-cols-2">
               <label className="flex flex-col gap-1 text-[13px] font-medium text-ink-soft sm:col-span-2">
-                Titre visible par {clientArticle}
+                Titre visible par {words.theClient}
                 <input
                   type="text"
                   value={draft.title}

@@ -3,6 +3,7 @@
 import { DateJump } from "@/features/agenda/components/date-jump";
 import {
   startTransition,
+  useCallback,
   useEffect,
   useMemo,
   useState,
@@ -25,6 +26,8 @@ import { BookingNotifications } from "../components/booking-notifications";
 import { StudioToday } from "../components/studio-today";
 import { EcrinAgendaPreview } from "../ecrin/ecrin-agenda-preview";
 import { EcrinToday } from "../ecrin/ecrin-today";
+import { ClientTermProvider } from "@/features/experience/studio/wording";
+import { CLIENT, type ClientTerm } from "@/features/wording/model";
 import { DashboardPreviewActions } from "../preview-context";
 import { NavigationSession } from "../room-navigation";
 import { areaIdentityKey } from "../area-identity";
@@ -119,6 +122,12 @@ export function DashboardPreview() {
   const { appearance } = useAppearance();
   const { finish } = useFinish();
   const [clients, setClients] = useState(sampleClients);
+  const [term, setTerm] = useState(CLIENT);
+  const saveTerm = useCallback(async (input: unknown) => {
+    const { clientTerm } = input as { clientTerm: ClientTerm };
+    setTerm(clientTerm);
+    return { ok: true as const, data: clientTerm };
+  }, []);
   const [adding, setAdding] = useState(false);
   const directory = useMemo(
     () => ({
@@ -244,87 +253,94 @@ export function DashboardPreview() {
         ? EcrinAgendaPreview
         : CarnetAgendaPreview;
   return (
-    <DashboardPreviewActions value={setDetail}>
-      <div className="contents" onClickCapture={navigate}>
-        <BookingNotifications sample={sampleNotifications}>
-          <NavigationSession owner={areaIdentityKey(SAMPLE_IDENTITY)}>
-            <AppShell
-              identity={SAMPLE_IDENTITY}
-              business={{ name: "Atelier Maëlys", slug: "atelier-maelys" }}
-              current={current}
-              instantRoom={current === "agenda" && !!rdv}
-              detailKey={client?.id}
-            >
-              {current === "appearance" ? (
-                <AppearanceSettings linkedPreview />
-              ) : client ? (
-                <ClientFile key={client.id} client={client} />
-              ) : current === "clients" ? (
-                <ClientDirectory
-                  key={clients.length}
-                  initial={parseDirectoryQuery({})}
-                  scope={SAMPLE_IDENTITY}
-                  sample={directory}
-                />
-              ) : current === "services" ? (
-                <CatalogActionsContext value={catalog}>
-                  <ServicesManager
+    <ClientTermProvider term={term} save={saveTerm}>
+      <DashboardPreviewActions value={setDetail}>
+        <div className="contents" onClickCapture={navigate}>
+          <BookingNotifications sample={sampleNotifications}>
+            <NavigationSession owner={areaIdentityKey(SAMPLE_IDENTITY)}>
+              <AppShell
+                identity={SAMPLE_IDENTITY}
+                business={{ name: "Atelier Maëlys", slug: "atelier-maelys" }}
+                current={current}
+                instantRoom={current === "agenda" && !!rdv}
+                detailKey={client?.id}
+              >
+                {current === "appearance" ? (
+                  <AppearanceSettings linkedPreview />
+                ) : client ? (
+                  <ClientFile key={client.id} client={client} />
+                ) : current === "clients" ? (
+                  <ClientDirectory
+                    key={clients.length}
+                    canRename
+                    initial={parseDirectoryQuery({})}
                     scope={SAMPLE_IDENTITY}
-                    slug="atelier-maelys"
+                    sample={directory}
                   />
-                </CatalogActionsContext>
-              ) : current === "money" ? (
-                <MoneyActionsContext value={money.actions}>
-                  <MoneyRoom
-                    key={query.get("visit")}
-                    initial={money.book()}
-                    refunds={sampleRefunds}
-                    timezone="Europe/Paris"
-                    visitId={query.get("visit") ?? undefined}
+                ) : current === "services" ? (
+                  <CatalogActionsContext value={catalog}>
+                    <ServicesManager
+                      scope={SAMPLE_IDENTITY}
+                      slug="atelier-maelys"
+                    />
+                  </CatalogActionsContext>
+                ) : current === "money" ? (
+                  <MoneyActionsContext value={money.actions}>
+                    <MoneyRoom
+                      key={query.get("visit")}
+                      initial={money.book()}
+                      refunds={sampleRefunds}
+                      timezone="Europe/Paris"
+                      visitId={query.get("visit") ?? undefined}
+                    />
+                  </MoneyActionsContext>
+                ) : current === "payments" ? (
+                  <PaymentSettingsContext value={samplePaymentActions}>
+                    <PaymentsRoom
+                      initial={samplePayments(query.get("stripe"))}
+                      businessName="Atelier Maëlys"
+                    />
+                  </PaymentSettingsContext>
+                ) : current === "today" ? (
+                  <Today
+                    {...sampleToday}
+                    money={<TodayMoney {...money.book()} />}
                   />
-                </MoneyActionsContext>
-              ) : current === "payments" ? (
-                <PaymentSettingsContext value={samplePaymentActions}>
-                  <PaymentsRoom
-                    initial={samplePayments(query.get("stripe"))}
-                    businessName="Atelier Maëlys"
+                ) : style === "classique" ? (
+                  <ClassiquePreview
+                    key={date}
+                    date={date}
+                    onDetail={setDetail}
                   />
-                </PaymentSettingsContext>
-              ) : current === "today" ? (
-                <Today
-                  {...sampleToday}
-                  money={<TodayMoney {...money.book()} />}
-                />
-              ) : style === "classique" ? (
-                <ClassiquePreview key={date} date={date} onDetail={setDetail} />
-              ) : (
-                <VisitActionsContext value={visitActions}>
-                  <Agenda
-                    key={date + (rdv ?? "")}
-                    {...previewAgenda}
-                    initialVisitId={rdv ?? undefined}
-                  />
-                </VisitActionsContext>
-              )}
-            </AppShell>
-          </NavigationSession>
-        </BookingNotifications>
-        <PreviewAddClient
-          open={adding}
-          onClose={() => setAdding(false)}
-          onAdd={(item: DirectoryClientDto) =>
-            setClients((items) => [item, ...items])
-          }
-        />
-        <Sheet
-          open={detail !== null}
-          onClose={() => setDetail(null)}
-          title="Aperçu"
-        >
-          <p className="wrap-anywhere">{detail}</p>
-        </Sheet>
-      </div>
-    </DashboardPreviewActions>
+                ) : (
+                  <VisitActionsContext value={visitActions}>
+                    <Agenda
+                      key={date + (rdv ?? "")}
+                      {...previewAgenda}
+                      initialVisitId={rdv ?? undefined}
+                    />
+                  </VisitActionsContext>
+                )}
+              </AppShell>
+            </NavigationSession>
+          </BookingNotifications>
+          <PreviewAddClient
+            open={adding}
+            onClose={() => setAdding(false)}
+            onAdd={(item: DirectoryClientDto) =>
+              setClients((items) => [item, ...items])
+            }
+          />
+          <Sheet
+            open={detail !== null}
+            onClose={() => setDetail(null)}
+            title="Aperçu"
+          >
+            <p className="wrap-anywhere">{detail}</p>
+          </Sheet>
+        </div>
+      </DashboardPreviewActions>
+    </ClientTermProvider>
   );
 }
 

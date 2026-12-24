@@ -73,8 +73,7 @@ export function RuleSheet({
   ) => void;
 }) {
   const actions = usePaymentSettings();
-  const { client } = useClientWords();
-  const she = client === "cliente";
+  const { feminine: she, yourClient } = useClientWords();
   const [kind, setKind] = useState<Kind>(
     rule.mode === "none"
       ? "none"
@@ -432,7 +431,7 @@ export function RuleSheet({
         {policy && cents && !all && !unsaid ? (
           <div className="flex flex-col gap-3">
             <p className="text-[15px] font-medium text-ink">
-              Ce que ta {she ? "cliente" : "clientèle"} lit avant de réserver
+              Ce que {yourClient} lit avant de réserver
             </p>
             {/* The real words of the booking, only shown. */}
             <div inert>

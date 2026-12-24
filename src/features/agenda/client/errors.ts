@@ -41,7 +41,7 @@ export function agendaErrorCopy(error: UiError, subject: AgendaSubject): Copy {
       return {
         title: "Rendez-vous figé",
         message:
-          "Seul un rendez-vous confirmé peut changer d’horaire, de prestation ou de cliente. La note reste modifiable.",
+          "Seul un rendez-vous confirmé peut changer d’horaire, de prestation ou de personne. La note reste modifiable.",
       };
     case "idempotency_conflict":
       return {
@@ -60,9 +60,9 @@ export function agendaErrorCopy(error: UiError, subject: AgendaSubject): Copy {
       return { title: "Introuvable", message: "Cette période n’existe plus." };
     case "client_not_found":
       return {
-        title: "Cliente introuvable",
+        title: "Fiche introuvable",
         message:
-          "Cette fiche cliente n’existe plus. Recherche-la à nouveau ou crée-la.",
+          "Cette fiche n’existe plus. Recherche-la à nouveau ou crée-la.",
       };
     case "service_unavailable":
       return {
@@ -103,8 +103,8 @@ const fieldCopy: Record<string, string> = {
   date: "Choisis une date valide.",
   time: "Cette heure n’existe pas ce jour-là (passage à l’heure d’été). Choisis une autre heure.",
   serviceId: "Choisis une prestation.",
-  clientId: "Choisis une cliente.",
-  "client.clientId": "Choisis une cliente.",
+  clientId: "Choisis une fiche.",
+  "client.clientId": "Choisis une fiche.",
   "client.firstName": "Indique au moins le prénom.",
   "client.lastName": "Nom trop long.",
   "client.email": "Cet email semble invalide.",

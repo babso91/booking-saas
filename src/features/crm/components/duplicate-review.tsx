@@ -136,7 +136,7 @@ export function DuplicateReview({ timeZone }: { timeZone: string }) {
             href="/app/clients"
             className="w-fit text-[14px] font-medium text-ink-soft underline decoration-line-strong underline-offset-4 hover:text-ink"
           >
-            Retour aux clientes
+            Retour aux fiches
           </Link>
           <h1 className="font-display text-[34px] leading-none text-ink sm:text-[40px]">
             Doublons possibles

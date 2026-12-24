@@ -4,6 +4,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ClientTermProvider } from "@/features/experience/studio/wording";
+import { CLIENTE } from "@/features/wording/model";
 
 import { CRAFT_FORM_PRESETS } from "../craft-presets";
 import type { FormTemplateDto } from "../types";
@@ -69,7 +70,7 @@ describe("FormsStudio & SignaturePad", () => {
 
   it("uses client wording, tutoiement, and publishes via real actions", async () => {
     render(
-      <ClientTermProvider term="cliente">
+      <ClientTermProvider term={CLIENTE}>
         <FormsStudio businessName="Studio Lucas" />
       </ClientTermProvider>,
     );

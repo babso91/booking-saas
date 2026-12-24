@@ -230,7 +230,7 @@ describe("loading", () => {
       await screen.findByText("Ta journée est encore libre."),
     ).toBeTruthy();
     expect(
-      screen.getByText(/Ceux que tes clientes réservent en ligne y arrivent/),
+      screen.getByText(/Ceux réservés en ligne y arrivent aussi/),
     ).toBeTruthy();
     expect(
       screen.getByRole("button", { name: /Ajouter un rendez-vous/ }),
@@ -341,7 +341,7 @@ describe("creating an appointment", () => {
         },
       ]),
     );
-    await user.type(form.getByLabelText("Rechercher une cliente"), "cam");
+    await user.type(form.getByLabelText("Rechercher un client"), "cam");
     await user.click(await form.findByRole("button", { name: /Camille Roux/ }));
     return form;
   }
@@ -777,7 +777,7 @@ describe("existing appointment", () => {
 
   it.each([
     ["Marquer terminé", "completed", "Terminé"],
-    ["Marquer une absence", "no_show", "Absente"],
+    ["Marquer une absence", "no_show", "Absence"],
   ] as const)(
     "%s: confirmed, then shows the server's status",
     async (label, status, text) => {
@@ -1178,7 +1178,7 @@ describe("defaults and retries", () => {
     const form = within(panel());
 
     actions.searchAgendaClientsAction.mockResolvedValueOnce(fail("internal"));
-    await user.type(form.getByLabelText("Rechercher une cliente"), "camille");
+    await user.type(form.getByLabelText("Rechercher un client"), "camille");
     expect(await form.findByText("La recherche n’a pas abouti.")).toBeTruthy();
     expect(actions.searchAgendaClientsAction).toHaveBeenCalledTimes(1);
 
@@ -1206,7 +1206,7 @@ describe("defaults and retries", () => {
     );
     await user.click(buttons(/Nouveau rendez-vous/)[0]!);
     const form = within(panel());
-    const field = form.getByLabelText("Rechercher une cliente");
+    const field = form.getByLabelText("Rechercher un client");
 
     actions.searchAgendaClientsAction.mockRejectedValueOnce(
       new TypeError("Failed to fetch"),
@@ -1216,7 +1216,7 @@ describe("defaults and retries", () => {
 
     actions.searchAgendaClientsAction.mockResolvedValueOnce(ok([]));
     await user.type(field, "{Backspace}e");
-    expect(await form.findByText(/Aucune cliente trouvée/)).toBeTruthy();
+    expect(await form.findByText(/Personne à ce nom/)).toBeTruthy();
     expect(actions.searchAgendaClientsAction).toHaveBeenCalledTimes(2);
     expect(actions.searchAgendaClientsAction).toHaveBeenLastCalledWith({
       query: "camille",

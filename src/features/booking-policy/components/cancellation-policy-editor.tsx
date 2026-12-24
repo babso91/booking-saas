@@ -10,7 +10,7 @@ import { CrmError } from "@/features/crm/components/crm-error";
 import { setCancellationPolicyAction } from "../actions";
 
 const choices = [
-  ["none", "Désactivée : la cliente me contacte"],
+  ["none", "Désactivée : on me contacte"],
   ["0", "Jusqu’au début du rendez-vous"],
   ["1440", "Jusqu’à 24 h avant"],
   ["2880", "Jusqu’à 48 h avant"],
@@ -74,8 +74,8 @@ export function CancellationPolicyEditor({
       >
         <div className="flex flex-col gap-4">
           <p className="text-[14px] leading-relaxed text-ink-soft">
-            Les clientes auxquelles tu as ouvert l’espace client peuvent annuler
-            elles-mêmes selon le délai que tu choisis.
+            Les personnes à qui tu as ouvert l’espace client peuvent annuler
+            sans te contacter, selon le délai que tu choisis.
           </p>
           <form
             onSubmit={(event) => {

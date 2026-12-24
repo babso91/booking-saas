@@ -549,7 +549,7 @@ export function TravelSettingsEditor({
                     markDirty();
                     setEnRouteEtaMinutes(e.target.value);
                   }}
-                  hint={`Pré-rempli quand tu préviens ${words.client === "cliente" ? "ta cliente" : "ton client"} avant de partir.`}
+                  hint={`Pré-rempli quand tu préviens ${words.yourClient} avant de partir.`}
                 />
               </div>
 

@@ -5,8 +5,7 @@ import { afterEach, expect, it } from "vitest";
 import { ReviewsSection } from "./reviews-section";
 
 const none = { count: 0, average: null, reviews: [] };
-const title = () =>
-  screen.queryByRole("heading", { name: "Avis des clientes" });
+const title = () => screen.queryByRole("heading", { name: "Avis" });
 
 afterEach(() => window.history.replaceState(null, "", "/"));
 

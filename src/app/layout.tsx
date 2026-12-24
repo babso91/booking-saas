@@ -308,8 +308,8 @@ const ibmPlexMono = localFont({
 
 export const metadata: Metadata = {
   title: {
-    default: "Booking SaaS",
-    template: "%s · Booking SaaS",
+    default: "Higani",
+    template: "%s · Higani",
   },
   description:
     "Réservation, suivi des clients et fidélisation pour tous les métiers sur rendez-vous.",

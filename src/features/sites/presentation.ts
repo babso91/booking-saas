@@ -38,7 +38,7 @@ export const sectionNames: Record<PageSectionKind, string> = {
   portrait: "Portrait",
   services: "Prestations",
   practical: "Infos pratiques",
-  reviews: "Avis des clientes",
+  reviews: "Avis",
 };
 
 export function orderedKinds<Kind extends string>(

@@ -233,7 +233,7 @@ export function RewardSheet({
       description={
         editing
           ? "Les récompenses déjà attribuées gardent leurs conditions d’origine."
-          : "Ce que ta cliente peut obtenir avec ses points."
+          : "Ce qu’on peut obtenir avec ses points."
       }
       footer={
         <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
@@ -294,7 +294,7 @@ export function RewardSheet({
             value={draft.points}
             onChange={(event) => change({ points: event.target.value })}
             error={errors.points}
-            hint="Les points débités du solde de ta cliente quand tu lui attribues cette récompense."
+            hint="Les points débités de son solde quand tu attribues cette récompense."
           />
 
           {editing ? (

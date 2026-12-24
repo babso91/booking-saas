@@ -22,7 +22,7 @@ export const visitLooks: Record<
       "bg-paper text-ink-soft shadow-[inset_0_0_0_1.5px_var(--line-strong)] [&_[data-name]]:line-through",
   },
   noShow: {
-    label: "Absente",
+    label: "Absence",
     className:
       "bg-warning-soft text-warning-strong shadow-[inset_4px_0_0_var(--warning)]",
   },

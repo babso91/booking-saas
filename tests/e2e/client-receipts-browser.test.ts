@@ -23,9 +23,7 @@ it("opts into invoicing, issues one PDF and keeps it accessible after disabling 
   const proof = process.env.RECEIPTS_SCREENSHOT;
   try {
     await page.goto(APP + "/app/clients");
-    await page
-      .getByRole("link", { name: "Factures clients", exact: true })
-      .click();
+    await page.getByRole("link", { name: "Factures", exact: true }).click();
     const toggle = page.getByRole("switch", { name: "Factures automatiques" });
     await hydrated(toggle);
     expect(await toggle.isChecked()).toBe(false);

@@ -18,16 +18,15 @@ export const appErrorMessages = {
     "Ce créneau chevauche un rendez-vous ou une période bloquée. Choisissez un autre horaire ou libérez d’abord la période.",
   appointment_not_found: "Ce rendez-vous est introuvable.",
   block_not_found: "Cette période bloquée est introuvable.",
-  client_not_found: "Cette cliente est introuvable.",
-  client_email_conflict:
-    "Une autre fiche cliente utilise déjà cette adresse email.",
+  client_not_found: "Cette fiche est introuvable.",
+  client_email_conflict: "Une autre fiche utilise déjà cette adresse email.",
   stale_client:
-    "Cette fiche cliente a été modifiée entre-temps. Rechargez-la avant de réessayer.",
+    "Cette fiche a été modifiée entre-temps. Rechargez-la avant de réessayer.",
   client_has_upcoming_appointments:
-    "Cette cliente a encore un rendez-vous à venir : annulez-le avant d’effacer ses données.",
+    "Cette personne a encore un rendez-vous à venir : annulez-le avant d’effacer ses données.",
   client_erasure_busy:
-    "Un e-mail est en cours d’envoi à cette cliente. Réessayez dans un instant.",
-  client_erased: "Les données de cette cliente ont été effacées.",
+    "Un e-mail est en cours d’envoi à cette personne. Réessayez dans un instant.",
+  client_erased: "Les données de cette personne ont été effacées.",
   note_not_found: "Cette note est introuvable.",
   note_deleted:
     "Cette note a déjà été enregistrée, puis supprimée. Elle n’a pas été recréée.",
@@ -128,7 +127,7 @@ export const appErrorMessages = {
   calendar_scope_missing:
     "L’accès à vos calendriers n’a pas été accordé. Reconnectez-vous en autorisant l’accès demandé.",
   calendar_write_authorization_required:
-    "Booking n’a pas encore l’autorisation d’écrire dans Google Agenda. Autorisez l’accès pour activer la copie de vos rendez-vous.",
+    "Higani n’a pas encore l’autorisation d’écrire dans Google Agenda. Autorisez l’accès pour activer la copie de vos rendez-vous.",
   calendar_account_mismatch:
     "Ce compte Google n’est pas celui qui est connecté. Autorisez l’accès avec le même compte Google.",
   oauth_state_invalid:
@@ -155,7 +154,7 @@ export const appErrorMessages = {
     "L’espace client est momentanément indisponible. Merci de réessayer plus tard.",
   client_hub_not_found: "Élément introuvable dans votre espace client.",
   client_hub_email_required:
-    "Cette fiche cliente n’a pas d’adresse email : ajoutez-la avant d’ouvrir l’espace client.",
+    "Cette fiche n’a pas d’adresse email : ajoutez-la avant d’ouvrir l’espace client.",
   context_changed:
     "Votre session a changé (autre compte ou autre activité). Rechargez la page.",
   auth_unavailable:
@@ -222,7 +221,7 @@ export const appErrorMessages = {
   unsubscribe_link_invalid: "Ce lien de désinscription n’est pas valide.",
   consent_link_invalid: "Ce lien de confirmation n’est pas valide ou a expiré.",
   consent_direct_only:
-    "Seule la cliente peut donner son accord, par exemple en réservant. Vous pouvez enregistrer un retrait.",
+    "Seule la personne concernée peut donner son accord, par exemple en réservant. Vous pouvez enregistrer un retrait.",
   consent_text_conflict:
     "Cette version de texte existe déjà avec un autre contenu.",
   consent_text_not_draft: "Seul un texte en brouillon peut être activé.",

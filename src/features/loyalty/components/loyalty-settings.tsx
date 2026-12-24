@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 
+import { useClientWords } from "@/features/experience/studio/wording";
 import { callAction, type UiError } from "@/features/auth/client/call-action";
 import { getBookingSettingsAction } from "@/features/availability/actions/schedule";
 import { CrmError } from "@/features/crm/components/crm-error";
@@ -38,6 +39,7 @@ type Load =
  */
 export function LoyaltySettings() {
   const [load, setLoad] = useState<Load>({ status: "loading" });
+  const { clients } = useClientWords();
   const [run, setRun] = useState(0);
   const reads = useRef(0);
 
@@ -79,14 +81,14 @@ export function LoyaltySettings() {
             Fidélité
           </h1>
           <p className="max-w-2xl text-[14.5px] text-ink-soft">
-            Récompense tes clientes fidèles : elles gagnent des points à chaque
-            rendez-vous terminé et les échangent contre des récompenses. Les
-            soldes et les attributions se gèrent depuis{" "}
+            Chaque rendez-vous terminé rapporte des points à tes {clients}, à
+            échanger contre des récompenses. Les soldes et les attributions se
+            gèrent depuis{" "}
             <Link
               href="/app/clients"
               className="font-medium text-ink underline decoration-line-strong underline-offset-4"
             >
-              chaque fiche cliente
+              chaque fiche
             </Link>
             .
           </p>
@@ -187,8 +189,7 @@ function Rules() {
           lors de la visite, rien n’est déduit automatiquement du prix.
         </li>
         <li>
-          Les points n’expirent pas. Aucun email n’est envoyé à tes clientes
-          pour la fidélité.
+          Les points n’expirent pas. Aucun email n’est envoyé pour la fidélité.
         </li>
       </ul>
     </section>

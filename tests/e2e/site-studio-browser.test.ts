@@ -928,7 +928,7 @@ describe("a service, seen on her page before it is saved (point 43)", () => {
     const frame = page.frameLocator('iframe[title^="Ta page"]');
     await frame.getByText("Rehaussement signature").first().waitFor();
     await view.getByText("Rien n’est enregistré ni réservé").waitFor();
-    expect(await frame.getByText("Avis des clientes").count()).toBe(0);
+    expect(await frame.getByText("Avis des clients").count()).toBe(0);
     await page.waitForTimeout(600);
     await capture(page, "p43-unsaved-390");
     expect(
@@ -1122,7 +1122,7 @@ describe("Studio: her informative sections (point 16)", () => {
     await answer.waitFor();
     expect(await faq.getByText("Et sinon ?").count()).toBe(0);
     // No review yet: no empty section, not even in her menu (point 23).
-    expect(await page.getByText("Avis des clientes").count()).toBe(0);
+    expect(await page.getByText("Avis des clients").count()).toBe(0);
     expect(await noSideScroll(page)).toBe(true);
     await expectAccessible(page, "her page, her questions");
     await capture(page, "p11-page-320");

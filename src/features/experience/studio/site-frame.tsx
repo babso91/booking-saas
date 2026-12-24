@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 
 import { sectionTitle } from "@/features/sites/presentation";
 import { ReviewsSection } from "@/features/reviews/reviews-section";
+import { reviewsTitle } from "@/features/wording/model";
 
 import { MiniSite } from "../mini-site";
 import {
@@ -15,6 +16,7 @@ import {
   type FrameShow,
 } from "./client-view-protocol";
 import { studioPhoto } from "./photos";
+import { useClientWords } from "./wording";
 
 /**
  * The page inside « Comme mes clientes » (Higani points 122, 123): what
@@ -29,6 +31,7 @@ export function SiteFrame({
   slug: string;
   fontClasses: string;
 }) {
+  const { client, clients } = useClientWords();
   const [shown, setShown] = useState<FrameShow | null>(null);
   const [alone, setAlone] = useState(false);
 
@@ -68,8 +71,8 @@ export function SiteFrame({
     return (
       <main className="flex min-h-dvh flex-col items-center justify-center gap-3 bg-[#141414] p-8 text-center text-white">
         <p className="max-w-sm text-[15px] leading-relaxed text-white/80">
-          Cet aperçu s’ouvre depuis ton Studio, avec « Simuler le parcours
-          cliente ».
+          Cet aperçu s’ouvre depuis ton Studio, avec « Simuler le parcours{" "}
+          {client} ».
         </p>
         <Link href="/app/site" className="font-semibold underline">
           Ouvrir mon Studio
@@ -119,7 +122,7 @@ export function SiteFrame({
             title={sectionTitle(
               shown.config.presentation,
               "reviews",
-              "Avis des clientes",
+              reviewsTitle(clients),
             )}
           />
         )
