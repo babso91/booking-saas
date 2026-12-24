@@ -311,10 +311,10 @@ export function GroupQuotesStudio({
       year: "numeric",
     }).format(new Date(iso));
 
-  const clientPossessive =
-    words.client === "cliente" ? "ta cliente" : "ton client";
-  const clientLabel =
-    words.client === "cliente" ? "de la cliente" : "du client";
+  const clientPossessive = words.yourClient;
+  const clientLabel = words.theClient.startsWith("le ")
+    ? `du ${words.client}`
+    : `de ${words.theClient}`;
 
   return (
     <div className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-4 py-6 sm:px-6">

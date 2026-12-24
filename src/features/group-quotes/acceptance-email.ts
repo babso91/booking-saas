@@ -29,7 +29,7 @@ export function renderQuoteAcceptedEmail(
   >,
   link: string,
 ) {
-  const who = quote.client_name || "Votre client(e)";
+  const who = quote.client_name || "Quelqu’un";
   const total = formatQuoteEuros(quote.total_cents, quote.currency);
   const subject = `Devis accepté : ${quote.title}`.replace(/[\r\n]+/g, " ");
   const next =

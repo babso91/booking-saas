@@ -4,6 +4,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ClientTermProvider } from "@/features/experience/studio/wording";
+import { CLIENTE } from "@/features/wording/model";
 
 import type { CatalogServiceOption, GroupQuoteDto } from "../model";
 
@@ -97,7 +98,7 @@ describe("GroupQuotesStudio & PublicQuoteView", () => {
 
   it("loads lines from real catalog, uses client wording, persists and revokes quotes", async () => {
     render(
-      <ClientTermProvider term="cliente">
+      <ClientTermProvider term={CLIENTE}>
         <GroupQuotesStudio
           businessName="Atelier Yasmine"
           businessSlug="atelier-yasmine"
@@ -220,7 +221,7 @@ describe("GroupQuotesStudio & PublicQuoteView", () => {
 
   it("surfaces backend load failures explicitly instead of showing an empty list or empty catalog", () => {
     render(
-      <ClientTermProvider term="cliente">
+      <ClientTermProvider term={CLIENTE}>
         <GroupQuotesStudio
           businessName="Atelier Yasmine"
           businessSlug="atelier-yasmine"
@@ -240,7 +241,7 @@ describe("GroupQuotesStudio & PublicQuoteView", () => {
 
   it("resets depositPercent to 0 when switching to none and restores >= 5 when switching back", () => {
     render(
-      <ClientTermProvider term="cliente">
+      <ClientTermProvider term={CLIENTE}>
         <GroupQuotesStudio
           businessName="Atelier Yasmine"
           businessSlug="atelier-yasmine"
