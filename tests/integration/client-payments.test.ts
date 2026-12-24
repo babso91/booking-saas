@@ -265,6 +265,54 @@ it("still books on terms agreed before a rule could say what is kept", async () 
   expect(await consumeConnect(admin, x.event(h.checkoutId))).toBe("confirmed");
 });
 
+it("takes the deposit on a promotion's price, and books that price once", async () => {
+  const x = await prepare();
+  await x.owner.client
+    .rpc("promotion_create", {
+      p_business_id: x.id,
+      p_input: { kind: "offer", label: "Rentrée", percentOff: 20, quota: 1 },
+    })
+    .throwOnError();
+  const { data } = await admin
+    .rpc("offer_quote", {
+      p_slug: x.booking.slug,
+      p_service_id: x.booking.serviceId,
+      p_option_choice_ids: [],
+      p_starts_at: x.booking.startsAt,
+      p_coupon: null as never,
+      p_client_ip: x.ip,
+    })
+    .throwOnError();
+  const quote = data as { quoteRef: string; totalCents: number };
+  expect(quote.totalCents).toBe(5200);
+  const booking = { ...x.booking, quoteRef: quote.quoteRef };
+  const begin = (acceptedCents: number) =>
+    beginCheckout(admin, { ...x.input, booking, acceptedCents }, x.ip, x.send);
+  // 25 % of the full price is not what was quoted.
+  await expect(begin(1625)).rejects.toMatchObject({ code: "quote_changed" });
+  const { checkoutId } = await begin(1300);
+  const paid = x.event(checkoutId);
+  Object.assign(paid.data.object, { amount: 1300, amount_received: 1300 });
+  expect(await consumeConnect(admin, paid)).toBe("confirmed");
+  expect(
+    (
+      await db.query(
+        `select a.price_cents_snapshot as price,m.total,m.deposit,m.due
+         from public.appointments a,private.money_left(a.id,false) m where a.business_id=$1`,
+        [x.id],
+      )
+    ).rows,
+  ).toEqual([{ price: 5200, total: 5200, deposit: 1300, due: 3900 }]);
+  expect(
+    (
+      await db.query(
+        "select discount_cents as discount from private.promotion_consumptions where business_id=$1",
+        [x.id],
+      )
+    ).rows,
+  ).toEqual([{ discount: 1300 }]);
+});
+
 it("forgets who left without paying after an hour", async () => {
   const x = await prepare();
   const h = await x.start();
