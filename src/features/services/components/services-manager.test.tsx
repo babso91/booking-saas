@@ -216,10 +216,10 @@ describe("services list", () => {
     expect(
       items.map((item) => within(item).getByRole("heading").textContent),
     ).toEqual(["Pose cil à cil", "RetoucheDésactivée"]);
-    // A round price is written without its cents; its button says it whole.
+    // A round price is written without its cents, and read out the same.
     expect(within(items[0]!).getByText(/^110\s€$/)).toBeTruthy();
     expect(
-      within(items[0]!).getByRole("button", { name: /^2 h · 110,00\s€/ }),
+      within(items[0]!).getByRole("button", { name: /^2 h, 110\s€/ }),
     ).toBeTruthy();
     expect(within(items[1]!).getByText("45 min")).toBeTruthy();
     expect(within(items[1]!).getByText(/^45,50\s€$/)).toBeTruthy();

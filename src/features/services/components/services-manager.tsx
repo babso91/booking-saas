@@ -1086,6 +1086,10 @@ function ServiceRow({
   const Heading = headingLevel === 2 ? "h2" : "h3";
   const toolsId = `tools-${service.id}`;
   const quiet = !service.active && "opacity-60";
+  const price = formatPrice(service.priceCents, currency).replace(
+    /[,.]00(?=\D*$)/,
+    "",
+  );
   return (
     <div className="flex min-w-0 flex-col px-3 py-4 sm:px-5">
       <div className="flex min-w-0 items-center gap-2 sm:gap-4">
@@ -1156,17 +1160,14 @@ function ServiceRow({
             disabled={locked}
             aria-expanded={quick}
             // What is written first (voice control), then what it does.
-            aria-label={`${durationLabel(service.durationMinutes)} · ${formatPrice(service.priceCents, currency)}, changer la durée et le prix de ${service.name}`}
+            aria-label={`${durationLabel(service.durationMinutes)}, ${price}, changer la durée et le prix de ${service.name}`}
             className="flex min-h-11 cursor-pointer flex-col items-end justify-center gap-1 rounded-lg px-1.5 tabular-nums transition-colors hover:bg-sand/70 focus-visible:outline-2 focus-visible:outline-accent disabled:cursor-default"
           >
             <span className="text-[13.5px] leading-none text-ink-muted">
               {durationLabel(service.durationMinutes)}
-            </span>
+            </span>{" "}
             <span className="font-display text-[23px] leading-none whitespace-nowrap text-ink">
-              {formatPrice(service.priceCents, currency).replace(
-                /[,.]00(?=\D*$)/,
-                "",
-              )}
+              {price}
             </span>
           </button>
           {options.length > 0 ? (
