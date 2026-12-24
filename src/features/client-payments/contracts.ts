@@ -5,6 +5,7 @@ const amount = z.union([
   z.object({ unit: z.literal("cents"), value: z.int().min(50).max(99999999) }),
   z.object({ unit: z.literal("percent"), value: z.int().min(1).max(100) }),
 ]);
+const percent = z.int().min(0).max(100);
 export const paymentRuleSchema = z.union([
   z.object({ mode: z.literal("none") }),
   z
@@ -21,6 +22,8 @@ export const paymentRuleSchema = z.union([
       label: z.enum(["acompte", "arrhes"]),
       /** The rest can be paid online too, once the visit has begun. */
       balanceOnline: z.boolean().optional(),
+      /** % kept when the customer cancels in time; 100 when absent. */
+      keepOnTime: percent.optional(),
     })
     .and(amount),
   // The whole price when booking, whatever options and offers make it.
@@ -29,6 +32,11 @@ export const paymentRuleSchema = z.union([
     label: z.literal("total"),
     unit: z.literal("percent"),
     value: z.literal(100),
+    /**
+     * % kept when the customer cancels too late or does not come: always
+     * chosen. In time, all of it goes back.
+     */
+    keepLate: percent,
   }),
 ]);
 export type PaymentRule = z.infer<typeof paymentRuleSchema>;
@@ -60,6 +68,36 @@ export type BalanceDto = {
   totalCents: number;
   dueCents: number | null;
   paidCents: number;
+  /** Something paid online is on its way back, deposit included. */
   refunding: boolean;
+  /** What already went back. */
+  refundedCents: number;
+  /**
+   * What goes back and what is kept if the customer cancels now; null when
+   * nothing was paid online, or once the visit has begun.
+   */
+  ifCancelled: { refundCents: number; keptCents: number } | null;
 };
+/** What was paid online for a visit, and where it stands. */
+export const onlineMoneySchema = z.array(
+  z.object({
+    id: z.uuid(),
+    appointmentId: z.uuid(),
+    label: z.enum(["acompte", "arrhes", "total", "balance"]),
+    amount: z.int().positive(),
+    /** False: a test payment. */
+    live: z.boolean(),
+    /** review: the refund did not go through, to settle by hand. */
+    state: z.enum(["held", "refunding", "refunded", "review"]),
+    /** What goes, or went, back; null while held. */
+    refundCents: z.int().positive().nullable(),
+    /** While held: to say before cancelling, or marking an absence. */
+    refundIfCustomerCancels: z.int().nonnegative().nullable(),
+    refundIfAbsent: z.int().nonnegative().nullable(),
+    service: z.string(),
+    client: z.string().nullable(),
+    startsAt: z.iso.datetime({ offset: true }),
+  }),
+);
+export type OnlineMoney = z.infer<typeof onlineMoneySchema>[number];
 export type CheckoutDto = z.infer<typeof holdSchema> & { clientSecret: string };

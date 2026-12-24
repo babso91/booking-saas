@@ -207,6 +207,11 @@ export type PaymentPolicy = {
       mode: "deposit";
       label: "acompte" | "arrhes" | "total";
       balanceOnline?: boolean;
+      /** % kept if the customer cancels in time; too late, or is absent. */
+      keepOnTime?: number;
+      keepLate?: number;
+      /** In time: until this many minutes before the start. */
+      cancelLeadMinutes?: number;
     }
   | { mode: "card_hold"; label: "fee"; delayDays: number; automatic: boolean }
 );

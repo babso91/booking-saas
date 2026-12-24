@@ -5,7 +5,7 @@ import { z } from "zod";
 import { runBusinessAction } from "@/features/businesses/actions/run-business-action";
 import { databaseException } from "@/lib/supabase/errors";
 
-import { paymentRuleSchema } from "./contracts";
+import { onlineMoneySchema, paymentRuleSchema } from "./contracts";
 
 const saveRuleSchema = z.strictObject({
   serviceId: z.uuid(),
@@ -31,6 +31,25 @@ export async function savePaymentRuleForAllAction(input: unknown) {
       });
       if (error) throw databaseException(error);
       return appliedSchema.parse(data);
+    },
+  );
+}
+
+/**
+ * With a visit: what was paid online for it, to ask who cancels. Without:
+ * the refunds on their way or stuck (owner only).
+ */
+export async function getOnlineMoneyAction(input: unknown) {
+  return runBusinessAction(
+    z.strictObject({ appointmentId: z.uuid().optional() }),
+    input,
+    async ({ client, businessId }, { appointmentId }) => {
+      const { data, error } = await client.rpc("client_online_money", {
+        p_business_id: businessId,
+        p_appointment_id: appointmentId,
+      });
+      if (error) throw databaseException(error);
+      return onlineMoneySchema.parse(data);
     },
   );
 }

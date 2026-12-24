@@ -91,6 +91,13 @@ export function RuleSheet({
   const [rest, setRest] = useState(
     rule.mode === "deposit" && rule.label !== "total" && !!rule.balanceOnline,
   );
+  // Kept as they were until this sheet asks for them.
+  const keepLate =
+    rule.mode === "deposit" && rule.label === "total" ? rule.keepLate : 0;
+  const keepOnTime =
+    rule.mode === "deposit" && rule.label !== "total"
+      ? (rule.keepOnTime ?? 100)
+      : 100;
   const [all, setAll] = useState(false);
   const [tried, setTried] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -114,8 +121,20 @@ export function RuleSheet({
             ...how,
           }
         : kind === "total"
-          ? { mode: "deposit", label: kind, unit: "percent", value: 100 }
-          : { mode: "deposit", label: kind, balanceOnline: rest, ...how };
+          ? {
+              mode: "deposit",
+              label: kind,
+              unit: "percent",
+              value: 100,
+              keepLate,
+            }
+          : {
+              mode: "deposit",
+              label: kind,
+              balanceOnline: rest,
+              keepOnTime,
+              ...how,
+            };
   const policy = next.mode === "none" ? null : { ...next, revision: "" };
   const cents = policy && amountOf(policy, service.priceCents);
   const carries = (item: ServiceRule) =>

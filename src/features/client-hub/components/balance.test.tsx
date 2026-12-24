@@ -43,6 +43,8 @@ const due: BalanceDto = {
   dueCents: 6650,
   paidCents: 0,
   refunding: false,
+  refundedCents: 0,
+  ifCancelled: null,
 };
 const settled = { ...due, dueCents: null, paidCents: 6650 };
 const SENT = "client-hub-balance:a1";

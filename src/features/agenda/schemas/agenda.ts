@@ -160,6 +160,11 @@ export const cancelAppointmentSchema = z.object({
   appointmentId: z.uuid(),
   expectedVersion: versionSchema,
   reason: optionalText(500),
+  /**
+   * The customer cancels (a call, a text): what was paid online follows the
+   * terms of the booking. Otherwise the professional does: all of it goes back.
+   */
+  requestedByClient: z.boolean().default(false),
 });
 
 // Blocks: a period (local date-times) or whole local days (inclusive).

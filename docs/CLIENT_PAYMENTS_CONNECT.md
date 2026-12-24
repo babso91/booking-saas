@@ -13,24 +13,44 @@ Branche autonome sur 2aea4f7a. La migration 20261221100000_client_payments_strip
 - Lire `GET /api/client-payments/policy?slug=…&serviceId=…`. En mode none, conserver /api/bookings. Sinon afficher avant consentement le prix final, le montant de l’avance ou des frais, le délai, la politique, le débit manuel ou automatique et le caractère futur du débit. Un SetupIntent n’autorise ni ne bloque une somme. Une carte enregistrée peut être refusée lors du débit ultérieur.
 - POST `/api/client-payments/checkout` avec booking (mêmes coordonnées et choix que /api/bookings, requestId UUID aléatoire stable), revision de la règle, accepted=true après consentement explicite et acceptedCents. Le montant indiqué sert uniquement à détecter une divergence. Le serveur effectue le calcul en EUR, arrondi au centime, de 50 centimes au prix total. Les options, réductions, horaires et limites du parcours normal sont revérifiés dans PostgreSQL. Un appel de réservation directe sans paiement échoue avec payment_required.
 - Retour data de type CheckoutDto. Initialiser Stripe.js avec stripeAccount égal à account, et utiliser clientSecret pour confirmSetup ou confirmPayment. Ne jamais journaliser le secret. Relire via `POST /api/client-payments/status` avec checkoutId et requestId dans le corps JSON. Ces deux routes ne mettent rien en cache. Les deux RPC sous-jacentes sont réservées au serveur. Seul confirmed donne un rendez-vous. La consultation n’accorde aucun droit sur la fiche. Les options marketing et parrainage de la route standard ne sont pas exécutées par ce webhook.
-- Le créneau et son battement sont réservés au plus 10 minutes, sans dépasser la durée du devis ni le début prévu. La disponibilité revient à l’expiration même sans cron. Après abandon ou modification incompatible, un paiement tardif ne crée aucun rendez-vous. Il rejoint la file refund_due. Les avances acceptées ne sont pas remboursées automatiquement après annulation d’un rendez-vous confirmé. Les conditions commerciales restent à définir par le professionnel.
+- Le créneau et son battement sont réservés au plus 10 minutes, sans dépasser la durée du devis ni le début prévu. La disponibilité revient à l’expiration même sans cron. Après abandon ou modification incompatible, un paiement tardif ne crée aucun rendez-vous. Il rejoint la file refund_due. Après confirmation, voir « Qui annule, qui garde quoi ».
 
 ## Tout payer en ligne, payer le reste, une règle pour toutes les prestations
 
 Migration 20270104100000_full_online_payment.sql.
 
-- **Tout le prix à la réservation.** Règle `{ mode: "deposit", label: "total", unit: "percent", value: 100 }`. Même parcours que l’acompte, montant égal au prix final (options et réductions comprises, frais de déplacement exclus comme pour l’acompte).
+- **Tout le prix à la réservation.** Règle `{ mode: "deposit", label: "total", unit: "percent", value: 100, keepLate }`. Même parcours que l’acompte, montant égal au prix final (options et réductions comprises, frais de déplacement exclus comme pour l’acompte).
 - **Le reste en ligne.** `balanceOnline: true` sur une règle acompte ou arrhes. La clé n’apparaît que lorsqu’elle est choisie. Seules les conditions acceptées à la réservation comptent : changer la règle ensuite ne touche pas les rendez-vous déjà pris.
   - `GET /api/client-hub/businesses/:businessId/appointments/:appointmentId/balance` répond `BalanceDto` : `totalCents` (toujours présent, frais de déplacement compris), `dueCents` (null si rien n’est à payer en ligne maintenant), `paidCents`, `refunding`.
   - `POST` même adresse, corps `{ acceptedCents }`, même origine. Réponse `BalanceCheckoutDto` : utiliser `clientSecret` avec `stripeAccount: account`. Un autre montant que celui dû est refusé (`stale_payment`) : relire puis réafficher.
   - Après paiement, relire le GET. Seul l’événement signé de Stripe change `paidCents`.
-  - Payable à partir du début du rendez-vous, jamais avant, tant que le remboursement à l’annulation n’est pas automatique.
+  - Payable à partir du début du rendez-vous, jamais avant.
   - Si la somme a été notée sur place, ou le rendez-vous annulé, pendant le paiement, l’argent repart (`refunding`), par le même cron que les autres remboursements.
   - « Ton argent » : ligne en ligne de libellé `balance`, déduite de ce qui reste à confirmer.
 - **Une règle partout.** `savePaymentRuleForAllAction({ rule })` l’applique à toutes les prestations actives, tout ou rien. Réponse `{ applied, skipped }` : `skipped` liste les prestations dont le prix ne peut pas la porter, laissées telles quelles.
 - Enregistrer deux fois la même règle garde sa révision : un paiement en cours n’est pas refusé.
 
-Limites connues : ni reçu séparé pour le reste, ni remboursement partiel depuis Higani.
+## Qui annule, qui garde quoi
+
+Migration 20270105100000_refund_on_cancellation.sql. Décidé par Babso le 24/12.
+
+| | Acompte, arrhes | Tout le prix |
+| --- | --- | --- |
+| Le ou la pro annule | tout est rendu | tout est rendu |
+| Annulation à temps par la personne | `keepOnTime` % gardés (100 par défaut) | tout est rendu |
+| Trop tard, ou absence | tout est gardé | `keepLate` % gardés, choix obligatoire |
+
+- **« À temps »** : le délai d’annulation déjà réglé (`cancellation_lead_minutes`), figé avec le rendez-vous, 24 h si aucun n’est réglé. Un seul délai partout. `GET /api/client-payments/policy` le donne dans `cancelLeadMinutes`, avec `keepOnTime` et `keepLate`. Changer ce délai change la révision des règles : les conditions sont relues avant de payer.
+- **Qui annule.** Depuis l’espace client, c’est la personne. Depuis l’agenda, c’est le ou la pro, sauf `cancelAppointmentAction({ …, requestedByClient: true })` (un appel, un message). À demander seulement si de l’argent en ligne est détenu.
+- **Avant de choisir** : `getOnlineMoneyAction({ appointmentId })` liste ce qui a été payé en ligne, avec `refundIfCustomerCancels` et `refundIfAbsent`. Sans `appointmentId` (propriétaire seul) : remboursements en cours (`refunding`) ou bloqués (`review`, à régler à la main).
+- **Côté client** : `BalanceDto.ifCancelled` (`refundCents`, `keptCents`) avant d’annuler, puis `refunding` et `refundedCents`.
+- **Absence** : l’argent part 24 h après, pour laisser corriger une erreur. Redevenu présent avant, rien ne part.
+- Le reste payé en ligne est toujours rendu si le rendez-vous n’a pas lieu.
+- « Ton argent » garde l’encaissement à sa date et ajoute une ligne `returned` le jour du remboursement.
+- Arrhes, annulation par le ou la pro : Higani rend la somme payée. Le double prévu par la loi reste à régler directement.
+- Un remboursement demande que l’argent soit encore sur le compte Stripe du ou de la pro. Sinon il passe en `review`.
+
+Limites connues : ni reçu séparé pour le reste, ni e-mail annonçant le remboursement, ni nouvel essai d’un remboursement en `review` depuis Higani.
 
 ## Exploitation et vérifications avant activation
 

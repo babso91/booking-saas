@@ -152,14 +152,22 @@ export async function setAppointmentStatus(
   client: AppSupabaseClient,
   context: AgendaContext,
   input: SetAppointmentStatusInput,
+  /** Only with `cancelled`: what was paid online depends on it. */
+  cancelledForClient = false,
 ): Promise<AgendaAppointmentDto> {
-  const { error } = await client.rpc("agenda_set_appointment_status", {
+  const visit = {
     p_business_id: context.businessId,
     p_appointment_id: input.appointmentId,
     p_expected_version: input.expectedVersion,
-    p_status: input.status,
-    p_cancellation_reason: input.cancellationReason ?? undefined,
-  });
+  };
+  const reason = input.cancellationReason ?? undefined;
+  const { error } = await (cancelledForClient
+    ? client.rpc("agenda_cancel_for_client", { ...visit, p_reason: reason })
+    : client.rpc("agenda_set_appointment_status", {
+        ...visit,
+        p_status: input.status,
+        p_cancellation_reason: reason,
+      }));
 
   if (error) throw databaseException(error);
 

@@ -1,0 +1,335 @@
+begin;
+-- Who cancels decides what was paid online:
+--  * the professional: everything goes back;
+--  * the customer, in time: keep_on_time % of it is kept (a deposit: 100 unless
+--    chosen otherwise; the whole price: always 0);
+--  * the customer, too late or absent: keep_late % is kept (a deposit: 100;
+--    the whole price: chosen by the professional, never guessed).
+-- "In time" is the cancellation delay the customer already sees, frozen with
+-- the appointment; 24 h when none was set.
+
+alter table private.client_payment_rules add column if not exists keep_on_time int not null default 100
+ check(keep_on_time between 0 and 100);
+alter table private.client_payment_rules add column if not exists keep_late int not null default 100
+ check(keep_late between 0 and 100);
+alter table private.client_payment_rules drop constraint if exists client_payment_rules_keep;
+update private.client_payment_rules set keep_on_time=0,revision=gen_random_uuid() where label='total' and keep_on_time<>0;
+alter table private.client_payment_rules add constraint client_payment_rules_keep
+ check(case label when 'total' then keep_on_time=0 else keep_late=100 end);
+
+create or replace function private.connect_rule_json(r private.client_payment_rules)
+returns jsonb language sql immutable set search_path='' as $$
+ select case when r.mode is null then '{"mode":"none"}'::jsonb else
+ jsonb_build_object('mode',r.mode,'label',r.label,'unit',r.unit,'value',r.value,
+ 'delayDays',r.delay_days,'automatic',r.automatic,'revision',r.revision)
+ ||case when r.balance_online then '{"balanceOnline":true}'::jsonb else '{}'::jsonb end
+ ||case when r.mode='deposit' then jsonb_build_object('keepOnTime',r.keep_on_time,'keepLate',r.keep_late)
+  else '{}'::jsonb end end
+$$;
+
+create or replace function private.cancel_lead(p_minutes int)
+returns int language sql immutable set search_path='' as $$ select coalesce(p_minutes,1440) $$;
+revoke all on function private.cancel_lead(int) from public;
+
+create or replace function public.client_payment_policy(p_slug text,p_service_id uuid)
+returns jsonb language sql stable security definer set search_path='' as $$
+ select private.connect_rule_json(r)||case when r.mode='deposit'
+  then jsonb_build_object('cancelLeadMinutes',private.cancel_lead(st.cancellation_lead_minutes)) else '{}'::jsonb end
+ from public.services s
+ left join public.business_settings st on st.business_id=s.business_id
+ left join private.client_payment_rules r on r.service_id=s.id and r.business_id=s.business_id
+ where s.id=p_service_id and s.business_id=private.business_id_by_slug(p_slug)
+ and private.service_publicly_bookable(s.business_id,s.id)
+$$;
+
+-- The delay is part of the terms read before paying: changed, they are read
+-- again, like a changed rule.
+create or replace function private.cancel_lead_changed()
+returns trigger language plpgsql security definer set search_path='' as $$
+begin
+ update private.client_payment_rules set revision=gen_random_uuid() where business_id=new.business_id and mode='deposit';
+ return null;
+end;$$;
+revoke all on function private.cancel_lead_changed() from public;
+create or replace trigger cancel_lead_changed after update of cancellation_lead_minutes on public.business_settings
+ for each row when(old.cancellation_lead_minutes is distinct from new.cancellation_lead_minutes)
+ execute function private.cancel_lead_changed();
+
+create or replace function public.client_payment_rule(p_business_id uuid,p_service_id uuid,p_rule jsonb default null)
+returns jsonb language plpgsql security definer set search_path='' as $$
+declare r private.client_payment_rules; whole boolean:=p_rule->>'label'='total';
+begin
+ if not public.has_business_role(p_business_id,array['owner']::public.business_member_role[]) then
+  raise exception 'forbidden' using errcode='42501'; end if;
+ if p_rule is not null then
+  perform private.lock_business_schedule(p_business_id);
+  if p_rule->>'mode'='none' then
+   delete from private.client_payment_rules where service_id=p_service_id and business_id=p_business_id;
+  else
+   if not exists(select from private.connect_accounts where business_id=p_business_id and ready)
+    then raise exception 'connect_unavailable';end if;
+   if p_rule->>'unit'='cents' and (p_rule->>'value')::int<50 or (whole and p_rule->>'keepLate' is null) then
+    raise exception 'invalid_input' using errcode='22023';end if;
+   insert into private.client_payment_rules as was(business_id,service_id,mode,label,unit,value,delay_days,automatic,
+    balance_online,keep_on_time,keep_late)
+   values(p_business_id,p_service_id,p_rule->>'mode',p_rule->>'label',p_rule->>'unit',(p_rule->>'value')::int,
+    coalesce((p_rule->>'delayDays')::int,0),coalesce((p_rule->>'automatic')::boolean,false),
+    coalesce((p_rule->>'balanceOnline')::boolean,false),
+    coalesce((p_rule->>'keepOnTime')::int,case when whole then 0 else 100 end),
+    coalesce((p_rule->>'keepLate')::int,100))
+   on conflict(service_id) do update set
+    -- The same terms saved again keep their revision: whoever is paying
+    -- right now agreed to exactly these.
+    revision=case when (was.mode,was.label,was.unit,was.value,was.delay_days,was.automatic,was.balance_online,was.keep_on_time,was.keep_late)
+     =(excluded.mode,excluded.label,excluded.unit,excluded.value,excluded.delay_days,excluded.automatic,excluded.balance_online,excluded.keep_on_time,excluded.keep_late)
+     then was.revision else gen_random_uuid() end,
+    mode=excluded.mode,label=excluded.label,unit=excluded.unit,value=excluded.value,
+    delay_days=excluded.delay_days,automatic=excluded.automatic,balance_online=excluded.balance_online,
+    keep_on_time=excluded.keep_on_time,keep_late=excluded.keep_late
+   where was.business_id=excluded.business_id;
+   if not found then raise exception 'forbidden' using errcode='42501';end if;
+  end if;
+ end if;
+ select * into r from private.client_payment_rules where business_id=p_business_id and service_id=p_service_id;
+ return private.connect_rule_json(r);
+end;$$;
+
+-- "It is my customer who cancels", said by the professional (a call, a text).
+-- The customer's own cancellations are already in hub_appointment_changes.
+create table if not exists private.client_cancellations(
+ appointment_id uuid primary key,
+ business_id uuid not null references public.businesses on delete cascade,
+ -- No reference: removing an account must not rewrite who said it.
+ recorded_by uuid not null, recorded_at timestamptz not null default now(),
+ foreign key(appointment_id,business_id) references public.appointments(id,business_id) on delete cascade
+);
+create index if not exists client_cancellations_business on private.client_cancellations(business_id);
+revoke all on private.client_cancellations from public,anon,authenticated;
+
+-- refund_amount null: all of it. refund_after: an absence can be a mistaken
+-- tap, a day is left to take it back before the money leaves.
+alter table private.client_checkouts add column if not exists refund_amount int
+ check(refund_amount between 1 and amount),add column if not exists refund_after timestamptz,
+ add column if not exists refunded_at timestamptz;
+alter table private.client_balance_payments add column if not exists refund_after timestamptz,
+ add column if not exists refunded_at timestamptz;
+
+-- What goes back if the customer cancels at that moment, or does not come.
+-- Rules agreed before this existed said nothing goes back by itself.
+create or replace function private.customer_refund(p_rule jsonb,p_amount int,p_visit public.appointments,p_at timestamptz)
+returns int language sql stable set search_path='' as $$
+ select p_amount-round(p_amount::numeric*coalesce((p_rule->>case when p_at is not null and p_at<=p_visit.starts_at
+  -make_interval(mins=>private.cancel_lead((p_visit.policy_snapshot->>'cancellationLeadMinutes')::int))
+  then 'keepOnTime' else 'keepLate' end)::int,100)/100)::int
+$$;
+revoke all on function private.customer_refund(jsonb,int,public.appointments,timestamptz) from public;
+
+create or replace function private.refund_visit()
+returns trigger language plpgsql security definer set search_path='' as $$
+declare v public.appointments; cancelled_at timestamptz; back int; c private.client_checkouts;
+begin
+ -- As it stands at the end of the transaction.
+ select * into v from public.appointments where id=new.id;
+ if not found then return null;end if;
+ if v.status in ('confirmed','completed') then
+  -- She came after all: what had not left yet stays.
+  update private.client_checkouts set state='confirmed',refund_amount=null,refund_after=null
+   where appointment_id=v.id and state='refund_due' and fee_state is null and refund_after is not null;
+  update private.client_balance_payments set state='paid',refund_after=null
+   where appointment_id=v.id and state='refund_due' and refund_after is not null;
+  return null;
+ end if;
+ -- The rest pays for a visit: without it, it is never kept.
+ update private.client_balance_payments set state='refund_due',
+  refund_after=case when v.status='no_show' then now()+interval '24 hours' end
+  where appointment_id=v.id and state='paid';
+ select * into c from private.client_checkouts where appointment_id=v.id and state='confirmed'
+  and rule->>'mode'='deposit' and paid_at is not null and intent is not null for update;
+ if not found then return null;end if;
+ if v.status='no_show' then back:=private.customer_refund(c.rule,c.amount,v,null);
+ else
+  select min(at) into cancelled_at from(
+   select recorded_at as at from private.client_cancellations where appointment_id=v.id
+   union all select occurred_at from private.hub_appointment_changes where appointment_id=v.id
+    and business_id=v.business_id and kind='cancel') w;
+  back:=case when cancelled_at is null then c.amount else private.customer_refund(c.rule,c.amount,v,cancelled_at) end;
+ end if;
+ if back>0 then update private.client_checkouts set state='refund_due',refund_amount=back,
+  refund_after=case when v.status='no_show' then now()+interval '24 hours' end where id=c.id;end if;
+ return null;
+end;$$;
+revoke all on function private.refund_visit() from public;
+-- At the end of the transaction: who cancelled is written after the status.
+-- Whatever cancels (the agenda, a closure, an erased client) goes through it.
+drop trigger if exists refund_cancelled_visit on public.appointments;
+drop function if exists private.refund_cancelled_visit();
+drop trigger if exists refund_visit on public.appointments;
+create constraint trigger refund_visit after update of status on public.appointments
+ deferrable initially deferred for each row when(new.status is distinct from old.status)
+ execute function private.refund_visit();
+
+create or replace function public.agenda_cancel_for_client(p_business_id uuid,p_appointment_id uuid,p_expected_version int,p_reason text default null)
+returns uuid language plpgsql security definer set search_path='' as $$
+begin
+ -- Decides who may cancel, and refuses a stale screen.
+ perform public.agenda_set_appointment_status(p_business_id,p_appointment_id,p_expected_version,'cancelled',p_reason);
+ insert into private.client_cancellations(appointment_id,business_id,recorded_by)
+ values(p_appointment_id,p_business_id,(select auth.uid())) on conflict do nothing;
+ return p_appointment_id;
+end;$$;
+
+-- What was paid online for a visit, asked before cancelling it; without a
+-- visit, the refunds on their way or stuck, for the owner.
+create or replace function public.client_online_money(p_business_id uuid,p_appointment_id uuid default null)
+returns jsonb language plpgsql stable security definer set search_path='' as $$
+begin
+ -- refundIfCustomerCancels, refundIfAbsent: told before the choice is made.
+ if not public.has_business_role(p_business_id,case when p_appointment_id is null
+  then array['owner'] else array['owner','admin'] end::public.business_member_role[]) then
+  raise exception 'forbidden' using errcode='42501';end if;
+ return (select coalesce(jsonb_agg(jsonb_build_object('id',m.id,'appointmentId',a.id,'label',m.label,
+   'amount',m.amount,'live',m.live,'state',m.state,'refundCents',m.refund,
+   'refundIfCustomerCancels',case when m.state='held' then case when m.label='balance' then m.amount
+    else private.customer_refund(m.rule,m.amount,a,now()) end end,
+   'refundIfAbsent',case when m.state='held' then case when m.label='balance' then m.amount
+    else private.customer_refund(m.rule,m.amount,a,null) end end,'service',a.service_name_snapshot,
+   'client',nullif(btrim(concat_ws(' ',a.client_first_name_snapshot,a.client_last_name_snapshot)),''),
+   'startsAt',a.starts_at) order by a.starts_at desc,m.id),'[]')
+  from(
+   select c.id,c.appointment_id,c.rule->>'label' as label,c.amount,c.livemode is true as live,c.rule,
+    case when c.state<>'confirmed' then coalesce(c.refund_amount,c.amount) end as refund,
+    case when c.state='confirmed' then 'held' when c.state='refunded' then 'refunded'
+     when c.fee_state='review' then 'review' else 'refunding' end as state
+   from private.client_checkouts c where c.business_id=p_business_id and c.appointment_id is not null
+    and c.rule->>'mode'='deposit' and c.state in ('confirmed','refund_due','refunded')
+   union all
+   select b.id,b.appointment_id,'balance',b.amount,b.livemode,null,
+    case when b.state<>'paid' then b.amount end,
+    case b.state when 'paid' then 'held' when 'refund_due' then 'refunding' else b.state end
+   from private.client_balance_payments b where b.business_id=p_business_id and b.state<>'pending') m
+  join public.appointments a on a.id=m.appointment_id and a.business_id=p_business_id
+  where case when p_appointment_id is null then m.state in ('refunding','review') else a.id=p_appointment_id end);
+end;$$;
+
+create or replace function public.client_payment_claim()
+returns jsonb language plpgsql security definer set search_path='' as $$
+declare c private.client_checkouts; b private.client_balance_payments;
+begin
+ update private.client_checkouts set state='expired',booking=null where state='pending' and expires_at<=now();
+ -- Stripe may prune idempotency keys after 24 h. Never retry beyond that window.
+ update private.client_checkouts set fee_state='review' where fee_state='charging' and first_attempt<now()-interval '23 hours';
+ update private.client_balance_payments set state='review' where state='refunding' and first_attempt<now()-interval '23 hours';
+ select ck.* into c from private.client_checkouts ck
+ left join public.appointments a on ck.appointment_id=a.id
+ where (ck.leased_until is null or ck.leased_until<=now()) and (ck.fee_state is null or ck.fee_state='charging')
+ and ((ck.state='refund_due' and (ck.refund_after is null or ck.refund_after<=now()))
+  or (ck.state='confirmed' and ck.rule->>'mode'='card_hold'
+   and ((ck.rule->>'automatic')::boolean or ck.manual_requested_at is not null)
+   and private.connect_fee_due(ck,a)<=now()
+   and exists(select from private.connect_accounts where business_id=ck.business_id and account_id=ck.account_id and ready)))
+ order by ck.created_at limit 1 for update of ck skip locked;
+ if found then
+  update private.client_checkouts set first_attempt=coalesce(first_attempt,now()),leased_until=now()+interval '5 minutes',
+  fee_state='charging' where id=c.id;
+  return jsonb_build_object('checkoutId',c.id,'account',c.account_id,'customer',c.customer,
+  'amount',case when c.state='refund_due' then coalesce(c.refund_amount,c.amount) else c.amount end,
+  'method',c.method,'intent',c.intent,'action',case when c.state='refund_due' then 'refund' else 'charge' end);
+ end if;
+ select * into b from private.client_balance_payments
+ where state in ('refund_due','refunding') and (leased_until is null or leased_until<=now())
+  and (refund_after is null or refund_after<=now())
+ order by created_at limit 1 for update skip locked;
+ if not found then return null;end if;
+ update private.client_balance_payments set state='refunding',first_attempt=coalesce(first_attempt,now()),
+  leased_until=now()+interval '5 minutes' where id=b.id;
+ return jsonb_build_object('checkoutId',b.id,'account',b.account_id,'amount',b.amount,'customer',null,
+  'method',null,'intent',b.intent,'action','refund');
+end;$$;
+
+-- A visit marked done after a part went back: only what was kept counts.
+create or replace function private.money_left(p_appointment_id uuid,p_live boolean)
+returns table(total int,deposit int,due int) language sql stable security definer set search_path='' as $$
+ select t.total,t.deposit,greatest(0,t.total-t.deposit-t.settled)::int
+ from public.appointments a
+ cross join lateral(select a.price_cents_snapshot+a.travel_fee_cents_snapshot as total,
+  coalesce((select sum(c.amount-case when c.state='refunded' then coalesce(c.refund_amount,c.amount) else 0 end)
+   from private.client_checkouts c where c.appointment_id=a.id
+   and c.state in ('confirmed','refunded') and c.rule->>'mode'='deposit' and (c.livemode is true)=p_live),0)::int as deposit,
+  (coalesce((select sum(b.amount) from private.client_balance_payments b where b.appointment_id=a.id
+   and b.state='paid' and b.livemode=p_live),0)
+  +coalesce((select sum(r.amount) from private.money_received r where r.appointment_id=a.id
+   and r.kind<>'returned' and r.corrects is null
+   and not exists(select from private.money_received x where x.corrects=r.id)),0))::int as settled) t
+ where a.id=p_appointment_id
+$$;
+
+create or replace function public.client_payment_settle(p_id uuid,p_ref text,p_success boolean)
+returns boolean language plpgsql security definer set search_path='' as $$
+begin
+ update private.client_checkouts set fee_state=case when p_success then 'paid' else 'review' end,
+ fee_intent=p_ref, state=case when state='refund_due' and p_success then 'refunded' else state end,
+ refunded_at=case when state='refund_due' and p_success then now() end
+ where id=p_id and fee_state='charging';
+ if found then return true;end if;
+ update private.client_balance_payments set refund_ref=p_ref,
+  state=case when p_success then 'refunded' else 'review' end,
+  refunded_at=case when p_success then now() end where id=p_id and state='refunding';
+ return found;
+end;$$;
+
+-- Received the day it came, returned the day it left: a past month never
+-- changes. Money refused at once (a slot already gone) was never hers.
+create or replace function private.money_in(p_business_id uuid,p_timezone text)
+returns table(id uuid,source text,kind text,amount int,currency text,method text,label text,
+ appointment_id uuid,day date,at timestamptz,live boolean,corrected boolean)
+language sql stable security definer set search_path='' as $$
+ select r.id,'manual',r.kind,r.amount,r.currency,r.method,r.label,r.appointment_id,r.day,r.recorded_at,true,
+  exists(select from private.money_received c where c.corrects=r.id)
+ from private.money_received r where r.business_id=p_business_id and r.corrects is null
+ union all
+ select o.id,'online',k.kind,k.amount,'EUR','online',o.label,o.appointment_id,
+  (k.at at time zone p_timezone)::date,k.at,o.live,false
+ from(
+  select c.id,c.amount,c.rule->>'label' as label,c.appointment_id,c.livemode is true as live,c.paid_at,c.refunded_at,
+   coalesce(c.refund_amount,c.amount) as back
+  from private.client_checkouts c where c.business_id=p_business_id and c.rule->>'mode'='deposit'
+   and c.appointment_id is not null and c.paid_at is not null and c.state in ('confirmed','refund_due','refunded')
+  union all
+  select c.id,c.amount,'fee',c.appointment_id,c.livemode is true,c.first_attempt,null,null
+  from private.client_checkouts c where c.business_id=p_business_id and c.rule->>'mode'='card_hold'
+   and c.state='confirmed' and c.fee_state='paid'
+  union all
+  select b.id,b.amount,'balance',b.appointment_id,b.livemode,b.paid_at,b.refunded_at,b.amount
+  from private.client_balance_payments b where b.business_id=p_business_id and b.state<>'pending'
+ ) o cross join lateral(values('received',o.paid_at,o.amount),('returned',o.refunded_at,o.back)) k(kind,at,amount) where k.at is not null
+$$;
+
+create or replace function public.client_hub_balance(p_session_token text,p_business_id uuid,p_appointment_id uuid)
+returns jsonb language plpgsql security definer set search_path='' as $$
+begin
+ perform public.client_hub_appointment(p_session_token,p_business_id,p_appointment_id);
+ return jsonb_build_object('totalCents',(select total from private.money_left(p_appointment_id,true)),
+  'dueCents',(select amount from private.balance_payable(p_appointment_id)),
+  'paidCents',(select coalesce(sum(amount),0) from private.client_balance_payments
+   where appointment_id=p_appointment_id and state='paid'),
+  'refunding',exists(select from private.client_balance_payments
+   where appointment_id=p_appointment_id and state in ('refund_due','refunding','review'))
+   or exists(select from private.client_checkouts where appointment_id=p_appointment_id and state='refund_due'),
+  'refundedCents',(select coalesce(sum(amount),0) from private.client_balance_payments
+    where appointment_id=p_appointment_id and state='refunded')
+   +(select coalesce(sum(coalesce(refund_amount,amount)),0) from private.client_checkouts
+    where appointment_id=p_appointment_id and state='refunded'),
+  -- Shown before she confirms that she cancels. Null: nothing paid online.
+  'ifCancelled',(select jsonb_build_object('refundCents',private.customer_refund(c.rule,c.amount,a,now()),
+    'keptCents',c.amount-private.customer_refund(c.rule,c.amount,a,now()))
+   from private.client_checkouts c join public.appointments a on a.id=c.appointment_id
+   where a.id=p_appointment_id and a.status='confirmed' and a.starts_at>now()
+    and c.state='confirmed' and c.rule->>'mode'='deposit'));
+end;$$;
+
+revoke all on function public.agenda_cancel_for_client(uuid,uuid,int,text),
+ public.client_online_money(uuid,uuid) from public,anon,authenticated;
+grant execute on function public.agenda_cancel_for_client(uuid,uuid,int,text),
+ public.client_online_money(uuid,uuid) to authenticated;
+notify pgrst,'reload schema';
+commit;

@@ -388,7 +388,7 @@ export function MoneyRoom({
                     <ul>
                       {lines.map((line) => (
                         <Line
-                          key={`${line.id}${line.day}`}
+                          key={`${line.id}${line.day}${line.kind}`}
                           line={line}
                           currency={book.currency}
                           busy={busy !== null}

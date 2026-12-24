@@ -143,7 +143,72 @@ async function shop() {
     );
     return { token, cookie: `${sessionCookieName(session!.id)}=${token}` };
   };
-  return { owner, id, serviceId, account, rule, event, booked, hub };
+  const cancel = async (visit: string, forCustomer: boolean) => {
+    const {
+      rows: [a],
+    } = await db.query<{ version: number }>(
+      "select version from public.appointments where id=$1",
+      [visit],
+    );
+    const at = {
+      p_business_id: id,
+      p_appointment_id: visit,
+      p_expected_version: a!.version,
+    };
+    await (
+      forCustomer
+        ? owner.client.rpc("agenda_cancel_for_client", at)
+        : owner.client.rpc("agenda_set_appointment_status", {
+            ...at,
+            p_status: "cancelled",
+          })
+    ).throwOnError();
+  };
+  const status = async (visit: string, value: "no_show" | "completed") => {
+    const {
+      rows: [a],
+    } = await db.query<{ version: number }>(
+      "select version from public.appointments where id=$1",
+      [visit],
+    );
+    await owner.client
+      .rpc("agenda_set_appointment_status", {
+        p_business_id: id,
+        p_appointment_id: visit,
+        p_expected_version: a!.version,
+        p_status: value,
+      })
+      .throwOnError();
+  };
+  const lead = (minutes: number | null) =>
+    db.query(
+      "update public.business_settings set cancellation_lead_minutes=$2 where business_id=$1",
+      [id, minutes],
+    );
+  /** What was paid online for it, as the professional reads it. */
+  const money = async (visit?: string) =>
+    (
+      await owner.client
+        .rpc("client_online_money", {
+          p_business_id: id,
+          p_appointment_id: visit,
+        })
+        .throwOnError()
+    ).data as Record<string, unknown>[];
+  return {
+    owner,
+    id,
+    serviceId,
+    account,
+    rule,
+    event,
+    booked,
+    hub,
+    cancel,
+    status,
+    lead,
+    money,
+  };
 }
 type Shop = Awaited<ReturnType<typeof shop>>;
 
@@ -195,6 +260,7 @@ it("takes the whole price when booking: nothing is left, and its receipt says so
     label: "total",
     unit: "percent",
     value: 100,
+    keepLate: 30,
   });
   const { visit, begin, cookie } = await x.booked(revision, PRICE);
   await begin();
@@ -206,13 +272,20 @@ it("takes the whole price when booking: nothing is left, and its receipt says so
   );
   expect(rows).toEqual([{ label: "total", paid: PRICE }]);
   // "The whole price" can only be the whole price, with no rest to pay.
-  for (const wrong of [{ value: 50 }, { balanceOnline: true }])
+  for (const wrong of [
+    { value: 50 },
+    { balanceOnline: true },
+    // Never guessed, and in time all of it goes back.
+    { keepLate: undefined },
+    { keepOnTime: 10 },
+  ])
     await expect(
       x.rule({
         mode: "deposit",
         label: "total",
         unit: "percent",
         value: 100,
+        keepLate: 30,
         ...wrong,
       }),
     ).rejects.toBeTruthy();
@@ -275,6 +348,8 @@ it("lets the customer pay the rest once the visit has begun, and counts it once"
     dueCents: null,
     paidCents: 0,
     refunding: false,
+    refundedCents: 0,
+    ifCancelled: { refundCents: 0, keptCents: DEPOSIT },
   });
   await expect(pay(x, visit, token, REST).opened).rejects.toMatchObject({
     code: "stale_payment",
@@ -336,6 +411,8 @@ it("lets the customer pay the rest once the visit has begun, and counts it once"
     dueCents: null,
     paidCents: REST,
     refunding: false,
+    refundedCents: 0,
+    ifCancelled: null,
   });
   const { rows } = await db.query(
     "select label,amount from private.money_in($1,'UTC') order by amount",
@@ -366,11 +443,7 @@ it("sends the money back when the visit was settled or cancelled meanwhile", asy
           p_due: REST,
         })
         .throwOnError();
-    else
-      await db.query(
-        "update public.appointments set status='cancelled' where id=$1",
-        [visit],
-      );
+    else await x.cancel(visit, true);
     expect(
       await consumeConnect(
         admin,
@@ -390,11 +463,11 @@ it("sends the money back when the visit was settled or cancelled meanwhile", asy
       }),
     );
     expect(await dispatchPayment(admin, send)).toBe(false);
-    expect((await left(x, visit, cookie)).data).toEqual({
-      totalCents: PRICE,
+    expect((await left(x, visit, cookie)).data).toMatchObject({
       dueCents: null,
       paidCents: 0,
       refunding: false,
+      refundedCents: REST,
     });
   }
 });
@@ -431,4 +504,181 @@ it("asks nothing online when the professional did not choose it, and refuses ano
         })
       ).error?.code,
     ).toBe("42501");
+});
+
+/** The amounts Stripe is asked to give back, until nothing is left to do. */
+async function refunds() {
+  const send = vi.fn(async (..._call: unknown[]) => ({
+    id: "re_1",
+    status: "succeeded",
+  }));
+  while (await dispatchPayment(admin, send));
+  return send.mock.calls.map(
+    ([, path, , fields]) => `${path} ${(fields as { amount: string }).amount}`,
+  );
+}
+const WHOLE = {
+  mode: "deposit",
+  label: "total",
+  unit: "percent",
+  value: 100,
+  keepLate: 30,
+};
+const KEPT = PRICE * 0.3;
+/** Seven days ahead: in time up to a day before, too late with ten days. */
+const TEN_DAYS = 14_400;
+
+it.each([
+  ["a deposit, the professional cancels", deposit, null, "pro", DEPOSIT],
+  ["a deposit, cancelled in time", deposit, null, "customer", 0],
+  [
+    "a deposit given back in time",
+    { ...deposit, keepOnTime: 0 },
+    null,
+    "customer",
+    DEPOSIT,
+  ],
+  [
+    "a part of a deposit in time",
+    { ...deposit, keepOnTime: 50 },
+    null,
+    "customer",
+    DEPOSIT / 2,
+  ],
+  [
+    "a deposit cancelled too late",
+    { ...deposit, keepOnTime: 0 },
+    TEN_DAYS,
+    "customer",
+    0,
+  ],
+  ["the whole price, the professional cancels", WHOLE, TEN_DAYS, "pro", PRICE],
+  ["the whole price, cancelled in time", WHOLE, null, "customer", PRICE],
+  [
+    "the whole price, cancelled too late",
+    WHOLE,
+    TEN_DAYS,
+    "customer",
+    PRICE - KEPT,
+  ],
+] as const)(
+  "gives back what was agreed: %s",
+  async (_name, terms, lead, who, back) => {
+    const x = await shop();
+    await x.lead(lead);
+    const { revision } = await x.rule(terms);
+    const paid = terms.label === "total" ? PRICE : DEPOSIT;
+    const { visit, cookie } = await x.booked(revision, paid);
+    // Both are told beforehand, and it is what happens.
+    const [held] = await x.money(visit);
+    expect(held).toMatchObject({ state: "held", amount: paid });
+    if (who === "customer") {
+      expect(held!.refundIfCustomerCancels).toBe(back);
+      expect((await left(x, visit, cookie)).data.ifCancelled).toEqual({
+        refundCents: back,
+        keptCents: paid - back,
+      });
+    }
+    await x.cancel(visit, who === "customer");
+    expect((await left(x, visit, cookie)).data).toMatchObject({
+      refunding: back > 0,
+      ifCancelled: null,
+    });
+    expect(await x.money()).toHaveLength(back > 0 ? 1 : 0);
+    expect(await refunds()).toEqual(back > 0 ? [`refunds ${back}`] : []);
+    expect((await left(x, visit, cookie)).data).toMatchObject({
+      refunding: false,
+      refundedCents: back,
+    });
+    expect(
+      (
+        await db.query(
+          "select kind,amount from private.money_in($1,'UTC') order by kind",
+          [x.id],
+        )
+      ).rows,
+    ).toEqual([
+      { kind: "received", amount: paid },
+      ...(back > 0 ? [{ kind: "returned", amount: back }] : []),
+    ]);
+  },
+);
+
+it("follows the customer who cancels from her own space", async () => {
+  const x = await shop();
+  await x.lead(60);
+  const { revision } = await x.rule({ ...deposit, keepOnTime: 40 });
+  const { visit, token } = await x.booked(revision, DEPOSIT);
+  await admin
+    .rpc("client_hub_cancel_appointment", {
+      p_session_token: token,
+      p_business_id: x.id,
+      p_appointment_id: visit,
+      p_expected_version: 1,
+      p_request_id: randomUUID(),
+    })
+    .throwOnError();
+  expect(await refunds()).toEqual([`refunds ${DEPOSIT * 0.6}`]);
+});
+
+it("leaves a day to take back an absence marked by mistake", async () => {
+  const x = await shop();
+  const { revision } = await x.rule(WHOLE);
+  const { visit, begin, cookie } = await x.booked(revision, PRICE);
+  await begin();
+  expect((await x.money(visit))[0]!.refundIfAbsent).toBe(PRICE - KEPT);
+  await x.status(visit, "no_show");
+  expect((await left(x, visit, cookie)).data.refunding).toBe(true);
+  expect(await refunds()).toEqual([]);
+  await x.status(visit, "completed");
+  expect((await left(x, visit, cookie)).data.refunding).toBe(false);
+  expect(await due(x, visit)).toBe(0);
+  await db.query(
+    "update public.appointments set status='no_show' where id=$1",
+    [visit],
+  );
+  await db.query(
+    "update private.client_checkouts set refund_after=now() where appointment_id=$1",
+    [visit],
+  );
+  expect(await refunds()).toEqual([`refunds ${PRICE - KEPT}`]);
+  // Done after all, once the money left: only what was kept is paid.
+  await x.status(visit, "completed");
+  expect(await due(x, visit)).toBe(PRICE - KEPT);
+});
+
+it("shows a refund Stripe would not make, and asks for the terms again when the delay changes", async () => {
+  const x = await shop();
+  const { revision } = await x.rule(deposit);
+  const { visit } = await x.booked(revision, DEPOSIT);
+  await x.lead(120);
+  const again = await x.owner.client
+    .rpc("client_payment_rule", {
+      p_business_id: x.id,
+      p_service_id: x.serviceId,
+    })
+    .throwOnError();
+  expect((again.data as { revision: string }).revision).not.toBe(revision);
+  await x.cancel(visit, false);
+  await dispatchPayment(admin, async () => ({ id: "re_1", status: "failed" }));
+  expect(await x.money()).toMatchObject([
+    { appointmentId: visit, state: "review", refundCents: DEPOSIT },
+  ]);
+  expect(await refunds()).toEqual([]);
+  const other = await createProfessional("other");
+  for (const client of [other.client, anonClient()]) {
+    expect(
+      (await client.rpc("client_online_money", { p_business_id: x.id })).error
+        ?.code,
+    ).toBe("42501");
+    expect(
+      (
+        await client.rpc("agenda_cancel_for_client", {
+          p_business_id: x.id,
+          p_appointment_id: visit,
+          p_expected_version: 1,
+        })
+      ).error,
+    ).toBeTruthy();
+  }
 });
