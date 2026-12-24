@@ -299,7 +299,7 @@ export function Sheet({
           {children}
         </div>
         {footer ? (
-          <footer className="border-t border-line bg-paper-raised px-5 pt-3 pb-[max(env(safe-area-inset-bottom),0.9rem)] sm:px-6">
+          <footer className="rounded-b-[inherit] border-t border-line bg-paper-raised px-5 pt-3 pb-[max(env(safe-area-inset-bottom),0.9rem)] sm:px-6">
             {footer}
           </footer>
         ) : null}

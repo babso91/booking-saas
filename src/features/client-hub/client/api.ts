@@ -5,6 +5,7 @@ import type {
   ClientHubLoyaltyDto,
   ClientHubProfileDto,
 } from "@/features/client-hub/types";
+import type { ClientHubRescheduleSlots } from "@/features/client-hub/data/appointment-actions";
 import type {
   BalanceCheckoutDto,
   BalanceDto,
@@ -175,6 +176,46 @@ export function cancelHubAppointment(
     `${business(businessId)}/appointments/${encodeURIComponent(appointmentId)}/cancel`,
     { ...json("POST", input), signal },
   );
+}
+
+export function rescheduleHubAppointment(
+  businessId: string,
+  appointmentId: string,
+  input: { requestId: string; expectedVersion: number; startsAt: string },
+  signal?: AbortSignal,
+) {
+  return request<ClientHubAppointmentDetailDto>(
+    `${business(businessId)}/appointments/${encodeURIComponent(appointmentId)}/reschedule`,
+    { ...json("POST", input), signal },
+  );
+}
+
+/** The times she could move it to, on these days of the business. */
+export async function fetchRescheduleSlots(
+  businessId: string,
+  appointmentId: string,
+  days: string[],
+  signal?: AbortSignal,
+): Promise<HubResult<ClientHubRescheduleSlots[]>> {
+  const answers = await Promise.all(
+    days.map((date) =>
+      request<ClientHubRescheduleSlots>(
+        `${business(businessId)}/appointments/${encodeURIComponent(appointmentId)}/reschedule-slots?date=${date}`,
+        { method: "GET", signal },
+      ),
+    ),
+  );
+  // One session, one account: a day that says otherwise speaks for all.
+  const account = answers[0]?.account ?? null;
+  const odd = answers.find(
+    (answer) => !answer.ok || answer.account !== account,
+  );
+  if (odd && !odd.ok) return odd;
+  return {
+    ok: true,
+    data: answers.flatMap((answer) => (answer.ok ? [answer.data] : [])),
+    account: odd ? odd.account : account,
+  };
 }
 
 const balance = (businessId: string, appointmentId: string) =>

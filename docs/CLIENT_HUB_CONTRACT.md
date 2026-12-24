@@ -475,16 +475,17 @@ Migration : `20261115120000_hub_appointment_actions.sql`.
 
 ### Détail d'un rendez-vous
 
-L’interface de staging propose l’annulation depuis le détail du rendez-vous
-quand `actions.cancel.allowed` l’autorise. La cliente confirme avant l’envoi ;
+L’interface propose l’annulation et le déplacement depuis le détail du
+rendez-vous quand `actions.cancel.allowed` et `actions.reschedule.allowed`
+les autorisent. Le déplacement lit les créneaux une semaine à la fois. La cliente confirme avant l’envoi ;
 une réponse réseau perdue est réessayée avec le même `requestId`. L’identité
 du compte porté par la réponse est contrôlée comme pour les lectures du Hub.
 
 La professionnelle propriétaire ou administratrice règle le délai dans
-**Horaires → Annulation en ligne**. Le réglage reste désactivé par défaut et
+**Horaires → Annuler ou déplacer en ligne**. Le réglage reste désactivé par défaut et
 ne modifie jamais les conditions des rendez-vous déjà créés. L’accès du CRM
-à l’espace cliente reste une autorisation manuelle distincte. Le déplacement
-dispose de ses routes serveur, mais n’est pas proposé par cette interface.
+à l’espace cliente reste une autorisation manuelle distincte. Le délai pour
+déplacer se règle au même endroit, séparément de celui pour annuler.
 
 Les e-mails transactionnels de rendez-vous conduisent à
 `/espace/connexion?next=<chemin du détail>` ; après le code, la même fiche est
