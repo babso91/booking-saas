@@ -118,6 +118,11 @@ export function PaidOnline({
   currency: string;
 }) {
   const price = (cents: number) => formatPrice(cents, currency);
+  // An absence can give back a part only: the rest never leaves by itself.
+  const kept = (item: OnlineMoney) =>
+    item.refundCents !== null && item.refundCents < item.amount
+      ? `, ${price(item.amount - item.refundCents)} gardés`
+      : "";
   return items.map((item) => (
     <span key={item.id} className="block">
       {price(item.amount)}{" "}
@@ -128,9 +133,9 @@ export function PaidOnline({
       {item.state === "held" ? null : (
         <span className="block text-[14px] text-ink-soft">
           {item.state === "refunded" ? (
-            `${price(item.refundCents ?? item.amount)} rendus`
+            `${price(item.refundCents ?? item.amount)} rendus${kept(item)}`
           ) : item.state === "refunding" ? (
-            `${price(item.refundCents ?? item.amount)} ${item.waiting ? "à rendre par Stripe, dès que ton solde suffit" : "en cours de remboursement"}`
+            `${price(item.refundCents ?? item.amount)} ${item.waiting ? "à rendre par Stripe, dès que ton solde suffit" : "en cours de remboursement"}${kept(item)}`
           ) : (
             <Link
               href="/app/money"
@@ -271,13 +276,14 @@ export function IfAbsent({
       {feeIfAbsent ? (
         <span className="block">
           {price(feeIfAbsent)} de frais sont prévus. Ils suivent ta règle :
-          prélevés tout seuls, ou quand tu le demandes dans « Ton argent ».
+          prélevés tout seuls au bout de 24 h, ou quand tu le demandes dans
+          « Ton argent ».
         </span>
       ) : null}
-      {ifAbsent ? (
+      {ifAbsent || feeIfAbsent ? (
         <span className="mt-1 block text-[14px] text-ink-soft">
-          L’argent part dans 24 h. En cas d’erreur, remets le rendez-vous en
-          confirmé avant.
+          {ifAbsent ? "L’argent part dans 24 h. " : ""}En cas d’erreur, remets
+          le rendez-vous en confirmé avant.
         </span>
       ) : null}
     </p>

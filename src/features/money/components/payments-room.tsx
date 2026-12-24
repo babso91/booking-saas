@@ -278,9 +278,10 @@ export function PaymentsRoom({
               )}
             </section>
             <p className={styles.legal}>
-              Changer une règle ne touche pas les rendez-vous déjà pris. Un
-              acompte n’est jamais rendu tout seul : s’il faut le rendre, c’est
-              à toi de le faire.
+              Changer une règle ne touche pas les rendez-vous déjà pris. Si tu
+              annules, tout ce qui a été payé est rendu tout seul. Sinon, c’est
+              ta règle qui décide. Ne rembourse rien toi-même, sauf si « Ton
+              argent » te le demande : la personne serait payée deux fois.
             </p>
           </div>
         </div>

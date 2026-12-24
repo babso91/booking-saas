@@ -900,6 +900,8 @@ function Refund({
 }) {
   const how = `refund-${item.id}`;
   const stuck = item.state === "review";
+  /** Paid while the slot was going to someone else: there is no visit. */
+  const unbooked = item.appointmentId === null;
   const amount = item.refundCents ?? item.amount;
   return (
     <li className={styles.due} data-open={open ? "" : undefined}>
@@ -914,7 +916,7 @@ function Refund({
           <b>{formatDayMonth(day).replace(".", "")}</b>
         </span>
         <span className={styles.who}>
-          <b>{item.client ?? "Sans nom"}</b>
+          <b>{item.client ?? item.contact ?? "Sans nom"}</b>
           <span data-stuck={stuck || undefined}>
             {stuck
               ? "À rendre toi-même"
@@ -936,12 +938,34 @@ function Refund({
       >
         <div>
           <div className={styles.how}>
+            {unbooked ? (
+              <p>
+                Le créneau du {formatDayMonth(day)} venait d’être pris : cette
+                personne a payé, mais n’a pas de rendez-vous.{" "}
+                {item.contact ? (
+                  <>
+                    Pour lui en proposer un autre :{" "}
+                    <a
+                      href={
+                        item.contact.includes("@")
+                          ? `mailto:${item.contact}`
+                          : `tel:${item.contact}`
+                      }
+                    >
+                      {item.contact}
+                    </a>
+                  </>
+                ) : null}
+              </p>
+            ) : null}
             <p>
               {stuck
                 ? "Stripe n’a pas pu rendre cette somme. Rends-la depuis ton espace Stripe, en une seule fois : la ligne partira d’elle-même. Ou rends-la autrement, puis dis-le ici."
                 : item.waiting
                   ? "Ton solde Stripe est trop bas pour l’instant. Stripe enverra la somme tout seul dès qu’il suffira. Ne la rends surtout pas à la main en attendant : la personne serait remboursée deux fois."
-                  : "Tu n’as rien à faire : la somme revient sur sa carte en quelques jours. Après une absence, l’argent part au bout de 24 h. Si c’était une erreur, remets le rendez-vous en confirmé avant."}
+                  : unbooked
+                    ? "Tu n’as rien à faire : la somme revient sur sa carte en quelques jours."
+                    : "Tu n’as rien à faire : la somme revient sur sa carte en quelques jours. Après une absence, l’argent part au bout de 24 h. Si c’était une erreur, remets le rendez-vous en confirmé avant."}
             </p>
             {stuck ? (
               <div className={styles.methods}>
@@ -967,14 +991,16 @@ function Refund({
                   Mes paiements en ligne
                 </Link>
               ) : null}
-              <Link
-                href={{
-                  pathname: "/app",
-                  query: { date: day, rdv: item.appointmentId },
-                }}
-              >
-                Voir le rendez-vous
-              </Link>
+              {unbooked ? null : (
+                <Link
+                  href={{
+                    pathname: "/app",
+                    query: { date: day, rdv: item.appointmentId },
+                  }}
+                >
+                  Voir le rendez-vous
+                </Link>
+              )}
             </div>
           </div>
         </div>
