@@ -69,6 +69,10 @@ async function salon(keepOnTime: number) {
      select $1, day, '08:00', '20:00' from generate_series(0, 6) day`,
     [businessId],
   );
+  await db.query(
+    "update public.business_settings set cancellation_lead_minutes = 1440 where business_id = $1",
+    [businessId],
+  );
   const account = "acct_" + randomUUID().replaceAll("-", "");
   await db.query("insert into private.connect_accounts values ($1, $2, true)", [
     businessId,
@@ -158,10 +162,13 @@ it("a deposit, then the rest once there; the professional cancels: all of it com
   await visit.open();
   await page.getByRole("button", { name: "Annuler ce rendez-vous" }).waitFor();
   expect(await page.getByText("Reste à régler").count()).toBe(0);
-  await db.query(
+  const {
+    rows: [begun],
+  } = await db.query<{ day: string }>(
     `update public.appointments set starts_at = now() - interval '3 hours',
-       ends_at = now() - interval '105 minutes' where id = $1`,
-    [visit.id],
+       ends_at = now() - interval '105 minutes' where id = $1
+     returning (starts_at at time zone $2)::date::text as day`,
+    [visit.id, TZ],
   );
   await visit.open();
   await page.getByRole("heading", { name: /Reste à régler 45,00/ }).waitFor();
@@ -184,7 +191,7 @@ it("a deposit, then the rest once there; the professional cancels: all of it com
     })),
   );
   const agenda = await desk.newPage();
-  await agenda.goto(`/app?rdv=${visit.id}`);
+  await agenda.goto(`/app?date=${begun!.day}&rdv=${visit.id}`);
   await agenda.getByRole("button", { name: "Annuler le rendez-vous" }).click();
   const dialog = agenda.getByRole("dialog", {
     name: "Annuler ce rendez-vous ?",
