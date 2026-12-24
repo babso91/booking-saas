@@ -158,7 +158,7 @@ describe("erasing a customer reaches what was added since", () => {
     expect(await visitOf(ines.appointment)).toEqual(ERASED_VISIT);
     expect(await requestOf(ines.request)).toEqual({
       status: "expired",
-      client_first_name: "Cliente effacée",
+      client_first_name: "Personne effacée",
       client_last_name: null,
       client_email: "adresse-effacee",
       client_phone: null,
@@ -251,7 +251,7 @@ describe("erasing a customer reaches what was added since", () => {
       email: null,
       phone: null,
       tags: null,
-      display_name: "Cliente effacée",
+      display_name: "Personne effacée",
     };
     expect(imported.rows).toMatchObject([
       { ...blank, state: "create", reason: null },
@@ -268,7 +268,7 @@ describe("erasing a customer reaches what was added since", () => {
       code,
       remaining_amount_cents: 3000,
       status: "active",
-      recipient_name: "Cliente effacée",
+      recipient_name: "Personne effacée",
       recipient_email: null,
       personal_message: null,
     });
@@ -277,7 +277,7 @@ describe("erasing a customer reaches what was added since", () => {
       [client],
     );
     expect(emails.rows.map((row) => row.payload)).toEqual([
-      { client_first_name: "Cliente effacée", service_name: "Pose" },
+      { client_first_name: "Personne effacée", service_name: "Pose" },
     ]);
   });
 
