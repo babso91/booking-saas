@@ -3,9 +3,12 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
+import { purgeExpiredBookingPhotos } from "@/features/booking-requests/data/requests";
 import { runBusinessAction } from "@/features/businesses/actions/run-business-action";
 import { AppException } from "@/lib/errors";
+import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { databaseException } from "@/lib/supabase/errors";
+import type { AppSupabaseClient } from "@/lib/supabase/types";
 
 import { clientIdSchema } from "../schemas/crm";
 
@@ -51,6 +54,12 @@ export async function eraseClientDataAction(input: unknown) {
       return data as { erased: boolean; erasedAt: string };
     },
   );
-  if (result.ok) revalidatePath("/app/clients");
+  if (result.ok) {
+    revalidatePath("/app/clients");
+    // Her photos are already hidden; the scheduled cleanup retries a failure.
+    await purgeExpiredBookingPhotos(
+      createAdminSupabaseClient() as AppSupabaseClient,
+    ).catch((error) => console.error("Booking photo purge failed", error));
+  }
   return result;
 }

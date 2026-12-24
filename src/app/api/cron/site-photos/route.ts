@@ -1,3 +1,4 @@
+import { purgeExpiredBookingPhotos } from "@/features/booking-requests/data/requests";
 import { runSitePhotoMaintenance } from "@/features/sites/data/photos";
 import { isAuthorizedCronRequest } from "@/lib/cron-auth";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
@@ -7,7 +8,8 @@ import type { AppSupabaseClient } from "@/lib/supabase/types";
 // (docs/SITE_PUBLISHING_CONTRACT.md § 8): abandoned uploads, conversions
 // past their deadline, file deletions left by a failure or an interruption
 // or run again once the signed upload URLs can no longer write, and the
-// bucket's reconciliation with the database. Schedule every 15 minutes at
+// bucket's reconciliation with the database. Also deletes the booking
+// requests' photos past their expiry. Schedule every 15 minutes at
 // deploy, with `Authorization: Bearer $CRON_SECRET`. Answers 500 (after
 // doing the rest) when the reconciliation failed.
 
@@ -19,9 +21,12 @@ async function handle(request: Request) {
     return Response.json({ error: "unauthorized" }, { status: 401 });
   }
   try {
-    const result = await runSitePhotoMaintenance(
-      createAdminSupabaseClient() as AppSupabaseClient,
+    const service = createAdminSupabaseClient() as AppSupabaseClient;
+    // On its own: a failure here must not stop the mini-site photos' cleanup.
+    await purgeExpiredBookingPhotos(service).catch((error) =>
+      console.error("Booking photo purge failed", error),
     );
+    const result = await runSitePhotoMaintenance(service);
     if (result.failed > 0) {
       console.error(
         "Site photo cleanup: deletions still failing",

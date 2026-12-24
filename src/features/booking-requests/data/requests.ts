@@ -51,6 +51,7 @@ type RawRequestRow = {
     mime_type: AllowedPhotoMimeType;
     size_bytes: number;
     position: number;
+    expires_at: string;
   }>;
 };
 
@@ -259,6 +260,38 @@ export async function createBookingRequestWithPhotos(
   }
 }
 
+/**
+ * Deletes the files, then the rows, of photos past `expires_at`: 90 days, or
+ * at once when their customer is erased (20261228100000). A failure leaves the
+ * rows, so the next run tries again.
+ */
+export async function purgeExpiredBookingPhotos(
+  adminClient: AppSupabaseClient,
+  limit = 200,
+): Promise<number> {
+  const { data, error } = await adminClient
+    .from("booking_request_photos")
+    .select("id, storage_path")
+    .lte("expires_at", new Date().toISOString())
+    .order("expires_at")
+    .limit(limit);
+  if (error) throw databaseException(error);
+  if (data.length === 0) return 0;
+  const removed = await adminClient.storage
+    .from(BOOKING_PHOTO_BUCKET)
+    .remove(data.map((photo) => photo.storage_path));
+  if (removed.error) throw removed.error;
+  const deleted = await adminClient
+    .from("booking_request_photos")
+    .delete()
+    .in(
+      "id",
+      data.map((photo) => photo.id),
+    );
+  if (deleted.error) throw databaseException(deleted.error);
+  return data.length;
+}
+
 export async function listBusinessBookingRequests(
   client: AppSupabaseClient,
   adminClient: AppSupabaseClient | null,
@@ -274,7 +307,7 @@ export async function listBusinessBookingRequests(
       client_first_name, client_last_name, client_email, client_phone, project_brief,
       approved_starts_at, approved_duration_minutes, approved_price_cents,
       pro_response_note, decline_reason, appointment_id, created_at,
-      booking_request_photos ( id, storage_path, mime_type, size_bytes, position )
+      booking_request_photos ( id, storage_path, mime_type, size_bytes, position, expires_at )
     `,
     )
     .eq("business_id", businessId)
@@ -285,7 +318,16 @@ export async function listBusinessBookingRequests(
     throw databaseException(error as never);
   }
 
-  const rows = (Array.isArray(data) ? data : []) as RawRequestRow[];
+  // An expired photo is only waiting for its file to be deleted.
+  const now = Date.now();
+  const rows = ((Array.isArray(data) ? data : []) as RawRequestRow[]).map(
+    (row) => ({
+      ...row,
+      booking_request_photos: (row.booking_request_photos ?? []).filter(
+        (photo) => new Date(photo.expires_at).getTime() > now,
+      ),
+    }),
+  );
 
   const allPaths = rows.flatMap((row) =>
     (row.booking_request_photos ?? []).map((p) => p.storage_path),
