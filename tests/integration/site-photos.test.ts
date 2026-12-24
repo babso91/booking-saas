@@ -164,9 +164,15 @@ beforeAll(async () => {
     createBusiness(alice.userId),
     createBusiness(bruno.userId),
   ]);
-  // Deletions left by earlier test runs, served the oldest first: done now,
-  // or they would fill the tests' own cleanups.
-  while ((await cleanUpNow()).done > 0);
+  // What earlier test runs left to clean up is served the oldest first: done
+  // now, or it would fill the tests' own cleanups.
+  for (let left = 1; left > 0;) {
+    const { abandoned, conversions, done } = await runSitePhotoMaintenance(
+      bookingClient(),
+      { limit: 500, now: new Date(Date.now() + 120_000) },
+    );
+    left = abandoned + conversions + done;
+  }
 });
 
 const writerFor = (business: TestBusiness, account: Account): SiteWriter => ({
