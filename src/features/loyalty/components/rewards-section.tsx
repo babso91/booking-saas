@@ -2,6 +2,7 @@
 
 import { useRef, useState } from "react";
 
+import { useClientWords } from "@/features/experience/studio/wording";
 import { Button } from "@/components/ui/button";
 import { PlusIcon } from "@/components/ui/icons";
 import { Notice } from "@/components/ui/notice";
@@ -52,6 +53,7 @@ export function RewardsSection({
   onRewards: (update: (rewards: RewardDto[]) => RewardDto[]) => void;
 }) {
   const [sheet, setSheet] = useState<RewardSheetTarget | null>(null);
+  const { clients } = useClientWords();
   const [sheetRun, setSheetRun] = useState(0);
   const [row, setRow] = useState<RowState | null>(null);
   const [announcement, setAnnouncement] = useState("");
@@ -113,7 +115,7 @@ export function RewardsSection({
   return (
     <Card
       title="Récompenses"
-      description="Ce que tes clientes obtiennent avec leurs points. Tu les attribues depuis la fiche cliente."
+      description={`Ce que tes ${clients} obtiennent avec leurs points. Tu les attribues depuis leur fiche.`}
       action={
         <Button
           size="md"

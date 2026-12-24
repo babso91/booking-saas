@@ -56,7 +56,7 @@ export function OwnVisitNotice() {
     >
       <p className="min-w-0 flex-1 basis-64">
         Ton site publié : une réservation faite ici est réelle. Pour essayer,
-        passe par « Simuler le parcours cliente ».
+        passe par « Simuler le parcours » dans ton Studio.
       </p>
       {/* Her page opened from the Studio in a new tab (no way back on a
           phone): the tab closes when the browser lets it, and her Studio is

@@ -78,15 +78,15 @@ const view = (status: Partial<Outbound>) =>
     ...status,
   });
 
-describe("outboundView — Booking → Google", () => {
+describe("outboundView — Higani → Google", () => {
   it("maps every state the types allow to a recoverable screen, in plain words", () => {
     for (const status of everyOutbound) {
       const result = outboundView(status);
       const text = [result.title, result.body, result.note ?? ""].join(" ");
       expect(result.title.length, JSON.stringify(status)).toBeGreaterThan(0);
       expect(text, JSON.stringify(status)).not.toMatch(TECHNICAL);
-      // Booking appointments are never presented as at risk.
-      expect(text).not.toMatch(/perdu(?!\s+dans)|supprimés de Booking/i);
+      // Higani appointments are never presented as at risk.
+      expect(text).not.toMatch(/perdu(?!\s+dans)|supprimés de Higani/i);
       if (status.health === "action_required") {
         expect(result.primary, JSON.stringify(status)).toBeDefined();
       }
@@ -121,7 +121,7 @@ describe("outboundView — Booking → Google", () => {
     });
     expect(result.title).toBe("Nouveau compte Google connecté");
     expect(result.primary).toEqual({ cta: "enable", label: "Réactiver" });
-    expect(result.body).toContain("Rien n’a été perdu dans Booking");
+    expect(result.body).toContain("Rien n’a été perdu dans Higani");
   });
 
   it("pending: preparing the calendar, or sending the latest changes — never a failure", () => {
@@ -144,7 +144,7 @@ describe("outboundView — Booking → Google", () => {
     expect(healthy).toMatchObject({
       tone: "active",
       title: "Synchronisation active",
-      note: "Booking reste la référence de tes rendez-vous.",
+      note: "Higani reste la référence de tes rendez-vous.",
       showCalendar: true,
     });
     expect(healthy.primary).toBeUndefined();
@@ -154,7 +154,7 @@ describe("outboundView — Booking → Google", () => {
       title: "Synchronisation temporairement retardée",
       secondary: { cta: "retry", label: "Réessayer maintenant" },
     });
-    expect(retrying.body).toContain("bien enregistrés dans Booking");
+    expect(retrying.body).toContain("bien enregistrés dans Higani");
   });
 
   it.each([
@@ -175,7 +175,7 @@ describe("outboundView — Booking → Google", () => {
     [
       "reactivate",
       "calendar_deleted",
-      "Ton calendrier Booking a été supprimé",
+      "Ton calendrier Higani a été supprimé",
       "reactivate",
       "Réactiver la synchronisation",
     ],
@@ -215,7 +215,7 @@ describe("outboundView — Booking → Google", () => {
       actionRequired: "reactivate",
       reason: "calendar_deleted",
     }).body;
-    expect(body).toContain("Tes rendez-vous restent intacts dans Booking");
+    expect(body).toContain("Tes rendez-vous restent intacts dans Higani");
     expect(body).toContain("créer un nouveau calendrier Google");
     expect(body).toContain("y remettre tes rendez-vous déjà synchronisés");
   });
@@ -240,8 +240,8 @@ const calendar = (
   ...overrides,
 });
 
-describe("Google → Booking", () => {
-  it("never offers Booking's own calendar as a blocking calendar", () => {
+describe("Google → Higani", () => {
+  it("never offers Higani's own calendar as a blocking calendar", () => {
     const list = [
       calendar({ id: "a" }),
       calendar({ id: "b", bookingCalendar: true, selectable: false }),

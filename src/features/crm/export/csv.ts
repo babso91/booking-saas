@@ -14,7 +14,7 @@ const statusLabels: Record<string, string> = {
   past: "Passé",
   completed: "Terminé",
   cancelled: "Annulé",
-  no_show: "Absente",
+  no_show: "Absence",
 };
 
 /** One cell: neutralized, then quoted when it needs to be. */
@@ -90,12 +90,12 @@ export function exportCsv(file: ExportRows) {
   return `${BOM}${lines.join("\r\n")}\r\n`;
 }
 
-/** "clientes-atelier-nora-2026-11-23.csv". */
+/** "clients-atelier-nora-2026-11-23.csv". */
 export function exportFileName(
   scope: ExportRows["scope"],
   slug: string,
   date: string,
 ) {
-  const what = scope === "contacts" ? "clientes" : "clientes-et-visites";
+  const what = scope === "contacts" ? "clients" : "clients-et-visites";
   return `${what}-${slug}-${date}.csv`;
 }

@@ -12,11 +12,11 @@ import type {
 // fails the type check here instead of reaching the screen raw.
 
 export const filterLabels: Record<ClientFilter, string> = {
-  all: "Toutes",
+  all: "Tout le monde",
   upcoming: "Rendez-vous à venir",
   no_upcoming: "Sans rendez-vous à venir",
-  visited: "Déjà venues",
-  never_visited: "Jamais venues",
+  visited: "Au moins une visite",
+  never_visited: "Aucune visite",
 };
 
 export const sortLabels: Record<ClientSort, string> = {
@@ -40,7 +40,7 @@ export const appointmentStatusCopy: Record<
 > = {
   completed: { label: "Terminé", tone: "done" },
   cancelled: { label: "Annulé", tone: "cancelled" },
-  no_show: { label: "Absente", tone: "absent" },
+  no_show: { label: "Absence", tone: "absent" },
   confirmed: { label: "Statut à indiquer", tone: "pending" },
 };
 

@@ -184,7 +184,7 @@ describe("Carnet in a browser", () => {
       await service.selectOption(value!);
       await form.getByLabel("Date").fill(FUTURE);
       await form.getByLabel("Heure").fill(time);
-      await form.getByLabel("Rechercher une cliente").fill("Eva");
+      await form.getByLabel("Rechercher un client").fill("Eva");
       await form.getByRole("button", { name: /Eva Visite/ }).click();
       await form.getByRole("button", { name: "Créer le rendez-vous" }).click();
       return form;
@@ -557,11 +557,11 @@ describe("Carnet in a phone", () => {
       await page
         .getByRole("heading", { name: "Horaires", level: 1, exact: true })
         .waitFor();
-      await nav.getByRole("link", { name: "Clientes" }).click();
+      await nav.getByRole("link", { name: "Clients" }).click();
       await page.waitForURL("**/app/clients");
       expect(
         await nav
-          .getByRole("link", { name: "Clientes" })
+          .getByRole("link", { name: "Clients" })
           .getAttribute("aria-current"),
       ).toBe("page");
       expect(errors).toEqual([]);

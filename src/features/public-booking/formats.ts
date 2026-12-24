@@ -14,12 +14,12 @@ export const bookingFormatCopy: Record<
   classic: {
     name: "Classique",
     description:
-      "Ta cliente choisit sa prestation puis son horaire dans le parcours habituel de ton univers.",
+      "On choisit sa prestation puis son horaire dans le parcours habituel de ton univers.",
   },
   calendar: {
     name: "Calendrier",
     description:
-      "Après la prestation, le mois s’ouvre sur les jours disponibles. Ta cliente touche une date pour choisir l’heure.",
+      "Après la prestation, le mois s’ouvre sur les jours disponibles. On touche une date pour choisir l’heure.",
   },
   chronological: {
     name: "Chronologique",
@@ -29,11 +29,11 @@ export const bookingFormatCopy: Record<
   showcase: {
     name: "Vitrine",
     description:
-      "Tes réalisations et ton catalogue ouvrent la réservation. Ta cliente explore ton travail avant de choisir sa prestation.",
+      "Tes réalisations et ton catalogue ouvrent la réservation. On explore ton travail avant de choisir sa prestation.",
   },
   guided: {
     name: "Guidé",
     description:
-      "Ta cliente avance étape par étape, de la catégorie de prestation à la confirmation, avec ses choix sous les yeux.",
+      "On avance étape par étape, de la catégorie de prestation à la confirmation, avec ses choix sous les yeux.",
   },
 };

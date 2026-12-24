@@ -433,7 +433,7 @@ function SaveFailure({
       return (
         <Notice
           tone="warning"
-          title="Cet email est déjà celui d’une cliente"
+          title="Cet email est déjà celui d’une autre fiche"
           action={
             error.conflict ? (
               <Link

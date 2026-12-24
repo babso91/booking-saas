@@ -76,8 +76,7 @@ export function BookingRhythmEditor({
         Rythme des réservations
       </h2>
       <p className="text-sm text-ink-muted">
-        Choisis comment tes créneaux s’enchaînent quand une cliente réserve en
-        ligne.
+        Choisis comment tes créneaux s’enchaînent quand on réserve en ligne.
       </p>
       <form
         className="flex flex-col items-start gap-4"
@@ -96,7 +95,7 @@ export function BookingRhythmEditor({
         />
         <Choice
           label="Pause après chaque rendez-vous"
-          hint="Gardée libre pour ranger ou souffler avant la cliente suivante."
+          hint="Gardée libre pour ranger ou souffler avant le rendez-vous suivant."
           options={choicesWith(rhythmBufferOptions, draft.bufferMinutes)}
           value={draft.bufferMinutes}
           disabled={pending}

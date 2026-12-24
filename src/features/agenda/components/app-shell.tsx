@@ -1,5 +1,6 @@
 "use client";
 
+import { useClientWords } from "@/features/experience/studio/wording";
 import { Crystal } from "@/features/appearance/optics/crystal";
 import { DashboardLogo } from "@/features/appearance/components/dashboard-media-provider";
 import { NotificationBell } from "@/features/dashboard/components/booking-notifications";
@@ -136,6 +137,7 @@ function AreaFrame({ business, current = "agenda", children }: ShellProps) {
     current === "site" ||
     current === "appearance";
   const [accountOpen, setAccountOpen] = useState(false);
+  const { Clients } = useClientWords();
   const style = useDashboardStyle();
 
   if (style === "carnet")
@@ -205,7 +207,7 @@ function AreaFrame({ business, current = "agenda", children }: ShellProps) {
             href={CLIENTS}
             className={item("clients")}
           >
-            <UsersIcon size={18} /> Clientes
+            <UsersIcon size={18} /> {Clients}
           </RoomLink>
           <RoomLink
             section="services"
@@ -379,7 +381,8 @@ function AreaFrame({ business, current = "agenda", children }: ShellProps) {
             current === "clients" ? "font-semibold text-ink" : "text-ink-soft",
           )}
         >
-          <UsersIcon size={21} /> Clientes
+          <UsersIcon size={21} />{" "}
+          <span className="max-w-full truncate px-0.5">{Clients}</span>
         </RoomLink>
         <RoomLink
           section="services"

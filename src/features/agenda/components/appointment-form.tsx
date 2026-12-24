@@ -1,5 +1,6 @@
 "use client";
 
+import { useClientWords } from "@/features/experience/studio/wording";
 import { DateJump } from "@/features/agenda/components/date-jump";
 import { useRef, useState, type FormEvent } from "react";
 
@@ -97,6 +98,7 @@ export function AppointmentForm({
   const locked = original !== null && original.status !== "confirmed";
 
   const [serviceId, setServiceId] = useState(original?.service.id ?? "");
+  const { Client } = useClientWords();
   const [date, setDate] = useState(originalDate);
   const [time, setTime] = useState(originalTime);
   const [askOccurrence, setAskOccurrence] = useState(false);
@@ -145,7 +147,7 @@ export function AppointmentForm({
     if (askOccurrence && !occurrence)
       errors.occurrence = "Choisis laquelle des deux heures.";
     if (clientMode === "existing" || original) {
-      if (!picked) errors.clientId = "Choisis une cliente.";
+      if (!picked) errors.clientId = "Choisis une fiche.";
     } else if (!newClient.firstName.trim()) {
       errors["client.firstName"] = "Indique au moins le prénom.";
     }
@@ -395,17 +397,17 @@ export function AppointmentForm({
         </fieldset>
       ) : null}
 
-      <section className="flex flex-col gap-3" aria-label="Cliente">
+      <section className="flex flex-col gap-3" aria-label={Client}>
         {!original ? (
           <div
             role="tablist"
-            aria-label="Type de cliente"
+            aria-label="Fiche existante ou nouvelle"
             className="grid grid-cols-2 gap-1 rounded-2xl bg-sand/70 p-1"
           >
             {(
               [
-                ["existing", "Cliente existante"],
-                ["new", "Nouvelle cliente"],
+                ["existing", "Fiche existante"],
+                ["new", "Nouvelle fiche"],
               ] as const
             ).map(([value, label]) => (
               <button
@@ -426,7 +428,7 @@ export function AppointmentForm({
             ))}
           </div>
         ) : (
-          <p className="text-[15px] font-medium text-ink">Cliente</p>
+          <p className="text-[15px] font-medium text-ink">{Client}</p>
         )}
 
         {clientMode === "existing" || original ? (

@@ -163,7 +163,7 @@ export function ClosuresEditor({ businessId }: { businessId: string }) {
     setNotice(
       `Fermeture enregistrée.${parts.length ? ` Rendez-vous : ${parts.join(", ")}.` : ""}${
         done.notified
-          ? ` ${done.notified} cliente${done.notified > 1 ? "s" : ""} prévenue${done.notified > 1 ? "s" : ""} par e-mail.`
+          ? ` ${done.notified} personne${done.notified > 1 ? "s" : ""} prévenue${done.notified > 1 ? "s" : ""} par e-mail.`
           : ""
       }`,
     );
@@ -337,8 +337,8 @@ export function ClosuresEditor({ businessId }: { businessId: string }) {
         onConfirm={() => void remove()}
       >
         <p className="text-sm text-ink-muted">
-          Les clientes pourront de nouveau réserver selon tes disponibilités sur
-          cette période.
+          On pourra de nouveau réserver selon tes disponibilités sur cette
+          période.
         </p>
       </ConfirmDialog>
     </section>

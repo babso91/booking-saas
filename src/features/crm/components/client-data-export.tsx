@@ -17,7 +17,7 @@ const fileSlug = (name: string) =>
     .replace(/[̀-ͯ]/g, "")
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-|-$/g, "") || "cliente";
+    .replace(/^-|-$/g, "") || "fiche";
 
 /**
  * Her right of access (Higani point 205): everything the business holds
@@ -83,10 +83,10 @@ export function ClientDataExport({
         Ses données personnelles
       </h3>
       <p className="text-sm text-ink-muted">
-        Si {displayName} te demande les informations que tu as sur elle,
-        exporte-les ici : fiche, rendez-vous, notes, consentements, fidélité,
-        formulaires, avis et e-mails envoyés, dans un fichier que tu peux lui
-        transmettre. Le fichier contient aussi tes notes sur elle.
+        Si {displayName} te demande les informations que tu gardes, exporte-les
+        ici : fiche, rendez-vous, notes, consentements, fidélité, formulaires,
+        avis et e-mails envoyés, dans un fichier que tu peux lui transmettre. Le
+        fichier contient aussi tes notes.
       </p>
       <Button
         type="button"
@@ -165,11 +165,11 @@ function ClientErasure({
   return (
     <div className="flex flex-col gap-3 border-t border-line pt-3">
       <p className="text-sm text-ink-muted">
-        Si elle demande l’effacement de ses données : son nom, ses coordonnées,
-        tes notes, ses réponses aux formulaires, ses consentements, son avis et
-        son accès à l’espace client sont effacés. Ses rendez-vous passés restent
-        dans ton historique, sans nom ni coordonnées. C’est impossible tant
-        qu’elle a un rendez-vous à venir.
+        Si {displayName} demande l’effacement de ses données : son nom, ses
+        coordonnées, tes notes, ses réponses aux formulaires, ses consentements,
+        son avis et son accès à l’espace client sont effacés. Ses rendez-vous
+        passés restent dans ton historique, sans nom ni coordonnées. C’est
+        impossible tant qu’il reste un rendez-vous à venir.
       </p>
       <Button
         type="button"
@@ -186,8 +186,8 @@ function ClientErasure({
       </Button>
       {outcome === "erased" ? (
         <Notice tone="success">
-          Données effacées. La fiche reste dans ton historique sous le nom «
-          Cliente effacée ».
+          Données effacées. La fiche reste dans ton historique, sans son nom ni
+          ses coordonnées.
         </Notice>
       ) : outcome === "already" ? (
         <Notice tone="success">Ses données étaient déjà effacées.</Notice>

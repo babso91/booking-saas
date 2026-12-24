@@ -1,5 +1,6 @@
 "use client";
 
+import { useClientWords } from "@/features/experience/studio/wording";
 import { ClientNameTransition } from "@/features/dashboard/route-continuity";
 
 import Link from "next/link";
@@ -397,7 +398,7 @@ export function ClientProfile({
               href={backHref as "/app/clients"}
               className="text-[14.5px] font-semibold text-ink underline decoration-line-strong underline-offset-4"
             >
-              Retour aux clientes
+              Retour aux fiches
             </Link>
           </div>
         </Page>
@@ -606,6 +607,7 @@ function Page({
   backHref: string;
   children: ReactNode;
 }) {
+  const { Clients } = useClientWords();
   return (
     <div className="min-h-0 flex-1 overflow-y-auto">
       <div className="mx-auto flex w-full max-w-6xl flex-col gap-4 px-4 pt-3 pb-16 sm:px-6 lg:px-8 lg:pt-8">
@@ -613,7 +615,7 @@ function Page({
           href={backHref as "/app/clients"}
           className="-ml-1 flex w-fit items-center gap-1 rounded-lg px-1 py-1 text-[14px] text-ink-soft hover:text-ink"
         >
-          <ChevronLeftIcon size={16} /> Clientes
+          <ChevronLeftIcon size={16} /> {Clients}
         </Link>
         {children}
       </div>
@@ -888,7 +890,7 @@ function Tabs({
   return (
     <div
       role="tablist"
-      aria-label="Fiche cliente"
+      aria-label="Fiche"
       className="sticky top-0 z-10 grid grid-cols-2 rounded-2xl bg-sand p-1"
     >
       {options.map((option, index) => {

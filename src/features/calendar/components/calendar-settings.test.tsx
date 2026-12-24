@@ -219,7 +219,7 @@ describe("not connected", () => {
     ).toBeTruthy();
     expect(
       screen.getByText(
-        /éviter les doubles réservations et retrouver tes rendez-vous Booking/,
+        /éviter les doubles réservations et retrouver tes rendez-vous Higani/,
       ),
     ).toBeTruthy();
     expect(
@@ -252,8 +252,8 @@ describe("not connected", () => {
   });
 });
 
-describe("Google → Booking: blocking calendars", () => {
-  it("lists the calendars to choose, without Booking's own calendar", async () => {
+describe("Google → Higani: blocking calendars", () => {
+  it("lists the calendars to choose, without Higani's own calendar", async () => {
     await renderSettings(connected(), outbound());
     expect(screen.getByText("camille@gmail.com")).toBeTruthy();
 
@@ -321,7 +321,7 @@ describe("Google → Booking: blocking calendars", () => {
     expect(switchFor("Camille").checked).toBe(false);
   });
 
-  it("a margin is explained without alarm; Booking's calendar is never sent as blocking", async () => {
+  it("a margin is explained without alarm; Higani's calendar is never sent as blocking", async () => {
     await renderSettings(
       connected({
         calendars: [
@@ -392,7 +392,7 @@ describe("Google → Booking: blocking calendars", () => {
   });
 });
 
-describe("Booking → Google: appointments", () => {
+describe("Higani → Google: appointments", () => {
   it("disabled: enable; without the write scope yet, the incremental consent opens", async () => {
     await renderSettings(connected(), outbound({ writeAuthorized: false }));
     expect(
@@ -492,13 +492,13 @@ describe("Booking → Google: appointments", () => {
     expect(openGoogle).toHaveBeenCalledWith(GOOGLE_URL);
   });
 
-  it("healthy: active, the dedicated calendar managed by Booking, nothing technical", async () => {
+  it("healthy: active, the dedicated calendar managed by Higani, nothing technical", async () => {
     await renderSettings(connected(), { ...HEALTHY, pendingCount: 0 });
     expect(appointments().getByText("Synchronisation active")).toBeTruthy();
     expect(
-      appointments().getByText("Calendrier de rendez-vous Booking"),
+      appointments().getByText("Calendrier de rendez-vous Higani"),
     ).toBeTruthy();
-    expect(appointments().getByText("Géré par Booking")).toBeTruthy();
+    expect(appointments().getByText("Géré par Higani")).toBeTruthy();
     const text = document.body.textContent ?? "";
     expect(text).not.toMatch(
       /calendar_|generation|token|scope|00000000-|pendingCount|errorCount/,
@@ -519,7 +519,7 @@ describe("Booking → Google: appointments", () => {
       appointments().getByText("Synchronisation temporairement retardée"),
     ).toBeTruthy();
     expect(
-      appointments().getByText(/bien enregistrés dans Booking/),
+      appointments().getByText(/bien enregistrés dans Higani/),
     ).toBeTruthy();
     expect(screen.queryByText(/provider_unavailable|2 erreurs/)).toBeNull();
     actions.retryCalendarOutboundAction.mockResolvedValue(ok(HEALTHY));
@@ -552,7 +552,7 @@ describe("Booking → Google: appointments", () => {
   });
 
   it.each([
-    ["calendar_deleted", "Ton calendrier Booking a été supprimé"],
+    ["calendar_deleted", "Ton calendrier Higani a été supprimé"],
     [
       "calendar_creation_uncertain",
       "La configuration du calendrier doit être reprise",
@@ -574,7 +574,7 @@ describe("Booking → Google: appointments", () => {
       expect(appointments().getByText(title)).toBeTruthy();
       expect(
         appointments().getByText(
-          /rendez-vous Booking sont intacts|restent intacts dans Booking/,
+          /rendez-vous Higani sont intacts|restent intacts dans Higani/,
         ),
       ).toBeTruthy();
       await act(async () => {
@@ -630,19 +630,19 @@ describe("Booking → Google: appointments", () => {
     expect(screen.getByText("Google Calendar connecté")).toBeTruthy();
     expect(availability().getByText("Bloque tes créneaux")).toBeTruthy();
     expect(
-      appointments().getByText("Ton calendrier Booking a été supprimé"),
+      appointments().getByText("Ton calendrier Higani a été supprimé"),
     ).toBeTruthy();
     expect(screen.queryByText(/Google Calendar en erreur/)).toBeNull();
   });
 });
 
 describe("disable and disconnect", () => {
-  it("disabling asks first, keeps Google → Booking, and is not a disconnection", async () => {
+  it("disabling asks first, keeps Google → Higani, and is not a disconnection", async () => {
     await renderSettings(connected(), HEALTHY);
     fireEvent.click(button("Désactiver l’ajout des rendez-vous"));
     const dialog = within(screen.getByRole("dialog"));
     expect(
-      dialog.getByText(/Tes rendez-vous resteront dans Booking/),
+      dialog.getByText(/Tes rendez-vous resteront dans Higani/),
     ).toBeTruthy();
     expect(
       dialog.getByText(/continueront de bloquer tes disponibilités/),
@@ -680,7 +680,7 @@ describe("disable and disconnect", () => {
       dialog.getByText(/n’enverra plus tes nouveaux changements/),
     ).toBeTruthy();
     expect(
-      dialog.getByText(/Tes rendez-vous Booking restent intacts/),
+      dialog.getByText(/Tes rendez-vous Higani restent intacts/),
     ).toBeTruthy();
     expect(dialog.getByText(/peuvent rester visibles/)).toBeTruthy();
 
@@ -713,7 +713,7 @@ describe("errors and the way back from Google", () => {
     const alert = within(appointments().getByRole("alert"));
     expect(alert.getByText("Google ne répond pas")).toBeTruthy();
     expect(
-      alert.getByText(/Tes rendez-vous Booking ne sont pas affectés/),
+      alert.getByText(/Tes rendez-vous Higani ne sont pas affectés/),
     ).toBeTruthy();
     expect(document.body.textContent).not.toMatch(
       /calendar_provider_unavailable|backend text|503/,
@@ -1029,14 +1029,14 @@ describe("the dedicated calendar is not given a made-up name", () => {
     // Created as "Rendez-vous — Studio A"; the business is now "Studio B".
     await renderSettings(connected(), HEALTHY);
     expect(
-      appointments().getByText("Calendrier de rendez-vous Booking"),
+      appointments().getByText("Calendrier de rendez-vous Higani"),
     ).toBeTruthy();
     expect(document.body.textContent).not.toMatch(/Rendez-vous —/);
   });
 });
 
 describe("the 'nothing to do' promise follows the real state", () => {
-  const PROMISE = /Booking n’a besoin d’aucune autre action de ta part/;
+  const PROMISE = /Higani n’a besoin d’aucune autre action de ta part/;
   const required = (
     actionRequired: CalendarOutboundStatusDto["actionRequired"],
   ) =>

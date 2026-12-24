@@ -41,7 +41,7 @@ const VARIANTS = [
 describe.each(VARIANTS)(
   "shared screens in Carnet — $name",
   ({ name, appearance, width, phone }) => {
-    it("Clientes, Prestations, Fidélité, Horaires, Calendar, Apparence", async () => {
+    it("Clients, Prestations, Fidélité, Horaires, Calendar, Apparence", async () => {
       const { browser } = await professionalWithVisit("Maëlys", "Camille");
       const { page, errors } = await signedInPage(browser, {
         appearance,
@@ -70,14 +70,14 @@ describe.each(VARIANTS)(
       };
 
       // Clientes: her real client, the add panel, the profile.
-      await arrive("/app/clients", "Clientes");
+      await arrive("/app/clients", "Clients");
       const client = await hydrated(
         page
-          .getByRole("region", { name: "Liste des clientes" })
+          .getByRole("region", { name: "Liste des clients" })
           .getByRole("link", { name: /^(?!Écrire).*Camille Visite/ }),
       );
       await check(page, "clients");
-      await page.getByRole("button", { name: /Ajouter une cliente/ }).click();
+      await page.getByRole("button", { name: /Ajouter un client/ }).click();
       await page.getByRole("dialog").waitFor();
       await check(page, "add client");
       await closeDialog(page);

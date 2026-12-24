@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { ClientTermProvider } from "@/features/experience/studio/wording";
+import { CLIENTE } from "@/features/wording/model";
 
 import { TravelSettingsEditor } from "./travel-settings-editor";
 
@@ -69,7 +70,7 @@ describe("TravelSettingsEditor", () => {
     });
 
     render(
-      <ClientTermProvider term="cliente">
+      <ClientTermProvider term={CLIENTE}>
         <TravelSettingsEditor
           initialSettings={{
             enabled: false,

@@ -124,12 +124,12 @@ export const errorCopy: Record<
   },
   client_not_found: {
     title: "Introuvable",
-    message: "Cette cliente est introuvable.",
+    message: "Cette fiche est introuvable.",
   },
   client_email_conflict: {
     title: "Adresse déjà utilisée",
     message:
-      "Une autre fiche cliente a déjà cette adresse email. Ouvre-la plutôt que d’en créer une seconde.",
+      "Une autre fiche a déjà cette adresse email. Ouvre-la plutôt que d’en créer une seconde.",
   },
   stale_client: {
     title: "Modifiée entre-temps",
@@ -138,7 +138,7 @@ export const errorCopy: Record<
   client_has_upcoming_appointments: {
     title: "Rendez-vous à venir",
     message:
-      "Elle a encore un rendez-vous à venir. Annule-le d’abord, puis efface ses données.",
+      "Il reste un rendez-vous à venir. Annule-le d’abord, puis efface ses données.",
   },
   client_erasure_busy: {
     title: "Envoi en cours",
@@ -148,7 +148,7 @@ export const errorCopy: Record<
   client_erased: {
     title: "Données effacées",
     message:
-      "Les données de cette cliente ont été effacées : cette fiche ne peut plus recevoir de rendez-vous.",
+      "Les données de cette personne ont été effacées : sa fiche ne peut plus recevoir de rendez-vous.",
   },
   note_not_found: {
     title: "Introuvable",
@@ -353,11 +353,11 @@ export const errorCopy: Record<
   calendar_write_authorization_required: {
     title: "Autorisation nécessaire",
     message:
-      "Autorise Booking à écrire dans Google Agenda pour y copier tes rendez-vous.",
+      "Autorise Higani à écrire dans Google Agenda pour y copier tes rendez-vous.",
   },
   calendar_account_mismatch: {
     title: "Autre compte Google",
-    message: "Autorise l’accès avec le compte Google déjà connecté à Booking.",
+    message: "Autorise l’accès avec le compte Google déjà connecté à Higani.",
   },
   oauth_state_invalid: {
     title: "Connexion expirée",
@@ -388,7 +388,7 @@ export const errorCopy: Record<
   },
   insufficient_points: {
     title: "Solde insuffisant",
-    message: "Ta cliente n’a pas assez de points pour cette opération.",
+    message: "Le solde ne suffit pas pour cette opération.",
   },
   redemption_not_found: {
     title: "Récompense introuvable",
@@ -426,7 +426,7 @@ export const errorCopy: Record<
   client_hub_email_required: {
     title: "Email manquant",
     message:
-      "Ajoute l’adresse email de ta cliente avant de lui ouvrir l’espace client.",
+      "Ajoute une adresse email à sa fiche avant de lui ouvrir l’espace client.",
   },
   auth_unavailable: {
     title: "Connexion momentanément indisponible",
@@ -618,9 +618,9 @@ export const errorCopy: Record<
     message: "Ce lien de confirmation n’est pas valide ou a expiré.",
   },
   consent_direct_only: {
-    title: "Accord de la cliente requis",
+    title: "Accord de la personne requis",
     message:
-      "Seule la cliente peut donner son accord, par exemple en réservant. Tu peux enregistrer un retrait.",
+      "Seule la personne concernée peut donner son accord, par exemple en réservant. Tu peux enregistrer un retrait.",
   },
   unsubscribe_link_invalid: {
     title: "Lien non valide",

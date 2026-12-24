@@ -1,28 +1,31 @@
 "use client";
 
-import { createContext, useContext } from "react";
+import { createContext, useContext, useMemo } from "react";
 
-import { clientWord, type ClientTerm } from "@/features/wording/model";
+import { setClientTermAction } from "@/features/wording/actions";
+import { CLIENT, clientWords, type ClientTerm } from "@/features/wording/model";
 
-// How she names her clients (« clientes » or « clients », her choice),
-// everywhere her studio speaks of them. « clients » until she chooses.
-const Term = createContext<ClientTerm>("client");
+// How she names the people who book (« clients », « clientes », or her own
+// word), everywhere her space speaks of them. « clients » until she chooses.
+const Term = createContext({ term: CLIENT, save: setClientTermAction });
 
 export function ClientTermProvider({
   term,
+  save = setClientTermAction,
   children,
 }: {
   term: ClientTerm;
+  /** A preview keeps the word to itself. */
+  save?: typeof setClientTermAction;
   children: React.ReactNode;
 }) {
-  return <Term.Provider value={term}>{children}</Term.Provider>;
+  const value = useMemo(() => ({ term, save }), [term, save]);
+  return <Term.Provider value={value}>{children}</Term.Provider>;
 }
 
+export const useClientTerm = () => useContext(Term);
+
 export function useClientWords() {
-  const term = useContext(Term);
-  return {
-    client: clientWord(term),
-    clients: clientWord(term, { plural: true }),
-    Clients: clientWord(term, { plural: true, capital: true }),
-  };
+  const { term } = useClientTerm();
+  return useMemo(() => clientWords(term), [term]);
 }

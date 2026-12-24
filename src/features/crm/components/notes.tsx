@@ -255,7 +255,7 @@ export function DossierNotes({
       </div>
       <p className="flex items-center gap-1.5 text-[12.5px] text-ink-muted">
         <LockIcon size={14} className="shrink-0" />
-        Visibles seulement dans ton espace, jamais par la cliente.
+        Visibles seulement dans ton espace, jamais par la personne concernée.
       </p>
 
       {list.status === "error" && list.error ? (

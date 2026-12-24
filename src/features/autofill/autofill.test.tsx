@@ -25,6 +25,7 @@ vi.mock("@/features/growth-server/actions", () => ({
 }));
 
 import { ClientTermProvider } from "@/features/experience/studio/wording";
+import { CLIENTE } from "@/features/wording/model";
 
 import { AutofillStudio } from "./components/autofill-studio";
 import {
@@ -70,7 +71,7 @@ describe("autofill & retention studio", () => {
       });
 
     render(
-      <ClientTermProvider term="cliente">
+      <ClientTermProvider term={CLIENTE}>
         <AutofillStudio
           businessName="Atelier Camille"
           initialWaitlistEnabled={false}

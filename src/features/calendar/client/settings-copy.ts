@@ -19,27 +19,27 @@ function unreachable(value: never): never {
 
 /**
  * How the dedicated calendar is named on screen. Its real name in Google is
- * fixed when Booking creates it (and may be found again later): no DTO gives
+ * fixed when Higani creates it (and may be found again later): no DTO gives
  * it, so the screen never pretends to know it.
  */
-export const BOOKING_CALENDAR_LABEL = "Calendrier de rendez-vous Booking";
+export const BOOKING_CALENDAR_LABEL = "Calendrier de rendez-vous Higani";
 
 // ---------------------------------------------------------------------------
-// Booking → Google (outbound)
+// Higani → Google (outbound)
 // ---------------------------------------------------------------------------
 
 export type OutboundCta =
   "enable" | "authorize_write" | "reconnect" | "reactivate" | "retry";
 
 export type OutboundView = {
-  /** Visual tone; never "error": Booking keeps working whatever happens. */
+  /** Visual tone; never "error": Higani keeps working whatever happens. */
   tone: "idle" | "progress" | "active" | "delayed" | "action";
   title: string;
   body: string;
   note?: string;
   primary?: { cta: OutboundCta; label: string };
   secondary?: { cta: OutboundCta; label: string };
-  /** Show the dedicated calendar Booking manages. */
+  /** Show the dedicated calendar Higani manages. */
   showCalendar: boolean;
 };
 
@@ -60,7 +60,7 @@ export function outboundView(
         return {
           tone: "action",
           title: "Nouveau compte Google connecté",
-          body: "Ton calendrier Booking se trouvait dans un autre compte Google. Réactive l’ajout des rendez-vous pour créer un nouveau calendrier dans ce compte et y remettre tes rendez-vous déjà synchronisés. Rien n’a été perdu dans Booking.",
+          body: "Ton calendrier Higani se trouvait dans un autre compte Google. Réactive l’ajout des rendez-vous pour créer un nouveau calendrier dans ce compte et y remettre tes rendez-vous déjà synchronisés. Rien n’a été perdu dans Higani.",
           primary: { cta: "enable", label: "Réactiver" },
           showCalendar: false,
         };
@@ -68,7 +68,7 @@ export function outboundView(
       return {
         tone: "idle",
         title: "Ajoute automatiquement tes rendez-vous à Google Calendar",
-        body: "Booking créera dans Google un calendrier séparé, réservé à tes rendez-vous. Tes autres calendriers Google ne seront pas modifiés.",
+        body: "Higani créera dans Google un calendrier séparé, réservé à tes rendez-vous. Tes autres calendriers Google ne seront pas modifiés.",
         note: status.writeAuthorized
           ? undefined
           : "Google te demandera une autorisation supplémentaire.",
@@ -81,7 +81,7 @@ export function outboundView(
         return {
           tone: "progress",
           title: "Préparation de ton calendrier Google…",
-          body: "Booking prépare ton calendrier de rendez-vous. Cela peut prendre quelques instants : tes rendez-vous y seront ajoutés automatiquement.",
+          body: "Higani prépare ton calendrier de rendez-vous. Cela peut prendre quelques instants : tes rendez-vous y seront ajoutés automatiquement.",
           showCalendar: false,
         };
       }
@@ -97,7 +97,7 @@ export function outboundView(
         tone: "active",
         title: "Synchronisation active",
         body: "Tes nouveaux rendez-vous et leurs modifications sont automatiquement envoyés vers Google Calendar.",
-        note: "Booking reste la référence de tes rendez-vous.",
+        note: "Higani reste la référence de tes rendez-vous.",
         showCalendar: true,
       };
 
@@ -105,7 +105,7 @@ export function outboundView(
       return {
         tone: "delayed",
         title: "Synchronisation temporairement retardée",
-        body: "Tes rendez-vous sont bien enregistrés dans Booking. Google Calendar sera mis à jour automatiquement.",
+        body: "Tes rendez-vous sont bien enregistrés dans Higani. Google Calendar sera mis à jour automatiquement.",
         secondary: { cta: "retry", label: "Réessayer maintenant" },
         showCalendar: true,
       };
@@ -116,7 +116,7 @@ export function outboundView(
           return {
             tone: "action",
             title: "Autorisation nécessaire",
-            body: "Google demande une autorisation supplémentaire pour ajouter tes rendez-vous au calendrier créé par Booking.",
+            body: "Google demande une autorisation supplémentaire pour ajouter tes rendez-vous au calendrier créé par Higani.",
             primary: {
               cta: "authorize_write",
               label: "Autoriser l’ajout des rendez-vous",
@@ -127,7 +127,7 @@ export function outboundView(
           return {
             tone: "action",
             title: "Reconnecte Google Calendar",
-            body: "La connexion à Google doit être renouvelée pour reprendre la synchronisation. Tes rendez-vous restent enregistrés dans Booking.",
+            body: "La connexion à Google doit être renouvelée pour reprendre la synchronisation. Tes rendez-vous restent enregistrés dans Higani.",
             primary: { cta: "reconnect", label: "Reconnecter Google" },
             showCalendar: false,
           };
@@ -136,14 +136,14 @@ export function outboundView(
             ? {
                 tone: "action",
                 title: "La configuration du calendrier doit être reprise",
-                body: "Booking n’a pas pu confirmer la création de ton calendrier Google. Tes rendez-vous Booking sont intacts. Réactive la synchronisation pour reprendre la configuration.",
+                body: "Higani n’a pas pu confirmer la création de ton calendrier Google. Tes rendez-vous Higani sont intacts. Réactive la synchronisation pour reprendre la configuration.",
                 primary: reactivate,
                 showCalendar: false,
               }
             : {
                 tone: "action",
-                title: "Ton calendrier Booking a été supprimé",
-                body: "Tes rendez-vous restent intacts dans Booking. Réactive la synchronisation pour créer un nouveau calendrier Google et y remettre tes rendez-vous déjà synchronisés.",
+                title: "Ton calendrier Higani a été supprimé",
+                body: "Tes rendez-vous restent intacts dans Higani. Réactive la synchronisation pour créer un nouveau calendrier Google et y remettre tes rendez-vous déjà synchronisés.",
                 primary: reactivate,
                 showCalendar: false,
               };
@@ -151,7 +151,7 @@ export function outboundView(
           return {
             tone: "action",
             title: "Nouveau compte Google connecté",
-            body: "Réactive l’ajout des rendez-vous pour créer ton calendrier Booking dans ce compte. Rien n’a été perdu dans Booking.",
+            body: "Réactive l’ajout des rendez-vous pour créer ton calendrier Higani dans ce compte. Rien n’a été perdu dans Higani.",
             primary: { cta: "enable", label: "Réactiver" },
             showCalendar: false,
           };
@@ -160,7 +160,7 @@ export function outboundView(
           return {
             tone: "action",
             title: "Synchronisation en pause",
-            body: "Tes rendez-vous restent enregistrés dans Booking. Réactive la synchronisation pour la reprendre.",
+            body: "Tes rendez-vous restent enregistrés dans Higani. Réactive la synchronisation pour la reprendre.",
             primary: reactivate,
             showCalendar: false,
           };
@@ -174,10 +174,10 @@ export function outboundView(
 }
 
 // ---------------------------------------------------------------------------
-// Google → Booking (inbound)
+// Google → Higani (inbound)
 // ---------------------------------------------------------------------------
 
-/** Calendars that can be offered as blocking: never Booking's own. */
+/** Calendars that can be offered as blocking: never Higani's own. */
 export const blockingCandidates = (calendars: ConnectedCalendarDto[]) =>
   calendars.filter((calendar) => !calendar.bookingCalendar);
 
@@ -306,7 +306,7 @@ export function nothingToDo(
     case "pending":
     case "retrying":
       return true;
-    // Booking → Google is off on purpose: nothing "updates automatically".
+    // Higani → Google is off on purpose: nothing "updates automatically".
     case "disabled":
     case "action_required":
       return false;
@@ -365,7 +365,7 @@ const callbackResults: Record<
   write_authorized: {
     tone: "success",
     title: "Autorisation accordée",
-    message: "Booking prépare ton calendrier de rendez-vous dans Google.",
+    message: "Higani prépare ton calendrier de rendez-vous dans Google.",
   },
   account_mismatch: { tone: "warning", ...errorCopy.calendar_account_mismatch },
   denied: {

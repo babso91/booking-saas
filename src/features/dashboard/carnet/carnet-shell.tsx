@@ -1,5 +1,6 @@
 "use client";
 
+import { useClientWords } from "@/features/experience/studio/wording";
 import { Crystal } from "@/features/appearance/optics/crystal";
 import { DashboardLogo } from "@/features/appearance/components/dashboard-media-provider";
 import { NotificationBell } from "../components/booking-notifications";
@@ -22,7 +23,7 @@ type Business = { name: string; slug: string };
 const tabs: { section: DashboardSection; label: string }[] = [
   { section: "today", label: "Aujourd’hui" },
   { section: "agenda", label: "Agenda" },
-  { section: "clients", label: "Clientes" },
+  { section: "clients", label: "Clients" },
   { section: "services", label: "Prestations" },
   { section: "loyalty", label: "Fidélité" },
 ];
@@ -42,6 +43,7 @@ export function CarnetShell({
   children: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
+  const { Clients } = useClientWords();
   const inSettings = !tabs.some((item) => item.section === current);
   const inMore = !ribbon.some((item) => item.section === current);
 
@@ -87,7 +89,7 @@ export function CarnetShell({
               href={sectionHref[tab.section]}
               className={styles.tab}
             >
-              {tab.label}
+              {tab.section === "clients" ? Clients : tab.label}
             </RoomLink>
           ))}
           <button
@@ -118,7 +120,7 @@ export function CarnetShell({
             current={current}
             href={sectionHref[tab.section]}
           >
-            {tab.label}
+            {tab.section === "clients" ? Clients : tab.label}
           </RoomLink>
         ))}
         <button

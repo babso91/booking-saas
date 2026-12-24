@@ -55,6 +55,7 @@ import {
 import { ClientView } from "./client-view";
 import { inUniverse } from "./universe-switch";
 import { universes, type UniverseId } from "./universes";
+import { reviewsTitle } from "@/features/wording/model";
 import { useClientWords } from "./wording";
 
 // Her studio, on her real site (docs/SITE_PUBLISHING_CONTRACT.md): her
@@ -394,7 +395,7 @@ export function SiteStudio({
               title={sectionTitle(
                 preview.presentation,
                 "reviews",
-                "Avis des clientes",
+                reviewsTitle(clients),
               )}
             />
           }

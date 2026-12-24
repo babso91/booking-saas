@@ -8,7 +8,7 @@ import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { receiptSettings } from "@/features/client-receipts/settings";
 import { ReceiptSettingsForm } from "@/features/client-receipts/settings-form";
 
-export const metadata = { title: "Factures clients" };
+export const metadata = { title: "Factures" };
 
 export default async function InvoicesPage({
   searchParams,
@@ -63,7 +63,7 @@ export default async function InvoicesPage({
             {clientId ? "Retour à la fiche" : "Retour au répertoire"}
           </Link>
           <h1 className="font-display text-[36px] leading-tight">
-            {clientId ? "Coordonnées de facturation" : "Factures clients"}
+            {clientId ? "Coordonnées de facturation" : "Factures"}
           </h1>
           {error || !settings.success ? (
             <p role="alert">

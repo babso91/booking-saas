@@ -898,7 +898,7 @@ describe("timeline", () => {
     ).toBeTruthy();
     expect(history().queryByText(/annulé le/i)).toBeNull();
 
-    expect(within(items[2]!).getByText("Absente")).toBeTruthy();
+    expect(within(items[2]!).getByText("Absence")).toBeTruthy();
     expect(within(items[2]!).queryByText(/€/)).toBeNull();
     expect(
       within(items[2]!).getByText(
@@ -1077,7 +1077,7 @@ describe("errors", () => {
     ).toBeTruthy();
     expect(
       screen
-        .getByRole("link", { name: "Retour aux clientes" })
+        .getByRole("link", { name: "Retour aux fiches" })
         .getAttribute("href"),
     ).toBe("/app/clients?q=Emma");
   });
@@ -1105,7 +1105,7 @@ describe("errors", () => {
     );
     await renderProfile();
     expect(
-      screen.getByRole("link", { name: "Clientes" }).getAttribute("href"),
+      screen.getByRole("link", { name: "Clients" }).getAttribute("href"),
     ).toBe("/app/clients?filter=upcoming");
   });
 
@@ -1116,7 +1116,7 @@ describe("errors", () => {
     );
     await renderProfile();
     expect(
-      screen.getByRole("link", { name: "Clientes" }).getAttribute("href"),
+      screen.getByRole("link", { name: "Clients" }).getAttribute("href"),
     ).toBe("/app/clients");
   });
 });

@@ -27,6 +27,8 @@ import { getPublishedSite } from "@/features/sites/data/sites";
 import { publicReviews } from "@/features/reviews/data";
 import { sectionTitle } from "@/features/sites/presentation";
 import { OwnVisitNotice } from "@/features/public-booking/components/booking-mode";
+import { readPublicClientsWord } from "@/features/wording/data";
+import { CLIENT, reviewsTitle } from "@/features/wording/model";
 import { ReviewsSection } from "@/features/reviews/reviews-section";
 import { getPublicTravelConfig } from "@/features/travel-zones/data/travel";
 import { connectPublishableKey } from "@/lib/env/public";
@@ -160,16 +162,21 @@ export default async function PublicBookingPage({
     page.catalog.groups.flatMap((group) => group.services),
     typeof asked === "string" ? asked : undefined,
   );
-  const reviewPage = await publicReviews(
-    createPublicSupabaseClient(),
-    page.business.slug,
-  ).catch(() => null);
+  const client = createPublicSupabaseClient();
+  const [reviewPage, clients] = await Promise.all([
+    publicReviews(client, page.business.slug).catch(() => null),
+    readPublicClientsWord(client, page.business.slug).catch(() => CLIENT.many),
+  ]);
   const { config, name, description, path } = shareOf(page);
   const reviews = (
     <ReviewsSection
       key={page.business.slug}
       slug={page.business.slug}
-      title={sectionTitle(config?.presentation, "reviews", "Avis des clientes")}
+      title={sectionTitle(
+        config?.presentation,
+        "reviews",
+        reviewsTitle(clients),
+      )}
       initial={reviewPage}
       folded={Boolean(config?.foldReviews)}
     />

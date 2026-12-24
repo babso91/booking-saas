@@ -43,7 +43,7 @@ it("downloads her client file from her session, and nothing without it", async (
     [pro.businessId],
   );
   expect(download.suggestedFilename()).toBe(
-    `clientes-${business!.slug}-${business!.today}.csv`,
+    `clients-${business!.slug}-${business!.today}.csv`,
   );
   const bytes = await readFile((await download.path())!);
   expect([...bytes.subarray(0, 3)]).toEqual([0xef, 0xbb, 0xbf]);

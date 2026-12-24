@@ -165,8 +165,8 @@ export function LedgerSheet({
         ) : null}
         {ledger.status === "ready" && ledger.entries.length === 0 ? (
           <p className="text-[14px] text-ink-muted">
-            Aucun mouvement de points pour cette cliente. Les points arrivent
-            quand un de ses rendez-vous est marqué terminé.
+            Aucun mouvement de points pour l’instant. Les points arrivent quand
+            un de ses rendez-vous est marqué terminé.
           </p>
         ) : null}
 

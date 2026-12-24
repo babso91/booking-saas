@@ -83,7 +83,7 @@ describe("Client Hub access on the CRM record", () => {
     render(card());
     expect(
       await screen.findByText(
-        /Tu choisis si la cliente peut consulter son historique\. Elle peut aussi gérer un rendez-vous depuis son e-mail de confirmation, selon tes conditions d’annulation\./,
+        /Tu choisis si .+ peut consulter son historique\. Un rendez-vous se gère aussi depuis son e-mail de confirmation, selon tes conditions d’annulation\./,
       ),
     ).toBeTruthy();
     fireEvent.click(
@@ -108,7 +108,7 @@ describe("Client Hub access on the CRM record", () => {
     expect(await screen.findByText("Accès retiré")).toBeTruthy();
     expect(
       screen.getByText(
-        /Tu as retiré l’accès de Camille Martin : elle ne peut ni consulter son historique, ni gérer ses rendez-vous depuis ses e-mails\./,
+        /Tu as retiré l’accès de Camille Martin : son historique est fermé et ses rendez-vous ne se gèrent plus depuis ses e-mails\./,
       ),
     ).toBeTruthy();
     expect(
@@ -131,7 +131,7 @@ describe("Client Hub access on the CRM record", () => {
     );
     const dialog = await screen.findByRole("dialog");
     expect(dialog.textContent).toMatch(
-      /elle ne peut plus gérer ses rendez-vous depuis ses e-mails/,
+      /ses rendez-vous ne se gèrent plus depuis ses e-mails/,
     );
   });
 
@@ -190,7 +190,7 @@ describe("Client Hub access on the CRM record", () => {
       await screen.findByRole("button", { name: "Retirer l’accès" }),
     );
     const dialog = await screen.findByRole("dialog");
-    expect(dialog.textContent).toMatch(/même si elle est déjà connectée/);
+    expect(dialog.textContent).toMatch(/même si une page est déjà ouverte/);
     fireEvent.click(
       within(dialog).getByRole("button", { name: "Retirer l’accès" }),
     );

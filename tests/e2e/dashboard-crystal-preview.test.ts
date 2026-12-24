@@ -95,9 +95,9 @@ it.skipIf(process.env.DASHBOARD_PREVIEW !== "1")(
       await page.goto(url.href);
       const cards = page.locator("section:has(>h1) > .glass-surface");
       for (const [index, title] of [
-        "Clientes",
+        "Clients",
         "Prestations",
-        "Clientes",
+        "Clients",
       ].entries()) {
         if (index)
           await page
@@ -245,8 +245,8 @@ it.skipIf(process.env.DASHBOARD_PREVIEW !== "1")(
         name: /45 min · 32,50.*Coupe démo/,
       });
       await item.waitFor();
-      await nav.getByText("Clientes").click();
-      await page.getByRole("button", { name: "Ajouter une cliente" }).click();
+      await nav.getByText("Clients").click();
+      await page.getByRole("button", { name: "Ajouter un client" }).click();
       await dialog.getByLabel("Prénom").fill("Démo Lucie");
       await submit.click();
       await page.getByRole("link", { name: /Démo Lucie/ }).waitFor();

@@ -369,7 +369,7 @@ describe("free time and the server", () => {
       await service.selectOption(rows[0]!.id);
       await form.getByLabel("Date").fill(FUTURE);
       await form.getByLabel("Heure").fill(time);
-      await form.getByLabel("Rechercher une cliente").fill("Mona");
+      await form.getByLabel("Rechercher un client").fill("Mona");
       await form.getByRole("button", { name: /Mona Visite/ }).click();
       await form.getByRole("button", { name: "Créer le rendez-vous" }).click();
       return form;

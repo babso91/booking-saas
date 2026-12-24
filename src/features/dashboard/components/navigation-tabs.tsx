@@ -1,5 +1,6 @@
 "use client";
 
+import { useClientWords } from "@/features/experience/studio/wording";
 import { Crystal } from "@/features/appearance/optics/crystal";
 import Link from "next/link";
 import { useId, useRef, useState, type CSSProperties } from "react";
@@ -18,7 +19,7 @@ import { sectionHref, type DashboardSection } from "../sections";
 const main = [
   { section: "today", label: "Aujourd’hui", Icon: ClockIcon },
   { section: "agenda", label: "Agenda", Icon: CalendarIcon },
-  { section: "clients", label: "Clientes", Icon: UsersIcon },
+  { section: "clients", label: "Clients", Icon: UsersIcon },
   { section: "services", label: "Prestations", Icon: SparkIcon },
 ] as const;
 export function TabShape({ kind }: { kind: Finish["tabs"] }) {
@@ -242,6 +243,7 @@ export function NavigationTabs({
   instant?: boolean;
 }) {
   const { finish } = useFinish();
+  const { Clients } = useClientWords();
   const [open, setOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
   if (finish.tabs === "original") return null;
@@ -289,9 +291,12 @@ export function NavigationTabs({
             aria-current={current === section ? "page" : undefined}
             style={{ "--tab-spot": tabCenter(i) } as CSSProperties}
             data-selected={slot === i ? "" : undefined}
+            className="min-w-0"
           >
             <Icon size={19} />
-            <span>{label}</span>
+            <span className="block max-w-full truncate">
+              {section === "clients" ? Clients : label}
+            </span>
           </Link>
         ))}
         <button

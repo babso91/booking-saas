@@ -13,7 +13,7 @@ const statusLabel = {
   confirmed: "Confirmé",
   completed: "Terminé",
   cancelled: "Annulé",
-  no_show: "Absente",
+  no_show: "Absence",
 } as const;
 
 const dayLong = new Intl.DateTimeFormat("fr-FR", {
@@ -43,11 +43,14 @@ export function changedAtLabel(
   return `${dayShort.format(calendarDay(entry.localAt))}, ${time(entry.localAt)}`;
 }
 
-export function actorLabel(actor: AppointmentHistoryEntry["actor"]) {
+export function actorLabel(
+  actor: AppointmentHistoryEntry["actor"],
+  theClient: string,
+) {
   if (actor.kind === "member") {
     return actor.isYou ? "Toi" : (actor.name ?? "Un membre de l’équipe");
   }
-  return actor.kind === "client" ? "La cliente" : "Higani";
+  return actor.kind === "client" ? theClient : "Higani";
 }
 
 const price = (cents: number | null, currency: string | null) =>
@@ -82,7 +85,7 @@ export function describeChange(
     case "price":
       return `Prix : ${price(change.fromCents, change.fromCurrency)} → ${price(change.toCents, change.toCurrency)}`;
     case "client":
-      return `Cliente : ${change.fromName ?? "une autre cliente"} → ${change.toName ?? "une autre cliente"}`;
+      return `Pour : ${change.fromName ?? "une autre personne"} → ${change.toName ?? "une autre personne"}`;
     case "staff":
       return `Avec : ${change.fromName ?? "personne en particulier"} → ${change.toName ?? "personne en particulier"}`;
     case "status":

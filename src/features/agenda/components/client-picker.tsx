@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useState } from "react";
 
+import { useClientWords } from "@/features/experience/studio/wording";
 import { TextField } from "@/components/ui/field";
 import { SearchIcon } from "@/components/ui/icons";
 import { Spinner } from "@/components/ui/spinner";
@@ -38,6 +39,7 @@ export function ClientPicker({
   sampleClients?: AgendaClientDto[];
 }) {
   const [query, setQuery] = useState("");
+  const { aClient } = useClientWords();
   const [results, setResults] = useState<Record<string, AgendaClientDto[]>>({});
   const [failure, setFailure] = useState<Failure | null>(null);
   const listId = useId();
@@ -101,7 +103,7 @@ export function ClientPicker({
   return (
     <div className="flex flex-col gap-2">
       <TextField
-        label="Rechercher une cliente"
+        label={`Rechercher ${aClient}`}
         type="search"
         autoComplete="off"
         enterKeyHint="search"
@@ -142,13 +144,10 @@ export function ClientPicker({
         {found ? (
           found.length === 0 ? (
             <p className="px-1 text-[13.5px] text-ink-muted">
-              Aucune cliente trouvée. Crée une nouvelle fiche.
+              Personne à ce nom. Crée une nouvelle fiche.
             </p>
           ) : (
-            <ul
-              className="flex flex-col gap-1.5"
-              aria-label="Clientes trouvées"
-            >
+            <ul className="flex flex-col gap-1.5" aria-label="Fiches trouvées">
               {found.map((client) => (
                 <li key={client.id}>
                   <button
