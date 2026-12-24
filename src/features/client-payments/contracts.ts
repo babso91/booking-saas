@@ -84,7 +84,8 @@ export type BalanceDto = {
 export const onlineMoneySchema = z.array(
   z.object({
     id: z.uuid(),
-    appointmentId: z.uuid(),
+    /** Null: paid, but the slot was gone. Only in the owner's own list. */
+    appointmentId: z.uuid().nullable(),
     label: z.enum(["acompte", "arrhes", "total", "balance", "fee"]),
     /** For a card kept (`fee`): the fee agreed when booking, not taken. */
     amount: z.int().positive(),
@@ -114,6 +115,8 @@ export const onlineMoneySchema = z.array(
     feeIfAbsent: z.int().nonnegative().nullable(),
     service: z.string(),
     client: z.string().nullable(),
+    /** Without an appointment: an e-mail or a phone, until the money is back. */
+    contact: z.string().nullable(),
     startsAt: z.iso.datetime({ offset: true }),
   }),
 );

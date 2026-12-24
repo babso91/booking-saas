@@ -105,6 +105,7 @@ export const sampleRefunds: OnlineMoney[] = [
     feeIfAbsent: null,
     service: "Pose volume russe",
     client: "Hugo Lambert",
+    contact: null,
     startsAt: "2026-10-29T09:00:00.000Z",
   },
   {
@@ -122,6 +123,7 @@ export const sampleRefunds: OnlineMoney[] = [
     feeIfAbsent: null,
     service: "Rehaussement & teinture",
     client: "Inès Faure",
+    contact: null,
     startsAt: "2026-10-22T14:00:00.000Z",
   },
   {
@@ -139,6 +141,7 @@ export const sampleRefunds: OnlineMoney[] = [
     feeIfAbsent: null,
     service: "Pose mixte",
     client: "Samir Colin",
+    contact: null,
     startsAt: "2026-10-28T13:00:00.000Z",
   },
 ];

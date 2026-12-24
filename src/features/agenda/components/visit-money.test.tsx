@@ -29,6 +29,7 @@ const held: OnlineMoney = {
   feeIfAbsent: null,
   service: visit.service.name,
   client: visit.client.displayName,
+  contact: null,
   startsAt: visit.startsAt,
 };
 const ok = <T,>(data: T) => ({ ok: true as const, data });

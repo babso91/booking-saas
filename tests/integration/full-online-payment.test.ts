@@ -234,6 +234,31 @@ const pay = (x: Shop, visit: string, token: string, cents: number) => {
     opened: beginBalance(admin, token, x.id, visit, cents, send),
   };
 };
+/** Stripe's signed word on a refund of this payment. */
+const refundEvent = (
+  x: Shop,
+  of: string,
+  refund: {
+    id: string;
+    amount: number;
+    status: string;
+    metadata?: { client_payment: string };
+  },
+) =>
+  consumeConnect(admin, {
+    id: "evt_" + randomUUID(),
+    account: x.account,
+    livemode: true,
+    type: refund.status === "failed" ? "refund.failed" : "refund.updated",
+    data: {
+      object: {
+        ...refund,
+        object: "refund",
+        payment_intent: of,
+        currency: "eur",
+      },
+    },
+  });
 const intentOf = (paymentId: string) =>
   "pi_" + paymentId.replaceAll("-", "") + "balance";
 const due = async (x: Shop, visit: string) =>
@@ -627,7 +652,7 @@ it("follows the customer who cancels from her own space", async () => {
 it("leaves a day to take back an absence marked by mistake", async () => {
   const x = await shop();
   const { revision } = await x.rule(WHOLE);
-  const { visit, begin, cookie } = await x.booked(revision, PRICE);
+  const { visit, intent, begin, cookie } = await x.booked(revision, PRICE);
   await begin();
   expect((await x.money(visit))[0]!.refundIfAbsent).toBe(PRICE - KEPT);
   await x.status(visit, "no_show");
@@ -644,10 +669,121 @@ it("leaves a day to take back an absence marked by mistake", async () => {
     "update private.client_checkouts set refund_after=now() where appointment_id=$1",
     [visit],
   );
-  expect(await refunds()).toEqual([`refunds ${PRICE - KEPT}`]);
-  // Done after all, once the money left: only what was kept is paid.
+  // Done after all, once the money left: only what was kept is paid, also
+  // while Stripe holds the refund, or gave it up.
+  await dispatchPayment(admin, async () => ({ id: "re_1", status: "pending" }));
   await x.status(visit, "completed");
   expect(await due(x, visit)).toBe(PRICE - KEPT);
+  for (const [status, answer] of [
+    ["failed", "review"],
+    ["succeeded", "refunded"],
+  ] as const) {
+    expect(
+      await refundEvent(x, intent, {
+        id: status === "failed" ? "re_1" : "re_hand",
+        amount: PRICE - KEPT,
+        status,
+      }),
+    ).toBe(answer);
+    expect(await due(x, visit)).toBe(PRICE - KEPT);
+  }
+});
+
+it("waits with Stripe for a refund whose answer was lost, instead of asking for it by hand", async () => {
+  const x = await shop();
+  const { revision } = await x.rule(deposit);
+  const { visit, intent, begin, token } = await x.booked(revision, DEPOSIT);
+  await begin();
+  const { paymentId } = await pay(x, visit, token, REST).opened;
+  await consumeConnect(
+    admin,
+    x.event("balance", paymentId, intentOf(paymentId), REST),
+  );
+  await x.cancel(visit, false);
+  const [held, rest] = [
+    { of: intent, amount: DEPOSIT, id: "re_1" },
+    { of: intentOf(paymentId), amount: REST, id: "re_2" },
+  ];
+  const ids = Object.fromEntries(
+    (await x.money(visit)).map((m) => [m.label, m.id as string]),
+  );
+  const pending = (what: typeof held, sentFor: string) =>
+    refundEvent(x, what.of, {
+      id: what.id,
+      amount: what.amount,
+      status: "pending",
+      metadata: { client_payment: sentFor },
+    });
+  const lost = async () => {
+    throw new Error("timeout");
+  };
+  // The deposit: its event comes after the lost answer; the rest: before.
+  expect(await dispatchPayment(admin, lost)).toBe(true);
+  expect((await x.money(visit)).map((m) => m.state).sort()).toEqual([
+    "refunding",
+    "review",
+  ]);
+  expect(await pending(held!, ids.balance!)).toBe("ignored");
+  expect(await pending(held!, ids.acompte!)).toBe("waiting");
+  expect(
+    await dispatchPayment(admin, async () => {
+      expect(await pending(rest!, ids.balance!)).toBe("waiting");
+      return lost();
+    }),
+  ).toBe(true);
+  expect(await x.money(visit)).toMatchObject([
+    { state: "refunding", waiting: true },
+    { state: "refunding", waiting: true },
+  ]);
+  expect(await refunds()).toEqual([]);
+  for (const what of [held!, rest!]) {
+    const { data } = await x.owner.client.rpc("client_refund_given", {
+      p_business_id: x.id,
+      p_id: what === held ? ids.acompte! : ids.balance!,
+      p_method: "cash",
+    });
+    expect(data).toBe(false);
+    expect(
+      await refundEvent(x, what.of, {
+        id: what.id,
+        amount: what.amount,
+        status: "succeeded",
+      }),
+    ).toBe("refunded");
+  }
+  expect(await x.money()).toEqual([]);
+});
+
+it("does not return again what was returned from Stripe before the cancellation", async () => {
+  const x = await shop();
+  const { revision } = await x.rule(deposit);
+  const { visit, intent, begin, token, cookie } = await x.booked(
+    revision,
+    DEPOSIT,
+  );
+  await begin();
+  const { paymentId } = await pay(x, visit, token, REST).opened;
+  await consumeConnect(
+    admin,
+    x.event("balance", paymentId, intentOf(paymentId), REST),
+  );
+  for (const [of, amount] of [
+    [intent, DEPOSIT],
+    [intentOf(paymentId), REST],
+  ] as const)
+    expect(
+      await refundEvent(x, of, {
+        id: "re_" + amount,
+        amount,
+        status: "succeeded",
+      }),
+    ).toBe("refunded");
+  await x.cancel(visit, false);
+  expect(await refunds()).toEqual([]);
+  expect((await left(x, visit, cookie)).data).toMatchObject({
+    refunding: false,
+    refundedCents: PRICE,
+  });
 });
 
 it("shows a refund Stripe would not make, and asks for the terms again when the delay changes", async () => {
