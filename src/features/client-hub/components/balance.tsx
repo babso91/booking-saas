@@ -114,8 +114,9 @@ function Receipt({
             {refunding && refundedCents
               ? "Cette somme est déjà partie, une autre va suivre. "
               : ""}
-            Votre banque peut mettre quelques jours à l’afficher. Une question ?
-            Contactez {salon}.
+            {refunding
+              ? `La somme revient sur la carte qui a payé. Si elle tarde, contactez ${salon}.`
+              : `Votre banque peut mettre quelques jours à l’afficher. Une question ? Contactez ${salon}.`}
           </p>
         </div>
       ) : null}

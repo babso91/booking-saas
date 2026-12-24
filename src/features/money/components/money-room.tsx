@@ -871,7 +871,11 @@ function Refund({
         <span className={styles.who}>
           <b>{item.client ?? "Sans nom"}</b>
           <span data-stuck={stuck || undefined}>
-            {stuck ? "À rendre toi-même" : "Part tout seul"}
+            {stuck
+              ? "À rendre toi-même"
+              : item.waiting
+                ? "Attend ton solde Stripe"
+                : "Part tout seul"}
             {item.live ? "" : " · test"}
           </span>
         </span>
@@ -889,11 +893,13 @@ function Refund({
           <div className={styles.how}>
             <p>
               {stuck
-                ? "Stripe n’a pas pu rendre cette somme, le plus souvent parce que l’argent n’est plus sur ton compte Stripe. Rends-la depuis ton espace Stripe, ou directement à la personne. Higani ne voit pas ce geste : la ligne reste affichée."
-                : "Tu n’as rien à faire : la somme revient sur sa carte en quelques jours. Après une absence, l’argent part au bout de 24 h. Si c’était une erreur, remets le rendez-vous en confirmé avant."}
+                ? "Stripe n’a pas pu rendre cette somme. Rends-la depuis ton espace Stripe, en une seule fois : la ligne partira d’elle-même. En espèces ou par virement, Higani ne le voit pas et la ligne reste affichée."
+                : item.waiting
+                  ? "Ton solde Stripe est trop bas pour l’instant. Stripe enverra la somme tout seul dès qu’il suffira. Ne la rends surtout pas à la main en attendant : la personne serait remboursée deux fois."
+                  : "Tu n’as rien à faire : la somme revient sur sa carte en quelques jours. Après une absence, l’argent part au bout de 24 h. Si c’était une erreur, remets le rendez-vous en confirmé avant."}
             </p>
             <div className={styles.others}>
-              {stuck ? (
+              {stuck || item.waiting ? (
                 <Link href="/app/settings/payments">
                   Mes paiements en ligne
                 </Link>

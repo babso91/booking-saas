@@ -95,7 +95,7 @@ export function PaidOnline({
           {item.state === "refunded" ? (
             `${price(item.refundCents ?? item.amount)} rendus`
           ) : item.state === "refunding" ? (
-            `${price(item.refundCents ?? item.amount)} en cours de remboursement`
+            `${price(item.refundCents ?? item.amount)} ${item.waiting ? "à rendre par Stripe, dès que ton solde suffit" : "en cours de remboursement"}`
           ) : (
             <Link
               href="/app/money"

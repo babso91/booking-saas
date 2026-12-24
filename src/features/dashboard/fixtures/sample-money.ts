@@ -88,7 +88,7 @@ const past = [
   ["2026-09-01", 171500, 58300],
 ] as const;
 
-/** One goes back by itself, one is stuck. */
+/** One goes back by itself, one is stuck, one waits for the balance. */
 export const sampleRefunds: OnlineMoney[] = [
   {
     id: id(80),
@@ -119,6 +119,21 @@ export const sampleRefunds: OnlineMoney[] = [
     service: "Rehaussement & teinture",
     client: "Inès Faure",
     startsAt: "2026-10-22T14:00:00.000Z",
+  },
+  {
+    id: id(82),
+    appointmentId: id(82),
+    label: "arrhes",
+    amount: 4000,
+    live: true,
+    state: "refunding",
+    refundCents: 4000,
+    waiting: true,
+    refundIfCustomerCancels: null,
+    refundIfAbsent: null,
+    service: "Pose mixte",
+    client: "Samir Colin",
+    startsAt: "2026-10-28T13:00:00.000Z",
   },
 ];
 

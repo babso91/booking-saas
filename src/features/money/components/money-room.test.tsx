@@ -26,15 +26,18 @@ const show = (refunds: typeof sampleRefunds | null) => {
 it("a stuck refund comes first, and says what is left to do", () => {
   show(sampleRefunds);
   const list = within(screen.getByRole("region", { name: "Remboursements" }));
-  const [stuck, onItsWay] = list.getAllByRole("button");
+  const [stuck, onItsWay, waiting] = list.getAllByRole("button");
   expect(stuck!.textContent).toMatch(/Inès Faure.*À rendre toi-même.*65/);
   // The sum that goes back, not the one that was paid.
   expect(onItsWay!.textContent).toMatch(/Hugo Lambert.*Part tout seul.*14,25/);
+  // Given back by hand meanwhile, it would be paid twice.
+  expect(waiting!.textContent).toMatch(/Samir Colin.*Attend ton solde Stripe/);
+  expect(list.getByText(/Ne la rends surtout pas à la main/)).toBeTruthy();
   fireEvent.click(stuck!);
   expect(stuck!.getAttribute("aria-expanded")).toBe("true");
   expect(
-    list.getByRole("link", { name: /Mes paiements en ligne/ }),
-  ).toBeTruthy();
+    list.getAllByRole("link", { name: /Mes paiements en ligne/ }),
+  ).toHaveLength(2);
 });
 
 it("refunds that could not be read are said, then read again", async () => {

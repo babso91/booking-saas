@@ -178,7 +178,7 @@ function IfCancelled({
         {policy.label === "arrhes"
           ? `Ce sont des arrhes : si ${businessName} annule, la même somme vous est due en plus, à régler directement avec ${businessName}. `
           : ""}
-        Ce qui est rendu revient sur votre carte en quelques jours.
+        Ce qui est rendu revient sur votre carte, en général en quelques jours.
       </p>
     </>
   );
