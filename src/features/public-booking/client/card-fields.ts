@@ -4,11 +4,17 @@
 
 const SCRIPT = "https://js.stripe.com/endive/stripe.js";
 
-type StripeError = { type?: string; message?: string };
+type Intent = { status?: string };
+type StripeError = {
+  type?: string;
+  message?: string;
+  payment_intent?: Intent;
+  setup_intent?: Intent;
+};
 type Outcome = {
   error?: StripeError;
-  paymentIntent?: { status?: string };
-  setupIntent?: { status?: string };
+  paymentIntent?: Intent;
+  setupIntent?: Intent;
 };
 type PaymentElement = {
   mount(node: HTMLElement): void;
@@ -38,6 +44,28 @@ export type CardFields = {
   confirm(): Promise<CardAnswer>;
   destroy(): void;
 };
+
+/** What Stripe's answer says for sure, and nothing more. */
+export function answerOf({
+  error,
+  paymentIntent,
+  setupIntent,
+}: Outcome): CardAnswer {
+  // Written for her: Stripe's other errors speak to developers.
+  if (error?.type === "card_error" || error?.type === "validation_error")
+    return { status: "refused", message: error.message ?? null };
+  const intent = error
+    ? (error.payment_intent ?? error.setup_intent)
+    : (paymentIntent ?? setupIntent);
+  // Waiting for a card again (her bank's check failed or was left): nothing
+  // went through.
+  if (intent?.status === "requires_payment_method")
+    return { status: "refused", message: null };
+  return !error &&
+    (intent?.status === "succeeded" || intent?.status === "processing")
+    ? { status: "accepted" }
+    : { status: "unknown" };
+}
 
 const factory = () => (window as { Stripe?: StripeFactory }).Stripe;
 let loading: Promise<StripeFactory> | null = null;
@@ -159,18 +187,7 @@ export async function openCardFields({
       } catch {
         return { status: "unknown" };
       }
-      const { error, paymentIntent, setupIntent } = outcome;
-      if (error)
-        // Only these two say for sure that nothing went through.
-        return error.type === "card_error" || error.type === "validation_error"
-          ? { status: "refused", message: error.message ?? null }
-          : { status: "unknown" };
-      const status = (paymentIntent ?? setupIntent)?.status;
-      return status === "succeeded" || status === "processing"
-        ? { status: "accepted" }
-        : status === "requires_payment_method"
-          ? { status: "refused", message: null }
-          : { status: "unknown" };
+      return answerOf(outcome);
     },
   };
 }
