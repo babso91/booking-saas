@@ -43,6 +43,11 @@ describe("inUniverse", () => {
     expect(next.quickBook).toBe(alma.quickBook);
   });
 
+  it("takes her living universe off: she chose another look", () => {
+    const living = { world: "nuee" as const, tint: "#6a5cff", options: {} };
+    expect(inUniverse({ ...hers, living }, alma).living).toBeUndefined();
+  });
+
   it("what she never filled stays the universe's (nothing invented)", () => {
     const { practical, links, presentation, ...bare } = hers;
     void practical;

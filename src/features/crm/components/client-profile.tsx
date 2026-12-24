@@ -13,19 +13,20 @@ import {
 } from "react";
 
 import {
-  CalendarIcon,
   ChevronLeftIcon,
+  ChevronRightIcon,
   CopyIcon,
   MailIcon,
+  MessageIcon,
   PhoneIcon,
+  PlusIcon,
 } from "@/components/ui/icons";
+import { slideClass } from "@/components/ui/motion";
 import { Notice } from "@/components/ui/notice";
+import { formatDayMonth } from "@/features/agenda/client/dates";
 import { formatPrice } from "@/features/agenda/client/money";
 import { callAction, type UiError } from "@/features/auth/client/call-action";
-import {
-  getClientProfileAction,
-  listClientTimelineAction,
-} from "@/features/crm/actions/crm";
+import { useClientActions } from "@/features/crm/client/client-actions";
 import type {
   AppointmentSummaryDto,
   ClientNoteDto,
@@ -45,18 +46,22 @@ import { useMediaQuery } from "@/lib/hooks/use-media-query";
 import { appendUnique, directoryKeyFor } from "../client/directory-state";
 import {
   agendaDayHref,
-  dateWithYear,
   dayAndTime,
   dayMonthYear,
   longDate,
   monthAndYear,
-  monthShort,
+  shortDate,
   timeLabel,
-  weekdayShort,
 } from "../client/format";
+import {
+  agoLabel,
+  aheadLabel,
+  everyLabel,
+  rhythmOf,
+  type Rhythm,
+} from "../client/rhythm";
 import { CrmError } from "./crm-error";
 import { EditClientSheet } from "./edit-client";
-import { Monogram } from "./monogram";
 import {
   DeleteNoteDialog,
   DossierNotes,
@@ -131,6 +136,8 @@ export function ClientProfile({
   /** The signed-in identity, from the server session (pending loyalty writes). */
   scope: { userId: string; businessId: string };
 }) {
+  const { getClientProfileAction, listClientTimelineAction } =
+    useClientActions();
   const [profile, setProfile] = useState<Load<ClientProfileDto>>({
     status: "loading",
   });
@@ -208,7 +215,7 @@ export function ClientProfile({
     return () => {
       profileRead.current += 1;
     };
-  }, [clientId, profileRun]);
+  }, [clientId, profileRun, getClientProfileAction]);
 
   useEffect(() => {
     const token = (timelineToken.current += 1);
@@ -231,7 +238,7 @@ export function ClientProfile({
             { ...value, status: "error", error: result.error, more: "idle" },
       );
     });
-  }, [clientId, timelineRun]);
+  }, [clientId, timelineRun, listClientTimelineAction]);
 
   // The business changed time zone between the two reads: re-read the
   // profile once for that zone, so both speak the same hours. Bounded: a
@@ -252,7 +259,7 @@ export function ClientProfile({
         if (result.ok) setProfile({ status: "ready", data: result.data });
       },
     );
-  }, [clientId, profileZone, timeline.timezone]);
+  }, [clientId, profileZone, timeline.timezone, getClientProfileAction]);
 
   /** A fresh history from the first page; what is shown stays meanwhile. */
   function reloadTimeline() {
@@ -440,7 +447,7 @@ export function ClientProfile({
     <ClientLoyalty
       // One card per signed-in user, business and customer: nothing open,
       // typed or read under one identity is kept for another.
-      key={`${scope.userId}:${scope.businessId}:${clientId}`}
+      key={`loyalty:${scope.userId}:${scope.businessId}:${clientId}`}
       timezone={data.timezone}
       visits={loyaltyVisits(data, timeline.events)}
       scope={{ ...scope, clientId }}
@@ -450,7 +457,7 @@ export function ClientProfile({
   const clientHub = (
     <ClientHubAccess
       // One card per signed-in user, business and customer, like loyalty.
-      key={`${scope.userId}:${scope.businessId}:${clientId}`}
+      key={`hub:${scope.userId}:${scope.businessId}:${clientId}`}
       clientId={clientId}
       email={data.client.email}
       displayName={data.client.displayName}
@@ -461,7 +468,7 @@ export function ClientProfile({
   );
   const privacy = (
     <ClientDataExport
-      key={`${scope.userId}:${scope.businessId}:${clientId}`}
+      key={`privacy:${scope.userId}:${scope.businessId}:${clientId}`}
       clientId={clientId}
       displayName={data.client.displayName}
       onErased={() => {
@@ -480,6 +487,19 @@ export function ClientProfile({
       noteHandlers={noteHandlers}
       onNotesRetry={notesList.reload}
       onShowHistory={showHistory}
+      invoices={
+        canManageInvoices && (
+          <Link
+            href={{
+              pathname: "/app/clients/factures",
+              query: { client: clientId },
+            }}
+            className="inline-flex min-h-11 items-center self-start text-sm font-medium text-ink underline underline-offset-4"
+          >
+            Coordonnées de facturation et PDF
+          </Link>
+        )
+      }
       onEditClient={() => setEditingClient(true)}
       clientDraft={clientDraft}
       saved={saved}
@@ -488,19 +508,12 @@ export function ClientProfile({
 
   return (
     <Page backHref={backHref}>
-      <RelationshipHeader profile={data} />
+      <RelationshipHeader
+        profile={data}
+        onEditClient={() => setEditingClient(true)}
+      />
       <NextAppointment profile={data} />
-      {canManageInvoices && (
-        <Link
-          href={{
-            pathname: "/app/clients/factures",
-            query: { client: clientId },
-          }}
-          className="inline-flex min-h-11 items-center self-start text-sm font-medium text-ink underline underline-offset-4"
-        >
-          Coordonnées de facturation et PDF
-        </Link>
-      )}
+      <Visits profile={data} />
       {timeline.timezone && timeline.timezone !== data.timezone ? (
         <Notice
           tone="info"
@@ -535,7 +548,9 @@ export function ClientProfile({
           <Tabs value={tab} onChange={setTab} />
           <div
             role="tabpanel"
+            key={tab}
             id={`client-tab-${tab}`}
+            className={slideClass(tab === "history")}
             aria-labelledby={`client-tab-${tab}-label`}
           >
             {tab === "history" ? history : dossier}
@@ -606,116 +621,194 @@ function Page({
   );
 }
 
-function RelationshipHeader({ profile }: { profile: ClientProfileDto }) {
+function RelationshipHeader({
+  profile,
+  onEditClient,
+}: {
+  profile: ClientProfileDto;
+  onEditClient: () => void;
+}) {
   const { client, overview } = profile;
-  const year = profile.asOf.slice(0, 4);
   const since = overview.firstCompletedVisitAt
     ? `Première visite en ${monthAndYear(overview.firstCompletedVisitAt)}`
     : `Fiche créée le ${dayMonthYear(client.createdAt)}`;
-  const favorite = overview.favoriteService;
-  const favoriteName = favorite?.currentName ?? "Prestation supprimée";
-  const visits =
-    overview.completedCount === 0
-      ? "Pas encore venue"
-      : `${overview.completedCount} visite${overview.completedCount > 1 ? "s" : ""}`;
-  const last = overview.lastCompletedVisitAt
-    ? dateWithYear(overview.lastCompletedVisitAt, year)
-    : null;
-
   return (
-    <header className="flex flex-col gap-4">
-      <div className="flex items-center gap-4">
-        <Monogram
-          firstName={client.firstName}
-          lastName={client.lastName}
-          size="lg"
-        />
-        <div className="min-w-0">
-          <ClientNameTransition id={client.id} detail>
-            <h1 className="font-display text-[34px] leading-none wrap-anywhere text-ink sm:text-[42px]">
-              {client.displayName}
-            </h1>
-          </ClientNameTransition>
-          <p className="mt-1.5 text-[14.5px] text-ink-muted">{since}</p>
-        </div>
+    <header className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
+      <div className="min-w-0">
+        <ClientNameTransition id={client.id} detail>
+          <h1 className="font-display text-[46px] leading-[0.95] wrap-anywhere text-ink sm:text-[60px]">
+            {client.displayName}
+          </h1>
+        </ClientNameTransition>
+        <p className="mt-2 text-[14.5px] text-ink-muted">{since}</p>
       </div>
-
-      {/* Phones: one compact line, so the history comes quickly. */}
-      <p className="text-[14.5px] wrap-anywhere text-ink-soft md:hidden">
-        {[
-          visits,
-          last ? `dernière le ${last}` : null,
-          favorite ? `favorite : ${favoriteName}` : null,
-        ]
-          .filter(Boolean)
-          .join(" · ")}
-      </p>
-
-      <dl className="hidden grid-cols-4 overflow-hidden rounded-3xl border border-line bg-paper-raised md:grid">
-        <Fact label="Visites terminées">
-          {overview.completedCount === 0 ? (
-            <span className="text-ink-muted">Aucune</span>
-          ) : (
-            overview.completedCount
-          )}
-        </Fact>
-        <Fact label="Dernière visite">
-          {last ?? <span className="text-ink-muted">Pas encore venue</span>}
-        </Fact>
-        <Fact
-          label="Prestation favorite"
-          detail={
-            favorite
-              ? `${favorite.completedCount} fois${favorite.active === false ? " · plus proposée" : ""}`
-              : undefined
-          }
-          small
-        >
-          {favorite ? (
-            favoriteName
-          ) : (
-            <span className="text-ink-muted">Pas encore</span>
-          )}
-        </Fact>
-        <Fact label="À venir">
-          {overview.upcomingCount === 0 ? (
-            <span className="text-ink-muted">Aucun</span>
-          ) : (
-            overview.upcomingCount
-          )}
-        </Fact>
-      </dl>
+      <Reach client={client} onEditClient={onEditClient} />
     </header>
   );
 }
 
-function Fact({
-  label,
-  detail,
-  small = false,
-  children,
+/** One tap to reach her; what is missing is one tap from being added. */
+function Reach({
+  client,
+  onEditClient,
 }: {
-  label: string;
-  detail?: string;
-  small?: boolean;
-  children: ReactNode;
+  client: ClientProfileDto["client"];
+  onEditClient: () => void;
 }) {
+  const shape =
+    "flex h-13 cursor-pointer items-center justify-center gap-2 rounded-2xl px-3 text-[15px] font-semibold [&>svg]:shrink-0";
+  const plain = cn(
+    shape,
+    "border border-line bg-paper-raised text-ink hover:border-line-strong",
+  );
+  const tel = client.phone?.replace(/[^+\d]/g, "");
   return (
-    <div className="flex min-w-0 flex-col gap-1 border-r border-line px-5 py-4 last:border-r-0">
-      <dt className="text-[11.5px] font-semibold tracking-[0.08em] text-ink-muted uppercase">
-        {label}
-      </dt>
-      <dd
-        className={cn(
-          "font-display leading-tight wrap-anywhere text-ink tabular-nums",
-          small ? "text-[21px]" : "text-[28px]",
-        )}
-      >
-        {children}
-      </dd>
-      {detail ? (
-        <dd className="text-[13px] wrap-anywhere text-ink-muted">{detail}</dd>
+    <div className="grid shrink-0 auto-cols-fr grid-flow-col gap-2">
+      {tel ? (
+        <>
+          <a
+            href={`tel:${tel}`}
+            aria-label={`Appeler ${client.displayName}`}
+            className={cn(shape, "bg-ink text-paper")}
+          >
+            <PhoneIcon size={18} /> Appeler
+          </a>
+          <a
+            href={`sms:${tel}`}
+            aria-label={`Message à ${client.displayName}`}
+            className={plain}
+          >
+            <MessageIcon size={18} /> Message
+          </a>
+        </>
+      ) : (
+        <button type="button" onClick={onEditClient} className={plain}>
+          <PlusIcon size={18} /> Téléphone
+          <span className="sr-only">: l’ajouter à la fiche</span>
+        </button>
+      )}
+      {client.email ? (
+        <a
+          href={`mailto:${client.email}`}
+          aria-label={`Email à ${client.displayName}`}
+          className={plain}
+        >
+          <MailIcon size={18} /> Email
+        </a>
+      ) : (
+        <button type="button" onClick={onEditClient} className={plain}>
+          <PlusIcon size={18} /> Email
+          <span className="sr-only">: l’ajouter à la fiche</span>
+        </button>
+      )}
+    </div>
+  );
+}
+
+/** How many visits, how often, and where she is between two of them. */
+function Visits({ profile }: { profile: ClientProfileDto }) {
+  const { overview } = profile;
+  const rhythm = rhythmOf(profile);
+  const favorite = overview.favoriteService;
+  const last = overview.lastCompletedVisitAt;
+  const ago = rhythm.since === null ? null : agoLabel(rhythm.since);
+  return (
+    <section
+      aria-label="Ses visites"
+      className="grid gap-x-10 gap-y-5 rounded-3xl border border-line bg-paper-raised px-5 py-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] lg:items-center"
+    >
+      <div className="flex items-center gap-5">
+        <p className="flex shrink-0 flex-col items-center">
+          <span className="font-display text-[58px] leading-[0.85] text-ink tabular-nums">
+            {overview.completedCount}
+          </span>
+          <span className="mt-1.5 text-[13px] text-ink-muted">
+            visite{overview.completedCount > 1 ? "s" : ""}
+          </span>
+        </p>
+        <div className="flex min-w-0 flex-col gap-1">
+          <p className="text-[17px] leading-snug font-semibold text-ink">
+            {rhythm.every
+              ? everyLabel(rhythm.every)
+              : ago
+                ? `Dernière visite ${ago}`
+                : "Pas encore de visite"}
+          </p>
+          {rhythm.every && ago ? (
+            <p className="text-[14px] text-ink-soft">
+              Dernière visite {ago}
+              {rhythm.late ? ", plus que d’habitude" : null}
+            </p>
+          ) : null}
+          {favorite ? (
+            <p className="text-[14px] wrap-anywhere text-ink-soft">
+              Le plus souvent : {favorite.currentName ?? "Prestation supprimée"}
+              {favorite.active === false ? " (plus proposée)" : null}
+            </p>
+          ) : null}
+        </div>
+      </div>
+      {last && rhythm.every ? (
+        <VisitRail
+          rhythm={{ ...rhythm, every: rhythm.every }}
+          last={shortDate(last)}
+          next={
+            profile.nextAppointment
+              ? shortDate(profile.nextAppointment.startsAt)
+              : null
+          }
+        />
       ) : null}
+    </section>
+  );
+}
+
+/**
+ * From her last visit to the next one, or to the day her average leads to:
+ * how far along she is today. Drawn only (the sentences beside say it).
+ */
+function VisitRail({
+  rhythm,
+  last,
+  next,
+}: {
+  rhythm: Rhythm & { every: number };
+  last: string;
+  next: string | null;
+}) {
+  const since = rhythm.since ?? 0;
+  const goal = next === null ? rhythm.every : since + (rhythm.until ?? 0);
+  const length = Math.max(goal, since, 1);
+  // A label keeps inside the rail: centred midway, flush at both ends.
+  const place = (days: number) => {
+    const share = `${(days / length) * 100}%`;
+    return { left: share, translate: `-${share}` };
+  };
+  return (
+    <div
+      aria-hidden="true"
+      className="relative h-14 text-[12.5px] whitespace-nowrap text-ink-muted"
+    >
+      <span
+        className="absolute top-0 font-semibold text-accent-strong"
+        style={place(since)}
+      >
+        aujourd’hui
+      </span>
+      <span className="absolute inset-x-0 top-[26px] h-[3px] rounded-full bg-line-strong/50" />
+      <span
+        className="absolute top-[26px] left-0 h-[3px] origin-left rounded-full bg-accent motion-safe:animate-[visit-rail_700ms_cubic-bezier(0.2,0.8,0.2,1)_both]"
+        style={{ width: `${(since / length) * 100}%` }}
+      />
+      <span className="absolute top-[22px] left-0 size-[11px] rounded-full bg-accent" />
+      <span
+        className="absolute top-[22px] size-[11px] rounded-full border-2 border-accent bg-paper-raised"
+        style={place(goal)}
+      />
+      <span className="absolute bottom-0 left-0">{last}</span>
+      <span className="absolute bottom-0" style={place(goal)}>
+        {next ?? `d’habitude ${formatDayMonth(rhythm.usual!)}`}
+      </span>
     </div>
   );
 }
@@ -723,38 +816,39 @@ function Fact({
 function NextAppointment({ profile }: { profile: ClientProfileDto }) {
   const next = profile.nextAppointment;
   const pending = profile.overview.pastConfirmedCount;
+  const until = rhythmOf(profile).until;
   return (
     <>
-      {next ? (
+      {next && until !== null ? (
         <section
           aria-label="Prochain rendez-vous"
-          className="flex flex-col gap-3 rounded-3xl border border-accent/20 bg-accent-soft px-4 py-4 sm:flex-row sm:items-center sm:gap-4 sm:px-5"
+          className="relative flex items-center gap-4 rounded-3xl border border-accent/20 bg-accent-soft px-5 py-5"
         >
-          <div className="flex min-w-0 items-center gap-4 sm:flex-1">
-            <DateBox appointment={next} />
-            <div className="min-w-0">
-              <p className="text-[15.5px] font-semibold text-ink">
-                Prochain rendez-vous · {timeLabel(next.startsAt)} –{" "}
-                {timeLabel(next.endsAt)}
+          <div className="min-w-0 flex-1">
+            <p className="text-[13.5px] font-semibold text-accent-strong">
+              Prochain rendez-vous {aheadLabel(until)}
+            </p>
+            <p className="mt-1.5 font-display text-[34px] leading-none text-ink tabular-nums">
+              {dayAndTime(next.startsAt)}
+            </p>
+            <p className="mt-2 text-[14.5px] wrap-anywhere text-ink-soft">
+              {next.service.name} · jusqu’à {timeLabel(next.endsAt)} ·{" "}
+              {formatPrice(next.price.amountCents, next.price.currency)} prévus
+            </p>
+            {profile.overview.upcomingCount > 1 ? (
+              <p className="mt-0.5 text-[13px] text-ink-muted">
+                et {profile.overview.upcomingCount - 1} autre
+                {profile.overview.upcomingCount > 2 ? "s" : ""} à venir
               </p>
-              <p className="text-[14px] wrap-anywhere text-ink-soft">
-                {next.service.name} ·{" "}
-                {formatPrice(next.price.amountCents, next.price.currency)}{" "}
-                prévus
-              </p>
-              {profile.overview.upcomingCount > 1 ? (
-                <p className="text-[13px] text-ink-muted">
-                  et {profile.overview.upcomingCount - 1} autre
-                  {profile.overview.upcomingCount > 2 ? "s" : ""} à venir
-                </p>
-              ) : null}
-            </div>
+            ) : null}
           </div>
+          {/* The whole card opens the day. */}
           <Link
             href={agendaDayHref(next.startsAt)}
-            className="flex h-11 shrink-0 items-center justify-center gap-2 rounded-xl border border-line bg-paper-raised px-4 text-[14.5px] font-medium text-ink hover:border-line-strong sm:ml-auto"
+            aria-label="Voir la journée dans l’agenda"
+            className="shrink-0 text-ink-soft after:absolute after:inset-0 after:rounded-3xl"
           >
-            <CalendarIcon size={17} /> Voir la journée dans l’agenda
+            <ChevronRightIcon size={22} />
           </Link>
         </section>
       ) : null}
@@ -776,26 +870,6 @@ function NextAppointment({ profile }: { profile: ClientProfileDto }) {
         </Notice>
       ) : null}
     </>
-  );
-}
-
-function DateBox({ appointment }: { appointment: AppointmentSummaryDto }) {
-  const date = appointment.startsAt.local.slice(0, 10);
-  return (
-    <span
-      aria-hidden="true"
-      className="flex w-14 shrink-0 flex-col items-center rounded-2xl bg-paper-raised py-1.5 leading-tight"
-    >
-      <span className="text-[11px] font-semibold tracking-[0.06em] text-accent uppercase">
-        {weekdayShort(appointment.startsAt)}
-      </span>
-      <span className="font-display text-[26px] text-ink">
-        {Number(date.slice(8, 10))}
-      </span>
-      <span className="text-[11px] text-ink-muted">
-        {monthShort(appointment.startsAt)}
-      </span>
-    </span>
   );
 }
 
@@ -868,6 +942,7 @@ function Dossier({
   noteHandlers,
   onNotesRetry,
   onShowHistory,
+  invoices,
   onEditClient,
   clientDraft,
   saved,
@@ -883,6 +958,8 @@ function Dossier({
   noteHandlers: NoteHandlers;
   onNotesRetry: () => void;
   onShowHistory: () => void;
+  /** Her billing details, for whoever may write invoices. */
+  invoices: ReactNode;
   onEditClient: () => void;
   /** Unsaved changes are kept in the edit form. */
   clientDraft: boolean;
@@ -950,13 +1027,8 @@ function Dossier({
         <p className="text-[13px] text-ink-muted">
           Fiche créée le {dayMonthYear(client.createdAt)}
         </p>
+        {invoices}
       </DossierSection>
-
-      {clientHub}
-
-      {privacy}
-
-      {loyalty}
 
       <DossierNotes
         list={notes}
@@ -968,12 +1040,11 @@ function Dossier({
         onShowHistory={onShowHistory}
       />
 
-      <DossierSection title="À venir">
-        {upcoming.length === 0 ? (
-          <p className="text-[14px] text-ink-muted">
-            Aucun rendez-vous à venir.
-          </p>
-        ) : (
+      {loyalty}
+
+      {/* A single one is already pinned at the top. */}
+      {upcoming.length > 1 ? (
+        <DossierSection title="À venir">
           <ul className="flex flex-col gap-2.5">
             {upcoming.map((appointment) => (
               <li
@@ -1000,8 +1071,8 @@ function Dossier({
               </li>
             ) : null}
           </ul>
-        )}
-      </DossierSection>
+        </DossierSection>
+      ) : null}
 
       <DossierSection title="Habitudes observées">
         {observed.length === 0 ? (
@@ -1041,6 +1112,10 @@ function Dossier({
           </p>
         </DossierSection>
       ) : null}
+
+      {clientHub}
+
+      {privacy}
 
       <p className="px-1 text-[12.5px] text-ink-muted">
         Heures affichées dans le fuseau {profile.timezone}.

@@ -286,6 +286,11 @@ export const errorCopy: Record<
     title: "Modifié entre-temps",
     message: "Cette période a changé. Recharge-la avant de réessayer.",
   },
+  stale_payment: {
+    title: "Déjà noté",
+    message:
+      "Ce paiement a été noté ailleurs, ou son montant a changé. La liste est à jour.",
+  },
   invalid_status_transition: {
     title: "Action impossible",
     message: "Ce changement de statut n’est pas possible.",

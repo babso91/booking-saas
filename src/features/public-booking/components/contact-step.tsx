@@ -24,17 +24,14 @@ export function ContactStep({
 }) {
   const { contact, contactErrors: errors, slot, service } = flow;
   const formRef = useRef<HTMLFormElement>(null);
-  // Higani point 66: her first name and email are enough. Her name and
-  // phone stay one tap away, open by themselves once there is something
-  // in them (her own, a draft taken back, a correction asked).
+  // Higani point 66: her first name and email are enough. Her phone is asked
+  // in plain sight, never required. Her name stays one tap away, open by
+  // itself once there is something in it (her own, a draft taken back, a
+  // correction asked).
   const [more, setMore] = useState(false);
   const moreId = useId();
-  const optionalShown =
-    more ||
-    Boolean(
-      contact.lastName || contact.phone || errors.lastName || errors.phone,
-    );
-  // The optional fields unfold, pushing « Continuer » down smoothly.
+  const optionalShown = more || Boolean(contact.lastName || errors.lastName);
+  // The optional field unfolds, pushing « Continuer » down smoothly.
   const optionalBox = useRef<HTMLDivElement>(null);
   useHeightTween(optionalBox, optionalShown);
   if (!slot || !service) return null;
@@ -135,9 +132,20 @@ export function ContactStep({
           autoComplete="email"
           autoCapitalize="none"
           spellCheck={false}
-          enterKeyHint={optionalShown ? "next" : "go"}
+          enterKeyHint="next"
           maxLength={CONTACT_LIMITS.email}
           {...field("email")}
+        />
+        <TextField
+          label="Téléphone"
+          optional
+          type="tel"
+          inputMode="tel"
+          autoComplete="tel"
+          enterKeyHint={optionalShown ? "next" : "go"}
+          maxLength={CONTACT_LIMITS.phone}
+          hint="Pour que l’établissement puisse vous joindre si besoin."
+          {...field("phone")}
         />
         <div ref={optionalBox} className="flex flex-col">
           {optionalShown ? (
@@ -149,20 +157,9 @@ export function ContactStep({
                 label="Nom"
                 optional
                 autoComplete="family-name"
-                enterKeyHint="next"
+                enterKeyHint="go"
                 maxLength={CONTACT_LIMITS.lastName}
                 {...field("lastName")}
-              />
-              <TextField
-                label="Téléphone"
-                optional
-                type="tel"
-                inputMode="tel"
-                autoComplete="tel"
-                enterKeyHint="go"
-                maxLength={CONTACT_LIMITS.phone}
-                hint="Pour que l’établissement puisse vous joindre si besoin."
-                {...field("phone")}
               />
             </div>
           ) : (
@@ -173,7 +170,7 @@ export function ContactStep({
               className={cn(linkAction, "self-start")}
               onClick={() => {
                 setMore(true);
-                // On to the first field it shows.
+                // On to the field it shows.
                 requestAnimationFrame(() =>
                   document
                     .getElementById(moreId)
@@ -182,7 +179,7 @@ export function ContactStep({
                 );
               }}
             >
-              Ajouter mon nom ou un téléphone (facultatif)
+              Ajouter mon nom (facultatif)
             </button>
           )}
         </div>

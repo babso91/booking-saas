@@ -1,5 +1,6 @@
 "use client";
 
+import { Crystal } from "@/features/appearance/optics/crystal";
 import {
   useEffect,
   useMemo,
@@ -121,6 +122,7 @@ export function CarnetAgenda(props: StudioAgendaProps) {
                 data-on-today={isOnToday}
                 onClick={props.onToday}
               >
+                <Crystal kind="button" />
                 Aujourd’hui
               </button>
               <button
@@ -133,6 +135,7 @@ export function CarnetAgenda(props: StudioAgendaProps) {
                 →
               </button>
             </nav>
+            {props.dateJump}
             <label className={styles.cancelled}>
               <input
                 type="checkbox"
@@ -175,9 +178,11 @@ export function CarnetAgenda(props: StudioAgendaProps) {
                   props.onToday();
                 }}
               >
+                <Crystal kind="button" />
                 Aujourd’hui
               </button>
             )}
+            {props.dateJump}
             <Options
               includeCancelled={props.includeCancelled}
               onIncludeCancelled={props.onIncludeCancelled}
@@ -230,7 +235,7 @@ export function CarnetAgenda(props: StudioAgendaProps) {
             className={styles.scroll}
           >
             <div className={cn(styles.spread, styles.daySpread)}>
-              <div className={`liquid-card ${styles.page}`}>
+              <div className={styles.page}>
                 {flow && data ? (
                   <CarnetEntries
                     flow={flow}
@@ -268,6 +273,7 @@ export function CarnetAgenda(props: StudioAgendaProps) {
           className={cn(styles.new, styles.noteFloating)}
           onClick={props.onNewAppointment}
         >
+          <Crystal kind="solid" />
           <span aria-hidden="true">+</span> Noter
           <span className="sr-only"> un nouveau rendez-vous</span>
         </button>
@@ -313,6 +319,7 @@ function Options({
           id="carnet-agenda-options"
           className={styles.options}
         >
+          <Crystal kind="panel" />
           <button type="button" onClick={() => leaveFor(onNewBlock)}>
             Bloquer un créneau
           </button>
@@ -399,6 +406,7 @@ function Swipe({
   return (
     <div
       tabIndex={0}
+      data-page-scroll=""
       className={className}
       onTouchStart={enabled ? onTouchStart : undefined}
       onTouchEnd={enabled ? onTouchEnd : undefined}

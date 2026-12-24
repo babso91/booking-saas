@@ -11,6 +11,8 @@
       "claude-cloud/travel-buffer-public": false,
       "claude-cloud/modules-choice": false,
       "ui/higani-lot-127-142-160": false,
+      "codex/dashboard-native-optics": false,
+      "codex/dashboard-glass-loading": false,
       "codex/client-receipts": false,
       "claude-cloud/lot-2": false,
       "claude-cloud/wording": false,
@@ -34,7 +36,8 @@
       "ui/higani-me-contacter": false,
       "gemini/travel-lot1-quick-actions-guard": false,
       "gemini/travel-lot2-lot4-studio-agenda": false,
-      "ui/higani-modules": false
+      "ui/higani-modules": false,
+      "ui/dashboard-vivant": false
     }
   }
 }

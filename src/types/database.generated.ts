@@ -2031,6 +2031,21 @@ isOneToOne: false
 "member_site_photo":
 { Args: { "p_actor": string,"p_asset_id": string,"p_business_id": string }; Returns: boolean
                            },
+"money_book":
+{ Args: { "p_business_id": string,"p_month"?: string }; Returns: Json
+                           },
+"money_correct":
+{ Args: { "p_business_id": string,"p_id": string }; Returns: boolean
+                           },
+"money_receive":
+{ Args: { "p_amount": number,"p_appointment_id"?: string,"p_business_id": string,"p_day"?: string,"p_due"?: number,"p_kind": string,"p_label"?: string,"p_method": string,"p_request_id": string }; Returns: string
+                           },
+"money_spend":
+{ Args: { "p_amount": number,"p_business_id": string,"p_day"?: string,"p_label": string,"p_monthly"?: boolean,"p_request_id": string }; Returns: string
+                           },
+"money_spend_end":
+{ Args: { "p_business_id": string,"p_id": string,"p_remove": boolean }; Returns: boolean
+                           },
 "move_service_category":
 { Args: { "p_business_id": string,"p_category_id": string,"p_offset": number }; Returns: undefined
                            },

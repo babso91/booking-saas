@@ -7,7 +7,6 @@ import {
   useContext,
   useMemo,
   useState,
-  ViewTransition,
   type ReactNode,
 } from "react";
 import type { AgendaView } from "@/features/agenda/client/dates";
@@ -105,10 +104,6 @@ export function RoomLink({
   );
 }
 
-function transitionName(owner: string, part: string) {
-  return "pro-room-" + owner.replaceAll(":", "-") + "-" + part;
-}
-
 export function RoomContent({
   section,
   instant,
@@ -120,9 +115,8 @@ export function RoomContent({
   detailKey?: string;
   children: ReactNode;
 }) {
-  const owner = useContext(Owner);
   const ref = useRoomArrival(section, instant, detailKey);
-  const body = (
+  return (
     <div
       ref={ref}
       className="flex min-h-0 min-w-0 flex-1 flex-col"
@@ -130,21 +124,5 @@ export function RoomContent({
     >
       {children}
     </div>
-  );
-  // A deep-linked sheet animates separately. Page snapshots paint above its portal.
-  if (
-    !ViewTransition ||
-    instant ||
-    (section !== "agenda" && section !== "today")
-  )
-    return body;
-  return (
-    <ViewTransition
-      name={transitionName(owner, "body")}
-      default="none"
-      share={"pro-room-" + section}
-    >
-      {body}
-    </ViewTransition>
   );
 }

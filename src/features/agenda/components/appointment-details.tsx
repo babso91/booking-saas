@@ -9,6 +9,7 @@ import { TextAreaField } from "@/components/ui/field";
 import {
   CalendarIcon,
   ClockIcon,
+  CoinsIcon,
   NoteIcon,
   UserIcon,
 } from "@/components/ui/icons";
@@ -274,6 +275,17 @@ export function AppointmentDetails({
                 Terminé et absente sont disponibles une fois le rendez-vous
                 commencé.
               </p>
+            ) : null}
+            {status === "completed" ? (
+              <Link
+                href={{
+                  pathname: "/app/money",
+                  query: { visit: appointment.id },
+                }}
+                className="flex h-11 items-center justify-center gap-2 rounded-xl bg-ink px-4 text-[15px] font-medium text-paper-raised"
+              >
+                <CoinsIcon size={18} /> Noter le paiement
+              </Link>
             ) : null}
             {status === "completed" || status === "no_show" ? (
               <Button

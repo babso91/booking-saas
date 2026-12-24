@@ -67,6 +67,7 @@ it("opts into invoicing, issues one PDF and keeps it accessible after disabling 
     await page.getByRole("button", { name: "Activer les factures" }).click();
     await page.getByText("Facturation automatique activée.").waitFor();
     await page.goto(APP + "/app/clients/" + rows[0]!.client_id);
+    await (await hydrated(page.getByRole("tab", { name: "Dossier" }))).click();
     await page
       .getByRole("link", { name: "Coordonnées de facturation et PDF" })
       .click();

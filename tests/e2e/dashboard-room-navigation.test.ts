@@ -25,14 +25,7 @@ async function sampleRoomMotion(page: Page) {
     const end = performance.now() + 3500;
     function sample() {
       for (const animation of document.getAnimations()) {
-        if (animation.id === "pro-room-indicator") {
-          samples.add(animation.id);
-        } else if (
-          animation instanceof CSSAnimation &&
-          Number(animation.effect?.getTiming().duration) > 0 &&
-          animation.animationName.includes("pro-room")
-        )
-          samples.add(animation.animationName);
+        if (animation.id.startsWith("pro-room-")) samples.add(animation.id);
       }
       if (performance.now() < end && window.roomMotion === samples)
         requestAnimationFrame(sample);
@@ -91,7 +84,7 @@ for (const style of ["studio", "classique", "carnet", "ecrin"]) {
           await page
             .waitForFunction(
               () =>
-                window.roomMotion?.has("pro-room-arrive") &&
+                window.roomMotion?.has("pro-room-travel") &&
                 window.roomMotion?.has("pro-room-indicator"),
               undefined,
               { timeout: 2500 },
@@ -117,12 +110,7 @@ for (const style of ["studio", "classique", "carnet", "ecrin"]) {
             () =>
               !document.documentElement
                 .getAnimations({ subtree: true })
-                .some(
-                  (a) =>
-                    a.id === "pro-room-indicator" ||
-                    (a instanceof CSSAnimation &&
-                      a.animationName.includes("pro-room")),
-                ),
+                .some((a) => a.id.startsWith("pro-room-")),
           );
           await sampleRoomMotion(page);
           await page.goForward();

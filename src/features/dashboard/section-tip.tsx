@@ -80,6 +80,16 @@ const tipCopy: Partial<Record<DashboardSection, Copy>> = {
     text: (clients) =>
       `Ce que tu proposes, avec la durée et le prix. Tes ${clients} réservent à partir de cette liste.`,
   },
+  money: {
+    title: "Ton argent",
+    text: () =>
+      "Ce que tu as vraiment reçu. Quand un rendez-vous est terminé, tu dis comment il a été payé, et la somme rejoint ton total.",
+  },
+  payments: {
+    title: "Paiement en ligne",
+    text: (clients) =>
+      `Tes ${clients} peuvent payer un acompte ou laisser leur carte en réservant. L’argent va directement chez toi.`,
+  },
   loyalty: {
     title: "Fidélité",
     text: (clients) =>
@@ -118,6 +128,7 @@ export function SectionTip({ section }: { section: DashboardSection }) {
     <AnimatePresence>
       {open && (
         <motion.aside
+          data-section-tip=""
           key={section}
           aria-labelledby="section-tip-title"
           initial={{

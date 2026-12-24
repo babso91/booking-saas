@@ -181,6 +181,8 @@ beforeEach(() => {
   );
   globalThis.fetch = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
     const url = new URL(String(input), "http://localhost");
+    if (url.pathname === "/api/client-payments/policy")
+      return ok({ mode: "none" });
     if (url.pathname === "/api/bookings") {
       return api.booking(JSON.parse(String(init?.body)));
     }
@@ -224,11 +226,11 @@ const field = (label: RegExp) =>
   screen.getByLabelText(label) as HTMLInputElement;
 const type = (label: RegExp, value: string) =>
   fireEvent.change(field(label), { target: { value } });
-/** Her name and phone, one tap away (Higani point 66). */
+/** Her name, one tap away (Higani point 66). */
 const openOptional = () =>
   fireEvent.click(
     screen.getByRole("button", {
-      name: "Ajouter mon nom ou un téléphone (facultatif)",
+      name: "Ajouter mon nom (facultatif)",
     }),
   );
 const fillContact = () => {
@@ -1003,7 +1005,8 @@ describe("contact details", () => {
     fireEvent.keyDown(field(/^Prénom/), { key: "Enter" });
     expect(document.activeElement).toBe(field(/^Email/));
     expect(field(/^Email/).getAttribute("aria-invalid")).toBeNull();
-    expect(field(/^Email/).getAttribute("enterkeyhint")).toBe("go");
+    expect(field(/^Email/).getAttribute("enterkeyhint")).toBe("next");
+    expect(field(/^Téléphone/).getAttribute("enterkeyhint")).toBe("go");
   });
 });
 
@@ -2128,15 +2131,15 @@ describe("her progress, said at each step (point 65)", () => {
 
 // Higani point 66: her first name and email are enough.
 describe("the least to type (point 66)", () => {
-  it("first name and email only; her name and phone one tap away, sent only if given", async () => {
+  it("first name and email are enough; her phone in sight, her name one tap away, sent only if given", async () => {
     renderPage();
     await chooseService();
     fireEvent.click(await slotButton("09:30"));
     await screen.findByRole("heading", { name: "Vos coordonnées" });
     expect(screen.queryByLabelText(/^Nom/)).toBeNull();
-    expect(screen.queryByLabelText(/^Téléphone/)).toBeNull();
+    expect(screen.getByLabelText(/^Téléphone.*facultatif/)).toBeTruthy();
     const more = screen.getByRole("button", {
-      name: "Ajouter mon nom ou un téléphone (facultatif)",
+      name: "Ajouter mon nom (facultatif)",
     });
     expect(more.getAttribute("aria-expanded")).toBe("false");
     fillContact();

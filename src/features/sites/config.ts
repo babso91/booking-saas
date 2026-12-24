@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { contactKinds, siteLinkNetworks } from "./links";
+import { isKnownLiving, LIVING_SIGN_MAX, livingWorldIds } from "./living";
 import { pageSectionKinds } from "./presentation";
 
 import { bookingFormats } from "@/features/public-booking/formats";
@@ -263,6 +264,20 @@ const presentation = z
   })
   .strict();
 
+/** Her living universe (living.ts), worn over her site; absent: her site. */
+const living = z
+  .object({
+    world: z.enum(livingWorldIds),
+    tint: colour,
+    options: z.record(z.string(), z.string()),
+    sign: plainText(LIVING_SIGN_MAX).optional(),
+    cta: colour.optional(),
+    booking: z.enum(["page", "sheet"]).optional(),
+    quickBook: z.enum(["bar", "pill"]).optional(),
+  })
+  .strict()
+  .refine(isKnownLiving, "Réglage inconnu de cet univers.");
+
 export const siteConfigSchema = z
   .object({
     universe: z.enum(siteRegistry.universes),
@@ -376,6 +391,7 @@ export const siteConfigSchema = z
     foldTexts: z.boolean().optional(),
     foldReviews: z.boolean().optional(),
     foldQuestions: z.boolean().optional(),
+    living: living.optional(),
   })
   .strict();
 

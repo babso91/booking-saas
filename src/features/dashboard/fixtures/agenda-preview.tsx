@@ -1,5 +1,6 @@
 "use client";
 
+import { DateJump } from "@/features/agenda/components/date-jump";
 import { useMemo, useState, type ComponentType } from "react";
 import { Sheet } from "@/components/ui/sheet";
 import { shiftAnchor, visibleRange } from "@/features/agenda/client/dates";
@@ -141,6 +142,7 @@ export function AgendaPreview({
       onOpenAppointment={(visit) => setPanel({ kind: "visit", visit })}
       onOpenBlock={(block) => setPanel({ kind: "editBlock", block })}
       onCreateAt={(day, time) => setPanel({ kind: "create", date: day, time })}
+      dateJump={<DateJump compact date={anchor} onApply={setAnchor} />}
       banners={null}
       panels={
         <Sheet

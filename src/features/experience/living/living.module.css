@@ -1,0 +1,1492 @@
+/* A living universe: her real page, set over the matter (matter.tsx).
+   Everything reads without it: her name and her photos are only put out once
+   the canvas draws them (`data-matter`, set by engine.js). */
+
+.matter {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+}
+.matter canvas {
+  display: block;
+  width: 100%;
+  height: 100lvh;
+}
+
+.site {
+  --pad: clamp(20px, 5vw, 76px);
+  overflow-x: clip;
+}
+.site > :is(main, footer) {
+  position: relative;
+  z-index: 1;
+}
+/* The matter shows through every section, the shared ones too. */
+.site :is(section, footer) {
+  background-color: transparent;
+}
+/* Booking as a page: hers steps back, the matter stays. */
+.site > :is(main, footer, header, [data-quick-book]) {
+  transition: opacity 0.28s;
+}
+.site[data-booking-page] > :is(main, footer, header, [data-quick-book]) {
+  opacity: 0;
+}
+
+/* Her words keep their ground, whatever passes behind them. */
+.opening p,
+.portrait,
+.services,
+.end p,
+.title {
+  text-shadow:
+    0 0 0.12em var(--u-bg),
+    0 0 0.4em var(--u-bg);
+}
+/* On the whole paragraph: a word's own shadow would fall on the one before. */
+.intro p {
+  filter: drop-shadow(0 0 0.06em var(--u-bg))
+    drop-shadow(0 0 0.16em var(--u-bg));
+}
+.big {
+  font-family: var(--t-display);
+  font-weight: var(--t-display-weight);
+  text-transform: var(--t-display-case);
+  letter-spacing: var(--t-display-tracking);
+  line-height: var(--l-lead);
+  overflow-wrap: anywhere;
+}
+/* The shared reviews set their title themselves: in her lettering too. */
+.site :global(#avis-titre) {
+  font-weight: var(--t-display-weight);
+  text-transform: var(--t-display-case);
+  letter-spacing: var(--t-display-tracking);
+}
+.title {
+  font-size: calc(clamp(50px, 14vw, 168px) * var(--l-scale));
+  text-wrap: balance;
+}
+.head {
+  font-size: calc(25px * var(--l-scale));
+  line-height: 1.05;
+}
+
+/* ——— Opening ——— */
+.opening {
+  position: relative;
+  height: 100svh;
+  min-height: 420px;
+}
+.opening h1 {
+  position: absolute;
+  inset: 0 var(--pad) 22%;
+  display: grid;
+  align-content: center;
+  text-align: center;
+  font-size: min(
+    26vw,
+    calc((100vw - 2 * var(--pad)) / (var(--longest) * 0.62)),
+    calc(56svh / var(--words))
+  );
+  transition: opacity 0.6s;
+}
+[data-matter] .opening h1 {
+  opacity: 0;
+}
+.opening p {
+  position: absolute;
+  bottom: 104px;
+  max-width: 47%;
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.kind {
+  left: var(--pad);
+}
+.place {
+  right: var(--pad);
+  text-align: right;
+}
+
+/* ——— Her words, then her sign ——— */
+.intro {
+  padding: 18vh var(--pad) 0;
+}
+.intro p {
+  max-width: 16ch;
+  font-size: calc(clamp(34px, 9vw, 92px) * var(--l-scale));
+  line-height: calc(var(--l-lead) + 0.06);
+  white-space: pre-line;
+  text-wrap: pretty;
+}
+.intro p[data-size="long"] {
+  max-width: 24ch;
+  font-size: calc(clamp(27px, 6.6vw, 54px) * var(--l-scale));
+}
+.intro p[data-size="longer"] {
+  max-width: 34ch;
+  font-size: calc(clamp(22px, 5.4vw, 36px) * var(--l-scale));
+  line-height: calc(var(--l-lead) + 0.22);
+}
+.intro p span {
+  transition: opacity 0.9s;
+  transition-delay: calc(min(var(--i), 40) * 40ms);
+}
+[data-armed] .intro p:not([data-revealed]) span {
+  opacity: 0;
+}
+.sign {
+  height: 96svh;
+}
+
+/* ——— Her photos: rebuilt by the matter, then shown ——— */
+.photo {
+  position: relative;
+  overflow: hidden;
+  border-radius: 6px;
+  aspect-ratio: 4 / 5;
+}
+.cover {
+  padding-inline: var(--pad);
+  margin-bottom: 14vh;
+}
+.work {
+  padding: 8vh var(--pad) 0;
+}
+.reel {
+  display: grid;
+  gap: 34vh;
+  margin-top: 60px;
+}
+.reel button {
+  display: block;
+  width: 100%;
+  cursor: zoom-in;
+  text-align: left;
+}
+.caption {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 18px;
+  margin-top: 16px;
+}
+.caption > :last-child {
+  text-align: right;
+}
+.caption > * {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* ——— Her services: around each price, one turn is one hour ——— */
+.services {
+  padding: 26vh var(--pad) 12vh;
+}
+.services ul {
+  display: grid;
+  gap: 34px;
+  margin-top: 40px;
+}
+.plate {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 118px;
+  align-items: center;
+  gap: 6px 24px;
+  width: 100%;
+  min-height: 190px;
+  padding-right: 12px;
+  cursor: pointer;
+  text-align: left;
+}
+.dense .plate {
+  min-height: 150px;
+}
+.name {
+  display: block;
+  /* Her longest word fits beside the price: never cut while it still reads. */
+  font-size: max(
+    20px,
+    min(
+      calc(clamp(30px, 8vw, 66px) * var(--l-scale)),
+      calc((100vw - 2 * var(--pad) - 154px) / (var(--longest) * 0.56))
+    )
+  );
+  hyphens: auto;
+  text-wrap: balance;
+}
+.name[data-long] {
+  font-size: max(
+    20px,
+    min(
+      calc(clamp(23px, 5.8vw, 40px) * var(--l-scale)),
+      calc((100vw - 2 * var(--pad) - 154px) / (var(--longest) * 0.56))
+    )
+  );
+}
+.facts {
+  display: grid;
+  gap: 6px;
+  margin-top: 8px;
+  line-height: 1.35;
+}
+.facts strong {
+  font-weight: 600;
+}
+.price {
+  display: grid;
+  place-content: center;
+  width: 118px;
+  height: 118px;
+  font-size: calc(29px * var(--l-scale) * var(--fit));
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  text-align: center;
+  overflow-wrap: normal;
+}
+.price small {
+  font-size: 15px;
+  letter-spacing: 0;
+}
+
+/* ——— The person ——— */
+.portrait {
+  display: grid;
+  gap: 34px;
+  padding: 26vh var(--pad) 24vh;
+}
+.role {
+  margin: 14px 0 16px;
+  font-weight: 600;
+}
+
+/* ——— The end: her name again ——— */
+.end {
+  display: grid;
+  justify-items: start;
+  gap: 18px;
+  min-height: 100lvh;
+  padding: 68lvh var(--pad) max(26px, env(safe-area-inset-bottom));
+  align-content: end;
+  font-weight: 600;
+}
+.cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 58px;
+  max-width: 100%;
+  padding: 8px 32px;
+  border-radius: 40px;
+  font-size: 18px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+@media (min-width: 900px) {
+  .opening p {
+    bottom: 44px;
+    font-size: 19px;
+  }
+  .intro {
+    padding-inline: 14vw;
+  }
+  .cover,
+  .reel {
+    padding-inline: 16vw;
+  }
+  .reel .photo,
+  .cover .photo {
+    aspect-ratio: 3 / 2;
+  }
+  .services {
+    max-width: 1160px;
+    margin-inline: auto;
+  }
+  .portrait {
+    align-items: center;
+    padding-inline: 14vw;
+  }
+  .portrait:has(.photo) {
+    grid-template-columns: 1fr 1fr;
+    gap: 7vw;
+    padding-inline: var(--pad);
+  }
+}
+@media (max-height: 480px) {
+  .opening p {
+    bottom: 76px;
+  }
+}
+
+/* Her name written again: drawn by the matter, or set by the page. */
+.again {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+/* What the matter follows never moves under it: read once, before it shows. */
+.site :is(.services, .reel, .portrait) [data-reveal]:not([data-revealed]) {
+  transform: none;
+}
+
+/* What each section stands on (sites/living-worlds.ts): its own colours,
+   whatever order she gave them, the shared sections too. */
+.site [data-ground="field"] {
+  --u-paper: var(--u-bg);
+  --u-ink-on-paper: var(--u-ink);
+  --u-soft-paper: var(--u-muted);
+}
+.site [data-ground="paper"] {
+  --l-ground: var(--l-paper);
+  --l-ink: var(--l-on-paper);
+}
+.site [data-ground="deep"] {
+  --l-ground: var(--u-paper);
+  --l-ink: var(--u-ink-on-paper);
+}
+.site [data-ground]:not([data-ground="field"]) > * {
+  --u-bg: var(--l-ground);
+  --u-ink: var(--l-ink);
+  --u-paper: var(--l-ground);
+  --u-ink-on-paper: var(--l-ink);
+  --u-muted: color-mix(in srgb, var(--l-ink) 78%, var(--l-ground));
+  --u-soft-paper: var(--u-muted);
+  --u-line: color-mix(in srgb, var(--l-ink) 30%, var(--l-ground));
+  color: var(--l-ink);
+}
+/* Until the matter is there, and without it, that ground is a plain colour. */
+.site:not([data-matter]) [data-ground]:not([data-ground="field"]) {
+  background-color: var(--l-ground);
+}
+
+/* ——— Sensoriel: a basin, everything centred, calm ——— */
+.site[data-world="sensoriel"] {
+  .opening p {
+    right: var(--pad);
+    left: var(--pad);
+    max-width: none;
+    text-align: center;
+  }
+  .kind {
+    bottom: 134px;
+  }
+  .place {
+    font-weight: 400;
+  }
+  .intro p {
+    max-width: 17ch;
+    margin-inline: auto;
+    text-align: center;
+    text-wrap: balance;
+  }
+  .intro p[data-size="long"] {
+    max-width: 26ch;
+  }
+  .intro p[data-size="longer"] {
+    max-width: 36ch;
+  }
+  .intro h2,
+  .title {
+    text-align: center;
+  }
+  .intro p span {
+    transition:
+      opacity 1.6s ease,
+      filter 1.6s ease;
+    transition-delay: calc(min(var(--i), 30) * 75ms);
+  }
+  .cover {
+    margin: 14vh auto 0;
+    max-width: 640px;
+  }
+  .photo {
+    border-radius: 26px;
+    aspect-ratio: 3 / 4;
+  }
+  .work {
+    padding-block: 14vh 16vh;
+  }
+  .reel {
+    gap: 74px;
+    padding: 0;
+  }
+  .reel li {
+    width: min(76%, 420px);
+  }
+  .reel li:nth-child(even) {
+    margin-left: auto;
+  }
+  .caption {
+    display: grid;
+    gap: 4px;
+    margin-top: 26px;
+    text-align: center;
+  }
+  .caption > :last-child {
+    text-align: center;
+  }
+  .services {
+    padding-block: 190px 14vh;
+  }
+  .services h3 {
+    text-align: center;
+  }
+  .services ul {
+    gap: 0;
+  }
+  .services li + li::before {
+    content: "";
+    display: block;
+    width: 44px;
+    height: 1px;
+    margin-inline: auto;
+    background: currentColor;
+    opacity: 0.5;
+  }
+  .plate {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
+    min-height: 0;
+    padding: 30px 0;
+    text-align: center;
+    transition: transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .plate:active {
+    transform: scale(0.97);
+    transition-duration: 0.1s;
+  }
+  .name {
+    font-size: max(
+      22px,
+      min(
+        calc(clamp(35px, 9.4vw, 64px) * var(--l-scale)),
+        calc((100vw - 2 * var(--pad)) / (var(--longest) * 0.56))
+      )
+    );
+  }
+  .facts {
+    justify-items: center;
+  }
+  .price {
+    display: block;
+    width: auto;
+    height: auto;
+    color: var(--u-accent);
+    font-size: calc(25px * var(--l-scale));
+  }
+  .portrait {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
+    padding-block: 14vh;
+    text-align: center;
+  }
+  .portrait .photo {
+    width: min(66%, 340px);
+  }
+  .portrait .photo + div,
+  .portrait div:has(> h2) > div {
+    margin-inline: auto;
+  }
+  .end {
+    justify-items: center;
+    min-height: 86svh;
+    padding-top: 12vh;
+    padding-bottom: max(12vh, env(safe-area-inset-bottom));
+    align-content: center;
+    text-align: center;
+  }
+  .again {
+    position: static;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip-path: none;
+    font-size: calc(clamp(56px, 17vw, 210px) * var(--l-scale));
+    margin-bottom: 26px;
+  }
+}
+@media (min-width: 900px) {
+  .site[data-world="sensoriel"] {
+    .kind {
+      bottom: 138px;
+    }
+    .place {
+      bottom: 106px;
+    }
+    .cover {
+      padding-inline: 0;
+    }
+    .cover .photo,
+    .reel .photo {
+      aspect-ratio: 3 / 4;
+    }
+    .reel {
+      grid-template-columns: 1fr 1fr;
+      gap: 110px 8vw;
+      max-width: 1080px;
+      margin-inline: auto;
+    }
+    .reel li {
+      width: 100%;
+    }
+    .reel li:nth-child(even) {
+      margin-top: 160px;
+    }
+    .services {
+      max-width: 860px;
+    }
+  }
+}
+
+/* ——— Éditorial: the satin hangs over her cover; she reads on paper ——— */
+.site[data-world="editorial"] {
+  --photo: grayscale(1) contrast(1.12);
+
+  /* The cover lies under the satin, her words over it. */
+  .matter {
+    z-index: 1;
+  }
+  > main {
+    position: static;
+    z-index: auto;
+  }
+  > main > :not(:has(> .opening)),
+  > footer {
+    position: relative;
+    z-index: 2;
+  }
+  .opening {
+    height: 215svh;
+  }
+  .opening h1 {
+    bottom: auto;
+    height: 78svh;
+  }
+  .opening :is(h1, .kind, .place) {
+    z-index: 2;
+    pointer-events: none;
+  }
+  .opening > p {
+    top: calc(100svh - 104px - 2.5em);
+    bottom: auto;
+    transition: opacity 0.3s;
+  }
+  .under {
+    position: sticky;
+    top: 0;
+    z-index: 0;
+    height: 100svh;
+    overflow: hidden;
+    background: var(--l-paper);
+  }
+  .under img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  .under:not([data-bare])::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: linear-gradient(transparent 48%, rgb(0 0 0 / 0.74));
+  }
+  .under p {
+    position: absolute;
+    right: var(--pad);
+    bottom: 112px;
+    left: var(--pad);
+    z-index: 1;
+    max-width: none;
+    color: #fff;
+    font-size: calc(clamp(40px, 11vw, 116px) * var(--l-scale));
+    font-weight: var(--t-display-weight);
+    line-height: var(--l-lead);
+    text-shadow: none;
+  }
+  /* No curtain yet, or never: nothing to unveil. */
+  &:not([data-matter]) .under {
+    background: var(--u-bg);
+  }
+  &:not([data-matter]) .under::after,
+  &:not([data-matter]) .under > * {
+    display: none;
+  }
+  .under[data-bare] p {
+    color: var(--l-on-paper);
+  }
+  .photo {
+    border-radius: 0;
+    aspect-ratio: 3 / 4;
+  }
+  .intro {
+    padding-block: 20vh 14vh;
+  }
+  .intro p {
+    max-width: 15ch;
+    font-size: calc(clamp(35px, 9.4vw, 100px) * var(--l-scale));
+  }
+  .intro p[data-size] {
+    max-width: 26ch;
+    font-size: calc(clamp(27px, 6.6vw, 54px) * var(--l-scale));
+  }
+  .intro p[data-size="longer"] {
+    max-width: 36ch;
+    font-size: calc(clamp(22px, 5.4vw, 36px) * var(--l-scale));
+  }
+  .title {
+    font-size: calc(clamp(54px, 15.4vw, 200px) * var(--l-scale));
+  }
+  .reel {
+    gap: 14vh;
+    padding: 0;
+  }
+  .reel li:nth-child(odd) {
+    width: 88%;
+    margin-left: calc(var(--pad) * -1);
+  }
+  .reel li:nth-child(even) {
+    width: 66%;
+    margin-left: auto;
+  }
+  .reel li:nth-child(4n + 3) .photo {
+    aspect-ratio: 1;
+  }
+  .caption {
+    position: relative;
+    display: block;
+    margin-top: 0.4em;
+  }
+  .caption .head {
+    display: block;
+    font-size: calc(clamp(38px, 10.4vw, 104px) * var(--l-scale));
+    line-height: 0.88;
+  }
+  .caption > :last-child {
+    display: block;
+    margin-top: 12px;
+    text-align: left;
+  }
+  .reel li:nth-child(odd) .caption {
+    padding-left: var(--pad);
+  }
+  .reel li:nth-child(even) .caption {
+    margin-left: -28%;
+  }
+  .services {
+    padding-block: 12vh 10vh;
+  }
+  .services ul {
+    gap: 0;
+    border-top: 1.5px solid;
+  }
+  .plate {
+    position: relative;
+    isolation: isolate;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: end;
+    min-height: 0;
+    padding: 22px 0 24px;
+    border-bottom: 1.5px solid;
+  }
+  .plate::before {
+    content: "";
+    position: absolute;
+    inset: 0 calc(var(--pad) * -1);
+    z-index: -1;
+    background: color-mix(in srgb, var(--u-ink) 9%, transparent);
+    clip-path: inset(0 100% 0 0);
+    transition: clip-path 0.45s cubic-bezier(0.76, 0, 0.24, 1);
+  }
+  .plate:active::before {
+    clip-path: inset(0);
+    transition-duration: 0.16s;
+  }
+  .name {
+    font-size: max(
+      22px,
+      min(
+        calc(clamp(34px, 9.2vw, 84px) * var(--l-scale)),
+        calc((100vw - 2 * var(--pad) - 96px) / (var(--longest) * 0.5))
+      )
+    );
+  }
+  .price {
+    display: block;
+    width: auto;
+    height: auto;
+    text-align: right;
+  }
+  .portrait {
+    padding-block: 14vh;
+  }
+  .portrait .photo {
+    margin-inline: calc(var(--pad) * -1);
+    aspect-ratio: 4 / 5;
+  }
+  .end {
+    min-height: 92svh;
+    padding-top: 20vh;
+  }
+  .again {
+    position: static;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip-path: none;
+    margin-bottom: 26px;
+    font-size: calc(clamp(64px, 20vw, 320px) * var(--l-scale));
+    line-height: 0.84;
+  }
+  .cta {
+    width: 100%;
+    min-height: 76px;
+    border-radius: 0;
+  }
+}
+.site[data-world="editorial"][data-option-photos="encre"]
+  :is(.photo, .under)
+  img {
+  filter: var(--photo);
+}
+.site[data-world="editorial"][data-moved] .opening > p {
+  opacity: 0;
+}
+@media (hover: hover) {
+  .site[data-world="editorial"] .plate:hover::before {
+    clip-path: inset(0);
+  }
+}
+@media (min-width: 900px) {
+  .site[data-world="editorial"] {
+    .opening > p {
+      top: calc(100svh - 44px - 1.3em);
+    }
+    .reel {
+      grid-template-columns: repeat(12, 1fr);
+      row-gap: 12vh;
+    }
+    .reel .photo {
+      aspect-ratio: 3 / 4;
+    }
+    .reel li:nth-child(odd) {
+      grid-column: 1 / 8;
+      width: auto;
+    }
+    .reel li:nth-child(even) {
+      grid-column: 9 / 13;
+      width: auto;
+      margin: 0;
+      align-self: end;
+    }
+    .portrait .photo {
+      margin: 0;
+    }
+    .cta {
+      width: auto;
+      padding-inline: 70px;
+    }
+  }
+}
+
+/* ——— Expressif: big, round, thrown on the page ——— */
+.site[data-world="expressif"] {
+  /* A sheet of lacquer hangs down over the ones that follow: they start below its drips. */
+  [data-cut] {
+    padding-top: 128px;
+  }
+  .intro {
+    padding-block: 90px 110px;
+  }
+  .intro p {
+    max-width: 13ch;
+    font-size: calc(clamp(42px, 12.2vw, 150px) * var(--l-scale));
+    /* A comma never lands on the line under it like an accent. */
+    line-height: max(1.12, var(--l-lead));
+  }
+  .intro p[data-size] {
+    max-width: 24ch;
+    font-size: calc(clamp(28px, 7.4vw, 60px) * var(--l-scale));
+  }
+  .intro p[data-size="longer"] {
+    max-width: 34ch;
+    font-size: calc(clamp(23px, 5.6vw, 38px) * var(--l-scale));
+    line-height: calc(var(--l-lead) + 0.18);
+  }
+  .intro p span {
+    display: inline-block;
+    transform-origin: 0 100%;
+    transition:
+      transform 0.7s cubic-bezier(0.34, 1.5, 0.64, 1),
+      opacity 0.2s;
+    transition-delay: calc(min(var(--i), 40) * 32ms);
+  }
+  .title {
+    font-size: calc(clamp(50px, 14.4vw, 200px) * var(--l-scale));
+  }
+  .cover {
+    margin-bottom: 0;
+    padding-bottom: 110px;
+  }
+  .cover .photo {
+    border-radius: 34px;
+  }
+  .work {
+    padding-block: 60px 90px;
+  }
+  .reel {
+    display: flex;
+    gap: 22px;
+    margin: 20px calc(var(--pad) * -1) 0;
+    padding: 34px var(--pad) 44px;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+  }
+  .reel li {
+    flex: none;
+    width: min(74vw, 400px);
+    scroll-snap-align: center;
+  }
+  .reel button {
+    transform: rotate(-2.4deg);
+    transition: transform 0.5s cubic-bezier(0.34, 1.5, 0.64, 1);
+  }
+  .reel li:nth-child(even) button {
+    transform: rotate(3deg) translateY(18px);
+  }
+  .reel button:active {
+    transform: scale(0.97);
+    transition-duration: 0.1s;
+  }
+  .reel .photo {
+    border-radius: 34px;
+  }
+  .services {
+    padding-block: 70px 110px;
+  }
+  .services ul {
+    gap: 0;
+  }
+  .plate {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: end;
+    min-height: 0;
+    padding: 22px 0 20px;
+    border-bottom: 4px solid;
+    transition: transform 0.5s cubic-bezier(0.34, 1.5, 0.64, 1);
+  }
+  .plate:active {
+    transform: scale(0.98);
+    transition-duration: 0.1s;
+  }
+  .name {
+    font-size: max(
+      22px,
+      min(
+        calc(clamp(35px, 10vw, 88px) * var(--l-scale)),
+        calc((100vw - 2 * var(--pad) - 90px) / (var(--longest) * 0.5))
+      )
+    );
+    line-height: max(0.88, var(--l-lead));
+  }
+  .price {
+    display: block;
+    width: auto;
+    height: auto;
+    font-size: calc(35px * var(--l-scale));
+    text-align: right;
+  }
+  .portrait {
+    padding-block: 40px 90px;
+  }
+  .portrait .photo {
+    width: min(78vw, 460px);
+    margin-right: -30px;
+    margin-left: auto;
+    border-radius: 50%;
+    aspect-ratio: 1;
+  }
+  .portrait .photo + div .title {
+    position: relative;
+    margin-top: -0.9em;
+  }
+}
+[data-armed] .site[data-world="expressif"] .intro p:not([data-revealed]) span,
+.site[data-world="expressif"][data-armed] .intro p:not([data-revealed]) span {
+  transform: translateY(0.5em) rotate(9deg) scale(0.7);
+}
+@media (min-width: 900px) {
+  .site[data-world="expressif"] {
+    .portrait .photo {
+      order: 2;
+      margin: 0 auto;
+    }
+    .portrait .photo + div .title {
+      margin-top: 0;
+    }
+    .reel .photo {
+      aspect-ratio: 4 / 5;
+    }
+  }
+}
+
+/* ——— Matière: her services are engraved plates ——— */
+.site[data-world="matiere"] {
+  .opening h1,
+  .intro p {
+    text-wrap: pretty;
+  }
+  .intro {
+    padding-block: 15vh 17vh;
+  }
+  .intro p:not([data-size]) {
+    max-width: 17ch;
+    font-size: calc(clamp(37px, 9.8vw, 104px) * var(--l-scale));
+  }
+  .title {
+    font-size: calc(clamp(54px, 15vw, 168px) * var(--l-scale));
+  }
+  .photo {
+    border-radius: 10px;
+    box-shadow:
+      0 1px 0 rgb(255 255 255 / 0.35),
+      0 -2px 3px rgb(0 0 0 / 0.35);
+  }
+  .reel {
+    gap: 46px;
+    margin-top: 34px;
+  }
+  .reel li:nth-child(even) .photo {
+    aspect-ratio: 1;
+  }
+  .services {
+    padding-block: 15vh 16vh;
+  }
+  .services ul {
+    gap: 16px;
+    margin-inline: -8px;
+  }
+  .plate {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: end;
+    height: 100%;
+    min-height: 150px;
+    padding: 22px 22px 20px;
+    border-radius: 12px;
+  }
+  .plate > * {
+    transition: transform 0.4s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .plate:active > * {
+    transform: scale(0.985);
+    transition-duration: 0.1s;
+  }
+  .price {
+    display: block;
+    width: auto;
+    height: auto;
+    text-align: right;
+  }
+  .portrait {
+    padding-block: 15vh 14vh;
+  }
+  .cta {
+    border-radius: 14px;
+  }
+}
+@media (min-width: 900px) {
+  .site[data-world="matiere"] {
+    .cover,
+    .reel {
+      padding-inline: 0;
+    }
+    .reel {
+      grid-template-columns: 1fr 1fr;
+      gap: 60px 40px;
+    }
+    .reel .photo {
+      aspect-ratio: 4 / 5;
+    }
+    .reel li:nth-child(even) {
+      margin-top: 110px;
+    }
+    .services ul {
+      grid-template-columns: 1fr 1fr;
+      gap: 22px;
+      margin-inline: 0;
+    }
+    .plate {
+      min-height: 230px;
+      padding: 30px;
+    }
+    .name {
+      font-size: min(
+        calc(54px * var(--l-scale)),
+        calc(380px / (var(--longest) * 0.56))
+      );
+    }
+  }
+}
+
+/* ——— Tracé: her words sit on the page, the line passes behind them ——— */
+.site[data-world="trace"] {
+  .big {
+    -webkit-text-stroke: 0.11em var(--u-bg);
+    paint-order: stroke fill;
+    stroke-linejoin: round;
+  }
+  .opening p,
+  .facts,
+  .caption > :last-child,
+  .portrait p,
+  .end > :not(.big, .cta) {
+    -webkit-text-stroke: 5px var(--u-bg);
+    paint-order: stroke fill;
+    stroke-linejoin: round;
+  }
+  .intro p {
+    filter: none;
+  }
+  :is(.opening p, .portrait, .services, .end p, .title) {
+    text-shadow: none;
+  }
+  .caption {
+    display: grid;
+    justify-content: stretch;
+    gap: 4px;
+  }
+  .caption > :last-child {
+    text-align: left;
+  }
+  .opening h1 {
+    inset: 21svh var(--pad) auto;
+    margin-left: -0.03em;
+    font-size: min(
+      46vw,
+      calc((100vw - 2 * var(--pad)) / var(--word, (var(--longest) * 0.62))),
+      calc(50svh / var(--words))
+    );
+    line-height: 0.98;
+    text-align: left;
+    overflow-wrap: normal;
+  }
+  &[data-matter] .opening h1 {
+    opacity: 1;
+  }
+  .opening h1 span {
+    display: block;
+  }
+  .opening h1 span:nth-child(even) {
+    text-align: right;
+  }
+  .intro {
+    padding-block: 13vh 20vh;
+  }
+  .intro p:not([data-size]) {
+    max-width: 15ch;
+    font-size: calc(clamp(36px, 9.6vw, 100px) * var(--l-scale));
+  }
+  .title {
+    font-size: calc(clamp(54px, 15vw, 168px) * var(--l-scale));
+  }
+  .photo {
+    border-radius: 26px;
+  }
+  .cover {
+    margin-bottom: 0;
+    padding-right: 18vw;
+  }
+  .work {
+    padding-block: 12vh 0;
+  }
+  .reel {
+    gap: 86px;
+    margin-top: 66px;
+  }
+  .reel li {
+    width: 82%;
+  }
+  .reel li:nth-child(even) {
+    margin-left: auto;
+  }
+  .services {
+    padding-block: 16vh 15vh;
+  }
+  .services ul {
+    margin-top: 56px;
+  }
+  .plate {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 6px 40px;
+    min-height: 0;
+    padding: 14px 22px 14px 0;
+  }
+  .plate > * {
+    transition: transform 0.5s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .plate:active > * {
+    transform: translateX(8px);
+    transition-duration: 0.1s;
+  }
+  .price {
+    display: block;
+    width: auto;
+    height: auto;
+    -webkit-text-stroke: 5px var(--u-bg);
+  }
+  .portrait {
+    padding-block: 14vh 16vh;
+  }
+  .end {
+    position: relative;
+    justify-items: center;
+    text-align: center;
+  }
+  .again {
+    inset: 38% var(--pad) auto;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip-path: none;
+    font-size: min(15vw, 64px);
+    line-height: 1;
+    -webkit-text-stroke-width: 0.16em;
+  }
+}
+.site[data-option-trait="tube"] .services ul {
+  padding-left: 24px;
+}
+@media (min-width: 900px) {
+  .site[data-world="trace"] {
+    .opening h1 {
+      inset: 17svh 7vw auto;
+      font-size: min(
+        26vw,
+        calc(86vw / var(--word, (var(--longest) * 0.62))),
+        calc(62svh / var(--words))
+      );
+    }
+    .cover {
+      padding-inline: 12vw;
+    }
+    .reel {
+      grid-template-columns: 1fr 1fr;
+      gap: 120px 12vw;
+      padding-inline: 5vw;
+    }
+    .reel .photo {
+      aspect-ratio: 4 / 5;
+    }
+    .reel li {
+      width: 100%;
+    }
+    .reel li:nth-child(even) {
+      margin-top: 160px;
+    }
+    .services {
+      max-width: 1000px;
+    }
+    .services ul {
+      gap: 54px;
+    }
+  }
+}
+
+/* ——— Horizon: the page crosses a landscape; the haze opens between sections ——— */
+/* Its colours are the hour's (worlds/horizon.js), hers of the day until then. */
+.site[data-world="horizon"] {
+  > :is(main, footer, header) {
+    --u-bg: var(--h-field, var(--l-paper));
+    --u-ink: var(--h-ink, var(--l-on-paper));
+    --u-paper: var(--u-bg);
+    --u-ink-on-paper: var(--u-ink);
+    --u-muted: color-mix(in srgb, var(--u-ink) 82%, var(--u-bg));
+    --u-soft-paper: var(--u-muted);
+    --u-line: color-mix(in srgb, var(--u-ink) 34%, var(--u-bg));
+    color: var(--u-ink);
+  }
+  .opening {
+    touch-action: pan-y;
+  }
+  &[data-matter] .opening p,
+  &[data-matter] .end {
+    color: var(--h-on, var(--u-ink));
+    text-shadow: 0 1px 14px rgb(0 0 0 / 0.18);
+  }
+  .intro {
+    padding-block: 12vh 8vh;
+  }
+  .intro p:not([data-size]) {
+    font-size: calc(clamp(36px, 9.6vw, 100px) * var(--l-scale));
+  }
+  .title {
+    font-size: calc(clamp(54px, 15vw, 168px) * var(--l-scale));
+  }
+  .photo {
+    border-radius: 0;
+  }
+  :is(.work, .services, .portrait) {
+    margin-top: 78svh;
+    padding-top: 0;
+  }
+  .cover {
+    margin-block: 6vh 0;
+    padding: 0;
+  }
+  .cover .photo,
+  .reel .photo {
+    height: 78svh;
+    aspect-ratio: auto;
+  }
+  .reel {
+    gap: 15vh;
+    margin: 40px calc(var(--pad) * -1) 0;
+    padding: 0;
+  }
+  .caption {
+    margin-inline: var(--pad);
+  }
+  .services {
+    padding-bottom: 10vh;
+  }
+  .services ul {
+    gap: 0;
+  }
+  .services li + li {
+    border-top: 1.5px solid var(--u-line);
+  }
+  .plate {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: end;
+    min-height: 0;
+    padding: 26px 0;
+  }
+  .plate > * {
+    transition: transform 0.5s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .plate:active > * {
+    transform: translateY(-4px);
+    transition-duration: 0.1s;
+  }
+  .price {
+    display: block;
+    width: auto;
+    height: auto;
+    font-size: calc(34px * var(--l-scale) * var(--fit));
+  }
+  .portrait {
+    padding-bottom: 20vh;
+  }
+  .portrait .photo {
+    height: 88svh;
+    margin-inline: calc(var(--pad) * -1);
+    aspect-ratio: auto;
+  }
+}
+@media (min-width: 900px) {
+  .site[data-world="horizon"] {
+    .reel {
+      grid-template-columns: 1fr 1fr;
+      gap: 12vh 28px;
+      margin-inline: 0;
+    }
+    .caption {
+      margin-inline: 0;
+    }
+    .portrait .photo {
+      margin: 0;
+    }
+  }
+}
+
+/* ——— Floraison: her name goes under the petals, and is printed on them ——— */
+.site[data-world="floraison"] {
+  .opening {
+    height: 190svh;
+  }
+  .opening h1 {
+    inset: 0 var(--pad) auto;
+    height: calc(54svh - max(0px, 100svh - 135vw) * 0.185);
+    align-content: end;
+    font-size: min(
+      46vw,
+      calc((100vw - 2 * var(--pad)) / var(--word, (var(--longest) * 0.62))),
+      calc(76vw / var(--words))
+    );
+    line-height: calc(var(--l-lead) * 0.9);
+    text-align: left;
+    overflow-wrap: normal;
+  }
+  .opening h1 span {
+    display: block;
+  }
+  .opening h1 span:nth-child(even) {
+    text-align: right;
+  }
+  /* Drawn with it: ink on a petal, light beside it. */
+  &[data-matter] .opening p {
+    opacity: 0;
+  }
+  .opening p {
+    top: calc(100svh - 104px - 2.5em);
+    bottom: auto;
+    transition: opacity 0.35s;
+  }
+  .big {
+    font-style: var(--l-style, normal);
+  }
+  .intro {
+    padding-block: 26vh 20vh;
+  }
+  .intro p {
+    margin-inline: auto;
+  }
+  .intro p:not([data-size]) {
+    max-width: 13ch;
+    font-size: calc(clamp(34px, 9.1vw, 92px) * var(--l-scale));
+    text-wrap: balance;
+  }
+  .title {
+    font-size: calc(clamp(56px, 15.4vw, 170px) * var(--l-scale));
+  }
+  .photo {
+    border-radius: 50% 50% 50% 12% / 40% 46% 60% 9%;
+  }
+  .cover {
+    width: 86%;
+  }
+  .work {
+    padding-bottom: 16vh;
+  }
+  .reel {
+    gap: 60px;
+    margin-top: 44px;
+  }
+  .reel li {
+    width: 78%;
+  }
+  .reel li:nth-child(even) {
+    margin-left: auto;
+  }
+  .reel li:nth-child(even) .photo {
+    border-radius: 50% 50% 12% 50% / 46% 40% 9% 60%;
+  }
+  .caption {
+    display: grid;
+    justify-content: stretch;
+    gap: 6px;
+  }
+  .caption .head {
+    font-size: calc(31px * var(--l-scale));
+  }
+  .caption > :last-child {
+    text-align: left;
+  }
+  .reel li:nth-child(even) .caption > * {
+    text-align: right;
+  }
+  .services {
+    padding-block: 10vh 14vh;
+  }
+  .plate {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: end;
+    min-height: 0;
+    padding: 16px 0;
+    transition: transform 0.5s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .plate:active {
+    transform: translateX(10px);
+    transition-duration: 0.12s;
+  }
+  .name {
+    font-size: max(
+      22px,
+      min(
+        calc(clamp(37px, 10vw, 86px) * var(--l-scale)),
+        calc((100vw - 2 * var(--pad) - 90px) / (var(--longest) * 0.5))
+      )
+    );
+  }
+  .price {
+    display: block;
+    width: auto;
+    height: auto;
+    text-align: right;
+  }
+  .portrait {
+    padding-block: 10vh 12vh;
+  }
+  .portrait .photo {
+    width: 84%;
+  }
+  .portrait .title {
+    font-size: calc(clamp(72px, 22vw, 230px) * var(--l-scale));
+  }
+  .cta {
+    border-radius: 30px;
+  }
+}
+@media (min-width: 900px) {
+  .site[data-world="floraison"] {
+    .opening h1 {
+      height: 72svh;
+      font-size: min(
+        24vw,
+        calc(76vw / var(--word, (var(--longest) * 0.62))),
+        calc(79svh / var(--words))
+      );
+    }
+    .opening h1 span:nth-child(even) {
+      text-align: left;
+    }
+    .opening p {
+      top: calc(100svh - 44px - 1.3em);
+    }
+    .reel {
+      grid-template-columns: 1fr 1fr;
+      gap: 90px 6vw;
+      padding: 0;
+    }
+    .cover {
+      width: 60%;
+      margin-inline: auto;
+      padding: 0;
+    }
+    .reel .photo,
+    .cover .photo {
+      aspect-ratio: 4 / 5;
+    }
+    .reel li {
+      width: 100%;
+    }
+    .reel li:nth-child(even) {
+      margin-top: 140px;
+    }
+  }
+}
+
+/* ——— Booking as a page, over the matter ——— */
+.booking {
+  background: transparent;
+}
+.booking h2 {
+  font-weight: var(--t-display-weight);
+  letter-spacing: var(--t-display-tracking);
+}
+/* What is left under her steps (Nuée): the matter writes the day there, the hour. */
+.room {
+  height: 34vh;
+  max-height: 280px;
+}

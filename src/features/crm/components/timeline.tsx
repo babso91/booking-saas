@@ -122,11 +122,6 @@ export function Timeline({
           Historique
         </h2>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2 max-lg:w-full max-lg:justify-between">
-          {state.timezone ? (
-            <p className="text-[12.5px] text-ink-muted">
-              Heures de {state.timezone}
-            </p>
-          ) : null}
           <button
             type="button"
             onClick={notes.onAdd}
@@ -183,10 +178,10 @@ export function Timeline({
                 {year.days.map((day) => (
                   <li
                     key={day.date}
-                    className="grid grid-cols-1 gap-2 py-2.5 sm:grid-cols-[5.5rem_minmax(0,1fr)] sm:gap-4"
+                    className="grid grid-cols-[2.75rem_minmax(0,1fr)] gap-3 py-1.5 sm:grid-cols-[3.5rem_minmax(0,1fr)] sm:gap-4"
                   >
                     <DayLabel date={day.date} />
-                    <ol className="flex min-w-0 flex-col gap-2 border-l border-line pl-4">
+                    <ol className="flex min-w-0 flex-col gap-1 border-l border-line pl-4">
                       {day.events.map((event) => (
                         <li
                           key={event.id}
@@ -209,6 +204,12 @@ export function Timeline({
           ))}
         </div>
       )}
+
+      {state.timezone ? (
+        <p className="text-[12.5px] text-ink-muted">
+          Heures de {state.timezone}
+        </p>
+      ) : null}
 
       <p className="sr-only" aria-live="polite">
         {announce}
@@ -258,15 +259,17 @@ export function Timeline({
 }
 
 function DayLabel({ date }: { date: string }) {
+  const [day, month] = formatDayMonth(date).split(" ");
   return (
     <time
       dateTime={date}
-      className="flex items-baseline gap-1.5 text-[13px] text-ink-muted sm:flex-col sm:items-start sm:gap-0 sm:pt-1.5"
+      title={formatWeekdayShort(date)}
+      className="flex flex-col items-center pt-2.5 text-[12.5px] leading-tight text-ink-muted"
     >
-      <span className="font-display text-[20px] leading-none text-ink sm:text-[24px]">
-        {formatDayMonth(date)}
-      </span>
-      <span>{formatWeekdayShort(date)}</span>
+      <span className="font-display text-[26px] leading-none text-ink tabular-nums">
+        {day}
+      </span>{" "}
+      <span>{month}</span>
     </time>
   );
 }
@@ -358,76 +361,90 @@ function AppointmentEntry({
     appointment.status === "cancelled"
       ? `Prévu à ${start}`
       : `${start} – ${end}`;
+  const completed = appointment.status === "completed";
   const details = [
     when,
-    appointment.status === "completed" ? price : null,
     appointment.status === "confirmed" ? `${price} prévus` : null,
     sourceLabel(appointment.source),
   ].filter(Boolean);
+  // Marked done another day than the visit: worth saying. Otherwise not.
+  const late =
+    completed &&
+    appointment.completedAt &&
+    appointment.completedAt.local.slice(0, 10) !==
+      appointment.startsAt.local.slice(0, 10)
+      ? appointment.completedAt
+      : null;
+  const pending = appointment.status === "confirmed";
 
   return (
-    <article
-      className={cn(
-        "flex flex-col gap-1 rounded-2xl border px-3.5 py-3",
-        appointment.status === "cancelled"
-          ? "border-dashed border-line-strong/70 bg-transparent"
-          : "border-line bg-paper",
-      )}
-    >
+    <article className="relative flex items-start gap-3 py-2">
       <Dot className={tone.dot} />
-      <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
+      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
         <h4
           className={cn(
-            "min-w-0 text-[15px] font-semibold wrap-anywhere",
+            "text-[15.5px] font-semibold wrap-anywhere",
             appointment.status === "cancelled" ? "text-ink-soft" : "text-ink",
           )}
         >
-          {appointment.service.name}
-        </h4>
-        <span
-          className={cn(
-            "inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-0.5 text-[12.5px] font-medium",
-            tone.pill,
+          {pending ? (
+            appointment.service.name
+          ) : (
+            // The whole line opens the day.
+            <Link
+              href={agendaDayHref(appointment.startsAt)}
+              className="after:absolute after:inset-0"
+            >
+              {appointment.service.name}
+              <span className="sr-only"> : voir la journée dans l’agenda</span>
+            </Link>
           )}
-        >
-          <Icon size={13} strokeWidth={2} />
-          {status.label}
-        </span>
+        </h4>
+        <p className="text-[13.5px] wrap-anywhere text-ink-muted">
+          {completed ? null : (
+            <span
+              className={cn(
+                "mr-2 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[12.5px] font-medium",
+                tone.pill,
+              )}
+            >
+              <Icon size={13} strokeWidth={2} />
+              <span>{status.label}</span>
+            </span>
+          )}
+          <span>{details.join(" · ")}</span>
+          {completed ? <span className="sr-only">{status.label}</span> : null}
+        </p>
+        {appointment.status === "cancelled" &&
+        appointment.cancellationReason ? (
+          <p className="text-[13.5px] wrap-anywhere text-ink-soft">
+            « {appointment.cancellationReason} »
+          </p>
+        ) : null}
+        {late ? (
+          <p className="text-[12.5px] text-ink-muted">
+            Marqué terminé le {dayMonthYear(late)} à {timeLabel(late)}
+          </p>
+        ) : null}
+        {contact ? (
+          <p className="text-[12.5px] wrap-anywhere text-ink-muted">
+            Contact indiqué pour ce rendez-vous : {contact}
+          </p>
+        ) : null}
+        {pending ? (
+          <Link
+            href={agendaDayHref(appointment.startsAt)}
+            className="w-fit py-1 text-[13.5px] font-medium text-ink-soft underline decoration-line-strong underline-offset-4 hover:text-ink"
+          >
+            Indiquer le statut dans l’agenda
+          </Link>
+        ) : null}
       </div>
-      <p className="text-[13.5px] wrap-anywhere text-ink-muted">
-        {details.join(" · ")}
-      </p>
-      {appointment.status === "cancelled" && appointment.cancellationReason ? (
-        <p className="text-[13.5px] wrap-anywhere text-ink-soft">
-          « {appointment.cancellationReason} »
+      {completed ? (
+        <p className="shrink-0 pt-0.5 text-[14.5px] font-medium text-ink tabular-nums">
+          {price}
         </p>
       ) : null}
-      {appointment.status === "completed" && appointment.completedAt ? (
-        <p className="text-[12.5px] text-ink-muted">
-          Marqué terminé le {dayMonthYear(appointment.completedAt)} à{" "}
-          {timeLabel(appointment.completedAt)}
-        </p>
-      ) : null}
-      {contact ? (
-        <p className="text-[12.5px] wrap-anywhere text-ink-muted">
-          Contact indiqué pour ce rendez-vous : {contact}
-        </p>
-      ) : null}
-      {appointment.status === "confirmed" ? (
-        <Link
-          href={agendaDayHref(appointment.startsAt)}
-          className="w-fit text-[13px] font-medium text-ink-soft underline decoration-line-strong underline-offset-4 hover:text-ink"
-        >
-          Indiquer le statut dans l’agenda
-        </Link>
-      ) : (
-        <Link
-          href={agendaDayHref(appointment.startsAt)}
-          className="w-fit text-[12.5px] text-ink-muted underline decoration-line underline-offset-4 hover:text-ink-soft"
-        >
-          Voir la journée dans l’agenda
-        </Link>
-      )}
     </article>
   );
 }
@@ -495,19 +512,19 @@ function NoteEntry({
   return (
     <article className="flex flex-col gap-1.5 rounded-2xl border border-line bg-sand/35 px-3.5 py-2.5">
       <Dot className="border-ink-soft bg-paper-raised" />
-      <div className="flex items-center justify-between gap-2">
-        <h4 className="flex min-w-0 items-center gap-1.5 text-[13px] font-semibold text-ink-soft">
-          <NoteIcon size={15} className="shrink-0" />
-          Note privée · {timeLabel(note.createdAt)}
-        </h4>
+      <h4 className="flex items-center gap-1.5 text-[13px] font-semibold text-ink-soft">
+        <NoteIcon size={15} className="shrink-0" />
+        Note privée · {timeLabel(note.createdAt)}
+      </h4>
+      <NoteText content={note.content} />
+      {edited ? <p className="text-[12px] text-ink-muted">{edited}</p> : null}
+      <div className="-ml-2">
         <NoteActions
           note={note}
           onEdit={notes.onEdit}
           onDelete={notes.onDelete}
         />
       </div>
-      <NoteText content={note.content} />
-      {edited ? <p className="text-[12px] text-ink-muted">{edited}</p> : null}
     </article>
   );
 }
@@ -521,7 +538,7 @@ function TimelineSkeleton() {
       {Array.from({ length: 3 }, (_, index) => (
         <div
           key={index}
-          className="grid grid-cols-1 gap-2 sm:grid-cols-[5.5rem_minmax(0,1fr)] sm:gap-4"
+          className="grid grid-cols-[2.75rem_minmax(0,1fr)] gap-3"
         >
           <span className="h-5 w-16 animate-pulse rounded-full bg-sand" />
           <span className="h-[4.5rem] animate-pulse rounded-2xl bg-sand/60" />

@@ -1,10 +1,14 @@
 "use client";
 
-import { DayBrief } from "@/features/dashboard/components/day-brief";
+import { Crystal } from "@/features/appearance/optics/crystal";
+import {
+  DayBrief,
+  greetingOf,
+} from "@/features/dashboard/components/day-brief";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useToday } from "@/features/dashboard/use-today";
+import { useState, type ReactNode } from "react";
 
 import {
   dateOf,
@@ -15,38 +19,31 @@ import {
   formatDayMonth,
   timeOf,
 } from "@/features/agenda/client/dates";
+import { wallOf, zoneOf } from "@/features/agenda/client/zone";
 import type { AgendaDto } from "@/features/agenda/data/agenda";
 import { cn } from "@/lib/cn";
 
 import {
   minutesUntil,
   positionOf,
-  todayModel,
   type TodayModel,
   type TodayVisit,
 } from "../client/today-model";
+import { LivingOpening } from "../vivante/ouverture";
+import { DayList, WeekGrains } from "../vivante/suite";
+import type { DayTones } from "../vivante/tones";
+import { useDayTones } from "../vivante/use-day-tones";
 
 // "Aujourd’hui" in the Studio style: her day as a poster. The colour field
 // says what is going on and what comes next; the day runs left to right
 // under it (a barcode and a list on a phone); the week's figures close it,
 // then her own notes on what is still to come. Every figure is read from
-// her agenda; nothing is invented, nothing is money (bookings are not
-// takings: those come with the payment record, docs/DASHBOARD_EXPERIENCE.md).
+// her agenda; nothing is invented, bookings are not takings: her money
+// line comes from her own book.
 //
 // Her notes on clients stay out of the big, readable-from-afar zones: the
 // colour field only says that a note exists; the notes themselves are shown
 // when she asks (a client may be sitting next to the screen).
-
-// Re-renders every 30 s so "now" stays true.
-function subscribeClock(callback: () => void) {
-  const timer = window.setInterval(callback, 30_000);
-  return () => window.clearInterval(timer);
-}
-const clockNow = () => Math.floor(Date.now() / 30_000) * 30_000;
-
-// The agenda read again every 5 minutes and when she comes back to the tab:
-// a booking made meanwhile is not missed.
-const REFRESH_MS = 5 * 60_000;
 
 const agendaOf = (date: string) =>
   ({ pathname: "/app", query: { date } }) as const;
@@ -70,7 +67,9 @@ export function StudioToday({
   date,
   serverNow,
   frozenNow,
+  money,
 }: {
+  money?: ReactNode;
   /** The agenda around today (its week), as the agenda reads it. */
   firstName?: string;
   agenda: AgendaDto;
@@ -81,36 +80,38 @@ export function StudioToday({
   /** A fixed instant, for previews: the clock is not consulted. */
   frozenNow?: number;
 }) {
-  const router = useRouter();
-  const ticking = useSyncExternalStore(
-    subscribeClock,
-    clockNow,
-    () => serverNow,
-  );
-  const now = frozenNow ?? ticking;
-  const model = useMemo(
-    () => todayModel(agenda, date, now),
-    [agenda, date, now],
-  );
+  const { now, model } = useToday({ agenda, date, serverNow, frozenNow });
 
-  // Past midnight in her time zone: today is another day; read it again.
-  const rolledOver = model.nowTime === null && now > model.span.start;
-  useEffect(() => {
-    if (rolledOver && frozenNow === undefined) router.refresh();
-  }, [rolledOver, frozenNow, router]);
+  const tones = useDayTones();
 
-  useEffect(() => {
-    if (frozenNow !== undefined) return;
-    const refresh = () => {
-      if (document.visibilityState === "visible") router.refresh();
-    };
-    const timer = window.setInterval(refresh, REFRESH_MS);
-    document.addEventListener("visibilitychange", refresh);
-    return () => {
-      window.clearInterval(timer);
-      document.removeEventListener("visibilitychange", refresh);
-    };
-  }, [frozenNow, router]);
+  if (tones)
+    return (
+      <div className="min-h-0 flex-1 overflow-y-auto">
+        <div className="mx-auto w-full max-w-[1640px] pb-10">
+          <LivingHero
+            model={model}
+            now={now}
+            agenda={agenda}
+            tones={tones}
+            firstName={firstName}
+          />
+          <div className="grid gap-12 px-4 pt-10 lg:grid-cols-[minmax(0,1fr)_minmax(320px,420px)] lg:gap-20 lg:px-10 lg:pt-14">
+            <DayList
+              model={model}
+              tones={tones}
+              hrefOf={visitHref}
+              stateOf={stateLabel}
+              agendaHref={agendaOf(model.date)}
+            />
+            <div className="flex flex-col gap-10">
+              {money}
+              <WeekGrains model={model} tones={tones} />
+              <Notes model={model} />
+            </div>
+          </div>
+        </div>
+      </div>
+    );
 
   return (
     <div className="min-h-0 flex-1 overflow-y-auto">
@@ -123,9 +124,10 @@ export function StudioToday({
           />
           <Hero model={model} now={now} />
         </div>
+        {money ? <div className="px-4 lg:px-10">{money}</div> : null}
         <Day model={model} now={now} />
         <Figures model={model} />
-        <Notes model={model} />
+        <Notes model={model} className="liquid-card mx-4 lg:mx-10" />
       </div>
     </div>
   );
@@ -144,114 +146,230 @@ function Clock({ time, date }: { time: string | null; date: string }) {
 
 const eyebrow =
   "font-expanded text-[12px] font-semibold tracking-[0.08em] uppercase";
+const big =
+  "font-expanded text-[clamp(34px,9vw,64px)] leading-[0.95] font-extrabold tracking-[-0.02em]";
+
+/** Her day opened in living grains, and who is there at the hour she slides to. */
+function LivingHero({
+  model,
+  now,
+  agenda,
+  tones,
+  firstName,
+}: {
+  model: TodayModel;
+  now: number;
+  agenda: AgendaDto;
+  tones: DayTones;
+  firstName?: string;
+}) {
+  const [at, setAt] = useState<number | null>(null);
+  const there =
+    at === null
+      ? []
+      : model.visits.filter((visit) => visit.start <= at && at < visit.end);
+  const pause =
+    at === null
+      ? undefined
+      : model.pauses.find((pause) => pause.start <= at && at < pause.end);
+  const then = model.visits.find((visit) => visit.start > (at ?? now));
+  const names = there.length
+    ? there.map((visit) => visit.appointment.client.displayName).join(", ")
+    : (pause?.label ?? "Personne");
+  return (
+    <LivingOpening
+      model={model}
+      now={now}
+      tones={tones}
+      at={at}
+      time={
+        at === null
+          ? model.nowTime
+          : (wallOf(zoneOf(agenda), at)?.slice(11, 16) ?? null)
+      }
+      onAt={setAt}
+      said={at === null ? "maintenant" : names}
+      greeting={
+        <p>
+          {greetingOf(model)}
+          {firstName ? ` ${firstName}` : ""}
+        </p>
+      }
+    >
+      {/* Kept in place while she looks elsewhere: nothing under it jumps. */}
+      <div
+        className="grid gap-5 [grid-area:1/1]"
+        inert={at !== null}
+        style={{ visibility: at === null ? undefined : "hidden" }}
+      >
+        <Moment model={model} now={now} />
+        <Aside {...asideOf(model)} />
+      </div>
+      {at === null ? null : (
+        <div
+          className="flex min-w-0 flex-col gap-2 [grid-area:1/1]"
+          aria-live="polite"
+        >
+          <span className={eyebrow}>
+            {there[0]
+              ? `De ${timeOf(there[0].appointment.localStartsAt)} à ${timeOf(there[0].appointment.localEndsAt)}`
+              : then
+                ? `Jusqu’à ${timeOf(then.appointment.localStartsAt)}`
+                : "Jusqu’au soir"}
+          </span>
+          {there.length ? (
+            there.map((visit) => (
+              <div
+                key={visit.appointment.id}
+                className="flex min-w-0 flex-col gap-2"
+              >
+                <Name visit={visit} />
+                <span className="text-[17px] font-medium">
+                  {visit.appointment.service.name}
+                </span>
+                <OpenVisit visit={visit} />
+              </div>
+            ))
+          ) : (
+            <>
+              <span className={big}>{names}</span>
+              <span className="text-[17px] font-medium">
+                {then
+                  ? `Ensuite, ${then.appointment.client.displayName}.`
+                  : "Plus aucun rendez-vous après."}
+              </span>
+            </>
+          )}
+          <button
+            type="button"
+            onClick={() => setAt(null)}
+            className="mt-1 inline-flex min-h-11 cursor-pointer items-center self-start text-[14px] font-bold underline decoration-2 underline-offset-4 focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-on-signature"
+          >
+            Revenir à maintenant
+          </button>
+        </div>
+      )}
+    </LivingOpening>
+  );
+}
+
+/** What comes after what the opening already says. */
+function asideOf(model: TodayModel) {
+  const { next, phase, visits, date } = model;
+  const during = phase === "during";
+  return {
+    visit: during ? next : next ? visits[visits.indexOf(next) + 1] : undefined,
+    label: during ? "Ensuite" : "Puis",
+    date,
+    phase,
+  };
+}
 
 function Hero({ model, now }: { model: TodayModel; now: number }) {
-  const { current, currents, next, phase, visits } = model;
-  const after = next ? visits[visits.indexOf(next) + 1] : undefined;
-
   return (
     <section
       aria-label="Maintenant"
       data-sheet-origin=""
       className="glass-signature mx-2 grid gap-5 rounded-[28px] bg-signature px-5 pt-6 pb-5 text-on-signature lg:mx-6 lg:grid-cols-[auto_minmax(0,1fr)_minmax(240px,320px)] lg:items-end lg:gap-12 lg:px-10 lg:pt-9 lg:pb-8"
     >
+      <Crystal kind="solid" />
       <Clock time={model.nowTime} date={model.date} />
 
-      <div className="flex min-w-0 flex-col gap-2">
-        {phase === "during" && currents.length > 1 ? (
-          // Overlapping visits: all of them, none hidden behind another.
-          <>
-            <span className={eyebrow}>
-              Créneaux en cours · {currents.length}
-            </span>
-            <ul className="flex flex-col gap-2">
-              {currents.map((visit) => (
-                <li key={visit.appointment.id}>
-                  <Link
-                    href={visitHref(visit)}
-                    className="font-expanded block text-[clamp(24px,6vw,36px)] leading-tight font-extrabold [overflow-wrap:anywhere] hover:underline focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-on-signature"
-                  >
-                    {visit.appointment.client.displayName}
-                  </Link>
-                  <span className="text-[15px] font-medium">
-                    {visit.appointment.service.name} · jusqu’à{" "}
-                    {timeOf(visit.appointment.localEndsAt)}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </>
-        ) : phase === "during" && current ? (
-          <>
-            <span className={eyebrow}>Créneau en cours</span>
-            <Name visit={current} />
-            <span className="text-[17px] font-medium">
-              {current.appointment.service.name}
-            </span>
-            <Progress visit={current} now={now} />
-            <OpenVisit visit={current} />
-          </>
-        ) : phase === "before" || phase === "between" ? (
-          <>
-            <span className={eyebrow}>
-              {phase === "before" ? "Premier rendez-vous" : "Ensuite"} ·{" "}
-              {timeOf(next!.appointment.localStartsAt)}
-            </span>
-            <Name visit={next!} />
-            <span className="text-[17px] font-medium">
-              {next!.appointment.service.name} · dans{" "}
-              {formatDuration(minutesUntil(next!.start, now))}
-            </span>
-            <OpenVisit visit={next!} />
-          </>
-        ) : phase === "after" ? (
-          <>
-            <span className={eyebrow}>Journée terminée</span>
-            <span className="font-expanded text-[clamp(34px,9vw,64px)] leading-[0.95] font-extrabold tracking-[-0.02em]">
-              {visits.length} rendez{"\u2011"}vous
-            </span>
-            <span className="text-[17px] font-medium">
-              Belle journée. Demain t’attend dans l’agenda.
-            </span>
-          </>
-        ) : (
-          <>
-            <span className={eyebrow}>
-              {model.closure?.kind === "exceptional"
-                ? "Fermeture exceptionnelle"
-                : model.closure
-                  ? "Jour de fermeture"
-                  : model.closures.length
-                    ? "Fermeture partielle"
-                    : "Journée libre"}
-            </span>
-            <span className="font-expanded text-[clamp(34px,9vw,64px)] leading-[0.95] font-extrabold tracking-[-0.02em]">
-              {model.closure?.kind === "exceptional"
-                ? (model.closure.reason ?? "Fermé")
-                : model.closure
-                  ? "Repos"
-                  : "Rien de prévu"}
-            </span>
-            <span className="text-[17px] font-medium">
-              {model.closure?.kind === "exceptional"
-                ? "Ton espace est fermé aujourd’hui : aucune réservation possible."
-                : model.closure
-                  ? "Ton espace est fermé aujourd’hui. Profites-en."
-                  : model.closures.length
-                    ? `${closuresText(model)}. Le reste de la journée est libre.`
-                    : "Aucun rendez-vous aujourd’hui."}
-            </span>
-          </>
-        )}
-      </div>
-
-      <Aside
-        visit={phase === "during" ? next : after}
-        label={phase === "during" ? "Ensuite" : "Puis"}
-        date={model.date}
-        phase={phase}
-      />
+      <Moment model={model} now={now} />
+      <Aside {...asideOf(model)} />
     </section>
+  );
+}
+
+/** What is going on, else what comes next. */
+function Moment({ model, now }: { model: TodayModel; now: number }) {
+  const { current, currents, next, phase, visits } = model;
+  return (
+    <div className="flex min-w-0 flex-col gap-2">
+      {phase === "during" && currents.length > 1 ? (
+        // Overlapping visits: all of them, none hidden behind another.
+        <>
+          <span className={eyebrow}>Créneaux en cours · {currents.length}</span>
+          <ul className="flex flex-col gap-2">
+            {currents.map((visit) => (
+              <li key={visit.appointment.id}>
+                <Link
+                  href={visitHref(visit)}
+                  className="font-expanded block text-[clamp(24px,6vw,36px)] leading-tight font-extrabold [overflow-wrap:anywhere] hover:underline focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-on-signature"
+                >
+                  {visit.appointment.client.displayName}
+                </Link>
+                <span className="text-[15px] font-medium">
+                  {visit.appointment.service.name} · jusqu’à{" "}
+                  {timeOf(visit.appointment.localEndsAt)}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : phase === "during" && current ? (
+        <>
+          <span className={eyebrow}>Créneau en cours</span>
+          <Name visit={current} />
+          <span className="text-[17px] font-medium">
+            {current.appointment.service.name}
+          </span>
+          <Progress visit={current} now={now} />
+          <OpenVisit visit={current} />
+        </>
+      ) : phase === "before" || phase === "between" ? (
+        <>
+          <span className={eyebrow}>
+            {phase === "before" ? "Premier rendez-vous" : "Ensuite"} ·{" "}
+            {timeOf(next!.appointment.localStartsAt)}
+          </span>
+          <Name visit={next!} />
+          <span className="text-[17px] font-medium">
+            {next!.appointment.service.name} · dans{" "}
+            {formatDuration(minutesUntil(next!.start, now))}
+          </span>
+          <OpenVisit visit={next!} />
+        </>
+      ) : phase === "after" ? (
+        <>
+          <span className={eyebrow}>Journée terminée</span>
+          <span className={big}>
+            {visits.length} rendez{"\u2011"}vous
+          </span>
+          <span className="text-[17px] font-medium">
+            Belle journée. Demain t’attend dans l’agenda.
+          </span>
+        </>
+      ) : (
+        <>
+          <span className={eyebrow}>
+            {model.closure?.kind === "exceptional"
+              ? "Fermeture exceptionnelle"
+              : model.closure
+                ? "Jour de fermeture"
+                : model.closures.length
+                  ? "Fermeture partielle"
+                  : "Journée libre"}
+          </span>
+          <span className={big}>
+            {model.closure?.kind === "exceptional"
+              ? (model.closure.reason ?? "Fermé")
+              : model.closure
+                ? "Repos"
+                : "Rien de prévu"}
+          </span>
+          <span className="text-[17px] font-medium">
+            {model.closure?.kind === "exceptional"
+              ? "Ton espace est fermé aujourd’hui : aucune réservation possible."
+              : model.closure
+                ? "Ton espace est fermé aujourd’hui. Profites-en."
+                : model.closures.length
+                  ? `${closuresText(model)}. Le reste de la journée est libre.`
+                  : "Aucun rendez-vous aujourd’hui."}
+          </span>
+        </>
+      )}
+    </div>
   );
 }
 
@@ -373,6 +491,7 @@ function Day({ model, now }: { model: TodayModel; now: number }) {
 
   return (
     <section aria-labelledby="journee" className="liquid-card mx-4 lg:mx-10">
+      <Crystal kind="card" />
       <div className="flex items-baseline justify-between gap-3 border-b-2 border-ink pb-2.5">
         <h1
           id="journee"
@@ -603,6 +722,7 @@ function Figures({ model }: { model: TodayModel }) {
       aria-label="Chiffres"
       className="liquid-card mx-4 grid grid-cols-2 border-t-2 border-ink lg:mx-10 lg:grid-cols-[1fr_1fr_1fr_1.4fr]"
     >
+      <Crystal kind="card" />
       <Figure label="Aujourd’hui" value={String(model.counts.total)}>
         {model.counts.total === 0
           ? "aucun rendez-vous"
@@ -713,12 +833,19 @@ function Figure({
  * Her notes on what is still to come, on demand only: hidden until she
  * asks (not even in the page), hidden again when she leaves.
  */
-function Notes({ model }: { model: TodayModel }) {
+function Notes({
+  model,
+  className,
+}: {
+  model: TodayModel;
+  className?: string;
+}) {
   const [shown, setShown] = useState(false);
   if (model.notes.length === 0) return null;
   const count = model.notes.length;
   return (
-    <section aria-labelledby="notes" className="liquid-card mx-4 lg:mx-10">
+    <section aria-labelledby="notes" className={className}>
+      <Crystal kind="card" />
       <div className="flex items-center justify-between gap-3 border-t border-line pt-3.5">
         <h2 id="notes" className={cn(eyebrow, "text-ink")}>
           À ne pas oublier · {count} note{count > 1 ? "s" : ""}

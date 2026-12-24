@@ -1,9 +1,11 @@
 // @vitest-environment jsdom
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
 import type { AgendaDto } from "@/features/agenda/data/agenda";
+import { FinishProvider } from "@/features/appearance/components/finish-provider";
+import { defaultFinish } from "@/features/appearance/finish";
 
 import {
   SAMPLE_TODAY,
@@ -367,5 +369,61 @@ describe("StudioToday", () => {
       expect(now.getByText("Journée libre")).toBeTruthy();
       expect(screen.queryByText(/Fermé de/)).toBeNull();
     });
+  });
+});
+
+describe("StudioToday opened in living grains", () => {
+  // jsdom has none of it, WebGL included: her day must stand without the grains.
+  class Observer {
+    observe() {}
+    disconnect() {}
+  }
+  vi.stubGlobal("IntersectionObserver", Observer);
+  vi.stubGlobal("ResizeObserver", Observer);
+  Object.assign(document, { fonts: { ready: Promise.resolve() } });
+  const open = () => {
+    const now = at("14:05");
+    render(
+      <FinishProvider initial={{ ...defaultFinish, opening: "nuit" }}>
+        <StudioToday
+          agenda={sampleWeek}
+          date={SAMPLE_TODAY}
+          serverNow={now}
+          frozenNow={now}
+        />
+      </FinishProvider>,
+    );
+    return within(screen.getByRole("region", { name: "Maintenant" }));
+  };
+
+  it("keeps everything the poster says, and every visit within reach", () => {
+    const now = open();
+    expect(now.getByText("14 h 05")).toBeTruthy();
+    expect(now.getByText("Créneau en cours")).toBeTruthy();
+    expect(now.getByRole("progressbar")).toBeTruthy();
+    const list = within(
+      screen.getByRole("list", { name: "Rendez-vous du jour" }),
+    );
+    expect(list.getAllByRole("link")).toHaveLength(6);
+    expect(screen.getByRole("button", { name: "Afficher" })).toBeTruthy();
+  });
+
+  it("slides along her day to say who is there, then comes back to now", async () => {
+    const now = open();
+    const slider = now.getByRole("slider", { name: "Parcourir ta journée" });
+    fireEvent.change(slider, { target: { value: String(at("15:30")) } });
+    expect(slider.getAttribute("aria-valuetext")).toBe("15 h 30, Léa Fontaine");
+    expect(now.getByText("De 15:00 à 16:15")).toBeTruthy();
+    expect(
+      now
+        .getByRole("link", { name: /Voir le rendez-vous/ })
+        .getAttribute("href"),
+    ).toBe(`/app?date=${SAMPLE_TODAY}&rdv=${idOf("Léa Fontaine")}`);
+    fireEvent.change(slider, { target: { value: String(at("12:30")) } });
+    expect(slider.getAttribute("aria-valuetext")).toContain("12 h 30");
+    await userEvent.click(
+      now.getByRole("button", { name: "Revenir à maintenant" }),
+    );
+    expect(now.getByText("Créneau en cours")).toBeTruthy();
   });
 });

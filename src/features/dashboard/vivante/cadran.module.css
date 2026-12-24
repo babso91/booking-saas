@@ -1,0 +1,55 @@
+/* Over the glass, under the engraving. */
+.ring {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.ring > canvas {
+  position: absolute;
+  inset: -7%;
+  width: 114%;
+  height: 114%;
+  /* The dust fades before the edge of its square. */
+  mask-image: radial-gradient(closest-side, #000 84%, transparent);
+}
+.ring > span {
+  position: absolute;
+  inset: 0;
+}
+/* Once the grains are there, the capsules only take her finger. */
+:global(.ecrin-instrument):has(> .ring[data-matter]) :global(.ecrin-arc) {
+  opacity: 0;
+}
+
+/* As big as a fingertip, at the end of the hand; the page scrolls elsewhere. */
+.hand {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.hand > span {
+  position: absolute;
+  top: 5.76%;
+  left: 50%;
+  width: 52px;
+  height: 52px;
+  margin: -26px;
+  border-radius: 50%;
+  pointer-events: auto;
+  touch-action: none;
+  cursor: grab;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.hand > span:active {
+  cursor: grabbing;
+}
+.hand input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+.hand > span:has(:focus-visible) {
+  outline: 2px solid var(--accent);
+}

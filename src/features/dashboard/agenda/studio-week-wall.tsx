@@ -29,6 +29,8 @@ import type {
 } from "@/features/agenda/data/agenda";
 import { cn } from "@/lib/cn";
 
+import { hourFill } from "../vivante/tones";
+import { useDayTones } from "../vivante/use-day-tones";
 import { distinctBookings } from "./day-flow";
 import { hatch, visitLookOf, visitLooks } from "./visit-look";
 
@@ -65,6 +67,7 @@ export function StudioWeekWall({
   onCreateAt,
   onOpenDay,
 }: Props) {
+  const tones = useDayTones();
   const appointments = useMemo(() => data?.appointments ?? [], [data]);
   const blocks = useMemo(() => data?.blocks ?? [], [data]);
   const workingDays = useMemo(() => data?.workingHours.days ?? [], [data]);
@@ -368,7 +371,8 @@ export function StudioWeekWall({
                     continuesAfter,
                   }) =>
                     pieces.map((piece, part) => {
-                      const look = visitLooks[visitLookOf(appointment, nowMs)];
+                      const lookId = visitLookOf(appointment, nowMs);
+                      const look = visitLooks[lookId];
                       const start = timeWithOccurrence(
                         timeOf(appointment.localStartsAt),
                         appointment.startOccurrence,
@@ -380,6 +384,14 @@ export function StudioWeekWall({
                         width: w(piece.top, piece.bottom),
                         top: `calc(4px + ${lane} * ((100% - 8px) / ${lanes}))`,
                         height: `calc((100% - 8px) / ${lanes} - 3px)`,
+                        ...(tones &&
+                          hourFill(
+                            tones,
+                            lookId,
+                            ((pieces[0]!.top + pieces.at(-1)!.bottom) / 2 -
+                              startY) /
+                              span,
+                          )),
                       };
                       return (
                         <button

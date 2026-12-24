@@ -7,6 +7,7 @@
 // universe is configuration while each scene keeps its own art.
 
 import type { ContactKind, SiteLink } from "@/features/sites/links";
+import type { Living } from "@/features/sites/living";
 import type { SitePresentation } from "@/features/sites/presentation";
 import type { BookingFormat } from "@/features/public-booking/formats";
 
@@ -175,6 +176,8 @@ export type SiteConfig = {
   foldReviews?: boolean;
   /** Her questions show their first ones, the rest unfolded in place (Higani point 21). */
   foldQuestions?: boolean;
+  /** Her living universe, worn over all this (sites/living.ts); absent: her site. */
+  living?: Living;
 };
 
 /** One of her informative sections: « Avant votre rendez-vous »… */

@@ -8,7 +8,25 @@ export const tabNames = {
   rise: "Relief",
 } as const;
 
+/** How her day opens in the Studio style: a poster, or her hours in living grains. */
+export const openingNames = {
+  affiche: "Affiche",
+  nuit: "Vivante, de nuit",
+  jour: "Vivante, de jour",
+  couleur: "Vivante, en couleur",
+} as const;
+
 export const finishOptions = z.object({
+  opening: z.enum(["affiche", "nuit", "jour", "couleur"]),
+  material: z.enum(["clear", "frost", "tinted"]).optional(),
+  transparency: z.number().int().min(20).max(95).optional(),
+  bend: z.number().min(0.4).max(2).optional(),
+  reflections: z.number().min(0.4).max(1.6).optional(),
+  quality: z.enum(["auto", "eco", "high"]).optional(),
+  glassColor: z
+    .union([z.literal(""), z.string().regex(/^#[0-9a-f]{6}$/i)])
+    .optional(),
+  dateNavigation: z.enum(["strip", "reel"]).optional(),
   tabs: z.enum(["original", "wave", "beam", "orbit", "rise"]),
   lighting: z.enum(["light", "dark", "system"]),
   backdrop: z.enum(["plain", "universe", "photo"]),
@@ -17,6 +35,7 @@ export const finishOptions = z.object({
 });
 export type Finish = z.infer<typeof finishOptions>;
 export const defaultFinish: Finish = {
+  opening: "affiche",
   tabs: "original",
   lighting: "light",
   backdrop: "plain",
@@ -41,6 +60,14 @@ export function readFinish(
     return parsed.success ? (parsed.data as Finish[K]) : defaultFinish[key];
   }
   return {
+    opening: option("opening"),
+    material: option("material"),
+    transparency: option("transparency"),
+    bend: option("bend"),
+    reflections: option("reflections"),
+    quality: option("quality"),
+    glassColor: option("glassColor"),
+    dateNavigation: option("dateNavigation"),
     tabs: option("tabs"),
     lighting: option("lighting"),
     backdrop: option("backdrop"),

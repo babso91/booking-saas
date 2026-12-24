@@ -12,6 +12,7 @@ const KIND: { [Key in keyof SiteConfig]-?: "hers" | "universe" } = {
   sections: "universe",
   booking: "universe",
   quickBook: "universe",
+  living: "universe",
   brand: "hers",
   content: "hers",
   presentation: "hers",
