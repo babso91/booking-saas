@@ -90,6 +90,11 @@ const tipCopy: Partial<Record<DashboardSection, Copy>> = {
     text: (clients) =>
       `Tes ${clients} peuvent payer un acompte ou laisser leur carte en réservant. L’argent va directement chez toi.`,
   },
+  offers: {
+    title: "Offres et codes",
+    text: (clients) =>
+      `Baisse un prix pour un temps, ou donne un code. Tes ${clients} voient la remise avant de confirmer.`,
+  },
   loyalty: {
     title: "Fidélité",
     text: (clients) =>

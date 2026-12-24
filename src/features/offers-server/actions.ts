@@ -5,11 +5,14 @@ import { z } from "zod";
 
 import { runBusinessAction } from "@/features/businesses/actions/run-business-action";
 import {
+  createOffer,
   createPromotion,
   listPromotions,
+  readOffers,
   setPromotionState,
 } from "@/features/offers-server/data";
 import {
+  offerInputSchema,
   promotionInputSchema,
   promotionStateSchema,
 } from "@/features/offers-server/schemas";
@@ -30,6 +33,24 @@ export async function createPromotionAction(input: unknown) {
     promotionInputSchema,
     input,
     ({ client, businessId }, data) => createPromotion(client, businessId, data),
+  );
+  if (result.ok) revalidatePath("/app", "layout");
+  return result;
+}
+
+/** Her room of offers, read again. */
+export async function getOffersAction() {
+  return runBusinessAction(z.undefined(), undefined, ({ client, businessId }) =>
+    readOffers(client, businessId),
+  );
+}
+
+/** The same creation, from her form: `lastDay` instead of `validUntil`. */
+export async function createOfferAction(input: unknown) {
+  const result = await runBusinessAction(
+    offerInputSchema,
+    input,
+    ({ client, businessId }, data) => createOffer(client, businessId, data),
   );
   if (result.ok) revalidatePath("/app", "layout");
   return result;

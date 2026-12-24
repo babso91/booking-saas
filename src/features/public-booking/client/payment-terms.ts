@@ -49,6 +49,8 @@ export function goesBack(
   };
 }
 
-/** Until when the slot is kept, in whole minutes, said without a false precision. */
+/** Until when the slot is kept, in whole minutes, said without a false
+    precision. A second is let go: her clock and the server's never agree to
+    the millisecond, and ten minutes must not read « 11 min ». */
 export const minutesLeft = (until: number, now: number) =>
-  Math.max(1, Math.ceil((until - now) / 60_000));
+  Math.max(1, Math.ceil((until - now - 1_000) / 60_000));

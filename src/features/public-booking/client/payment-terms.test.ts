@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 
-import { goesBack, inTimeWords } from "./payment-terms";
+import { goesBack, inTimeWords, minutesLeft } from "./payment-terms";
 
 const revision = "50000000-0000-4000-8000-000000000001";
 const deposit = {
@@ -30,4 +30,10 @@ it("the delay, in words", () => {
   expect(inTimeWords(90)).toBe("au moins 1 h 30 avant");
   expect(inTimeWords(2880)).toBe("au moins 48 h avant");
   expect(inTimeWords(7 * 1440)).toBe("au moins 7 jours avant");
+});
+
+it("ten minutes read 10, even when the server's clock is a little ahead", () => {
+  expect(minutesLeft(600_040, 0)).toBe(10);
+  expect(minutesLeft(540_000, 0)).toBe(9);
+  expect(minutesLeft(0, 5_000)).toBe(1);
 });
