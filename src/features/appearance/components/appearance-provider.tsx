@@ -288,15 +288,11 @@ export function AccountAppearanceProvider({
   // Before paint: the next page is already in her account's style.
   useLayoutEffect(() => driver.applyReceivedStyle(), [driver, pathname]);
   useLayoutEffect(() => {
-    if (receivedWaits && pathname === TODAY) driver.applyReceivedStyle();
-  }, [driver, pathname, receivedWaits]);
-
-  // Her account moved to Classique from elsewhere: « Aujourd’hui » is not
-  // one of its pages (the server redirects there too).
-  const leaveToday = pathname === TODAY && appearance.style === "classique";
-  useEffect(() => {
-    if (leaveToday) router.replace("/app");
-  }, [leaveToday, router]);
+    if (!receivedWaits || pathname !== TODAY) return;
+    driver.applyReceivedStyle();
+    // Each style has its own day, drawn by the server.
+    router.refresh();
+  }, [driver, pathname, receivedWaits, router]);
 
   const value = useMemo<AppearanceContext>(
     () => ({

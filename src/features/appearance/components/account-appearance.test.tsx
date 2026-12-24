@@ -292,7 +292,7 @@ describe("coming back to the tab", () => {
     expect(radio(/^Sombre/)).toHaveProperty("checked", true);
   });
 
-  it("her account moved to Classique while on « Aujourd’hui »: back to the agenda", async () => {
+  it("her account moved to Classique while on « Aujourd’hui »: her day, drawn again in it", async () => {
     path.current = "/app/today";
     actions.getMyPreferencesAction.mockResolvedValue({
       ok: true,
@@ -306,11 +306,13 @@ describe("coming back to the tab", () => {
       },
     });
     render(<Page of={area({ style: "studio" }, 2)} />);
-    expect(router.replace).not.toHaveBeenCalled();
+    expect(router.refresh).not.toHaveBeenCalled();
     await act(async () => {
       window.dispatchEvent(new Event("focus"));
     });
-    expect(router.replace).toHaveBeenCalledWith("/app");
+    expect(style()).toBe("classique");
+    expect(router.refresh).toHaveBeenCalledTimes(1);
+    expect(router.replace).not.toHaveBeenCalled();
   });
 });
 
