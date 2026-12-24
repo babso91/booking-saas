@@ -77,8 +77,11 @@ export function useBalance({
   const [live, setLive] = useState<LivePayment | null>(null);
   const [refusal, setRefusal] = useState<string | null>(null);
   const [error, setError] = useState<HubError | null>(null);
-  /** Another amount than the one she was shown: read again. */
-  const [changed, setChanged] = useState(false);
+  /**
+   * Not the amount she was shown any more: read again. `unsure`: her card
+   * was sent and nobody could say whether it went through.
+   */
+  const [changed, setChanged] = useState<"safe" | "unsure" | null>(null);
   const [accepted, setAccepted] = useState(false);
   /** Answered while she was here, not found that way. */
   const [justNow, setJustNow] = useState(false);
@@ -102,7 +105,7 @@ export function useBalance({
   }
 
   /** Asks where it stands, until the server says or patience runs out. */
-  async function check() {
+  async function check(sure: boolean) {
     const mine = (turn.current += 1);
     setError(null);
     setPhase("checking");
@@ -111,7 +114,7 @@ export function useBalance({
       const answer = await hers(fetchBalance(businessId, appointmentId), mine);
       if (mine !== turn.current) return;
       if (answer?.ok) {
-        const { paidCents, refunding } = answer.data;
+        const { dueCents, paidCents, refunding } = answer.data;
         if (
           paidCents > balance.paidCents ||
           (refunding && !balance.refunding)
@@ -120,6 +123,15 @@ export function useBalance({
           setBalance(answer.data);
           setLive(null);
           setJustNow(true);
+          return setPhase("idle");
+        }
+        // Settled on the spot meanwhile, and no payment known to have gone
+        // through: nothing more to wait for.
+        if (dueCents === null && !sure) {
+          remember(appointmentId, false);
+          setBalance(answer.data);
+          setLive(null);
+          setChanged("unsure");
           return setPhase("idle");
         }
       }
@@ -137,7 +149,7 @@ export function useBalance({
     const mine = (turn.current += 1);
     const sent = wasSent(appointmentId);
     setError(null);
-    setChanged(false);
+    setChanged(null);
     setPhase("opening");
     const answer = await hers(
       openBalance(businessId, appointmentId, balance.dueCents),
@@ -149,18 +161,18 @@ export function useBalance({
       const gone = await alreadyPaid({ cardKey, account, clientSecret });
       if (mine !== turn.current) return;
       setAccepted(gone);
-      if (gone) return check();
+      if (gone) return check(true);
       setLive({ account, clientSecret, mode: "deposit" });
       return setPhase("card");
     }
     // It may have gone through: only the server says, never a new one.
-    if (sent) return check();
+    if (sent) return check(false);
     if (answer?.error.code === "stale_payment") {
       const fresh = await hers(fetchBalance(businessId, appointmentId), mine);
       if (mine !== turn.current) return;
       if (fresh?.ok) {
         setBalance(fresh.data);
-        setChanged(true);
+        setChanged("safe");
       } else if (fresh) setError(fresh.error);
     } else if (answer) setError(answer.error);
     setPhase("idle");
@@ -185,8 +197,9 @@ export function useBalance({
       );
       return setPhase("card");
     }
-    setAccepted(answer.status === "accepted");
-    void check();
+    const sure = answer.status === "accepted";
+    setAccepted(sure);
+    void check(sure);
   }
 
   // Back on this page with a card sent and no answer yet: asked at once.
@@ -215,6 +228,6 @@ export function useBalance({
     justNow,
     open: () => void open(),
     pay: () => void pay(),
-    check: () => void check(),
+    check: () => void check(accepted),
   };
 }

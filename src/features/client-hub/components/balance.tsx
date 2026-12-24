@@ -91,7 +91,9 @@ function Receipt({
           }
         >
           {dueCents === null
-            ? "Rien n’a été débité."
+            ? pay.changed === "unsure"
+              ? `Si un débit apparaît sur votre compte, contactez ${salon}.`
+              : "Rien n’a été débité."
             : "Voici ce qu’il reste à régler. Rien n’a été débité."}
         </Notice>
       ) : null}

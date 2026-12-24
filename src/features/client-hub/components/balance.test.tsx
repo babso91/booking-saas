@@ -146,6 +146,21 @@ describe("the rest of a visit, paid from her space", () => {
     expect(stripe.card).not.toHaveBeenCalled();
   });
 
+  it("settled on the spot while her card gave no sure answer: the wait stops", async () => {
+    stripe.card.mockResolvedValue({ status: "unknown" });
+    show();
+    fireEvent.click(await payButton());
+    const card = await screen.findByText(/Carte traitée par Stripe/);
+    balance = { ...due, dueCents: null };
+    fireEvent.submit(card.closest("form")!);
+    expect(
+      await screen.findByText("Il n’y a plus rien à régler en ligne"),
+    ).toBeTruthy();
+    // Nobody knows: never « rien n’a été débité ».
+    expect(screen.getByText(/Si un débit apparaît/)).toBeTruthy();
+    expect(screen.queryByText(/Un instant/)).toBeNull();
+  });
+
   it("another amount than the one shown is read again, nothing opens", async () => {
     show();
     const button = await payButton();
