@@ -106,6 +106,7 @@ describe("migrated schema", () => {
       // The next bookable slot of each service, for the mini-site's « next
       // availability »: service ids and public slot times only
       // (public_next_slots).
+      "get_public_clients_word",
       "get_public_next_slots",
       // Photos attached to active services of a published business (service_photos).
       "get_public_service_photos",
