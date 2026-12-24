@@ -150,9 +150,9 @@ describe("list", () => {
     expect(zoeRow).toContain("Prochain rendez-vous : Aucun");
     const zoe = screen.getByRole("link", { name: /Zoé.*Pas encore de visite/ });
     expect(zoe.getAttribute("href")).toBe(`/app/clients/${ZOE.id}`);
-    expect(within(zoe).getAllByText("Pas encore de visite").length).toBeGreaterThan(
-      0,
-    );
+    expect(
+      within(zoe).getAllByText("Pas encore de visite").length,
+    ).toBeGreaterThan(0);
     expect(within(zoe).getByText("Aucun contact")).toBeTruthy();
     // No fabricated figure: no zero visit, no "0 €", no fake photo.
     expect(document.body.textContent).not.toMatch(/0 visite|€|undefined|null/);
