@@ -637,7 +637,9 @@ export function useBookingFlow({
         return;
       }
     }
-    if (Object.keys(checkContact(contact)).length > 0) {
+    if (
+      Object.keys(checkContact(contact, business.requireClientPhone)).length > 0
+    ) {
       setStep("contact");
       return;
     }
@@ -747,7 +749,9 @@ export function useBookingFlow({
     }
     setTravelErrors({});
     settleResumed();
-    if (Object.keys(checkContact(contact)).length > 0) {
+    if (
+      Object.keys(checkContact(contact, business.requireClientPhone)).length > 0
+    ) {
       setStep("contact");
     } else {
       setSubmit({ status: "idle" });
@@ -766,7 +770,7 @@ export function useBookingFlow({
   /** Whether the details are valid (then on to the review). */
   function submitContact(): boolean {
     if (sending.current) return false;
-    const errors = checkContact(contact);
+    const errors = checkContact(contact, business.requireClientPhone);
     setContactErrors(errors);
     if (Object.keys(errors).length > 0) return false;
     setSubmit({ status: "idle" });
@@ -833,7 +837,9 @@ export function useBookingFlow({
             }
             setStep(
               target === "review" &&
-                Object.keys(checkContact(draft.contact)).length === 0
+                Object.keys(
+                  checkContact(draft.contact, business.requireClientPhone),
+                ).length === 0
                 ? "review"
                 : "contact",
             );
@@ -1135,7 +1141,7 @@ export function useBookingFlow({
           setStep("address");
           return;
         }
-        const errors = serverContactErrors(error.fieldErrors);
+        const errors = serverContactErrors(error.fieldErrors, sent.phone);
         if (Object.keys(errors).length > 0) {
           restoreContact(sent);
           setContactErrors(errors);
