@@ -106,13 +106,14 @@ create table if not exists private.client_cancellations(
 create index if not exists client_cancellations_business on private.client_cancellations(business_id);
 revoke all on private.client_cancellations from public,anon,authenticated;
 
--- refund_amount null: all of it. refund_after: an absence can be a mistaken
--- tap, a day is left to take it back before the money leaves.
+-- refund_amount null: all of it. refund_after, fee_after: an absence can be a
+-- mistaken tap, a day is left to take it back before money moves by itself.
 alter table private.client_checkouts add column if not exists refund_amount int
  check(refund_amount between 1 and amount),add column if not exists refund_after timestamptz,
- add column if not exists refunded_at timestamptz;
+ add column if not exists refunded_at timestamptz,add column if not exists fee_after timestamptz;
 alter table private.client_balance_payments add column if not exists refund_after timestamptz,
  add column if not exists refunded_at timestamptz;
+create index if not exists client_checkout_contact on private.client_checkouts(expires_at) where state='expired' and booking is not null;
 -- Null: on the card, by Stripe. Otherwise handed over by the professional.
 alter table private.client_checkouts add column if not exists refund_method text
  check(refund_method in ('cash','transfer'));
@@ -136,6 +137,8 @@ begin
  -- As it stands at the end of the transaction.
  select * into v from public.appointments where id=new.id;
  if not found then return null;end if;
+ update private.client_checkouts set fee_after=case when v.status='no_show' then now()+interval '24 hours' end
+  where appointment_id=v.id and rule->>'mode'='card_hold' and fee_state is null;
  if v.status in ('confirmed','completed') then
   -- She came after all: what had not left yet stays.
   update private.client_checkouts set state='confirmed',refund_amount=null,refund_after=null
@@ -221,6 +224,60 @@ returns timestamptz language sql stable set search_path='' as $$
    where w.at>private.fee_free_until(c,a)) end end
 $$;
 
+-- As in 20261221100000, except: the terms agreed are recognised by their
+-- revision, whatever fields a later version adds to them; and paid too late to
+-- be booked, who to reach is kept until the money is back.
+create or replace function public.client_checkout_confirm(p_id uuid,p_account text,p_event text,p_object jsonb)
+returns text language plpgsql security definer set search_path='' as $$
+declare c private.client_checkouts; biz uuid; appt uuid; deposit boolean; actual uuid;
+begin
+ select business_id into biz from private.client_checkouts where id=p_id and account_id=p_account;
+ if not found then return 'ignored';end if;
+ perform private.lock_business_schedule(biz);
+ select * into c from private.client_checkouts where id=p_id for update;
+ deposit:=c.rule->>'mode'='deposit';
+ if c.intent is null or c.intent is distinct from p_object->>'id'
+  or p_object->>'status' is distinct from 'succeeded' or p_event is null
+  or p_object#>>'{metadata,checkout}' is distinct from c.id::text
+  or (deposit and (p_object->>'object' is distinct from 'payment_intent'
+    or (p_object->>'amount')::int is distinct from c.amount
+    or (p_object->>'amount_received')::int is distinct from c.amount
+    or p_object->>'currency' is distinct from 'eur'
+    or coalesce((p_object->>'application_fee_amount')::int,0)<>0))
+  or (not deposit and (p_object->>'object' is distinct from 'setup_intent'
+    or p_object->>'customer' is distinct from c.customer
+    or p_object->>'usage' is distinct from 'off_session'
+    or coalesce(p_object->>'payment_method','') !~ '^pm_[A-Za-z0-9]+$'))
+ then return 'ignored';end if;
+ if c.event_id is not null then return c.state;end if;
+ select r.revision into actual from private.client_payment_rules r where r.service_id=c.service_id;
+ if c.state='pending' and c.expires_at>clock_timestamp() and actual=(c.rule->>'revision')::uuid
+    and exists(select from private.connect_accounts where business_id=biz and ready and account_id=p_account) then
+  begin
+   update private.client_checkouts set state='committing' where id=c.id;
+   appt:=private.connect_book(c.booking,null);
+   if not exists(select from public.appointments a where a.id=appt and a.business_id=biz
+     and a.service_id=c.service_id and a.status='confirmed' and a.occupied_window=c.occupied
+     and a.price_cents_snapshot=c.total and a.currency='EUR' and a.created_by is null)
+     then raise exception 'quote_changed';end if;
+   update private.public_booking_log set network_key=c.network_key
+    where business_id=biz and network_key is null and created_at=now()
+      and email_key=private.abuse_key('email:'||private.canonical_email(c.booking->>'email'));
+  exception when sqlstate 'HP402' or sqlstate 'P0001' or sqlstate 'P0002' or sqlstate '22023' or exclusion_violation then
+   appt:=null;
+  end;
+ end if;
+ update private.client_checkouts set state=case when appt is not null then 'confirmed'
+  when deposit then 'refund_due' else 'expired' end, appointment_id=appt,bound_client=(select client_id from public.appointments where id=appt),
+  booking=case when appt is null and deposit then (select jsonb_object_agg(key,value) from jsonb_each(c.booking)
+   where key in ('firstName','lastName','email','phone','startsAt')) end,event_id=p_event,
+  livemode=case when jsonb_typeof(p_object->'livemode')='boolean' then (p_object->>'livemode')::boolean end,
+  paid_at=case when deposit then now() end,
+  method=case when not deposit and appt is not null then p_object->>'payment_method' end
+ where id=c.id returning state into c.state;
+ return c.state;
+end;$$;
+
 -- What was paid online for a visit, or the card kept for it, asked before
 -- cancelling it; without a visit, the refunds on their way or stuck, for the owner.
 create or replace function public.client_online_money(p_business_id uuid,p_appointment_id uuid default null)
@@ -230,7 +287,7 @@ begin
  if not public.has_business_role(p_business_id,case when p_appointment_id is null
   then array['owner'] else array['owner','admin'] end::public.business_member_role[]) then
   raise exception 'forbidden' using errcode='42501';end if;
- return (select coalesce(jsonb_agg(jsonb_build_object('id',m.id,'appointmentId',a.id,'label',m.label,
+ return (select coalesce(jsonb_agg(jsonb_build_object('id',m.id,'appointmentId',m.appointment_id,'label',m.label,
    'amount',m.amount,'live',m.live,'state',m.state,'refundCents',m.refund,'waiting',m.waiting,
    'refundIfCustomerCancels',case when m.state='held' then case when m.label='balance' then m.amount
     else private.customer_refund(m.rule,m.amount,a,now()) end end,
@@ -239,29 +296,34 @@ begin
    'feeIfCustomerCancels',case when m.state='card' then case when private.fee_agreed(m.card,a)
     and now()>private.fee_free_until(m.card,a) then m.amount else 0 end end,
    'feeIfAbsent',case when m.state='card' then case when private.fee_agreed(m.card,a) then m.amount else 0 end end,
-   'service',a.service_name_snapshot,
-   'client',nullif(btrim(concat_ws(' ',a.client_first_name_snapshot,a.client_last_name_snapshot)),''),
-   'startsAt',a.starts_at) order by a.starts_at desc,m.id),'[]')
+   'service',coalesce(a.service_name_snapshot,s.name),
+   'client',nullif(btrim(concat_ws(' ',coalesce(a.client_first_name_snapshot,m.asked->>'firstName'),
+    coalesce(a.client_last_name_snapshot,m.asked->>'lastName'))),''),
+   'contact',coalesce(m.asked->>'email',m.asked->>'phone'),
+   'startsAt',coalesce(a.starts_at,(m.asked->>'startsAt')::timestamptz,m.created_at)) order by coalesce(a.starts_at,m.created_at) desc,m.id),'[]')
   from(
-   select c.id,c.appointment_id,c.rule->>'label' as label,c.amount,c.livemode is true as live,c.rule,
+   select c.id,c.appointment_id,c.service_id,c.created_at,case when c.appointment_id is null then c.booking end as asked,
+    c.rule->>'label' as label,c.amount,c.livemode is true as live,c.rule,
     case when c.state<>'confirmed' then coalesce(c.refund_amount,c.amount) end as refund,
     case when c.state='confirmed' then 'held' when c.state='refunded' then 'refunded'
      when c.fee_state='review' then 'review' else 'refunding' end as state,
     c.state='refund_due' and c.fee_state is not distinct from 'charging' and c.fee_intent is not null as waiting,
     null::private.client_checkouts as card
-   from private.client_checkouts c where c.business_id=p_business_id and c.appointment_id is not null
+   from private.client_checkouts c where c.business_id=p_business_id
     and c.rule->>'mode'='deposit' and c.state in ('confirmed','refund_due','refunded')
    union all
-   select c.id,c.appointment_id,'fee',c.amount,c.livemode is true,null,null,'card',false,c
+   select c.id,c.appointment_id,c.service_id,c.created_at,null,'fee',c.amount,c.livemode is true,null,null,'card',false,c
    from private.client_checkouts c where c.business_id=p_business_id and c.rule->>'mode'='card_hold'
     and c.state='confirmed' and c.fee_state is null
    union all
-   select b.id,b.appointment_id,'balance',b.amount,b.livemode,null,
+   select b.id,b.appointment_id,null,b.created_at,null,'balance',b.amount,b.livemode,null,
     case when b.state<>'paid' then b.amount end,
     case b.state when 'paid' then 'held' when 'refund_due' then 'refunding' else b.state end,
     b.state='refunding' and b.refund_ref is not null,null
    from private.client_balance_payments b where b.business_id=p_business_id and b.state<>'pending') m
-  join public.appointments a on a.id=m.appointment_id and a.business_id=p_business_id
+  -- No visit: the slot was gone once she had paid.
+  left join public.appointments a on a.id=m.appointment_id and a.business_id=p_business_id
+  left join public.services s on s.id=m.service_id and s.business_id=p_business_id
   where case when p_appointment_id is null then m.state in ('refunding','review')
    else a.id=p_appointment_id and (m.state<>'card' or a.status='confirmed') end);
 end;$$;
@@ -273,7 +335,7 @@ begin
  if not public.has_business_role(p_business_id,array['owner']::public.business_member_role[]) then
   raise exception 'forbidden' using errcode='42501';end if;
  if p_method is null then raise exception 'invalid_input' using errcode='22023',hint='method';end if;
- update private.client_checkouts set state='refunded',refund_method=p_method,refunded_at=now()
+ update private.client_checkouts set state='refunded',refund_method=p_method,refunded_at=now(),booking=null
   where id=p_id and business_id=p_business_id and state='refund_due' and fee_state='review';
  if found then return true;end if;
  update private.client_balance_payments set state='refunded',refund_method=p_method,refunded_at=now()
@@ -285,7 +347,9 @@ create or replace function public.client_payment_claim()
 returns jsonb language plpgsql security definer set search_path='' as $$
 declare c private.client_checkouts; b private.client_balance_payments;
 begin
- update private.client_checkouts set state='expired',booking=null where state='pending' and expires_at<=now();
+ update private.client_checkouts set state='expired' where state='pending' and expires_at<=now();
+ -- A payment made in time can be announced late: who to reach stays an hour.
+ update private.client_checkouts set booking=null where state='expired' and booking is not null and expires_at<=now()-interval '1 hour';
  -- Stripe may prune idempotency keys after 24 h. Never retry beyond that window.
  update private.client_checkouts set fee_state='review' where fee_state='charging' and fee_intent is null and first_attempt<now()-interval '23 hours';
  update private.client_balance_payments set state='review' where state='refunding' and refund_ref is null and first_attempt<now()-interval '23 hours';
@@ -294,7 +358,7 @@ begin
  where (ck.leased_until is null or ck.leased_until<=now()) and (ck.fee_state is null or ck.fee_state='charging' and ck.fee_intent is null)
  and ((ck.state='refund_due' and (ck.refund_after is null or ck.refund_after<=now()))
   or (ck.state='confirmed' and ck.rule->>'mode'='card_hold'
-   and ((ck.rule->>'automatic')::boolean or ck.manual_requested_at is not null)
+   and ((ck.rule->>'automatic')::boolean and (ck.fee_after is null or ck.fee_after<=now()) or ck.manual_requested_at is not null)
    and private.connect_fee_due(ck,a)<=now()
    and exists(select from private.connect_accounts where business_id=ck.business_id and account_id=ck.account_id and ready)))
  order by ck.created_at limit 1 for update of ck skip locked;
@@ -316,15 +380,16 @@ begin
   'method',null,'intent',b.intent,'action','refund');
 end;$$;
 
--- A visit marked done after a part went back: only what was kept counts.
+-- A visit marked done after a part went back, or while it goes: only what is
+-- kept counts.
 create or replace function private.money_left(p_appointment_id uuid,p_live boolean)
 returns table(total int,deposit int,due int) language sql stable security definer set search_path='' as $$
  select t.total,t.deposit,greatest(0,t.total-t.deposit-t.settled)::int
  from public.appointments a
  cross join lateral(select a.price_cents_snapshot+a.travel_fee_cents_snapshot as total,
-  coalesce((select sum(c.amount-case when c.state='refunded' then coalesce(c.refund_amount,c.amount) else 0 end)
+  coalesce((select sum(c.amount-case when c.state<>'confirmed' then coalesce(c.refund_amount,c.amount) else 0 end)
    from private.client_checkouts c where c.appointment_id=a.id
-   and c.state in ('confirmed','refunded') and c.rule->>'mode'='deposit' and (c.livemode is true)=p_live),0)::int as deposit,
+   and c.state in ('confirmed','refund_due','refunded') and c.rule->>'mode'='deposit' and (c.livemode is true)=p_live),0)::int as deposit,
   (coalesce((select sum(b.amount) from private.client_balance_payments b where b.appointment_id=a.id
    and b.state='paid' and b.livemode=p_live),0)
   +coalesce((select sum(r.amount) from private.money_received r where r.appointment_id=a.id
@@ -340,33 +405,52 @@ begin
  -- it, 45 days at most. It is on its way: only its signed event ends it.
  update private.client_checkouts set fee_state=case when p_success then 'paid' when p_success is null then 'charging' else 'review' end,
  fee_intent=p_ref, state=case when state='refund_due' and p_success then 'refunded' else state end,
- refunded_at=case when state='refund_due' and p_success then now() end
+ refunded_at=case when state='refund_due' and p_success then now() end,booking=case when p_success then null else booking end
  where id=p_id and fee_state='charging' and fee_intent is null;
  if found then return true;end if;
  update private.client_balance_payments set refund_ref=p_ref,
   state=case when p_success then 'refunded' when p_success is null then 'refunding' else 'review' end,
   refunded_at=case when p_success then now() end where id=p_id and state='refunding' and refund_ref is null;
  -- The signed event may have been faster than Stripe's own answer.
- return found or exists(select from private.client_checkouts where id=p_id and fee_intent=p_ref)
-  or exists(select from private.client_balance_payments where id=p_id and refund_ref=p_ref);
+ -- Without a reference (answer lost), it already told more than p_success.
+ return found or exists(select from private.client_checkouts where id=p_id and fee_intent=coalesce(p_ref,fee_intent))
+  or exists(select from private.client_balance_payments where id=p_id and refund_ref=coalesce(p_ref,refund_ref));
 end;$$;
 
 -- What became of a refund, whoever made it: sent by Higani, or by hand from
--- Stripe for the same sum. A refund that failed never succeeds afterwards.
+-- Stripe for the same sum, even before the visit is cancelled. A refund that
+-- failed never succeeds afterwards.
 create or replace function public.client_refund_event(p_account text,p_object jsonb)
 returns text language plpgsql security definer set search_path='' as $$
 declare ref text:=p_object->>'id'; pi text:=p_object->>'payment_intent'; cents int:=(p_object->>'amount')::int;
 begin
  if ref is null or pi is null or p_object->>'currency' is distinct from 'eur' then return 'ignored';end if;
  if p_object->>'status'='succeeded' then
-  update private.client_checkouts set state='refunded',fee_state='paid',fee_intent=ref,refunded_at=now()
-   where account_id=p_account and intent=pi and state='refund_due' and coalesce(refund_amount,amount)=cents
+  update private.client_checkouts set state='refunded',fee_state='paid',fee_intent=ref,refunded_at=now(),booking=null
+   where account_id=p_account and intent=pi and rule->>'mode'='deposit'
+   and state in ('confirmed','refund_due') and coalesce(refund_amount,amount)=cents
    and (fee_state is distinct from 'review' or fee_intent is distinct from ref);
   if found then return 'refunded';end if;
   update private.client_balance_payments set state='refunded',refund_ref=ref,refunded_at=now()
-   where account_id=p_account and intent=pi and amount=cents and state in ('refund_due','refunding','review')
+   where account_id=p_account and intent=pi and amount=cents and state in ('paid','refund_due','refunding','review')
    and (state<>'review' or refund_ref is distinct from ref);
   if found then return 'refunded';end if;
+  -- The fee taken on a kept card: only by hand, from Stripe.
+  update private.client_checkouts set state='refunded',refunded_at=now()
+   where account_id=p_account and fee_intent=pi and rule->>'mode'='card_hold' and state='confirmed'
+   and fee_state='paid' and amount=cents;
+  if found then return 'refunded';end if;
+ elsif p_object->>'status'='pending' then
+  -- Stripe holds it until the balance covers it, and its answer to Higani was
+  -- lost: never shown as stuck, it would be handed over a second time.
+  update private.client_checkouts set fee_state='charging',fee_intent=ref
+   where account_id=p_account and intent=pi and state='refund_due' and fee_state in ('charging','review')
+   and fee_intent is null and p_object#>>'{metadata,client_payment}'=id::text;
+  if found then return 'waiting';end if;
+  update private.client_balance_payments set state='refunding',refund_ref=ref
+   where account_id=p_account and intent=pi and state in ('refunding','review')
+   and refund_ref is null and p_object#>>'{metadata,client_payment}'=id::text;
+  if found then return 'waiting';end if;
  elsif p_object->>'status' in ('failed','canceled') then
   -- The money is back on the professional's balance: still owed, unless
   -- it was handed over since.
@@ -400,9 +484,9 @@ language sql stable security definer set search_path='' as $$
   from private.client_checkouts c where c.business_id=p_business_id and c.rule->>'mode'='deposit'
    and c.appointment_id is not null and c.paid_at is not null and c.state in ('confirmed','refund_due','refunded')
   union all
-  select c.id,c.amount,'fee',c.appointment_id,c.livemode is true,c.first_attempt,null,null,null
+  select c.id,c.amount,'fee',c.appointment_id,c.livemode is true,c.first_attempt,c.refunded_at,c.amount,null
   from private.client_checkouts c where c.business_id=p_business_id and c.rule->>'mode'='card_hold'
-   and c.state='confirmed' and c.fee_state='paid'
+   and c.state in ('confirmed','refunded') and c.fee_state='paid'
   union all
   select b.id,b.amount,'balance',b.appointment_id,b.livemode,b.paid_at,b.refunded_at,b.amount,b.refund_method
   from private.client_balance_payments b where b.business_id=p_business_id and b.state<>'pending'

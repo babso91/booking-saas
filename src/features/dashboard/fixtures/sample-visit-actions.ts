@@ -67,6 +67,7 @@ export function sampleVisitActions(): VisitActions {
       state: "held" as const,
       refundCents: null,
       waiting: false,
+      contact: null,
       refundIfCustomerCancels: null,
       refundIfAbsent: null,
       feeIfCustomerCancels: null,
