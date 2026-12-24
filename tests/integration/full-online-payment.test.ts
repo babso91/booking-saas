@@ -271,6 +271,7 @@ it("lets the customer pay the rest once the visit has begun, and counts it once"
   const { revision } = await x.rule(deposit);
   const { visit, begin, token, cookie } = await x.booked(revision, DEPOSIT);
   expect((await left(x, visit, cookie)).data).toEqual({
+    totalCents: PRICE,
     dueCents: null,
     paidCents: 0,
     refunding: false,
@@ -280,6 +281,18 @@ it("lets the customer pay the rest once the visit has begun, and counts it once"
   });
   await begin();
   expect((await left(x, visit, cookie)).data.dueCents).toBe(REST);
+  // A home visit: its travel fee is part of the total, and of the rest.
+  const travel = (cents: number) =>
+    db.query(
+      "update public.appointments set travel_fee_cents_snapshot=$2 where id=$1",
+      [visit, cents],
+    );
+  await travel(500);
+  expect((await left(x, visit, cookie)).data).toMatchObject({
+    totalCents: PRICE + 500,
+    dueCents: REST + 500,
+  });
+  await travel(0);
   await expect(pay(x, visit, token, REST - 1).opened).rejects.toMatchObject({
     code: "stale_payment",
   });
@@ -319,6 +332,7 @@ it("lets the customer pay the rest once the visit has begun, and counts it once"
   ).toEqual(["paid", "paid"]);
   expect(await due(x, visit)).toBe(0);
   expect((await left(x, visit, cookie)).data).toEqual({
+    totalCents: PRICE,
     dueCents: null,
     paidCents: REST,
     refunding: false,
@@ -377,6 +391,7 @@ it("sends the money back when the visit was settled or cancelled meanwhile", asy
     );
     expect(await dispatchPayment(admin, send)).toBe(false);
     expect((await left(x, visit, cookie)).data).toEqual({
+      totalCents: PRICE,
       dueCents: null,
       paidCents: 0,
       refunding: false,

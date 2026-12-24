@@ -56,6 +56,8 @@ export type BalanceCheckoutDto = z.infer<typeof balanceSchema> & {
 };
 /** What her customer can still pay online; null: nothing, or not now. */
 export type BalanceDto = {
+  /** The whole visit, travel fee included. */
+  totalCents: number;
   dueCents: number | null;
   paidCents: number;
   refunding: boolean;

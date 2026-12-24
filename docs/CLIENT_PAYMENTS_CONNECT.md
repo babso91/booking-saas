@@ -21,7 +21,7 @@ Migration 20270104100000_full_online_payment.sql.
 
 - **Tout le prix à la réservation.** Règle `{ mode: "deposit", label: "total", unit: "percent", value: 100 }`. Même parcours que l’acompte, montant égal au prix final (options et réductions comprises, frais de déplacement exclus comme pour l’acompte).
 - **Le reste en ligne.** `balanceOnline: true` sur une règle acompte ou arrhes. La clé n’apparaît que lorsqu’elle est choisie. Seules les conditions acceptées à la réservation comptent : changer la règle ensuite ne touche pas les rendez-vous déjà pris.
-  - `GET /api/client-hub/businesses/:businessId/appointments/:appointmentId/balance` répond `BalanceDto` : `dueCents` (null si rien n’est à payer en ligne maintenant), `paidCents`, `refunding`.
+  - `GET /api/client-hub/businesses/:businessId/appointments/:appointmentId/balance` répond `BalanceDto` : `totalCents` (toujours présent, frais de déplacement compris), `dueCents` (null si rien n’est à payer en ligne maintenant), `paidCents`, `refunding`.
   - `POST` même adresse, corps `{ acceptedCents }`, même origine. Réponse `BalanceCheckoutDto` : utiliser `clientSecret` avec `stripeAccount: account`. Un autre montant que celui dû est refusé (`stale_payment`) : relire puis réafficher.
   - Après paiement, relire le GET. Seul l’événement signé de Stripe change `paidCents`.
   - Payable à partir du début du rendez-vous, jamais avant, tant que le remboursement à l’annulation n’est pas automatique.

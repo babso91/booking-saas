@@ -173,7 +173,8 @@ create or replace function public.client_hub_balance(p_session_token text,p_busi
 returns jsonb language plpgsql security definer set search_path='' as $$
 begin
  perform public.client_hub_appointment(p_session_token,p_business_id,p_appointment_id);
- return jsonb_build_object('dueCents',(select amount from private.balance_payable(p_appointment_id)),
+ return jsonb_build_object('totalCents',(select total from private.money_left(p_appointment_id,true)),
+  'dueCents',(select amount from private.balance_payable(p_appointment_id)),
   'paidCents',(select coalesce(sum(amount),0) from private.client_balance_payments
    where appointment_id=p_appointment_id and state='paid'),
   -- Paid twice at once, or already settled on the spot: it goes back.
