@@ -25,6 +25,10 @@ import {
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminSupabaseClient: () => admin,
 }));
+const kick = vi.hoisted(() => vi.fn());
+vi.mock("@/features/notifications/data/kick", () => ({
+  kickEmailOutbox: kick,
+}));
 const admin = bookingClient();
 async function prepare(card = false, automatic = false, delayDays = 0) {
   const owner = await createProfessional("connect");
@@ -729,10 +733,14 @@ it("keeps payment RPCs server-only and checks both identifiers over HTTP", async
     appointmentId: null,
   });
   expect(await consumeConnect(admin, x.event(checkoutId))).toBe("confirmed");
+  expect(kick).not.toHaveBeenCalled();
+  const appointmentId = (await x.appts())[0].id;
   expect((await (await poll(requestId)).json()).data).toEqual({
     state: "confirmed",
-    appointmentId: (await x.appts())[0].id,
+    appointmentId,
   });
+  // Her confirmation email leaves at once.
+  expect(kick).toHaveBeenCalledExactlyOnceWith({ appointmentId });
 });
 
 it("a paid home visit keeps its address, checked before she pays", async () => {
