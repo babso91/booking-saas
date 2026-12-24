@@ -262,7 +262,7 @@ function paidRows(
     return [["Carte", "Enregistrée, rien n’a été débité"]];
   return [
     [
-      `${depositWords[paid.policy.label].title} payé${paid.policy.label === "arrhes" ? "es" : ""}`,
+      `${depositWords[paid.policy.label].title} payé${{ acompte: "", arrhes: "es", total: "e" }[paid.policy.label]}`,
       formatPrice(paid.amountCents, currency),
     ],
     ["Reste à régler", formatPrice(priceCents - paid.amountCents, currency)],

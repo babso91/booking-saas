@@ -1,6 +1,7 @@
 {
   "git": {
     "deploymentEnabled": {
+      "claude-cloud/payments-full": false,
       "codex/pro-loyalty-pause": false,
       "codex/brevo-sms-calendar": false,
       "feat/navigation-aujourdhui-agenda": false,

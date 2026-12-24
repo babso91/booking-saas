@@ -317,7 +317,9 @@ function asks(rule: PaymentRule, service: ServiceRule, currency: string) {
       ? "Carte"
       : rule.label === "arrhes"
         ? "Arrhes"
-        : "Acompte";
+        : rule.label === "total"
+          ? "Tout"
+          : "Acompte";
   return cents === null
     ? `${name} · montant à revoir`
     : `${name} · ${euros(cents, currency)}`;

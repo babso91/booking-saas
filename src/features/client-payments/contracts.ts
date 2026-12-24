@@ -19,8 +19,17 @@ export const paymentRuleSchema = z.union([
     .object({
       mode: z.literal("deposit"),
       label: z.enum(["acompte", "arrhes"]),
+      /** The rest can be paid online too, once the visit has begun. */
+      balanceOnline: z.boolean().optional(),
     })
     .and(amount),
+  // The whole price when booking, whatever options and offers make it.
+  z.object({
+    mode: z.literal("deposit"),
+    label: z.literal("total"),
+    unit: z.literal("percent"),
+    value: z.literal(100),
+  }),
 ]);
 export type PaymentRule = z.infer<typeof paymentRuleSchema>;
 export const checkoutSchema = z.strictObject({
@@ -37,4 +46,18 @@ export const holdSchema = z.object({
   mode: z.enum(["card_hold", "deposit"]),
   expiresAt: z.iso.datetime({ offset: true }),
 });
+export const balanceSchema = z.object({
+  paymentId: z.uuid(),
+  account: holdSchema.shape.account,
+  amount: z.int().positive(),
+});
+export type BalanceCheckoutDto = z.infer<typeof balanceSchema> & {
+  clientSecret: string;
+};
+/** What her customer can still pay online; null: nothing, or not now. */
+export type BalanceDto = {
+  dueCents: number | null;
+  paidCents: number;
+  refunding: boolean;
+};
 export type CheckoutDto = z.infer<typeof holdSchema> & { clientSecret: string };

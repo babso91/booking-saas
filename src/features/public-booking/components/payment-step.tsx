@@ -134,9 +134,7 @@ function Ticket({ flow }: { flow: BookingFlow }) {
           </span>
           <span className={styles.kind}>
             {policy.mode === "deposit"
-              ? policy.label === "arrhes"
-                ? "d’arrhes"
-                : "d’acompte"
+              ? depositWords[policy.label].of
               : "aujourd’hui"}
           </span>
         </p>

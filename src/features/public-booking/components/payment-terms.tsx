@@ -136,9 +136,11 @@ export function PaymentHint({
     <p className="mt-5 text-[14px] leading-snug text-ink-soft">
       {policy.mode === "card_hold"
         ? "Votre carte vous sera demandée à la dernière étape. Rien ne sera débité aujourd’hui."
-        : policy.label === "arrhes"
-          ? `Des arrhes${amount ? ` de ${amount}` : ""} vous seront demandées à la dernière étape.`
-          : `Un acompte${amount ? ` de ${amount}` : ""} vous sera demandé à la dernière étape.`}
+        : policy.label === "total"
+          ? `Le prix${amount ? `, ${amount},` : ""} sera à régler à la dernière étape.`
+          : policy.label === "arrhes"
+            ? `Des arrhes${amount ? ` de ${amount}` : ""} vous seront demandées à la dernière étape.`
+            : `Un acompte${amount ? ` de ${amount}` : ""} vous sera demandé à la dernière étape.`}
     </p>
   );
 }

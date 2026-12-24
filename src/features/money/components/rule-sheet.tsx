@@ -25,7 +25,7 @@ import {
   priceInput,
 } from "@/features/services/client/service-form";
 
-type Kind = "none" | "acompte" | "arrhes" | "card";
+type Kind = "none" | "acompte" | "arrhes" | "total" | "card";
 
 const usualShares = [20, 30, 50];
 const usualDelays = [0, 1, 2, 7];
@@ -70,10 +70,14 @@ export function RuleSheet({
   const [automatic, setAutomatic] = useState(
     rule.mode === "card_hold" && rule.automatic,
   );
+  const [rest, setRest] = useState(
+    rule.mode === "deposit" && rule.label !== "total" && !!rule.balanceOnline,
+  );
   const [tried, setTried] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<UiError | null>(null);
 
+  const whole = kind === "total";
   const value = fixed ? (parsePriceCents(amount) ?? 0) : share;
   const how = {
     unit: fixed ? ("cents" as const) : ("percent" as const),
@@ -90,7 +94,9 @@ export function RuleSheet({
             automatic,
             ...how,
           }
-        : { mode: "deposit", label: kind, ...how };
+        : kind === "total"
+          ? { mode: "deposit", label: kind, unit: "percent", value: 100 }
+          : { mode: "deposit", label: kind, balanceOnline: rest, ...how };
   const policy = next.mode === "none" ? null : { ...next, revision: "" };
   const cents = policy && amountOf(policy, service.priceCents);
   const wrong =
@@ -134,6 +140,11 @@ export function RuleSheet({
       value: "arrhes",
       title: "Des arrhes",
       text: `Payées tout de suite aussi. ${she ? "Elle" : "Ton client"} peut annuler en te les laissant ; si c’est toi qui annules, tu lui dois le double.`,
+    },
+    {
+      value: "total",
+      title: "Tout le prix",
+      text: `${she ? "Elle" : "La personne"} règle toute la prestation en réservant.`,
     },
     {
       value: "card",
@@ -189,23 +200,25 @@ export function RuleSheet({
 
         {policy ? (
           <>
-            <ChoiceChips
-              legend={kind === "card" ? "Frais prévus" : "Combien"}
-              name="payment-share"
-              value={fixed ? 0 : share}
-              options={[
-                ...withCurrent(usualShares, share).map((part) => ({
-                  value: part,
-                  label: `${part} %`,
-                })),
-                { value: 0, label: "Un montant" },
-              ]}
-              onChange={(part) => {
-                setFixed(part === 0);
-                if (part) setShare(part);
-              }}
-            />
-            {fixed ? (
+            {whole ? null : (
+              <ChoiceChips
+                legend={kind === "card" ? "Frais prévus" : "Combien"}
+                name="payment-share"
+                value={fixed ? 0 : share}
+                options={[
+                  ...withCurrent(usualShares, share).map((part) => ({
+                    value: part,
+                    label: `${part} %`,
+                  })),
+                  { value: 0, label: "Un montant" },
+                ]}
+                onChange={(part) => {
+                  setFixed(part === 0);
+                  if (part) setShare(part);
+                }}
+              />
+            )}
+            {fixed && !whole ? (
               <TextField
                 label="Montant"
                 inputMode="decimal"
@@ -218,6 +231,20 @@ export function RuleSheet({
               />
             ) : wrong ? (
               <p className="text-[14px] text-danger-strong">{wrong}</p>
+            ) : null}
+            {kind === "acompte" || kind === "arrhes" ? (
+              <label className="flex min-h-11 cursor-pointer items-center justify-between gap-4 text-[15px] text-ink">
+                <span>
+                  Le reste peut se payer en ligne
+                  <span className="block text-[13.5px] text-ink-muted">
+                    Depuis son espace, dès que le rendez-vous a commencé.
+                  </span>
+                </span>
+                <Switch
+                  checked={rest}
+                  onChange={(event) => setRest(event.target.checked)}
+                />
+              </label>
             ) : null}
             {kind === "card" ? (
               <>

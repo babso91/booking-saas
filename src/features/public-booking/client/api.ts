@@ -203,7 +203,11 @@ export type PaymentPolicy = {
   /** The version of the rule: accepted as read, refused once it changed. */
   revision: string;
 } & (
-  | { mode: "deposit"; label: "acompte" | "arrhes" }
+  | {
+      mode: "deposit";
+      label: "acompte" | "arrhes" | "total";
+      balanceOnline?: boolean;
+    }
   | { mode: "card_hold"; label: "fee"; delayDays: number; automatic: boolean }
 );
 

@@ -15,6 +15,23 @@ Branche autonome sur 2aea4f7a. La migration 20261221100000_client_payments_strip
 - Retour data de type CheckoutDto. Initialiser Stripe.js avec stripeAccount égal à account, et utiliser clientSecret pour confirmSetup ou confirmPayment. Ne jamais journaliser le secret. Relire via `POST /api/client-payments/status` avec checkoutId et requestId dans le corps JSON. Ces deux routes ne mettent rien en cache. Les deux RPC sous-jacentes sont réservées au serveur. Seul confirmed donne un rendez-vous. La consultation n’accorde aucun droit sur la fiche. Les options marketing et parrainage de la route standard ne sont pas exécutées par ce webhook.
 - Le créneau et son battement sont réservés au plus 10 minutes, sans dépasser la durée du devis ni le début prévu. La disponibilité revient à l’expiration même sans cron. Après abandon ou modification incompatible, un paiement tardif ne crée aucun rendez-vous. Il rejoint la file refund_due. Les avances acceptées ne sont pas remboursées automatiquement après annulation d’un rendez-vous confirmé. Les conditions commerciales restent à définir par le professionnel.
 
+## Tout payer en ligne, payer le reste, une règle pour toutes les prestations
+
+Migration 20270104100000_full_online_payment.sql.
+
+- **Tout le prix à la réservation.** Règle `{ mode: "deposit", label: "total", unit: "percent", value: 100 }`. Même parcours que l’acompte, montant égal au prix final (options et réductions comprises, frais de déplacement exclus comme pour l’acompte).
+- **Le reste en ligne.** `balanceOnline: true` sur une règle acompte ou arrhes. La clé n’apparaît que lorsqu’elle est choisie. Seules les conditions acceptées à la réservation comptent : changer la règle ensuite ne touche pas les rendez-vous déjà pris.
+  - `GET /api/client-hub/businesses/:businessId/appointments/:appointmentId/balance` répond `BalanceDto` : `dueCents` (null si rien n’est à payer en ligne maintenant), `paidCents`, `refunding`.
+  - `POST` même adresse, corps `{ acceptedCents }`, même origine. Réponse `BalanceCheckoutDto` : utiliser `clientSecret` avec `stripeAccount: account`. Un autre montant que celui dû est refusé (`stale_payment`) : relire puis réafficher.
+  - Après paiement, relire le GET. Seul l’événement signé de Stripe change `paidCents`.
+  - Payable à partir du début du rendez-vous, jamais avant, tant que le remboursement à l’annulation n’est pas automatique.
+  - Si la somme a été notée sur place, ou le rendez-vous annulé, pendant le paiement, l’argent repart (`refunding`), par le même cron que les autres remboursements.
+  - « Ton argent » : ligne en ligne de libellé `balance`, déduite de ce qui reste à confirmer.
+- **Une règle partout.** `savePaymentRuleForAllAction({ rule })` l’applique à toutes les prestations actives, tout ou rien. Réponse `{ applied, skipped }` : `skipped` liste les prestations dont le prix ne peut pas la porter, laissées telles quelles.
+- Enregistrer deux fois la même règle garde sa révision : un paiement en cours n’est pas refusé.
+
+Limites connues : ni reçu séparé pour le reste, ni remboursement partiel depuis Higani.
+
 ## Exploitation et vérifications avant activation
 
 Configurer côté serveur STRIPE_CONNECT_SECRET_KEY et STRIPE_CONNECT_WEBHOOK_SECRET dédiés. Déclarer le webhook **comptes connectés** /api/webhooks/stripe-connect pour payment_intent.succeeded et setup_intent.succeeded. Contrôler le compte, l’environnement, le corps brut signé, le délai de cinq minutes, l’identifiant d’intention, la réservation, le montant, la devise et la commission. Les paiements directs incluent application_fee_amount=0. Les frais du prestataire de paiement subsistent.

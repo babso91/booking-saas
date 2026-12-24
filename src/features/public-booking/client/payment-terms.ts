@@ -16,6 +16,7 @@ export function amountOf(policy: PaymentPolicy, priceCents: number) {
 export const depositWords = {
   acompte: { the: "l’acompte", of: "d’acompte", title: "Acompte" },
   arrhes: { the: "les arrhes", of: "d’arrhes", title: "Arrhes" },
+  total: { the: "la prestation", of: "au total", title: "Prestation" },
 } as const;
 
 /** When cancelling is late: « moins de 48 h avant », « moins de 5 jours avant ». */

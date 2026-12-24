@@ -137,6 +137,8 @@ const onlineLabels: Record<string, string> = {
   acompte: "Acompte",
   arrhes: "Arrhes",
   fee: "Frais d’absence",
+  total: "Paiement complet",
+  balance: "Reste à payer",
 };
 
 /** "40 €", "40,50 €": no cents when there are none. */

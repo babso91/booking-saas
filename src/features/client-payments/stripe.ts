@@ -4,7 +4,13 @@ import { z } from "zod";
 import { AppException } from "@/lib/errors";
 import type { AppSupabaseClient } from "@/lib/supabase/types";
 import { databaseException } from "@/lib/supabase/errors";
-import { holdSchema, type CheckoutInput, type CheckoutDto } from "./contracts";
+import {
+  balanceSchema,
+  holdSchema,
+  type BalanceCheckoutDto,
+  type CheckoutDto,
+  type CheckoutInput,
+} from "./contracts";
 
 export function connectTransport(key: string, http: typeof fetch = fetch) {
   return async (
@@ -88,6 +94,46 @@ export async function beginCheckout(
   return { ...h, clientSecret: intent.client_secret };
 }
 
+/** The rest of a visit, for the customer signed in to her own space. */
+export async function beginBalance(
+  admin: AppSupabaseClient,
+  token: string,
+  businessId: string,
+  appointmentId: string,
+  acceptedCents: number,
+  send: Transport,
+): Promise<BalanceCheckoutDto> {
+  const { data, error } = await admin.rpc("client_hub_balance_start", {
+    p_session_token: token,
+    p_business_id: businessId,
+    p_appointment_id: appointmentId,
+    p_accepted_cents: acceptedCents,
+  });
+  if (error) throw databaseException(error);
+  const b = balanceSchema.parse(data);
+  const intent = await send(
+    b.account,
+    "payment_intents",
+    b.paymentId + ":balance",
+    {
+      "metadata[balance]": b.paymentId,
+      amount: String(b.amount),
+      currency: "eur",
+      application_fee_amount: "0",
+      "payment_method_types[]": "card",
+    },
+  );
+  if (!intent.client_secret) throw new AppException("booking_unavailable");
+  const binding = await admin.rpc("client_balance_bind", {
+    p_id: b.paymentId,
+    p_account: b.account,
+    p_intent: intent.id,
+  });
+  if (binding.error || binding.data !== true)
+    throw new AppException("stale_payment");
+  return { ...b, clientSecret: intent.client_secret };
+}
+
 const envelope = z.object({
   id: z.string().min(1),
   type: z.string(),
@@ -135,7 +181,9 @@ export async function consumeConnect(
   e: NonNullable<ReturnType<typeof signedEvent>>,
 ) {
   const obj = e.data.object;
-  const meta = z.object({ checkout: z.uuid() }).safeParse(obj.metadata);
+  const meta = z
+    .union([z.object({ checkout: z.uuid() }), z.object({ balance: z.uuid() })])
+    .safeParse(obj.metadata);
   if (
     !e.account ||
     !meta.success ||
@@ -143,12 +191,20 @@ export async function consumeConnect(
     e.type !== obj.object + ".succeeded"
   )
     return "ignored";
-  const { data, error } = await admin.rpc("client_checkout_confirm", {
+  const signed = {
     p_account: e.account,
-    p_id: meta.data.checkout,
     p_event: e.id,
     p_object: { ...obj, livemode: e.livemode },
-  });
+  };
+  const { data, error } = await ("checkout" in meta.data
+    ? admin.rpc("client_checkout_confirm", {
+        ...signed,
+        p_id: meta.data.checkout,
+      })
+    : admin.rpc("client_balance_confirm", {
+        ...signed,
+        p_id: meta.data.balance,
+      }));
   if (error) throw new AppException("internal");
   return data;
 }
