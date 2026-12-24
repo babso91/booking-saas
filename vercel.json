@@ -1,10 +1,14 @@
 {
   "git": {
     "deploymentEnabled": {
+<<<<<<< HEAD
       "claude-cloud/payments-full": false,
       "codex/pro-loyalty-pause": false,
       "claude-cloud/client-phone": false,
       "claude-cloud/gift-card-issue": false,
+=======
+      "claude-cloud/group-quotes": false,
+>>>>>>> claude-cloud/group-quotes
       "codex/brevo-sms-calendar": false,
       "feat/navigation-aujourdhui-agenda": false,
       "codex/client-payments-connect": false,
@@ -40,8 +44,12 @@
       "ui/higani-me-contacter": false,
       "gemini/travel-lot1-quick-actions-guard": false,
       "gemini/travel-lot2-lot4-studio-agenda": false,
+<<<<<<< HEAD
       "ui/higani-modules": false,
       "ui/dashboard-vivant": false
+=======
+      "gemini/group-quotes": false
+>>>>>>> claude-cloud/group-quotes
     }
   }
 }
