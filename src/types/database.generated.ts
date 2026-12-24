@@ -1670,6 +1670,12 @@ isOneToOne: false
 "client_payment_settle":
 { Args: { "p_id": string,"p_ref": string,"p_success": boolean }; Returns: boolean
                            },
+"client_phone_resolve":
+{ Args: { "p_accept": boolean,"p_business_id": string,"p_client_id": string,"p_expected_version": number,"p_source_id": string }; Returns: undefined
+                           },
+"client_phone_suggestion":
+{ Args: { "p_business_id": string,"p_client_id": string }; Returns: Json
+                           },
 "client_refund_event":
 { Args: { "p_account": string,"p_object": Json }; Returns: string
                            },
