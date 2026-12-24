@@ -1,7 +1,14 @@
 import type { VisitActions } from "@/features/agenda/client/visit-actions";
 import type { OnlineMoney } from "@/features/client-payments/contracts";
 
-import { sampleWeek } from "./sample-week";
+import type { SeriesPreview } from "@/features/appointment-series/data";
+import type {
+  SeriesCommitInput,
+  SeriesPreviewInput,
+} from "@/features/appointment-series/schemas";
+import { addDaysToLocalDate } from "@/lib/time/local-date";
+
+import { sampleInstant, sampleWeek } from "./sample-week";
 
 // Invented visits paid online, or with a card kept: the preview cancels, marks an absence and
 // takes it back for real, and forgets everything on reload.
@@ -133,5 +140,49 @@ export function sampleVisitActions(): VisitActions {
         );
       return change(appointmentId, { status });
     },
+    // Repeated visits are read and refused as the server does (the second
+    // date is always taken here); the sample agenda itself does not move.
+    previewSeriesAction: (input) => {
+      const { serviceId, firstLocalStart, repeatEveryWeeks, end } =
+        input as SeriesPreviewInput;
+      const visit = [...visits.values()].find(
+        (item) => item.service.id === serviceId,
+      )!;
+      const [day, time] = firstLocalStart.split("T") as [string, string];
+      const preview: SeriesPreview = {
+        previewVersion: crypto.randomUUID(),
+        timeZone: "Europe/Paris",
+        quote: {
+          serviceName: visit.service.name,
+          durationMinutes: visit.durationMinutes,
+          priceCents: visit.priceCents,
+        },
+        occurrences: Array.from(
+          { length: "count" in end ? end.count : 1 },
+          (_, index) => {
+            const date = addDaysToLocalDate(day, index * repeatEveryWeeks * 7);
+            return {
+              key: `o${index + 1}`,
+              requestedLocalStart: `${date}T${time}:00`,
+              utcCandidates: [sampleInstant(date, time)],
+              state:
+                index > 0 && index * repeatEveryWeeks >= 52
+                  ? "outside_horizon"
+                  : index === 1
+                    ? "conflict"
+                    : "available",
+            };
+          },
+        ),
+      };
+      return ok(preview);
+    },
+    commitSeriesAction: (input) =>
+      ok({
+        seriesId: crypto.randomUUID(),
+        appointmentIds: (input as SeriesCommitInput).selected.map(() =>
+          crypto.randomUUID(),
+        ),
+      }),
   };
 }

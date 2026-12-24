@@ -172,6 +172,7 @@ export function AgendaPreview({
                 setPanel({ kind: "visit", visit });
               }}
               onRefresh={async () => null}
+              onRepeated={() => {}}
             />
           )}
           {panel && (panel.kind === "edit" || panel.kind === "create") && (

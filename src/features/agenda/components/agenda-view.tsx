@@ -545,6 +545,7 @@ export function AgendaView({
           onEdit={() => openEdit(shown.appointment)}
           onUpdated={showAppointment}
           onRefresh={() => refreshAppointment(shown.appointment, false)}
+          onRepeated={reload}
         />
       ) : null}
       {shown?.kind === "createAppointment" ||

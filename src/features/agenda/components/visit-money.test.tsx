@@ -59,6 +59,7 @@ function open(
         onEdit={() => {}}
         onUpdated={updated}
         onRefresh={async () => null}
+        onRepeated={() => {}}
       />
     </VisitActionsContext>,
   );

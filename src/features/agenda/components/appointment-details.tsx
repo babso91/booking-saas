@@ -23,6 +23,7 @@ import { useVisitActions } from "../client/visit-actions";
 import type { Zone } from "../client/zone";
 import { AgendaError, TextAction } from "./agenda-error";
 import { AppointmentHistory } from "./appointment-history";
+import { RepeatAppointment } from "./repeat-appointment";
 import { StatusBadge } from "./status-badge";
 import {
   CardKept,
@@ -78,6 +79,7 @@ export function AppointmentDetails({
   onEdit,
   onUpdated,
   onRefresh,
+  onRepeated,
 }: {
   appointment: AgendaAppointmentDto;
   /** The business zone sent by the server, or null (labels without offsets). */
@@ -89,6 +91,8 @@ export function AppointmentDetails({
   onEdit: () => void;
   onUpdated: (appointment: AgendaAppointmentDto) => void;
   onRefresh: () => Promise<UiError | null>;
+  /** New dates were added to the agenda. */
+  onRepeated: () => void;
 }) {
   const [pending, setPending] = useState<Transition | null>(null);
   const [confirming, setConfirming] = useState<Transition | null>(null);
@@ -318,6 +322,15 @@ export function AppointmentDetails({
           >
             <CoinsIcon size={18} /> Noter le paiement
           </Link>
+        ) : null}
+        {/* A home visit needs its address each time: noted one by one. */}
+        {(status === "confirmed" || status === "completed") &&
+        !appointment.travel ? (
+          <RepeatAppointment
+            appointment={appointment}
+            zone={zone}
+            onRepeated={onRepeated}
+          />
         ) : null}
         {status === "completed" || status === "no_show" ? (
           <Button
