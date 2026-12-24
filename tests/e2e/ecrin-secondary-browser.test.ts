@@ -66,7 +66,7 @@ describe.each(VARIANTS)(
       const client = await hydrated(
         page
           .getByRole("region", { name: "Liste des clientes" })
-          .getByRole("link", { name: /Camille Visite/ }),
+          .getByRole("link", { name: /^(?!Écrire).*Camille Visite/ }),
       );
       await expectAccessible(page, "clients");
       await page.getByRole("button", { name: /Ajouter une cliente/ }).click();

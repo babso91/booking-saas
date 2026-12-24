@@ -458,7 +458,7 @@ it("keeps the client anchor through the real profile load and back to a filtered
       };
     });
     await page.goto(APP + "/app/clients?q=Lina");
-    const row = page.getByRole("link", { name: /Lina Visite/ });
+    const row = page.getByRole("link", { name: /^(?!Écrire).*Lina Visite/ });
     await row.press("Enter");
     await page
       .getByRole("heading", { name: "Lina Visite", exact: true })

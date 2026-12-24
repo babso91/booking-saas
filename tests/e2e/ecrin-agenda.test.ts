@@ -28,7 +28,7 @@ describe("Écrin against the real backend", () => {
     }
   });
 
-  it("home: the visit going on, from the database, no amount of money", async () => {
+  it("home: the visit going on, from the database, and today’s money", async () => {
     const { browser } = await professionalWithVisit("Maëlys", "Inès");
     await wear(browser, ECRIN);
     const home = await browser.get("/app/today");
@@ -37,7 +37,7 @@ describe("Écrin against the real backend", () => {
     expect(home.html).toContain("ecrin-ground");
     expect(home.html).toContain("Créneau en cours");
     expect(home.html).toContain("Inès");
-    expect(home.html).not.toMatch(/\d\s?€/);
+    expect(home.html).toContain("Reçu aujourd’hui");
   });
 
   it("the style goes back and forth; nothing else changes", async () => {
@@ -56,7 +56,9 @@ describe("Écrin against the real backend", () => {
     const classique = await browser.get("/app");
     expect(classique.html).toContain('data-style="classique"');
     expect(classique.html).not.toContain("ecrin-ground");
-    expect((await browser.get("/app/today")).status).toBe(307);
+    const today = await browser.get("/app/today");
+    expect(today.status).toBe(200);
+    expect(today.html).toContain('data-style="classique"');
   });
 
   it("a link to another business's visit reads nothing of it", async () => {

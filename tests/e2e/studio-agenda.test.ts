@@ -39,7 +39,7 @@ describe("Studio 2 against the real backend", () => {
     const classique = await browser.get("/app");
     expect(classique.status).toBe(200);
     expect(classique.html).toContain('data-style="classique"');
-    expect(classique.html).not.toContain('href="/app/today"');
+    expect(classique.html).toContain('href="/app/today"');
   });
 
   it("a link to another business's visit reads nothing of it", async () => {
