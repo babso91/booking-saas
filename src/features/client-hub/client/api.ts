@@ -5,6 +5,10 @@ import type {
   ClientHubLoyaltyDto,
   ClientHubProfileDto,
 } from "@/features/client-hub/types";
+import type {
+  BalanceCheckoutDto,
+  BalanceDto,
+} from "@/features/client-payments/contracts";
 import type { AppErrorCode } from "@/lib/errors";
 
 // The Client Hub routes (docs/CLIENT_HUB_CONTRACT.md), called from the
@@ -171,6 +175,34 @@ export function cancelHubAppointment(
     `${business(businessId)}/appointments/${encodeURIComponent(appointmentId)}/cancel`,
     { ...json("POST", input), signal },
   );
+}
+
+const balance = (businessId: string, appointmentId: string) =>
+  `${business(businessId)}/appointments/${encodeURIComponent(appointmentId)}/balance`;
+
+/** What is left to pay online for a visit, as Stripe's signed answers say. */
+export function fetchBalance(
+  businessId: string,
+  appointmentId: string,
+  signal?: AbortSignal,
+) {
+  return request<BalanceDto>(balance(businessId, appointmentId), {
+    method: "GET",
+    signal,
+  });
+}
+
+/** Opens the payment of what she was shown; nothing is taken yet. */
+export function openBalance(
+  businessId: string,
+  appointmentId: string,
+  acceptedCents: number,
+  signal?: AbortSignal,
+) {
+  return request<BalanceCheckoutDto>(balance(businessId, appointmentId), {
+    ...json("POST", { acceptedCents }),
+    signal,
+  });
 }
 
 export function fetchLoyalty(businessId: string, signal?: AbortSignal) {

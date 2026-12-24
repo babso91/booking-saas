@@ -29,13 +29,17 @@ import type { ClientHubPracticalDto } from "../types";
 import { DateTile, HubErrorNotice, Loading, Pill, Skeleton } from "./hub-parts";
 import { HubPage, bookingHref, hubHref } from "./hub-shell";
 import { AppointmentCancellation } from "./appointment-cancel";
+import { AppointmentBalance } from "./balance";
 
 export function HubAppointmentDetail({
   businessId,
   appointmentId,
+  cardKey = null,
 }: {
   businessId: string;
   appointmentId: string;
+  /** Stripe's public key; none: nothing is paid online here. */
+  cardKey?: string | null;
 }) {
   return (
     // Standalone: reached from its email, the appointment may belong to a
@@ -46,6 +50,7 @@ export function HubAppointmentDetail({
           businessId={businessId}
           listed={business !== null}
           appointmentId={appointmentId}
+          cardKey={cardKey}
         />
       )}
     </HubPage>
@@ -56,11 +61,13 @@ function Detail({
   businessId: id,
   listed,
   appointmentId,
+  cardKey,
 }: {
   businessId: string;
   /** Her space lists the business (else: reached from the email only). */
   listed: boolean;
   appointmentId: string;
+  cardKey: string | null;
 }) {
   const [openedAt] = useState(() => Date.now());
   const read = useHubRead(`${id}:${appointmentId}`, (signal) =>
@@ -190,6 +197,15 @@ function Detail({
             />
           ) : null}
         </div>
+
+        {/* Never due before the visit has begun. */}
+        {cardKey && Date.parse(appointment.startsAt) <= openedAt ? (
+          <AppointmentBalance
+            businessId={id}
+            appointment={appointment}
+            cardKey={cardKey}
+          />
+        ) : null}
 
         {practical ? (
           <BeforeComing practical={practical} onRetry={read.reload} />

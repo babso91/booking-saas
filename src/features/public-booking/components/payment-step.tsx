@@ -1,19 +1,18 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode, type Ref } from "react";
+import { useEffect, useState, type ReactNode, type Ref } from "react";
 
 import { Button } from "@/components/ui/button";
-import { LockIcon } from "@/components/ui/icons";
 import { Notice } from "@/components/ui/notice";
 import { Spinner } from "@/components/ui/spinner";
 import { formatPrice } from "@/features/agenda/client/money";
 
 import { dayLabel, wallDate, wallTime } from "../client/business-time";
-import { openCardFields, type CardFields } from "../client/card-fields";
 import { depositWords, minutesLeft } from "../client/payment-terms";
 import { usePaymentLook } from "../client/payment-look";
 import type { BookingFlow } from "../client/use-booking-flow";
 import { isAwaited } from "../client/use-payment";
+import { CardForm } from "./card-form";
 import { HeldTime } from "./held-time";
 import { linkAction, StepHeading, whatsLeft } from "./booking-parts";
 import styles from "./payment-step.module.css";
@@ -63,9 +62,14 @@ export function PaymentStep({
       {asking && live && flow.cardKey ? (
         <CardForm
           key={live.checkoutId}
-          flow={flow}
+          live={live}
           cardKey={flow.cardKey}
+          fields={payment.fields}
+          payee={business.name}
           label={deposit ? `Payer ${amount}` : "Enregistrer ma carte"}
+          paying={phase === "paying"}
+          refusal={payment.message}
+          onPay={() => void payment.pay()}
         />
       ) : isAwaited(phase) || phase === "opening" || phase === "none" ? (
         <Awaiting flow={flow} />
@@ -152,123 +156,6 @@ function Ticket({ flow }: { flow: BookingFlow }) {
         </p>
       ) : null}
     </div>
-  );
-}
-
-function CardForm({
-  flow,
-  cardKey,
-  label,
-}: {
-  flow: BookingFlow;
-  cardKey: string;
-  label: string;
-}) {
-  const { payment, business } = flow;
-  const { live, phase, message, fields } = payment;
-  const node = useRef<HTMLDivElement>(null);
-  const [state, setState] = useState<"loading" | "ready" | "failed">("loading");
-  const [tries, setTries] = useState(0);
-  useEffect(() => {
-    const box = node.current;
-    if (!live || !box) return;
-    let current = true;
-    let opened: CardFields | null = null;
-    // Its own node each time: Stripe refuses one it has already filled.
-    const seat = document.createElement("div");
-    box.append(seat);
-    const failed = () => current && setState("failed");
-    openCardFields({
-      node: seat,
-      cardKey,
-      account: live.account,
-      clientSecret: live.clientSecret,
-      mode: live.mode,
-      onReady: () => current && setState("ready"),
-      onFail: failed,
-    }).then((form) => {
-      if (!current) return form.destroy();
-      opened = form;
-      fields.current = form;
-    }, failed);
-    return () => {
-      current = false;
-      fields.current = null;
-      opened?.destroy();
-      seat.remove();
-    };
-  }, [live, cardKey, fields, tries]);
-
-  return (
-    <form
-      className="flex flex-col gap-4"
-      onSubmit={(event) => {
-        event.preventDefault();
-        void payment.pay();
-      }}
-    >
-      {message ? (
-        <Notice tone="error" title="Carte refusée : rien n’a été débité">
-          {message}
-        </Notice>
-      ) : null}
-      {state === "failed" ? (
-        <Notice
-          tone="offline"
-          title="Le formulaire de carte ne s’affiche pas"
-          action={
-            <button
-              type="button"
-              className={linkAction}
-              onClick={() => {
-                setState("loading");
-                setTries((count) => count + 1);
-              }}
-            >
-              Réessayer
-            </button>
-          }
-        >
-          Rien n’a été débité. Vérifiez votre connexion, ou un bloqueur de
-          contenu.
-        </Notice>
-      ) : null}
-      <div
-        className={state === "loading" ? "relative min-h-[210px]" : "relative"}
-        hidden={state === "failed"}
-      >
-        {state === "loading" ? (
-          <div className="absolute inset-0 flex flex-col gap-3" role="status">
-            <span className="sr-only">Le formulaire de carte arrive…</span>
-            <span className={`${styles.wait} h-[72px]`} />
-            <span className="flex gap-3">
-              <span className={`${styles.wait} h-[72px] flex-1`} />
-              <span className={`${styles.wait} h-[72px] flex-1`} />
-            </span>
-          </div>
-        ) : null}
-        <div
-          ref={node}
-          className={state === "ready" ? styles.shown : styles.hidden}
-        />
-      </div>
-      <Button
-        type="submit"
-        size="lg"
-        fullWidth
-        state={phase === "paying" ? "loading" : "idle"}
-        loadingLabel="Votre banque répond…"
-        disabled={state !== "ready"}
-      >
-        {label}
-      </Button>
-      <p className="flex items-start gap-2 text-[13px] leading-snug text-ink-soft">
-        <LockIcon size={15} className="mt-px shrink-0" />
-        <span>
-          Carte traitée par Stripe. {business.name} ne voit jamais son numéro.
-        </span>
-      </p>
-    </form>
   );
 }
 
