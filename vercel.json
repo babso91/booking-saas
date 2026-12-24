@@ -35,7 +35,8 @@
       "ui/higani-me-contacter": false,
       "gemini/travel-lot1-quick-actions-guard": false,
       "gemini/travel-lot2-lot4-studio-agenda": false,
-      "ui/higani-modules": false
+      "ui/higani-modules": false,
+      "ui/dashboard-vivant": false
     }
   }
 }
