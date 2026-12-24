@@ -1,6 +1,7 @@
 {
   "git": {
     "deploymentEnabled": {
+      "codex/pro-loyalty-pause": false,
       "codex/brevo-sms-calendar": false,
       "feat/navigation-aujourdhui-agenda": false,
       "codex/client-payments-connect": false,

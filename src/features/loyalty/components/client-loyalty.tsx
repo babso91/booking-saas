@@ -235,7 +235,12 @@ export function ClientLoyalty({
   const issued = redemptions.filter((item) => item.status === "issued");
   const past = redemptions.filter((item) => item.status !== "issued");
   const shownPast = showAll ? past : past.slice(0, SHOWN_PAST);
-  const eligible = summary.rewards.filter((reward) => reward.eligible).length;
+  const eligible = summary.rewards.filter(
+    (entry) =>
+      entry.eligible &&
+      !entry.unavailableReason &&
+      rewards.some((reward) => reward.active && reward.id === entry.rewardId),
+  ).length;
   const negative = summary.balance < 0;
   const nothingYet =
     summary.pointsCredited === 0 &&
@@ -262,8 +267,10 @@ export function ClientLoyalty({
 
       {!summary.programActive ? (
         <Notice tone="info">
-          Programme en pause ou pas encore activé : aucune récompense ne peut
-          être attribuée. Le solde reste consultable.{" "}
+          Les visites ne rapportent pas de points pour le moment.{" "}
+          {eligible > 0
+            ? "Les points déjà gagnés restent utilisables."
+            : "Le solde est conservé."}{" "}
           <Link href="/app/loyalty" className="font-semibold underline">
             Réglages de fidélité
           </Link>
@@ -305,7 +312,7 @@ export function ClientLoyalty({
           icon={<GiftIcon size={17} />}
           onClick={() => open("redeem")}
           disabled={
-            !summary.programActive ||
+            (!summary.programActive && eligible === 0) ||
             rewards.length === 0 ||
             pending.status !== "ready"
           }
@@ -331,7 +338,7 @@ export function ClientLoyalty({
             En créer une
           </Link>
         </p>
-      ) : summary.programActive && eligible > 0 ? (
+      ) : eligible > 0 ? (
         <p className="text-[13.5px] text-ink-muted">
           {eligible === 1
             ? "1 récompense accessible avec ce solde."
