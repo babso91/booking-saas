@@ -104,3 +104,25 @@ export async function setWaitlistEnabledAction(input: unknown) {
   if (result.ok) revalidatePath("/app", "layout");
   return result;
 }
+
+/** Whether her clients must give a phone number online (owner or admin). */
+export async function setRequireClientPhoneAction(input: unknown) {
+  const result = await runBusinessAction(
+    z.object({ required: z.boolean() }),
+    input,
+    async ({ client, businessId, role }, data) => {
+      if (role === "practitioner") throw new AppException("forbidden");
+      const { data: saved, error } = await client
+        .from("business_settings")
+        .update({ require_client_phone: data.required })
+        .eq("business_id", businessId)
+        .select("require_client_phone")
+        .maybeSingle();
+      if (error) throw databaseException(error);
+      if (!saved) throw new AppException("forbidden");
+      return { required: saved.require_client_phone };
+    },
+  );
+  if (result.ok) revalidatePath("/app", "layout");
+  return result;
+}

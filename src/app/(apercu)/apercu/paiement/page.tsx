@@ -106,6 +106,7 @@ export default async function PaymentPreviewPage({
         maximumBookingAdvanceDays: 30,
         waitlistEnabled: false,
         clientTerm: "client",
+        requireClientPhone: false,
       }}
       catalog={sampleCatalog}
       config={config}

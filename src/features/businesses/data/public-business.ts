@@ -21,6 +21,8 @@ export type PublicBusinessDto = {
   waitlistEnabled: boolean;
   /** « client » or « cliente », her choice (20261203090000_wording_choices). */
   clientTerm: "client" | "cliente";
+  /** Her clients must give a phone number to book online. */
+  requireClientPhone: boolean;
 };
 
 export type PublicServiceDto = {
@@ -65,6 +67,7 @@ export async function getPublicBusiness(
     today: row.today,
     waitlistEnabled: row.waitlist_enabled,
     clientTerm: row.client_term === "cliente" ? "cliente" : "client",
+    requireClientPhone: row.require_client_phone,
   };
 }
 

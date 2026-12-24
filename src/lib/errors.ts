@@ -20,6 +20,7 @@ export const appErrorMessages = {
   block_not_found: "Cette période bloquée est introuvable.",
   client_not_found: "Cette fiche est introuvable.",
   client_email_conflict: "Une autre fiche utilise déjà cette adresse email.",
+  phone_suggestion_stale: "Ce numéro n’est plus proposé. Rechargez la fiche.",
   stale_client:
     "Cette fiche a été modifiée entre-temps. Rechargez-la avant de réessayer.",
   client_has_upcoming_appointments:
@@ -322,6 +323,7 @@ export const httpStatusByErrorCode: Record<AppErrorCode, number> = {
   client_not_found: 404,
   client_email_conflict: 409,
   stale_client: 409,
+  phone_suggestion_stale: 409,
   client_has_upcoming_appointments: 409,
   client_erasure_busy: 409,
   client_erased: 410,
