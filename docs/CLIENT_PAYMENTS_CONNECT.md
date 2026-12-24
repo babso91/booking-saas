@@ -34,11 +34,11 @@ Migration 20270104100000_full_online_payment.sql.
 
 Migration 20270105100000_refund_on_cancellation.sql. Décidé par Babso le 24/12.
 
-| | Acompte, arrhes | Tout le prix |
-| --- | --- | --- |
-| Le ou la pro annule | tout est rendu | tout est rendu |
-| Annulation à temps par la personne | `keepOnTime` % gardés (100 par défaut) | tout est rendu |
-| Trop tard, ou absence | tout est gardé | `keepLate` % gardés, choix obligatoire |
+|                                    | Acompte, arrhes                        | Tout le prix                           |
+| ---------------------------------- | -------------------------------------- | -------------------------------------- |
+| Le ou la pro annule                | tout est rendu                         | tout est rendu                         |
+| Annulation à temps par la personne | `keepOnTime` % gardés (100 par défaut) | tout est rendu                         |
+| Trop tard, ou absence              | tout est gardé                         | `keepLate` % gardés, choix obligatoire |
 
 - **« À temps »** : le délai d’annulation déjà réglé (`cancellation_lead_minutes`), figé avec le rendez-vous, 24 h si aucun n’est réglé. Un seul délai partout. `GET /api/client-payments/policy` le donne dans `cancelLeadMinutes`, avec `keepOnTime` et `keepLate`. Changer ce délai change la révision des règles : les conditions sont relues avant de payer.
 - **Qui annule.** Depuis l’espace client, c’est la personne. Depuis l’agenda, c’est le ou la pro, sauf `cancelAppointmentAction({ …, requestedByClient: true })` (un appel, un message). À demander seulement si de l’argent en ligne est détenu.

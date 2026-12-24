@@ -508,14 +508,14 @@ it("asks nothing online when the professional did not choose it, and refuses ano
 
 /** The amounts Stripe is asked to give back, until nothing is left to do. */
 async function refunds() {
-  const send = vi.fn(async (..._call: unknown[]) => ({
-    id: "re_1",
-    status: "succeeded",
-  }));
-  while (await dispatchPayment(admin, send));
-  return send.mock.calls.map(
-    ([, path, , fields]) => `${path} ${(fields as { amount: string }).amount}`,
+  const sent: string[] = [];
+  while (
+    await dispatchPayment(admin, async (_account, path, _id, { amount }) => {
+      sent.push(`${path} ${amount}`);
+      return { id: "re_1", status: "succeeded" };
+    })
   );
+  return sent;
 }
 const WHOLE = {
   mode: "deposit",

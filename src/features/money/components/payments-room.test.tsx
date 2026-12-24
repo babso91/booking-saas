@@ -67,6 +67,7 @@ describe("one rule for every service", () => {
         mode: "deposit",
         label: "acompte",
         balanceOnline: true,
+        keepOnTime: 100,
         unit: "percent",
         value: 30,
       },
