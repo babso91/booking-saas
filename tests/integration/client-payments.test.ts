@@ -3,6 +3,7 @@ import { POST as getStatus } from "@/app/api/client-payments/status/route";
 import { randomUUID } from "node:crypto";
 import { it, expect, vi } from "vitest";
 import { createPublicBooking } from "@/features/appointments/data/public-booking";
+import { onlineMoneySchema } from "@/features/client-payments/contracts";
 import {
   beginCheckout,
   consumeConnect,
@@ -196,6 +197,97 @@ it("expires without a cron, refunds a late payment without displacing another bo
   expect(await consumeConnect(admin, x.event(h.checkoutId))).toBe("refunded");
 });
 
+it("shows its owner a payment without a visit that Stripe would not return, and who to reach", async () => {
+  const x = await prepare();
+  const h = await x.start();
+  await db.query(
+    "update private.client_checkouts set expires_at=now() where id=$1",
+    [h.checkoutId],
+  );
+  // The clock may pass between the payment and its signed event.
+  expect(await dispatchPayment(admin, vi.fn())).toBe(false);
+  expect(await consumeConnect(admin, x.event(h.checkoutId))).toBe("refund_due");
+  const own = { p_business_id: x.id };
+  const money = async () =>
+    (await x.owner.client.rpc("client_online_money", own).throwOnError()).data;
+  const row = {
+    id: h.checkoutId,
+    appointmentId: null,
+    client: "Lou",
+    contact: "lou@test.local",
+    startsAt: expect.stringContaining("T10:00:00"),
+    refundCents: 1625,
+  };
+  expect(await money()).toMatchObject([{ ...row, state: "refunding" }]);
+  expect(onlineMoneySchema.safeParse(await money()).error).toBeUndefined();
+  await dispatchPayment(admin, async () => ({ id: "re_1", status: "failed" }));
+  expect(await money()).toMatchObject([{ ...row, state: "review" }]);
+  const {
+    rows: [kept],
+  } = await db.query(
+    "select booking from private.client_checkouts where id=$1",
+    [h.checkoutId],
+  );
+  expect(Object.keys(kept.booking).sort()).toEqual([
+    "email",
+    "firstName",
+    "startsAt",
+  ]);
+  expect(
+    (
+      await x.owner.client
+        .rpc("client_refund_given", {
+          ...own,
+          p_id: h.checkoutId,
+          p_method: "transfer",
+        })
+        .throwOnError()
+    ).data,
+  ).toBe(true);
+  expect(await money()).toEqual([]);
+  expect(
+    (
+      await db.query(
+        "select booking from private.client_checkouts where id=$1",
+        [h.checkoutId],
+      )
+    ).rows,
+  ).toEqual([{ booking: null }]);
+});
+
+it("still books on terms agreed before a rule could say what is kept", async () => {
+  const x = await prepare();
+  const h = await x.start();
+  await db.query(
+    "update private.client_checkouts set rule=rule-'keepOnTime'-'keepLate' where id=$1",
+    [h.checkoutId],
+  );
+  expect(await consumeConnect(admin, x.event(h.checkoutId))).toBe("confirmed");
+});
+
+it("forgets who left without paying after an hour", async () => {
+  const x = await prepare();
+  const h = await x.start();
+  const known = async () =>
+    (
+      await db.query(
+        "select state,booking is not null as known from private.client_checkouts where id=$1",
+        [h.checkoutId],
+      )
+    ).rows[0];
+  const since = (minutes: number) =>
+    db.query(
+      "update private.client_checkouts set expires_at=now()-make_interval(mins=>$2) where id=$1",
+      [h.checkoutId, minutes],
+    );
+  await since(0);
+  await dispatchPayment(admin, vi.fn());
+  expect(await known()).toEqual({ state: "expired", known: true });
+  await since(61);
+  await dispatchPayment(admin, vi.fn());
+  expect(await known()).toEqual({ state: "expired", known: false });
+});
+
 it.each([true, false])(
   "charges an eligible absent client once, automatic=%s",
   async (automatic) => {
@@ -216,8 +308,14 @@ it.each([true, false])(
       "update public.appointments set starts_at=starts_at-interval '10 days',ends_at=ends_at-interval '10 days',status='no_show' where id=$1",
       [id],
     );
-    if (!automatic) {
-      expect(await dispatchPayment(admin, send)).toBe(false);
+    // By itself: only once a day has passed, a mistaken tap can be undone.
+    expect(await dispatchPayment(admin, send)).toBe(false);
+    if (automatic)
+      await db.query(
+        "update private.client_checkouts set fee_after=now() where id=$1",
+        [h.checkoutId],
+      );
+    else {
       expect(
         (
           await x.owner.client
@@ -244,8 +342,55 @@ it.each([true, false])(
         application_fee_amount: "0",
       }),
     );
+    // Given back from Stripe: « Ton argent » keeps both days.
+    const refund = {
+      id: "re_fee",
+      object: "refund",
+      payment_intent: "pi_fee",
+      amount: 1200,
+      currency: "eur",
+      status: "succeeded",
+    };
+    expect(
+      await consumeConnect(admin, {
+        ...e,
+        id: "evt_" + randomUUID(),
+        type: "refund.created",
+        data: { object: refund },
+      }),
+    ).toBe("refunded");
+    expect(
+      (
+        await db.query(
+          "select kind,amount,label from private.money_in($1,'UTC') order by kind",
+          [x.id],
+        )
+      ).rows,
+    ).toEqual([
+      { kind: "received", amount: 1200, label: "fee" },
+      { kind: "returned", amount: 1200, label: "fee" },
+    ]);
   },
 );
+
+it("takes no automatic fee for an absence marked by mistake", async () => {
+  const x = await cardKept(0, true);
+  await db.query(
+    "update public.appointments set starts_at=starts_at-interval '10 days',ends_at=ends_at-interval '10 days',status='no_show' where id=$1",
+    [x.visit],
+  );
+  await db.query(
+    "update public.appointments set status='completed' where id=$1",
+    [x.visit],
+  );
+  await db.query(
+    "update private.client_checkouts set fee_after=now()-interval '1 day' where id=$1 and fee_after is not null",
+    [x.checkoutId],
+  );
+  const send = vi.fn();
+  expect(await dispatchPayment(admin, send)).toBe(false);
+  expect(send).not.toHaveBeenCalled();
+});
 
 it("keeps a completed appointment free and denies foreign owners, clients and invalid delays", async () => {
   const x = await prepare(true, true, 30);
