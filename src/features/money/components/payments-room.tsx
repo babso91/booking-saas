@@ -10,7 +10,6 @@ import { useDashboardStyle } from "@/features/appearance/components/appearance-p
 import { Crystal } from "@/features/appearance/optics/crystal";
 import type { UiError } from "@/features/auth/client/call-action";
 import { describeError } from "@/features/auth/client/error-copy";
-import type { PaymentRule } from "@/features/client-payments/contracts";
 import { usePaymentSettings } from "@/features/client-payments/payment-settings-actions";
 import type {
   ConnectStatus,
@@ -18,13 +17,12 @@ import type {
   ServiceRule,
 } from "@/features/client-payments/settings";
 import { useClientWords } from "@/features/experience/studio/wording";
-import { amountOf } from "@/features/public-booking/client/payment-terms";
 import { cn } from "@/lib/cn";
 
 import { euros } from "../model";
 import styles from "./money.module.css";
 import { Ticks } from "./money-hero";
-import { RuleSheet } from "./rule-sheet";
+import { asks, RuleSheet } from "./rule-sheet";
 
 // "Paiement en ligne": her Stripe account, then what each service asks when
 // booked. Same idea as "Ton argent": what works is solid, what is not
@@ -259,7 +257,11 @@ export function PaymentsRoom({
                           }
                         >
                           {service.rule
-                            ? asks(service.rule, service, initial.currency)
+                            ? asks(
+                                service.rule,
+                                service.priceCents,
+                                initial.currency,
+                              )
                             : "Illisible, recharge la page"}
                           {ready && service.rule ? (
                             <ChevronRightIcon size={16} />
@@ -288,19 +290,24 @@ export function PaymentsRoom({
         <RuleSheet
           key={editing.id}
           service={editing}
+          services={services}
           rule={editing.rule}
           currency={initial.currency}
           businessName={businessName}
           onClose={() => setEditing(null)}
-          onSaved={(rule) => {
+          onSaved={(rule, on, skipped) => {
             setServices((all) =>
               all.map((item) =>
-                item.id === editing.id ? { ...item, rule } : item,
+                on.some(({ id }) => id === item.id) ? { ...item, rule } : item,
               ),
             );
             setEditing(null);
             setError(null);
-            setSaid(`Enregistré pour « ${editing.name} ».`);
+            setSaid(
+              on.length === 1
+                ? `Enregistré pour « ${on[0]!.name} ».${unchanged(skipped)}`
+                : `Enregistré pour ${on.length} prestations.${unchanged(skipped)}`,
+            );
           }}
         />
       ) : null}
@@ -308,19 +315,11 @@ export function PaymentsRoom({
   );
 }
 
-/** « Acompte · 18 € », in one glance. */
-function asks(rule: PaymentRule, service: ServiceRule, currency: string) {
-  if (rule.mode === "none") return "Rien";
-  const cents = amountOf({ ...rule, revision: "" }, service.priceCents);
-  const name =
-    rule.mode === "card_hold"
-      ? "Carte"
-      : rule.label === "arrhes"
-        ? "Arrhes"
-        : rule.label === "total"
-          ? "Tout"
-          : "Acompte";
-  return cents === null
-    ? `${name} · montant à revoir`
-    : `${name} · ${euros(cents, currency)}`;
+/** The ones the server left as they were, by name. */
+function unchanged(services: ServiceRule[]) {
+  if (!services.length) return "";
+  const names = services.map(({ name }) => `« ${name} »`).join(", ");
+  return services.length > 1
+    ? ` ${names} gardent la leur : leur prix est trop bas pour celle-ci.`
+    : ` ${names} garde la sienne : son prix est trop bas pour celle-ci.`;
 }

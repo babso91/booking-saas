@@ -1,4 +1,5 @@
 import type { PaymentRule } from "@/features/client-payments/contracts";
+import { amountOf } from "@/features/public-booking/client/payment-terms";
 import type { PaymentSettingsActions } from "@/features/client-payments/payment-settings-actions";
 import type { PaymentSettings } from "@/features/client-payments/settings";
 
@@ -24,6 +25,7 @@ const rows: [string, number, PaymentRule][] = [
   ],
   ["Remplissage", 5000, { mode: "none" }],
   ["Pose cil à cil", 8000, { mode: "none" }],
+  ["Retouche d’un cil", 0, { mode: "none" }],
 ];
 
 /** Invented rules; `stripe=` in the address chooses where her account stands. */
@@ -49,4 +51,15 @@ export const samplePaymentActions: PaymentSettingsActions = {
   openStripe: () => wait({ url: "#" }),
   leaveFor: () => {},
   savePaymentRuleAction: (input) => wait((input as { rule: PaymentRule }).rule),
+  // Like the server: a service too cheap for the rule keeps its own.
+  savePaymentRuleForAllAction: (input) => {
+    const { rule } = input as { rule: PaymentRule };
+    const skipped = rows.flatMap(([, price], index) =>
+      rule.mode !== "none" &&
+      amountOf({ ...rule, revision: "" }, price) === null
+        ? [id(index + 1)]
+        : [],
+    );
+    return wait({ applied: rows.length - skipped.length, skipped });
+  },
 };

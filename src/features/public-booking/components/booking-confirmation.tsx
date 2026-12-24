@@ -260,12 +260,15 @@ function paidRows(
   if (!paid) return [];
   if (paid.policy.mode === "card_hold")
     return [["Carte", "Enregistrée, rien n’a été débité"]];
+  const left = priceCents - paid.amountCents;
   return [
     [
       `${depositWords[paid.policy.label].title} payé${{ acompte: "", arrhes: "es", total: "e" }[paid.policy.label]}`,
       formatPrice(paid.amountCents, currency),
     ],
-    ["Reste à régler", formatPrice(priceCents - paid.amountCents, currency)],
+    ...(left > 0
+      ? [["Reste à régler", formatPrice(left, currency)] as [string, ReactNode]]
+      : []),
   ];
 }
 

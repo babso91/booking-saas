@@ -25,6 +25,8 @@ import {
   priceInput,
 } from "@/features/services/client/service-form";
 
+import { euros } from "../model";
+
 type Kind = "none" | "acompte" | "arrhes" | "total" | "card";
 
 const usualShares = [20, 30, 50];
@@ -32,9 +34,18 @@ const usualDelays = [0, 1, 2, 7];
 const withCurrent = (usual: number[], current: number) =>
   [...new Set([...usual, current])].sort((a, b) => a - b);
 
+/** « Acompte · 18 € », in one glance. */
+export function asks(rule: PaymentRule, priceCents: number, currency: string) {
+  if (rule.mode === "none") return "Rien";
+  const cents = amountOf({ ...rule, revision: "" }, priceCents);
+  const name = { acompte: "Acompte", arrhes: "Arrhes", total: "Tout le prix" };
+  return `${rule.mode === "card_hold" ? "Carte" : name[rule.label]} · ${cents === null ? "montant à revoir" : euros(cents, currency)}`;
+}
+
 /** What one service asks to be booked, with the very words her clients read. */
 export function RuleSheet({
   service,
+  services,
   rule,
   currency,
   businessName,
@@ -42,11 +53,18 @@ export function RuleSheet({
   onSaved,
 }: {
   service: ServiceRule;
+  /** All of hers: the same rule can go to every one at once. */
+  services: ServiceRule[];
   rule: PaymentRule;
   currency: string;
   businessName: string;
   onClose: () => void;
-  onSaved: (rule: PaymentRule) => void;
+  /** Saved for these ones; `skipped`: too cheap to carry it, unchanged. */
+  onSaved: (
+    rule: PaymentRule,
+    on: ServiceRule[],
+    skipped: ServiceRule[],
+  ) => void;
 }) {
   const actions = usePaymentSettings();
   const { client } = useClientWords();
@@ -73,6 +91,7 @@ export function RuleSheet({
   const [rest, setRest] = useState(
     rule.mode === "deposit" && rule.label !== "total" && !!rule.balanceOnline,
   );
+  const [all, setAll] = useState(false);
   const [tried, setTried] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<UiError | null>(null);
@@ -99,8 +118,10 @@ export function RuleSheet({
           : { mode: "deposit", label: kind, balanceOnline: rest, ...how };
   const policy = next.mode === "none" ? null : { ...next, revision: "" };
   const cents = policy && amountOf(policy, service.priceCents);
+  const carries = (item: ServiceRule) =>
+    !policy || amountOf(policy, item.priceCents) !== null;
   const wrong =
-    policy && cents === null
+    policy && !(all ? services.some(carries) : cents !== null)
       ? `Le montant doit être entre 0,50 € et le prix de la prestation (${formatPrice(service.priceCents, currency)}).`
       : undefined;
 
@@ -109,11 +130,24 @@ export function RuleSheet({
     if (busy || wrong) return;
     setBusy(true);
     setError(null);
+    if (all) {
+      const result = await callAction(() =>
+        actions.savePaymentRuleForAllAction({ rule: next }),
+      );
+      setBusy(false);
+      if (!result.ok) return setError(result.error);
+      const left = new Set(result.data.skipped);
+      return onSaved(
+        next,
+        services.filter((item) => !left.has(item.id)),
+        services.filter((item) => left.has(item.id)),
+      );
+    }
     const result = await callAction(() =>
       actions.savePaymentRuleAction({ serviceId: service.id, rule: next }),
     );
     setBusy(false);
-    if (result.ok) onSaved(result.data);
+    if (result.ok) onSaved(result.data, [service], []);
     else setError(result.error);
   }
 
@@ -125,7 +159,12 @@ export function RuleSheet({
         }
       : describeError(error)
     : null;
-  const kinds: { value: Kind; title: string; text: string }[] = [
+  const kinds: {
+    value: Kind;
+    title: string;
+    text: string;
+    hidden?: boolean;
+  }[] = [
     {
       value: "none",
       title: "Rien",
@@ -145,6 +184,9 @@ export function RuleSheet({
       value: "total",
       title: "Tout le prix",
       text: `${she ? "Elle" : "La personne"} règle toute la prestation en réservant.`,
+      // shortcut: only shown where it is already chosen, open it to all once
+      // a cancelled visit is refunded without anyone asking.
+      hidden: rule.mode !== "deposit" || rule.label !== "total",
     },
     {
       value: "card",
@@ -165,7 +207,9 @@ export function RuleSheet({
           loadingLabel="J’enregistre"
           onClick={() => void save()}
         >
-          Enregistrer
+          {all
+            ? `Appliquer à ${services.filter(carries).length} prestation${services.filter(carries).length > 1 ? "s" : ""}`
+            : "Enregistrer"}
         </Button>
       }
     >
@@ -174,28 +218,30 @@ export function RuleSheet({
           <legend className="mb-3 text-[15px] font-medium text-ink">
             Pour réserver, tu demandes
           </legend>
-          {kinds.map((item) => (
-            <label
-              key={item.value}
-              className="flex cursor-pointer items-start gap-3 rounded-2xl border border-line px-4 py-3.5 transition-colors has-checked:border-ink has-checked:bg-paper-raised has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ink"
-            >
-              <input
-                type="radio"
-                name="payment-kind"
-                checked={kind === item.value}
-                onChange={() => setKind(item.value)}
-                className="mt-0.5 size-5 shrink-0 cursor-pointer accent-[var(--ink)] outline-none"
-              />
-              <span className="flex flex-col gap-0.5">
-                <span className="text-[16px] font-semibold text-ink">
-                  {item.title}
+          {kinds
+            .filter((item) => !item.hidden)
+            .map((item) => (
+              <label
+                key={item.value}
+                className="flex cursor-pointer items-start gap-3 rounded-2xl border border-line px-4 py-3.5 transition-colors has-checked:border-ink has-checked:bg-paper-raised has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ink"
+              >
+                <input
+                  type="radio"
+                  name="payment-kind"
+                  checked={kind === item.value}
+                  onChange={() => setKind(item.value)}
+                  className="mt-0.5 size-5 shrink-0 cursor-pointer accent-[var(--ink)] outline-none"
+                />
+                <span className="flex flex-col gap-0.5">
+                  <span className="text-[16px] font-semibold text-ink">
+                    {item.title}
+                  </span>
+                  <span className="text-[14px] leading-snug text-ink-soft">
+                    {item.text}
+                  </span>
                 </span>
-                <span className="text-[14px] leading-snug text-ink-soft">
-                  {item.text}
-                </span>
-              </span>
-            </label>
-          ))}
+              </label>
+            ))}
         </fieldset>
 
         {policy ? (
@@ -237,7 +283,9 @@ export function RuleSheet({
                 <span>
                   Le reste peut se payer en ligne
                   <span className="block text-[13.5px] text-ink-muted">
-                    Depuis son espace, dès que le rendez-vous a commencé.
+                    {rest
+                      ? `${she ? "Elle" : "La personne"} le règle depuis son espace dès que le rendez-vous a commencé, ou avec toi sur place.`
+                      : "Il se règle avec toi, sur place."}
                   </span>
                 </span>
                 <Switch
@@ -276,28 +324,71 @@ export function RuleSheet({
                 </label>
               </>
             ) : null}
-            {cents ? (
-              <div className="flex flex-col gap-3">
-                <p className="text-[15px] font-medium text-ink">
-                  Ce que ta {she ? "cliente" : "clientèle"} lit avant de
-                  réserver
-                </p>
-                {/* The real words of the booking, only shown. */}
-                <div inert>
-                  <PaymentTerms
-                    policy={policy}
-                    amountCents={cents}
-                    quote={{ priceCents: service.priceCents, currency }}
-                    businessName={businessName}
-                    accepted={false}
-                    onAccept={() => {}}
-                    missing={false}
-                    disabled
-                  />
-                </div>
-              </div>
-            ) : null}
           </>
+        ) : null}
+        {services.length > 1 ? (
+          <ChoiceChips
+            legend="Pour quelles prestations ?"
+            name="payment-scope"
+            value={all ? "all" : "one"}
+            options={[
+              { value: "one", label: "Celle-ci seulement" },
+              { value: "all", label: `Mes ${services.length} prestations` },
+            ]}
+            onChange={(scope) => setAll(scope === "all")}
+          />
+        ) : null}
+        {all && !wrong ? (
+          <ul
+            aria-label="Ce que chaque prestation demandera"
+            className="flex animate-rise flex-col divide-y divide-line border-y border-line"
+          >
+            {services.map((item) => {
+              const now =
+                item.rule && asks(item.rule, item.priceCents, currency);
+              const fits = carries(item);
+              return (
+                <li
+                  key={item.id}
+                  className="flex items-baseline justify-between gap-4 py-3 text-[15px]"
+                >
+                  <span className="min-w-0 font-medium wrap-anywhere text-ink">
+                    {item.name}
+                    <span className="block text-[13.5px] font-normal text-ink-muted">
+                      {!fits
+                        ? `Ne change pas : ${euros(item.priceCents, currency)}, trop peu pour cette règle`
+                        : `Aujourd’hui : ${now ?? "illisible"}`}
+                    </span>
+                  </span>
+                  <span
+                    className={`shrink-0 whitespace-nowrap tabular-nums ${fits ? "font-semibold text-ink" : "text-ink-muted"}`}
+                  >
+                    {fits ? asks(next, item.priceCents, currency) : now}
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        ) : null}
+        {policy && cents && !all ? (
+          <div className="flex flex-col gap-3">
+            <p className="text-[15px] font-medium text-ink">
+              Ce que ta {she ? "cliente" : "clientèle"} lit avant de réserver
+            </p>
+            {/* The real words of the booking, only shown. */}
+            <div inert>
+              <PaymentTerms
+                policy={policy}
+                amountCents={cents}
+                quote={{ priceCents: service.priceCents, currency }}
+                businessName={businessName}
+                accepted={false}
+                onAccept={() => {}}
+                missing={false}
+                disabled
+              />
+            </div>
+          </div>
         ) : null}
         {copy ? (
           <Notice

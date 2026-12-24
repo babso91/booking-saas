@@ -61,7 +61,7 @@ export function PaymentTerms({
           <ul className="flex flex-col gap-1.5 text-[14px] leading-snug text-ink-soft">
             <li>
               {left > 0
-                ? `Il vous restera ${formatPrice(left, quote.currency)} à régler, sur ${formatPrice(quote.priceCents, quote.currency)}.`
+                ? `Il vous restera ${formatPrice(left, quote.currency)} à régler, sur ${formatPrice(quote.priceCents, quote.currency)}${policy.balanceOnline ? " : sur place, ou en ligne depuis votre espace une fois le rendez-vous commencé" : ""}.`
                 : "La prestation sera entièrement réglée."}
             </li>
             <li>
