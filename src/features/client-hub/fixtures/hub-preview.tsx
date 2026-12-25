@@ -39,6 +39,7 @@ export type HubPreviewState =
   | "lent"
   | "annuler"
   | "garde"
+  | "carte"
   | "annule"
   | "remis"
   | "questions"
@@ -65,7 +66,7 @@ function installFakes(state: HubPreviewState) {
   if (state === "regle") settle();
   // Not begun yet: an hour she may cancel, half of the deposit given back,
   // or none of it.
-  const ahead = ["annuler", "garde", "questions"].includes(state);
+  const ahead = ["annuler", "garde", "carte", "questions"].includes(state);
   const back = state === "garde" ? 0 : deposit / 2;
   if (ahead)
     balance = {
@@ -73,6 +74,8 @@ function installFakes(state: HubPreviewState) {
       dueCents: null,
       ifCancelled: { refundCents: back, keptCents: deposit - back },
     };
+  if (state === "carte")
+    balance = { ...balance, ifCancelled: null, feeIfCancelled: 2000 };
   if (state === "annule")
     balance = { ...balance, dueCents: null, refundedCents: back };
   if (state === "remis")
@@ -136,8 +139,14 @@ function installFakes(state: HubPreviewState) {
   };
   const cancel = () => {
     visit = { ...visit, status: "cancelled", actions: null };
-    balance = { ...balance, ifCancelled: null, refunding: back > 0 };
-    if (back)
+    const owed = balance.ifCancelled ? back : 0;
+    balance = {
+      ...balance,
+      ifCancelled: null,
+      feeIfCancelled: null,
+      refunding: owed > 0,
+    };
+    if (owed)
       setTimeout(() => {
         balance = { ...balance, refunding: false, refundedCents: back };
       }, 8_000);

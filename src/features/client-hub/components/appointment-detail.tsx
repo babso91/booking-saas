@@ -263,6 +263,9 @@ function Detail({
             paidOnline={
               balance.status === "ready" && balance.data.ifCancelled !== null
             }
+            cardKept={
+              balance.status === "ready" && balance.data.feeIfCancelled !== null
+            }
             onMoved={() => {
               setMoved(true);
               read.reload();

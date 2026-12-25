@@ -244,6 +244,26 @@ describe("the rest of a visit, paid from her space", () => {
     ).toBeTruthy();
   });
 
+  it("a card kept: the fee said before cancelling, never as certain", async () => {
+    const ahead = new Date(Date.now() + 3 * 86_400_000).toISOString();
+    const ask = async () =>
+      fireEvent.click(
+        await screen.findByRole("button", { name: "Annuler ce rendez-vous" }),
+      );
+    balance = { ...due, dueCents: null, feeIfCancelled: 2000 };
+    visit(ahead, true);
+    const first = show();
+    await ask();
+    expect(
+      await screen.findByText(/20,00.*pourront être prélevés/),
+    ).toBeTruthy();
+    first.unmount();
+    balance = { ...balance, feeIfCancelled: 0 };
+    show();
+    await ask();
+    expect(await screen.findByText(/rien ne sera prélevé/)).toBeTruthy();
+  });
+
   it("a sum given back is said on the cancelled visit", async () => {
     balance = { ...due, dueCents: null, refundedCents: 1425 };
     visit(started, false, "cancelled");

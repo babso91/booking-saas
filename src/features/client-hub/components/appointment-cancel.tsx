@@ -106,7 +106,7 @@ export function AppointmentCancellation({
   );
 }
 
-/** Of what was paid online: read before she confirms, never after. */
+/** Of what was paid online, or a fee agreed: read before she confirms, never after. */
 function WhatComesBack({
   money,
   salon,
@@ -129,9 +129,17 @@ function WhatComesBack({
         les conditions acceptées à la réservation s’appliquent.
       </HubErrorNotice>
     );
-  const back = money.data.ifCancelled;
-  if (!back) return null;
+  const { ifCancelled: back, feeIfCancelled: fee } = money.data;
   const price = (cents: number) => formatPrice(cents, currency);
+  if (fee !== null)
+    return (
+      <p className="font-medium text-ink">
+        {fee
+          ? `Il est trop tard pour annuler sans frais : ${price(fee)} pourront être prélevés sur votre carte, comme convenu à la réservation.`
+          : "Vous annulez à temps : rien ne sera prélevé sur votre carte."}
+      </p>
+    );
+  if (!back) return null;
   return back.refundCents === 0 ? (
     <p className="font-medium text-ink">
       {salon} garde les {price(back.keptCents)} payés en ligne, comme convenu à

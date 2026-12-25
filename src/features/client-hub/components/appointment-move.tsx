@@ -48,12 +48,15 @@ export function AppointmentMove({
   businessId,
   appointment,
   paidOnline,
+  cardKept,
   onMoved,
   onStale,
 }: {
   businessId: string;
   appointment: ClientHubAppointmentDetailDto;
   paidOnline: boolean;
+  /** Kept when booking, for a fee: nothing taken yet. */
+  cardKept: boolean;
   onMoved: () => void;
   /** It is not what the page shows any more: read it again. */
   onStale: () => void;
@@ -168,8 +171,9 @@ export function AppointmentMove({
           <p className="text-[13.5px] leading-relaxed text-ink-muted">
             Même prestation, même durée, même prix.
             {paidOnline
-              ? ` Ce que vous avez payé en ligne suit le rendez-vous. ${MOVE_KEEPS_DELAY}`
+              ? " Ce que vous avez payé en ligne suit le rendez-vous."
               : ""}
+            {paidOnline || cardKept ? ` ${MOVE_KEEPS_DELAY}` : ""}
           </p>
         </div>
       </Sheet>
