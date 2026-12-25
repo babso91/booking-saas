@@ -632,6 +632,53 @@ it.each([
   },
 );
 
+it("counts the delay from the original date when she moves her visit, from the new one when the professional does", async () => {
+  const x = await shop();
+  const { revision } = await x.rule(WHOLE);
+  const { visit, token } = await x.booked(revision, PRICE);
+  await db.query(
+    "update public.business_settings set reschedule_lead_minutes=60 where business_id=$1",
+    [x.id],
+  );
+  // Too late for the date booked, in time for those she moves to.
+  await db.query(
+    `update public.appointments set policy_snapshot=policy_snapshot||'{"cancellationLeadMinutes":${TEN_DAYS},"rescheduleLeadMinutes":60}' where id=$1`,
+    [visit],
+  );
+  const version = async () =>
+    (
+      await db.query<{ version: number }>(
+        "select version from public.appointments where id=$1",
+        [visit],
+      )
+    ).rows[0]!.version;
+  const move = async (days: number) =>
+    admin
+      .rpc("client_hub_reschedule_appointment", {
+        p_session_token: token,
+        p_business_id: x.id,
+        p_appointment_id: visit,
+        p_expected_version: await version(),
+        p_request_id: randomUUID(),
+        p_starts_at: dateInDays(days) + "T10:00:00Z",
+      })
+      .throwOnError();
+  const back = async () => (await x.money(visit))[0]!.refundIfCustomerCancels;
+  expect(await back()).toBe(PRICE - KEPT);
+  await move(20);
+  expect(await back()).toBe(PRICE - KEPT);
+  await move(25);
+  expect(await back()).toBe(PRICE - KEPT);
+  await db.query(
+    "update public.appointments set starts_at=starts_at+interval '1 day',ends_at=ends_at+interval '1 day' where id=$1",
+    [visit],
+  );
+  expect(await back()).toBe(PRICE);
+  // Brought forward: the date she really comes counts.
+  await move(8);
+  expect(await back()).toBe(PRICE - KEPT);
+});
+
 it("follows the customer who cancels from her own space", async () => {
   const x = await shop();
   await x.lead(60);
