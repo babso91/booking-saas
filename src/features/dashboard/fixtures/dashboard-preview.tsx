@@ -57,6 +57,9 @@ import { samplePaymentActions, samplePayments } from "./sample-payments";
 import { sampleMoney, sampleRefunds } from "./sample-money";
 import { sampleLoyaltyActions } from "./sample-loyalty";
 import { sampleForms } from "./sample-forms";
+import { PageStopBox } from "@/features/platform-billing/components/page-stop-box";
+import { pageStop, type Summary } from "@/features/platform-billing/model";
+import { allowHttp } from "./allow-http";
 import { sampleOffers } from "./sample-offers";
 import { sampleVisitActions } from "./sample-visit-actions";
 import { sampleFileActions } from "./sample-file";
@@ -98,16 +101,22 @@ const rooms = {
 } as const;
 type Room = keyof typeof rooms;
 
-/** A phone opens the preview over plain http, where browsers leave this out. */
-function allowHttp() {
-  if (typeof crypto.randomUUID === "function") return;
-  crypto.randomUUID = () => {
-    const hex = Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) =>
-      byte.toString(16).padStart(2, "0"),
-    ).join("");
-    return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+const sampleTrial = (endsAtMs: number): Summary => {
+  const endsAt = new Date(endsAtMs).toISOString();
+  return {
+    plan: "core",
+    cadence: "monthly",
+    state: "active",
+    revision: 1,
+    renewsAt: null,
+    graceUntil: null,
+    cancellation: null,
+    upcomingAppointments: 0,
+    bookingStopsAt: endsAt,
+    trial: { state: "running", endsAt, chargesImmediately: false },
+    pending: null,
   };
-}
+};
 
 /** The real file over invented data, one per customer. */
 function ClientFile({ client }: { client: DirectoryClientDto }) {
@@ -172,6 +181,12 @@ export function DashboardPreview() {
   const clientId = current === "clients" ? query.get("fiche") : null;
   const client = clients.find(({ id }) => id === clientId);
   const names = Object.entries(sectionHref);
+  // ?essai=9: that many free days left (0: the page stopped).
+  const freeDays = query.get("essai");
+  const stop =
+    freeDays === null
+      ? null
+      : pageStop(sampleTrial(now + Number(freeDays) * 86_400_000), now);
   // The URL captures the chosen material, colour and shape: it can be
   // bookmarked, refreshed, or copied without an account on the local instance.
   useEffect(() => {
@@ -336,10 +351,13 @@ export function DashboardPreview() {
                     <LoyaltySettings />
                   </LoyaltyActionsContext>
                 ) : current === "today" ? (
-                  <Today
-                    {...sampleToday}
-                    money={<TodayMoney {...money.book()} />}
-                  />
+                  <>
+                    {stop ? <PageStopBox stop={stop} /> : null}
+                    <Today
+                      {...sampleToday}
+                      money={<TodayMoney {...money.book()} />}
+                    />
+                  </>
                 ) : style === "classique" ? (
                   <ClassiquePreview
                     key={date}

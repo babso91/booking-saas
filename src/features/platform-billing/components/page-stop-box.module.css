@@ -1,0 +1,98 @@
+.box {
+  display: flex;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 20px;
+  margin: 12px 16px 16px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: var(--paper-raised);
+  color: var(--ink);
+  transition: scale 160ms ease-out;
+}
+.box:active {
+  scale: 0.985;
+}
+.words {
+  display: flex;
+  min-width: 0;
+  flex: 1 1 220px;
+  flex-direction: column;
+  gap: 2px;
+}
+.title {
+  font-size: 15px;
+  font-weight: 650;
+}
+.text {
+  font-size: 13.5px;
+  line-height: 1.4;
+  color: var(--ink-soft);
+}
+.days {
+  display: flex;
+  max-width: 260px;
+  gap: 4px;
+  margin-top: 8px;
+}
+.days i {
+  height: 6px;
+  flex: 1;
+  border-radius: 3px;
+  background: var(--line-strong);
+}
+.days i[data-left] {
+  background: var(--accent);
+}
+.action {
+  display: inline-flex;
+  min-height: 40px;
+  align-items: center;
+  gap: 4px;
+  font-size: 14px;
+  font-weight: 650;
+}
+
+/* Quiet: one line, out of the way of her day. */
+.box[data-urgency="calm"] {
+  padding-block: 8px;
+}
+.box[data-urgency="calm"] .words {
+  flex-basis: 170px;
+}
+.box[data-urgency="calm"] .days {
+  margin-top: 5px;
+}
+
+/* Time to act: the box turns to ink, its action becomes a button. */
+.box:not([data-urgency="calm"]) {
+  border-color: transparent;
+  background: var(--ink);
+  color: var(--paper);
+}
+.box:not([data-urgency="calm"]) .text {
+  color: inherit;
+  opacity: 0.8;
+}
+.box:not([data-urgency="calm"]) .days i:not([data-left]) {
+  background: currentColor;
+  opacity: 0.25;
+}
+.box:not([data-urgency="calm"]) .action {
+  padding: 0 10px 0 16px;
+  border-radius: 999px;
+  background: var(--paper);
+  color: var(--ink);
+}
+@media (min-width: 640px) {
+  .box {
+    margin-inline: 24px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .box {
+    transition: none;
+  }
+}

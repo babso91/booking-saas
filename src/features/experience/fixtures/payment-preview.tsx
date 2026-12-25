@@ -109,7 +109,9 @@ export function PaymentPreview({
   catalog,
   config,
   fontClasses,
+  paused,
 }: {
+  paused: boolean;
   policy: PaymentPolicy;
   business: PublicBusiness;
   catalog: PublicCatalog;
@@ -125,7 +127,7 @@ export function PaymentPreview({
       config={config}
       catalog={showcaseOf(catalog)}
       photoBase="/apercu-sans-photo"
-      booking={{ business, catalog, cardKey: "pk_test_apercu" }}
+      booking={{ business, catalog, cardKey: "pk_test_apercu", paused }}
       fontClasses={fontClasses}
     />
   ) : (
@@ -133,6 +135,7 @@ export function PaymentPreview({
       business={business}
       catalog={catalog}
       cardKey="pk_test_apercu"
+      paused={paused}
     />
   );
 }

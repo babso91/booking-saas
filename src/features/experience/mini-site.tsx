@@ -112,6 +112,7 @@ export function MiniSite({
     travelConfig?: PublicTravelConfigDto | null;
     /** Stripe's public key, for the services that ask her card. */
     cardKey?: string | null;
+    paused?: boolean;
   } | null;
   previewSlug?: string;
   /** Its booking opened at once, on no service. */

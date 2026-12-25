@@ -5,6 +5,7 @@ import {
   euros,
   monthsOffered,
   offerFor,
+  pageStop,
   paymentOutcome,
   type Offer,
   type Summary,
@@ -88,4 +89,51 @@ it("a receipt's barcode is the same for the same order", () => {
 it("prices read without « ,00 »", () => {
   expect(euros(2900, "EUR").replace(/\s/g, " ")).toBe("29 €");
   expect(euros(950, "EUR").replace(/\s/g, " ")).toBe("9,50 €");
+});
+
+describe("the free trial and the page's stop", () => {
+  const now = Date.parse("2027-01-01T10:00:00Z");
+  const at = (days: number) => new Date(now + days * 86_400_000).toISOString();
+  const trial = (state: "running" | "secured" | "ended", days: number) =>
+    summary({
+      bookingStopsAt: state === "secured" ? null : at(days),
+      trial: { state, endsAt: at(days), chargesImmediately: days <= 2 },
+    });
+
+  it("says nothing to an older account, nor once the card is given", () => {
+    expect(pageStop(summary({}), now)).toBeNull();
+    expect(pageStop(trial("secured", 9), now)).toBeNull();
+  });
+
+  it("stays quiet, insists the last three days, then says it stopped", () => {
+    expect(pageStop(trial("running", 8.5), now)).toMatchObject({
+      urgency: "calm",
+      daysLeft: 9,
+    });
+    expect(pageStop(trial("running", 3), now)?.urgency).toBe("soon");
+    expect(pageStop(trial("running", 0.4), now)?.title).toBe(
+      "Dernier jour offert",
+    );
+    expect(pageStop(trial("ended", 0), now)?.urgency).toBe("closed");
+  });
+
+  it("warns of a late payment and of the week after a subscription ended", () => {
+    const stops = { bookingStopsAt: at(5) };
+    expect(
+      pageStop(summary({ ...stops, state: "past_due" }), now)?.action,
+    ).toBe("Vérifier ma carte");
+    expect(pageStop(summary({ ...stops, state: "ended" }), now)?.action).toBe(
+      "Reprendre",
+    );
+  });
+
+  it("never takes an abandoned card for a given one, on the same plan", () => {
+    const target = { plan: "core", cadence: "monthly" } as const;
+    expect(paymentOutcome(trial("running", 9), target)).toBe("failed");
+    expect(paymentOutcome(trial("secured", 9), target)).toBe("paid");
+    const early = summary({
+      trial: { state: "not_started", endsAt: null, chargesImmediately: false },
+    });
+    expect(paymentOutcome(early, target)).toBe("paid");
+  });
 });

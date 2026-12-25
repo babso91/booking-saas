@@ -65,7 +65,11 @@ export function SubscriptionNotice({ summary }: { summary: Summary }) {
         </h2>
         <p className="mt-1.5 text-[15px] leading-relaxed text-black/65">
           {reversible
-            ? "D’ici là, tu gardes tout. Rien d’autre ne sera prélevé."
+            ? `D’ici là, tu gardes tout. Rien d’autre ne sera prélevé.${
+                summary.bookingStopsAt && summary.bookingStopsAt > at
+                  ? ` Ta page prend encore des réservations jusqu’au ${longDate(summary.bookingStopsAt)}.`
+                  : ""
+              }`
             : "Rien d’autre ne sera prélevé."}
         </p>
         <Link
@@ -146,6 +150,9 @@ export function CancelSubscription({ summary }: { summary: Summary }) {
               : "Ton abonnement s’arrête dans l’heure, et rien d’autre ne sera prélevé."}
           </li>
           <li>
+            {summary.trial
+              ? "Ta page s’arrête de prendre des réservations à cette date."
+              : "Ta page prend encore des réservations pendant 7 jours, puis elle s’arrête."}{" "}
             Tes données restent là : ton agenda, ton fichier et ton site.
             {upcoming > 0
               ? ` ${upcoming === 1 ? "Ton rendez-vous à venir n’est pas annulé" : `Tes ${upcoming} rendez-vous à venir ne sont pas annulés`}.`

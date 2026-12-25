@@ -5,6 +5,7 @@ import { cache } from "react";
 import {
   getPublicBusiness,
   getPublicBusinessHours,
+  isBookingPaused,
 } from "@/features/businesses/data/public-business";
 import { businessSlugSchema } from "@/features/businesses/schemas/slug";
 import { getNextSlots } from "@/features/availability/data/slots";
@@ -51,7 +52,7 @@ const readPublicPage = cache(async (slug: string) => {
   const client = createPublicSupabaseClient();
   const business = await getPublicBusiness(client, parsed.data);
   if (!business) return null;
-  const [catalog, site, travelConfig] = await Promise.all([
+  const [catalog, site, travelConfig, paused] = await Promise.all([
     getPublicCatalog(client, parsed.data),
     getPublishedSite(client, parsed.data).catch((error: unknown) => {
       if (error instanceof AppException && error.code === "site_not_published")
@@ -62,6 +63,8 @@ const readPublicPage = cache(async (slug: string) => {
       console.warn("Public travel config unavailable", error);
       return null;
     }),
+    // The server refuses the booking anyway: never a broken page.
+    isBookingPaused(client, parsed.data).catch(() => false),
   ]);
   if (!catalog) return null;
   // Her usual hours, for her site's "Infos pratiques" only.
@@ -69,13 +72,15 @@ const readPublicPage = cache(async (slug: string) => {
     ? await Promise.all([
         getPublicBusinessHours(client, parsed.data),
         // Her next slots (Higani point 2): a hint, never a broken page.
-        getNextSlots(client, parsed.data).catch((error: unknown) => {
-          console.error("Next slots unavailable", error);
-          return null;
-        }),
+        paused
+          ? null
+          : getNextSlots(client, parsed.data).catch((error: unknown) => {
+              console.error("Next slots unavailable", error);
+              return null;
+            }),
       ])
     : [[], null];
-  return { business, catalog, site, hours, nextSlots, travelConfig };
+  return { business, catalog, site, hours, nextSlots, travelConfig, paused };
 });
 
 /** The app's origin, read at run time (one build, several origins). */
@@ -218,6 +223,7 @@ export default async function PublicBookingPage({
             catalog: page.catalog,
             travelConfig: page.travelConfig,
             cardKey: connectPublishableKey(),
+            paused: page.paused,
           }}
           hours={page.hours}
           nextSlots={page.nextSlots}
@@ -237,6 +243,7 @@ export default async function PublicBookingPage({
         catalog={page.catalog}
         travelConfig={page.travelConfig}
         cardKey={connectPublishableKey()}
+        paused={page.paused}
         initialServiceId={linked?.id}
       />
       {reviews}

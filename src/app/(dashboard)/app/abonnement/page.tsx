@@ -57,7 +57,8 @@ export default async function SubscriptionPage({
       <main className="flex flex-1 flex-col pt-6">
         {!owner ? (
           <p className="mx-auto max-w-[440px] text-[15px] text-black/65">
-            Seule la propriétaire du compte peut choisir et payer l’offre.
+            Seule la personne propriétaire du compte peut choisir et payer
+            l’offre.
           </p>
         ) : !offers.ok || !summary.ok ? (
           <p
