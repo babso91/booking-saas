@@ -57,6 +57,7 @@ function installFakes(state: HubPreviewState) {
     refundedCents: 0,
     refundedByHandCents: 0,
     ifCancelled: null,
+    feeIfCancelled: null,
   };
   const settle = () => {
     balance = { ...balance, dueCents: null, paidCents: total - deposit };

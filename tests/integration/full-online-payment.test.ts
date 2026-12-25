@@ -371,6 +371,7 @@ it("lets the customer pay the rest once the visit has begun, and counts it once"
   const { visit, begin, token, cookie } = await x.booked(revision, DEPOSIT);
   expect((await left(x, visit, cookie)).data).toEqual({
     totalCents: PRICE,
+    feeIfCancelled: null,
     dueCents: null,
     paidCents: 0,
     refunding: false,
@@ -434,6 +435,7 @@ it("lets the customer pay the rest once the visit has begun, and counts it once"
   ).toEqual(["paid", "paid"]);
   expect(await due(x, visit)).toBe(0);
   expect((await left(x, visit, cookie)).data).toEqual({
+    feeIfCancelled: null,
     totalCents: PRICE,
     dueCents: null,
     paidCents: REST,
@@ -677,6 +679,27 @@ it("counts the delay from the original date when she moves her visit, from the n
   // Brought forward: the date she really comes counts.
   await move(8);
   expect(await back()).toBe(PRICE - KEPT);
+});
+
+it("tells her the fee of a kept card before she cancels", async () => {
+  const x = await shop();
+  const { revision } = await x.rule(deposit);
+  const { visit, cookie, begin } = await x.booked(revision, DEPOSIT);
+  const fee = async () => (await left(x, visit, cookie)).data;
+  expect(await fee()).toMatchObject({ feeIfCancelled: null });
+  const card = (delayDays: number) =>
+    db.query(
+      `update private.client_checkouts set method='pm_test',paid_at=null,
+       rule=jsonb_build_object('mode','card_hold','label','fee','delayDays',$2::int) where appointment_id=$1`,
+      [visit, delayDays],
+    );
+  // Seven days ahead.
+  await card(1);
+  expect(await fee()).toMatchObject({ feeIfCancelled: 0, ifCancelled: null });
+  await card(10);
+  expect(await fee()).toMatchObject({ feeIfCancelled: DEPOSIT });
+  await begin();
+  expect(await fee()).toMatchObject({ feeIfCancelled: null });
 });
 
 it("follows the customer who cancels from her own space", async () => {

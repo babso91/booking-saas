@@ -79,6 +79,11 @@ export type BalanceDto = {
    * nothing was paid online, or once the visit has begun.
    */
   ifCancelled: { refundCents: number; keptCents: number } | null;
+  /**
+   * With a card kept: the fee the professional may take if the customer
+   * cancels now, 0 while in time. Null: no card kept, or the visit has begun.
+   */
+  feeIfCancelled: number | null;
 };
 /** What was paid online for a visit, and where it stands. */
 export const onlineMoneySchema = z.array(

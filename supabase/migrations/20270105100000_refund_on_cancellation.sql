@@ -573,7 +573,12 @@ begin
     'keptCents',c.amount-private.customer_refund(c.rule,c.amount,a,now()))
    from private.client_checkouts c join public.appointments a on a.id=c.appointment_id
    where a.id=p_appointment_id and a.status='confirmed' and a.starts_at>now()
-    and c.state='confirmed' and c.rule->>'mode'='deposit'));
+    and c.state='confirmed' and c.rule->>'mode'='deposit'),
+  -- A card kept: the fee she then owes, 0 in time. Null: no card kept.
+  'feeIfCancelled',(select case when now()>private.fee_free_until(c,a) then c.amount else 0 end
+   from private.client_checkouts c join public.appointments a on a.id=c.appointment_id
+   where a.id=p_appointment_id and a.status='confirmed' and a.starts_at>now()
+    and c.fee_state is null and private.fee_agreed(c,a)));
 end;$$;
 
 revoke all on function public.agenda_cancel_for_client(uuid,uuid,int,text),
