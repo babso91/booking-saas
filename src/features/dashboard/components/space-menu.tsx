@@ -53,7 +53,7 @@ const groups: { title: string; rooms: Room[] }[] = [
     title: "Ta clientèle",
     rooms: [
       { section: "loyalty", label: "Fidélité", Icon: GiftIcon },
-      { section: "forms", label: "Fiches pré-RDV", Icon: NoteIcon },
+      { section: "forms", label: "Questionnaires", Icon: NoteIcon },
       { section: "autofill", label: "Remplissage", Icon: BellIcon },
     ],
   },

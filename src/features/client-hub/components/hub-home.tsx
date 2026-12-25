@@ -8,6 +8,7 @@ import {
   ArrowRightIcon,
   CalendarIcon,
   MailIcon,
+  NoteIcon,
   PinIcon,
 } from "@/components/ui/icons";
 import type {
@@ -17,7 +18,7 @@ import type {
 } from "@/features/client-hub/types";
 import { cn } from "@/lib/cn";
 
-import { fetchAppointments, fetchLoyalty } from "../client/api";
+import { fetchAppointments, fetchForms, fetchLoyalty } from "../client/api";
 import {
   appointmentStatus,
   duration,
@@ -116,6 +117,9 @@ function BusinessCard({ business }: { business: ClientHubBusinessDto }) {
   const loyalty = useHubRead(`loyalty:${id}`, (signal) =>
     fetchLoyalty(id, signal),
   );
+  const forms = useHubRead(`forms:${id}`, (signal) => fetchForms(id, signal));
+  const waiting =
+    forms.status === "ready" ? forms.data.filter((form) => form.canSubmit) : [];
   const headingId = `business-${id}`;
 
   return (
@@ -177,6 +181,20 @@ function BusinessCard({ business }: { business: ClientHubBusinessDto }) {
               </Link>
             </div>
           )}
+          {waiting.map((form) => (
+            <Link
+              key={form.assignmentId}
+              href={hubHref.appointment(id, form.appointmentId)}
+              className="flex min-h-12 items-center gap-3 rounded-[18px] bg-accent-soft px-4 py-3 text-[14.5px] leading-snug text-ink motion-safe:animate-rise"
+            >
+              <NoteIcon size={18} className="shrink-0 text-accent" />
+              <span className="min-w-0 flex-1 wrap-anywhere">
+                <b className="font-semibold">{form.title}</b> : à remplir avant
+                votre venue
+              </span>
+              <ArrowRightIcon size={16} className="shrink-0" />
+            </Link>
+          ))}
         </div>
 
         <div className="flex flex-col gap-3">

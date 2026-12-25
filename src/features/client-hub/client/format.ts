@@ -133,7 +133,7 @@ export const signedPoints = (value: number) =>
  * type and the names the contract gives, never from any text typed by the
  * professional (the reason of an adjustment is not exposed, by design).
  */
-export function ledgerTitle(entry: ClientHubLedgerEntryDto) {
+export function ledgerTitle(entry: ClientHubLedgerEntryDto): string {
   switch (entry.type) {
     case "appointment_completed":
       return entry.serviceName ? `Visite · ${entry.serviceName}` : "Visite";
@@ -147,6 +147,8 @@ export function ledgerTitle(entry: ClientHubLedgerEntryDto) {
       return entry.rewardName
         ? `Récompense annulée · ${entry.rewardName}`
         : "Correction";
+    case "referral_reward":
+      return "Parrainage";
   }
 }
 

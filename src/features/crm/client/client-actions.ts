@@ -13,6 +13,7 @@ import {
   listClientRedemptionsAction,
   listRewardsAction,
 } from "@/features/loyalty/actions/loyalty";
+import { getTierProgressAction } from "@/features/loyalty/growth/actions";
 
 import {
   eraseClientDataAction,
@@ -59,6 +60,7 @@ const live = {
   listClientRedemptionsAction,
   fulfilRedemptionAction,
   cancelRedemptionAction,
+  getTierProgressAction,
 };
 export type ClientActions = typeof live;
 

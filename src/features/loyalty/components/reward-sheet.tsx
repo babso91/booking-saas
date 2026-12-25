@@ -14,13 +14,9 @@ import {
   type RequestKey,
 } from "@/features/agenda/client/request-id";
 import { callAction, type UiError } from "@/features/auth/client/call-action";
-import {
-  createRewardAction,
-  listRewardsAction,
-  updateRewardAction,
-} from "@/features/loyalty/actions/loyalty";
 import type { ServiceView } from "@/features/services/client/service-form";
 
+import { useLoyaltyActions } from "../client/loyalty-actions";
 import { rewardValueLabel } from "../client/format";
 import {
   EMPTY_REWARD,
@@ -87,6 +83,8 @@ export function RewardSheet({
   onClose: () => void;
   onSaved: (reward: RewardDto, created: boolean) => void;
 }) {
+  const { createRewardAction, listRewardsAction, updateRewardAction } =
+    useLoyaltyActions();
   const [base, setBase] = useState<RewardDto | null>(
     target?.mode === "edit" ? target.reward : null,
   );

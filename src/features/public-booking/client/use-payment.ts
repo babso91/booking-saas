@@ -232,6 +232,7 @@ export function usePayment({
       const result = await postCheckoutStatus(
         current.checkoutId,
         current.key.id,
+        current.command.referralCode,
       );
       if (mine !== checks.current || !alive.current) return;
       if (result.ok) {

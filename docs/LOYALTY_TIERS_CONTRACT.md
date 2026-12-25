@@ -57,6 +57,10 @@ chaque crédit est une écriture du registre.
   - Rien n'est envoyé depuis l'écran : c'est elle qui partage son lien.
 - **Réservation** : la page publique passe le code à `POST /api/bookings`
   (`referralCode`).
+  - Une réservation payée en ligne passe le même code à
+    `POST /api/client-payments/status` : il est attribué quand la réponse est
+    `confirmed`, une seule fois. Limite connue : si la personne ferme la page
+    avant cette réponse, sa réservation existe sans attribution.
   - La réservation n'échoue jamais à cause du code. Un code inconnu ou expiré
     réserve sans attribution, et la réponse ne dit rien de la marraine.
   - L'attribution n'a lieu qu'une fois par cliente parrainée dans
@@ -106,3 +110,12 @@ Le registre gagne le type `referral_reward`, ajouté aux unions TypeScript :
    - l'écran pro des parrainages (historique, état, correction tracée) ;
    - la révocation d'un lien par la pro ;
    - la prime pour la filleule.
+
+## Écrans (25/12)
+
+- Pro : `src/features/loyalty/components/growth-section.tsx` (page Fidélité) et
+  le niveau dans la fiche client (`client-loyalty.tsx`).
+- Espace client : `src/features/client-hub/components/growth.tsx`, sur la page
+  Fidélité.
+- Aperçus : `/apercu/dashboard?vue=fidelite` et `/apercu/espace?etat=niveaux`.
+- Parcours réel : `tests/e2e/loyalty-growth-browser.test.ts`.

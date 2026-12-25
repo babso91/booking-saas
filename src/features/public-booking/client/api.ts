@@ -65,6 +65,8 @@ export type BookingCommand = {
   expectedDurationMinutes?: number;
   /** An offer or a code: the price is this quote's total (use-offer.ts). */
   quoteRef?: string;
+  /** From a referral link: attributes the visit, never changes nor fails it. */
+  referralCode?: string;
   /** Client home address when booking a mobile/at-home service. */
   travel?: ServiceAddressInput;
 };
@@ -290,10 +292,14 @@ export function postCheckout(
 }
 
 /** Where a checkout stands: only `confirmed` is an appointment. */
-export function postCheckoutStatus(checkoutId: string, requestId: string) {
+export function postCheckoutStatus(
+  checkoutId: string,
+  requestId: string,
+  referralCode?: string,
+) {
   return request<{ state: CheckoutState; appointmentId: string | null }>(
     "/api/client-payments/status",
-    post({ checkoutId, requestId }),
+    post({ checkoutId, requestId, referralCode }),
     READ_TIMEOUT_MS,
   );
 }

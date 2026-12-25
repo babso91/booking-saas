@@ -8,12 +8,9 @@ import { PlusIcon } from "@/components/ui/icons";
 import { Notice } from "@/components/ui/notice";
 import type { RequestKey } from "@/features/agenda/client/request-id";
 import { callAction, type UiError } from "@/features/auth/client/call-action";
-import {
-  listRewardsAction,
-  updateRewardAction,
-} from "@/features/loyalty/actions/loyalty";
 import type { ServiceView } from "@/features/services/client/service-form";
 
+import { useLoyaltyActions } from "../client/loyalty-actions";
 import { points, rewardValueLabel } from "../client/format";
 import { toggleCommand } from "../client/reward-form";
 import type { RewardDto } from "../types";
@@ -52,6 +49,7 @@ export function RewardsSection({
   programActive: boolean;
   onRewards: (update: (rewards: RewardDto[]) => RewardDto[]) => void;
 }) {
+  const { listRewardsAction, updateRewardAction } = useLoyaltyActions();
   const [sheet, setSheet] = useState<RewardSheetTarget | null>(null);
   const { clients } = useClientWords();
   const [sheetRun, setSheetRun] = useState(0);

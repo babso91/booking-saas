@@ -2,7 +2,11 @@ import { formatPrice } from "@/features/agenda/client/money";
 import { hubAppointmentPath, hubSignInHref } from "@/features/client-hub/links";
 import { weekdayOfLocalDate } from "@/lib/time/local-date";
 
-import type { ClaimedEmail, EmailType } from "../schemas/claimed-email";
+import type {
+  ClaimedEmail,
+  EmailType,
+  RefundEmail,
+} from "../schemas/claimed-email";
 import type { EmailPractical } from "./practical";
 
 // Customer emails, in French, addressed with "vous" like the booking page.
@@ -262,4 +266,41 @@ ${
 </html>`;
 
   return { subject, text, html };
+}
+
+/** Money returned to her card (docs/CLIENT_PAYMENTS_CONNECT.md). */
+export function renderRefund(email: RefundEmail): RenderedEmail {
+  const business = singleLine(email.business.name);
+  const { cents, paidCents, service, firstName, localStartsAt } = email.refund;
+  const amount = formatPrice(cents, "EUR");
+  const visit = [
+    service ? singleLine(service) : null,
+    localStartsAt
+      ? `${formatLocalDate(localStartsAt)} à ${formatLocalTime(localStartsAt)}`
+      : null,
+  ].filter(Boolean);
+  const lines = [
+    firstName ? `Bonjour ${singleLine(firstName)},` : "Bonjour,",
+    `${business} vous rembourse ${amount}.`,
+    email.appointment.id
+      ? null
+      : "Votre paiement est bien arrivé, mais le rendez-vous n’a pas pu être pris.",
+    visit.length ? `Rendez-vous concerné : ${visit.join(", ")}.` : null,
+    paidCents > cents
+      ? `Vous aviez payé ${formatPrice(paidCents, "EUR")}. ${formatPrice(paidCents - cents, "EUR")} restent à ${business}, selon les conditions acceptées à la réservation.`
+      : null,
+    "La somme revient sur la carte utilisée pour payer. Selon votre banque, comptez en général 5 à 10 jours ouvrés.",
+    "Une question ? Répondez à cet email.",
+    `— ${business}`,
+  ].filter((line) => line !== null);
+  return {
+    subject: singleLine(`Remboursement de ${amount} – ${business}`),
+    text: lines.join("\n\n"),
+    html: `<!doctype html>
+<html lang="fr">
+<body style="font-family:Arial,Helvetica,sans-serif;color:#1f1f1f;line-height:1.5">
+${lines.map((line) => `<p>${escapeHtml(line)}</p>`).join("\n")}
+</body>
+</html>`,
+  };
 }

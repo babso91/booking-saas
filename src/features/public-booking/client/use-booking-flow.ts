@@ -261,6 +261,13 @@ export const choiceIdsOf = (
     .map((option) => answers[option.id])
     .filter((id): id is string => typeof id === "string");
 
+/** `?parrainage=…`: the link a customer shares from her space. */
+function referralFromLink() {
+  if (typeof window === "undefined") return null;
+  const code = new URLSearchParams(window.location.search).get("parrainage");
+  return code && /^[A-Za-z0-9_-]{22}$/.test(code) ? code : null;
+}
+
 export function useBookingFlow({
   business,
   catalog: initialCatalog,
@@ -467,6 +474,7 @@ export function useBookingFlow({
     isMobileService && slot && travelConfig
       ? validateTravelAddress(travelAddress, slot, travelConfig)
       : null;
+  const [referralCode] = useState(referralFromLink);
   const offer = useOffer({
     slug,
     target:
@@ -520,6 +528,7 @@ export function useBookingFlow({
           expectedPriceCents: agreed.priceCents,
           expectedDurationMinutes: agreed.durationMinutes,
           ...(reduced ? { quoteRef: reduced.quoteRef } : {}),
+          ...(referralCode ? { referralCode } : {}),
           ...(validatedTravel?.ok ? { travel: validatedTravel.travel } : {}),
         }
       : null;

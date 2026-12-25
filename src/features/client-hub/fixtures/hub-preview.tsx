@@ -2,16 +2,26 @@
 
 import { useState } from "react";
 
+import { starts } from "@/features/client-forms/starts";
+import type { ClientFormDto } from "@/features/client-forms/types";
 import type { BalanceDto } from "@/features/client-payments/contracts";
 import {
   installStripe,
   wait,
 } from "@/features/experience/fixtures/fake-stripe";
 
+import { sampleTiers } from "@/features/dashboard/fixtures/sample-loyalty";
+import type {
+  ReferralLinkDto,
+  TierProgressDto,
+} from "@/features/loyalty/growth/data";
+
 import { HubAppointmentDetail } from "../components/appointment-detail";
 import { HubRoot } from "../components/hub-shell";
+import { HubLoyalty } from "../components/loyalty";
 import type {
   ClientHubAppointmentDetailDto,
+  ClientHubLoyaltyDto,
   ClientHubProfileDto,
 } from "../types";
 
@@ -30,7 +40,9 @@ export type HubPreviewState =
   | "annuler"
   | "garde"
   | "annule"
-  | "remis";
+  | "remis"
+  | "questions"
+  | "niveaux";
 
 function installFakes(state: HubPreviewState) {
   const real = window.fetch.bind(window);
@@ -52,7 +64,7 @@ function installFakes(state: HubPreviewState) {
   if (state === "regle") settle();
   // Not begun yet: an hour she may cancel, half of the deposit given back,
   // or none of it.
-  const ahead = state === "annuler" || state === "garde";
+  const ahead = ["annuler", "garde", "questions"].includes(state);
   const back = state === "garde" ? 0 : deposit / 2;
   if (ahead)
     balance = {
@@ -106,7 +118,7 @@ function installFakes(state: HubPreviewState) {
               reason: null,
             },
             reschedule:
-              state === "annuler"
+              state !== "garde"
                 ? {
                     allowed: true,
                     deadlineAt: new Date(startsAt - 86_400_000).toISOString(),
@@ -137,6 +149,68 @@ function installFakes(state: HubPreviewState) {
       actions: visit.actions && { ...visit.actions, version: 2 },
     };
   };
+  const draft = starts.find(({ trade }) => trade === "Coiffure")!.draft;
+  let receipt: ClientFormDto["receipt"] = null;
+  const forms = (): ClientFormDto[] =>
+    state === "questions"
+      ? [
+          {
+            appointmentId: VISIT,
+            assignmentId: "30000000-0000-4000-8000-000000000001",
+            templateVersionId: "30000000-0000-4000-8000-000000000002",
+            title: draft.title,
+            businessName: place.name,
+            intro: draft.intro,
+            status: receipt ? "submitted" : "assigned",
+            expiresAt: visit.startsAt,
+            canSubmit: !receipt,
+            review: draft.review,
+            fields: draft.fields,
+            receipt,
+          },
+        ]
+      : [];
+  const answer = () => {
+    receipt = { receiptId: VISIT, submittedAt: new Date().toISOString() };
+    return { ...receipt, status: "submitted" };
+  };
+  const inDays = (days: number) =>
+    new Date(Date.now() + days * 86_400_000).toISOString();
+  const loyalty: ClientHubLoyaltyDto = {
+    programActive: true,
+    balance: 60,
+    rewards: [
+      {
+        id: "r1",
+        name: "Remise fidélité",
+        description: null,
+        pointsRequired: 100,
+        rewardType: "fixed_discount",
+        rewardValue: 1000,
+        currency: "EUR",
+        serviceName: null,
+        eligible: false,
+        missingPoints: 40,
+      },
+    ],
+    issuedRewards: [],
+  };
+  const level: TierProgressDto = {
+    tiers: sampleTiers,
+    tierId: "t3",
+    currentValue: 6,
+    nextThreshold: 8,
+    windowDays: 365,
+    windowEnd: inDays(120),
+    ruleVersion: 1,
+  };
+  let referral: ReferralLinkDto | null = null;
+  const refer = () =>
+    (referral = {
+      url: `${window.location.origin}/b/studio-mila?parrainage=aperçu`,
+      expiresAt: inDays(90),
+      state: "active",
+    });
   // Closed on Sundays, a full Wednesday, a few hours left the other days.
   const slotsOn = (date: string) => {
     const weekday = new Date(`${date}T12:00Z`).getUTCDay();
@@ -170,20 +244,35 @@ function installFakes(state: HubPreviewState) {
     if (url.pathname.endsWith("/cancel")) cancel();
     if (url.pathname.endsWith("/reschedule"))
       move(JSON.parse(String(init?.body)).startsAt);
+    const post = init?.method === "POST";
     const data = url.pathname.endsWith("/me")
       ? profile
-      : url.pathname.endsWith("/reschedule-slots")
-        ? slotsOn(url.searchParams.get("date")!)
-        : url.pathname.endsWith("/balance")
-          ? init?.method === "POST"
-            ? {
-                paymentId: VISIT,
-                account: "acct_apercu",
-                amount: balance.dueCents,
-                clientSecret: "apercu",
-              }
-            : balance
-          : visit;
+      : url.pathname.endsWith("/loyalty")
+        ? loyalty
+        : url.pathname.endsWith("/ledger")
+          ? { items: [], nextCursor: null }
+          : url.pathname.endsWith("/tier-progress")
+            ? level
+            : url.pathname.endsWith("/referral")
+              ? post
+                ? refer()
+                : { offered: true, link: referral }
+              : url.pathname.endsWith("/reschedule-slots")
+                ? slotsOn(url.searchParams.get("date")!)
+                : url.pathname.endsWith("/forms")
+                  ? forms()
+                  : url.pathname.endsWith("/submission")
+                    ? answer()
+                    : url.pathname.endsWith("/balance")
+                      ? init?.method === "POST"
+                        ? {
+                            paymentId: VISIT,
+                            account: "acct_apercu",
+                            amount: balance.dueCents,
+                            clientSecret: "apercu",
+                          }
+                        : balance
+                      : visit;
     return new Response(JSON.stringify({ data }), {
       headers: {
         "Content-Type": "application/json",
@@ -203,11 +292,15 @@ export function HubPreview({ state }: { state: HubPreviewState }) {
   });
   return (
     <HubRoot>
-      <HubAppointmentDetail
-        businessId={BUSINESS}
-        appointmentId={VISIT}
-        cardKey="pk_test_apercu"
-      />
+      {state === "niveaux" ? (
+        <HubLoyalty businessId={BUSINESS} />
+      ) : (
+        <HubAppointmentDetail
+          businessId={BUSINESS}
+          appointmentId={VISIT}
+          cardKey="pk_test_apercu"
+        />
+      )}
     </HubRoot>
   );
 }

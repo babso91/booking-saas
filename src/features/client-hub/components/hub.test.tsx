@@ -86,6 +86,9 @@ beforeEach(() => {
       new RegExp(`${B1}/loyalty/ledger$`),
       ok({ items: [], nextCursor: null }),
     )
+    // No levels nor referral here (growth.test.tsx has them).
+    .on("GET", /\/tier-progress$/, ok({ tiers: [], currentValue: 0 }))
+    .on("GET", /\/referral$/, ok({ offered: false, link: null }))
     .on("DELETE", /\/session$/, () => {
       me = null;
       return ok({ ended: true });

@@ -8,11 +8,15 @@ import {
   beginCheckout,
   consumeConnect,
   dispatchPayment,
+  releaseCheckout,
 } from "@/features/client-payments/stripe";
+import { runEmailOutbox } from "@/features/notifications/data/worker";
+import { claimedEmailSchema } from "@/features/notifications/schemas/claimed-email";
 import {
   anonClient,
   bookingClient,
   createBusiness,
+  createClientRecord,
   createProfessional,
   createService,
   dateInDays,
@@ -803,4 +807,247 @@ it("a paid home visit keeps its address, checked before she pays", async () => {
     access_notes: "Code 1234",
     travel_fee_cents_snapshot: 1000,
   });
+});
+
+it("a paid booking attributes the referral link it came from, once", async () => {
+  const x = await prepare();
+  const { checkoutId } = await x.start();
+  const { requestId } = x.booking;
+  const referralCode = randomUUID().replaceAll("-", "").slice(0, 22);
+  const referrer = await createClientRecord(
+    x.id,
+    `${randomUUID()}@client.test`,
+    "Léa",
+  );
+  await db.query(
+    `insert into private.loyalty_tier_rules (business_id, tiers, window_days, referral_points, version)
+     values ($1, '[]', 365, 50, 1)`,
+    [x.id],
+  );
+  await db.query(
+    `insert into private.referral_links (business_id, client_id, code, request_id, expires_at)
+     values ($1, $2, $3, gen_random_uuid(), now() + interval '1 day')`,
+    [x.id, referrer, referralCode],
+  );
+  const poll = async (code: string) =>
+    (
+      await getStatus(
+        new Request("http://localhost/api/client-payments/status", {
+          method: "POST",
+          body: JSON.stringify({ checkoutId, requestId, referralCode: code }),
+        }),
+      )
+    ).json();
+  const claims = async () =>
+    (
+      await db.query(
+        "select referrer_client_id as by, reward_points as points from private.referrals where business_id = $1",
+        [x.id],
+      )
+    ).rows;
+  // Paid for nothing yet, then booked: a wrong code changes nothing.
+  expect((await poll(referralCode)).data.state).toBe("pending");
+  expect(await claims()).toEqual([]);
+  expect(await consumeConnect(admin, x.event(checkoutId))).toBe("confirmed");
+  expect((await poll("pas un code")).data.state).toBe("confirmed");
+  expect(await claims()).toEqual([]);
+  await poll(referralCode);
+  await poll(referralCode);
+  expect(await claims()).toEqual([{ by: referrer, points: 50 }]);
+});
+
+it("frees the slot of a checkout given up, never one whose card went through", async () => {
+  const x = await prepare();
+  const h = await x.start();
+  const ids = { checkoutId: h.checkoutId, requestId: x.booking.requestId };
+  const cancel = (status: string) =>
+    vi.fn(async () => ({ id: "pi_local", status }));
+  await expect(
+    releaseCheckout(
+      admin,
+      { ...ids, requestId: randomUUID() },
+      cancel("canceled"),
+    ),
+  ).rejects.toMatchObject({ code: "not_found" });
+  // Paid, or being paid: Stripe refuses to cancel, the slot stays hers.
+  const refused = vi.fn().mockRejectedValue(new Error("400"));
+  expect(await releaseCheckout(admin, ids, refused)).toBe(false);
+  expect(await releaseCheckout(admin, ids, cancel("processing"))).toBe(false);
+  expect(await x.slots()).not.toContain("10:0");
+  const send = cancel("canceled");
+  expect(await releaseCheckout(admin, ids, send)).toBe(true);
+  expect(send).toHaveBeenCalledWith(
+    x.account,
+    "payment_intents/pi_local/cancel",
+    h.checkoutId + ":cancel",
+    {},
+  );
+  expect(await x.slots()).toContain("10:0");
+  // Once more: nothing left to ask Stripe.
+  expect(await releaseCheckout(admin, ids, refused)).toBe(true);
+  expect(refused).toHaveBeenCalledTimes(1);
+  expect(
+    (
+      await anonClient().rpc("client_checkout_release", {
+        p_id: ids.checkoutId,
+        p_request_id: ids.requestId,
+      })
+    ).error?.code,
+  ).toBe("42501");
+});
+
+it("asks a refund again only when Stripe has not made it, and tells the customer once", async () => {
+  const x = await prepare();
+  const h = await x.start();
+  await db.query(
+    "update private.client_checkouts set expires_at=now() where id=$1",
+    [h.checkoutId],
+  );
+  expect(await consumeConnect(admin, x.event(h.checkoutId))).toBe("refund_due");
+  const retry = (client = x.owner.client) =>
+    client.rpc("client_refund_retry", {
+      p_business_id: x.id,
+      p_id: h.checkoutId,
+    });
+  const mails = async () =>
+    (
+      await db.query(
+        "select recipient_email::text as mail,payload->'refund' as refund,status from public.email_events where business_id=$1",
+        [x.id],
+      )
+    ).rows;
+  const rest = () =>
+    db.query(
+      "update private.client_checkouts set leased_until=null where id=$1",
+      [h.checkoutId],
+    );
+  expect((await retry()).data).toBe(false);
+  await dispatchPayment(admin, async () => ({ id: "re_1", status: "failed" }));
+  const other = await createProfessional("other");
+  expect((await retry(other.client)).error?.code).toBe("42501");
+  expect((await retry()).data).toBe(true);
+  expect((await retry()).data).toBe(false);
+  // Not before the first answer had its time to come.
+  const send = vi.fn(async () => ({ id: "re_2", status: "failed" }));
+  const none = vi.fn(async () => [
+    { id: "re_1", amount: 1625, status: "failed" },
+  ]);
+  expect(await dispatchPayment(admin, send, none)).toBe(false);
+  await rest();
+  // A late word about the refund that failed changes nothing.
+  const word = (id: string, status: string) =>
+    consumeConnect(admin, {
+      id: "evt_" + randomUUID(),
+      account: x.account,
+      livemode: false,
+      type: "refund.updated",
+      data: {
+        object: {
+          id,
+          object: "refund",
+          payment_intent: "pi_local",
+          currency: "eur",
+          amount: 1625,
+          status,
+          metadata: { client_payment: h.checkoutId },
+        },
+      },
+    });
+  expect(await word("re_1", "succeeded")).toBe("ignored");
+  expect(await dispatchPayment(admin, send, none)).toBe(true);
+  expect(send).toHaveBeenCalledWith(
+    x.account,
+    "refunds",
+    h.checkoutId + ":refund:1",
+    expect.objectContaining({ amount: "1625" }),
+  );
+  expect(await mails()).toEqual([]);
+  // Stripe unreadable: nothing is sent, it can be asked again.
+  expect((await retry()).data).toBe(true);
+  await rest();
+  const untouched = vi.fn();
+  await dispatchPayment(
+    admin,
+    untouched,
+    vi.fn().mockRejectedValue(new Error()),
+  );
+  // Made meanwhile: found, not made twice.
+  expect((await retry()).data).toBe(true);
+  await rest();
+  await dispatchPayment(admin, untouched, async () => [
+    { id: "re_3", amount: 1625, status: "succeeded" },
+  ]);
+  expect(untouched).not.toHaveBeenCalled();
+  expect(await word("re_3", "succeeded")).toBe("ignored");
+  expect(await mails()).toEqual([
+    {
+      mail: "lou@test.local",
+      status: "pending",
+      refund: expect.objectContaining({
+        cents: 1625,
+        paidCents: 1625,
+        firstName: "Lou",
+      }),
+    },
+  ]);
+  const sent = vi.fn<
+    (m: { subject: string; text: string }) => Promise<unknown>
+  >(async () => ({ providerMessageId: "m1" }));
+  const deps = {
+    admin,
+    transport: { name: "test", send: sent } as never,
+    from: "Higani <no-reply@test.local>",
+    appUrl: "http://localhost",
+  };
+  expect(await runEmailOutbox(deps, { businessId: x.id })).toMatchObject({
+    sent: 1,
+  });
+  expect(sent.mock.calls[0]![0].subject).toContain("Remboursement de 16,25");
+  expect(sent.mock.calls[0]![0].text).toContain("n’a pas pu être pris");
+  await db.query(
+    "update public.email_events set created_at=now()-interval '25 hours' where business_id=$1",
+    [x.id],
+  );
+  await dispatchPayment(admin, vi.fn());
+  expect(await mails()).toEqual([]);
+});
+
+it("tells a customer what comes back when a visit is cancelled, and nothing once it is no longer true", async () => {
+  const x = await prepare();
+  const h = await x.start();
+  expect(await consumeConnect(admin, x.event(h.checkoutId))).toBe("confirmed");
+  await db.query(
+    "update public.appointments set status='cancelled' where business_id=$1",
+    [x.id],
+  );
+  await dispatchPayment(admin, async () => ({
+    id: "re_1",
+    status: "succeeded",
+  }));
+  const { data } = await admin
+    .rpc("email_outbox_claim", { p_business_id: x.id, p_per_business: 20 })
+    .throwOnError();
+  const refund = (data as { type: string }[]).find(
+    ({ type }) => type === "payment_refunded",
+  );
+  const email = claimedEmailSchema.parse(refund);
+  expect(email).toMatchObject({
+    recipient: "lou@test.local",
+    refund: { cents: 1625, firstName: "Lou", service: expect.any(String) },
+    appointment: { id: expect.any(String) },
+  });
+  // The money came back to the professional since: this news is no longer true.
+  await db.query(
+    "update private.client_checkouts set state='refund_due',fee_state='review' where id=$1",
+    [h.checkoutId],
+  );
+  const { data: prepared } = await admin
+    .rpc("email_outbox_prepare", {
+      p_id: email.id,
+      p_claim_id: email.claimId,
+      p_appointment_version: email.appointment.version as number,
+      p_message: { to: email.recipient, subject: "s", text: "t", html: "h" },
+    })
+    .throwOnError();
+  expect(prepared).toEqual({ action: "cancelled", code: "refund_withdrawn" });
 });

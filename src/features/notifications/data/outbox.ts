@@ -51,13 +51,14 @@ const preparedSchema = z.discriminatedUnion("action", [
 export async function prepareEmail(
   admin: AppSupabaseClient,
   claim: { id: string; claimId: string },
-  appointmentVersion: number,
+  appointmentVersion: number | null,
   message: EmailMessage,
 ): Promise<PreparedEmail> {
   const { data, error } = await admin.rpc("email_outbox_prepare", {
     p_id: claim.id,
     p_claim_id: claim.claimId,
-    p_appointment_version: appointmentVersion,
+    // SQL accepts NULL (a refund without a visit); generated types omit it.
+    p_appointment_version: appointmentVersion as number,
     p_message: message as unknown as Json,
   });
   if (error) throw databaseException(error);

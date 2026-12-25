@@ -10,6 +10,7 @@ import type {
   DirectoryClientDto,
 } from "@/features/crm/types";
 
+import { sampleTiers } from "./sample-loyalty";
 import { SAMPLE_TODAY, sampleInstant, sampleWeek } from "./sample-week";
 
 // An invented customer's file, kept in memory: the preview writes notes and
@@ -344,6 +345,22 @@ export function sampleFileActions(client: DirectoryClientDto): ClientActions {
         issuedRedemptions: 0,
         rewards: [],
       }),
+    getTierProgressAction: async () => {
+      const visits = client.completedCount;
+      return ok({
+        tiers: sampleTiers,
+        tierId:
+          sampleTiers.findLast(({ threshold }) => threshold <= visits)?.id ??
+          null,
+        currentValue: visits,
+        nextThreshold:
+          sampleTiers.find(({ threshold }) => threshold > visits)?.threshold ??
+          null,
+        windowDays: 365,
+        windowEnd: null,
+        ruleVersion: 1,
+      });
+    },
     listRewardsAction: async () => ok([]),
     listClientRedemptionsAction: async () => ok([]),
     exportClientDataAction: async () => refused,

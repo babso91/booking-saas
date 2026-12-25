@@ -19,7 +19,9 @@ import {
   points,
   redemptionStatusLabels,
   rewardValueLabel,
+  tierStanding,
 } from "../client/format";
+import { visits as visitCount, windowLabel } from "../client/growth-form";
 import {
   belongsTo,
   hidePendingOperation,
@@ -29,6 +31,7 @@ import {
   type LoyaltyScope,
   type PendingOperation,
 } from "../client/pending-operations";
+import type { TierProgressDto } from "../growth/data";
 import type {
   ClientLoyaltySummaryDto,
   RedemptionDto,
@@ -38,6 +41,7 @@ import { AdjustSheet } from "./adjust-sheet";
 import { LedgerSheet } from "./ledger-sheet";
 import { Badge, WriteError, linkAction, smallButton } from "./loyalty-parts";
 import { RedeemSheet } from "./redeem-sheet";
+import { VisitStairs } from "./visit-stairs";
 
 /** A visit of this customer a reward can be attached to. */
 export type LoyaltyVisit = { id: string; label: string };
@@ -50,6 +54,8 @@ type Load =
       summary: ClientLoyaltySummaryDto;
       rewards: RewardDto[];
       redemptions: RedemptionDto[];
+      /** null: could not be read (the rest still shows). */
+      tier: TierProgressDto | null;
     };
 
 type RedemptionAction = {
@@ -83,6 +89,7 @@ export function ClientLoyalty({
 }) {
   const {
     getClientLoyaltyAction,
+    getTierProgressAction,
     listClientRedemptionsAction,
     listRewardsAction,
   } = useClientActions();
@@ -138,7 +145,8 @@ export function ClientLoyalty({
       callAction(() => getClientLoyaltyAction({ clientId })),
       callAction(() => listRewardsAction()),
       callAction(() => listClientRedemptionsAction({ clientId })),
-    ]).then(([summary, rewards, redemptions]) => {
+      callAction(() => getTierProgressAction({ clientId })),
+    ]).then(([summary, rewards, redemptions, tier]) => {
       if (!alive.current || read !== reads.current) return;
       setRefreshing(false);
       if (!summary.ok)
@@ -152,6 +160,7 @@ export function ClientLoyalty({
         summary: summary.data,
         rewards: rewards.data,
         redemptions: redemptions.data,
+        tier: tier.ok ? tier.data : null,
       });
     });
     return () => {
@@ -163,6 +172,7 @@ export function ClientLoyalty({
     getClientLoyaltyAction,
     listRewardsAction,
     listClientRedemptionsAction,
+    getTierProgressAction,
   ]);
 
   useEffect(() => {
@@ -236,7 +246,7 @@ export function ClientLoyalty({
     );
   }
 
-  const { summary, rewards, redemptions } = load;
+  const { summary, rewards, redemptions, tier } = load;
   const issued = redemptions.filter((item) => item.status === "issued");
   const past = redemptions.filter((item) => item.status !== "issued");
   const shownPast = showAll ? past : past.slice(0, SHOWN_PAST);
@@ -269,6 +279,8 @@ export function ClientLoyalty({
             : `${points(summary.pointsCredited)} gagnés · ${points(summary.pointsDebited)} dépensés`}
         </p>
       </div>
+
+      <Tier progress={tier} />
 
       {!summary.programActive ? (
         <Notice tone="info">
@@ -547,6 +559,45 @@ function PendingOperations({
         })}
       </ul>
     </Notice>
+  );
+}
+
+/** The level these visits earned, and the perk to give because of it. */
+function Tier({ progress }: { progress: TierProgressDto | null }) {
+  if (!progress)
+    return (
+      <p className="text-[13.5px] text-ink-muted">
+        Son niveau n’a pas pu être lu.
+      </p>
+    );
+  const { tiers, currentValue, windowDays } = progress;
+  if (tiers.length === 0) return null;
+  const { current, next } = tierStanding(progress);
+  return (
+    <div className="flex flex-col gap-3 rounded-2xl border border-line px-4 py-4">
+      <div className="flex flex-col gap-1">
+        <h3 className="font-display text-[21px] leading-tight wrap-anywhere text-ink">
+          {current ? `Niveau ${current.name}` : "Pas encore de niveau"}
+        </h3>
+        {current?.perk ? (
+          <p className="text-[14.5px] wrap-anywhere text-ink">
+            À lui offrir : {current.perk}
+          </p>
+        ) : null}
+        <p className="text-[13.5px] text-ink-muted">
+          {currentValue ? visitCount(currentValue) : "Aucune visite terminée"}{" "}
+          sur les {windowLabel(windowDays)}.{" "}
+          {next
+            ? `Encore ${visitCount(next.threshold - currentValue)} avant ${next.name}.`
+            : "C’est le plus haut niveau."}
+        </p>
+      </div>
+      <VisitStairs
+        thresholds={tiers.map(({ threshold }) => threshold)}
+        value={currentValue}
+        className="h-14"
+      />
+    </div>
   );
 }
 

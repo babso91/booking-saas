@@ -1,5 +1,6 @@
 import {
   configuredConnect,
+  configuredRefunds,
   dispatchPayment,
 } from "@/features/client-payments/stripe";
 import { isAuthorizedCronRequest } from "@/lib/cron-auth";
@@ -9,9 +10,11 @@ export async function POST(request: Request) {
     return new Response(null, { status: 401 });
   try {
     const admin = createAdminSupabaseClient(),
-      send = configuredConnect();
+      send = configuredConnect(),
+      refundsOf = configuredRefunds();
     let processed = 0;
-    while (processed < 5 && (await dispatchPayment(admin, send))) processed++;
+    while (processed < 5 && (await dispatchPayment(admin, send, refundsOf)))
+      processed++;
     return Response.json({ processed });
   } catch {
     return new Response(null, { status: 503 });

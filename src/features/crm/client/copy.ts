@@ -67,6 +67,7 @@ export const emailTitles: Record<EmailType, string> = {
   appointment_reminder: "Rappel de rendez-vous",
   appointment_changed: "Email de modification de rendez-vous",
   appointment_cancelled: "Email d’annulation de rendez-vous",
+  payment_refunded: "Email de remboursement",
   points_earned: "Email de points gagnés",
   reward_unlocked: "Email de récompense débloquée",
   reactivation: "Email de relance",

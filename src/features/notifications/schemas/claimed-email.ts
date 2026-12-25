@@ -34,11 +34,10 @@ export const emailMessageSchema = z.object({
     .optional(),
 });
 
-export const claimedEmailSchema = z.object({
+const claimSchema = z.object({
   id: z.uuid(),
   claimId: z.uuid(),
   businessId: z.uuid(),
-  type: emailTypeSchema,
   attempt: z.number().int().min(1),
   recipient: z.string().min(3).max(254),
   /**
@@ -46,6 +45,18 @@ export const claimedEmailSchema = z.object({
    * was one: sent again as is (same request, same idempotency key).
    */
   message: emailMessageSchema.nullable(),
+  business: z.object({
+    name: z.string().min(1),
+    slug: z.string().min(1),
+    contactEmail: z.string().nullable(),
+    phone: z.string().nullable(),
+    location: z.string().nullable(),
+    timezone: z.string().min(1),
+  }),
+});
+
+export const visitEmailSchema = claimSchema.extend({
+  type: emailTypeSchema,
   /**
    * Why: an unexpected closure of the business (closure_commit), with the
    * professional's optional words to her customers. Null for any other email.
@@ -56,14 +67,6 @@ export const claimedEmailSchema = z.object({
       message: z.string().max(500).nullable(),
     })
     .nullish(),
-  business: z.object({
-    name: z.string().min(1),
-    slug: z.string().min(1),
-    contactEmail: z.string().nullable(),
-    phone: z.string().nullable(),
-    location: z.string().nullable(),
-    timezone: z.string().min(1),
-  }),
   appointment: z.object({
     id: z.uuid(),
     /** The version the template data was read from (see email_outbox_prepare). */
@@ -81,7 +84,31 @@ export const claimedEmailSchema = z.object({
   }),
 });
 
-export type ClaimedEmail = z.infer<typeof claimedEmailSchema>;
+/** Money on its way back to her card; without a visit when none was booked. */
+const refundEmailSchema = claimSchema.extend({
+  type: z.literal("payment_refunded"),
+  refund: z.object({
+    cents: z.int().positive(),
+    /** What she had paid: more than `cents` when a part is kept. */
+    paidCents: z.int().positive(),
+    service: z.string().nullable(),
+    firstName: z.string().nullable(),
+    localStartsAt: wallClock.nullable(),
+  }),
+  appointment: z.object({
+    id: z.uuid().nullable(),
+    version: z.int().nullable(),
+  }),
+});
+
+export const claimedEmailSchema = z.discriminatedUnion("type", [
+  visitEmailSchema,
+  refundEmailSchema,
+]);
+
+export type RefundEmail = z.infer<typeof refundEmailSchema>;
+/** About a visit: the confirmation, its reminder, a change, a cancellation. */
+export type ClaimedEmail = z.infer<typeof visitEmailSchema>;
 
 /** The claim of an item whose data could not be parsed (released as failed). */
 export const claimIdentitySchema = z.object({
