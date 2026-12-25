@@ -293,6 +293,28 @@ it("stops a week after a cancelled period, and at the end of the grace of an unp
   expect(await book()).toBe("booking_paused");
 });
 
+it("starts no trial for a business that paid before opening its page", async () => {
+  const { commandId, target } = await choose();
+  expect(target.trialEnd).toBeNull();
+  const end = new Date(Date.now() + 30 * 86_400_000).toISOString();
+  expect(await cardGiven(commandId, target.amountMinor, end)).toBe("applied");
+  expect((await summary()).trial).toBeNull();
+
+  // The page opens, then she cancels: a week after the period she paid.
+  expect(await book()).toBeNull();
+  await subscription(
+    "cancel_requested_at = now(), cancel_at = current_period_end",
+  );
+  const { trial, bookingStopsAt } = await summary();
+  expect(trial).toBeNull();
+  expect(Date.parse(bookingStopsAt!)).toBe(Date.parse(end) + 7 * 86_400_000);
+  const { rows } = await db.query(
+    "select private.trial_deferral($1) as defer_until",
+    [business.id],
+  );
+  expect(rows[0].defer_until).toBeNull();
+});
+
 it("never stops a business older than the rule", async () => {
   await db.query(
     "insert into private.platform_trials (business_id, settled_at) values ($1, now())",

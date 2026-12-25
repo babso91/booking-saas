@@ -105,7 +105,9 @@ create or replace function private.trial_paid()
 returns trigger language plpgsql security definer set search_path='' as $$
 begin
  if new.amount_minor=0 then return null;end if;
- update private.platform_trials set settled_at=now() where business_id=new.business_id and settled_at is null;
+ -- Paid before the page ever opened: settled all the same, no trial starts later.
+ insert into private.platform_trials(business_id,settled_at) values(new.business_id,now())
+ on conflict(business_id) do update set settled_at=now() where platform_trials.settled_at is null;
  return new;
 end;$$;
 revoke all on function private.trial_paid() from public;
