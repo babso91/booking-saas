@@ -208,9 +208,7 @@ export function paymentOutcome(
   if (summary.pending && summary.pending.status !== "scheduled")
     return "waiting";
   // Same plan as before: only the trial says whether her card was taken.
-  // (Paid before the page ever opened, it still says "not_started".)
-  if (summary.trial?.state === "running" || summary.trial?.state === "ended")
-    return "failed";
+  if (summary.trial && summary.trial.state !== "secured") return "failed";
   if (!target) return "paid";
   return summary.plan === target.plan && summary.cadence === target.cadence
     ? "paid"

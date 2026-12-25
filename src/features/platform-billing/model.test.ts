@@ -134,6 +134,7 @@ describe("the free trial and the page's stop", () => {
     const early = summary({
       trial: { state: "not_started", endsAt: null, chargesImmediately: false },
     });
-    expect(paymentOutcome(early, target)).toBe("paid");
+    expect(paymentOutcome(early, target)).toBe("failed");
+    expect(paymentOutcome({ ...early, trial: null }, target)).toBe("paid");
   });
 });
