@@ -9,7 +9,7 @@ import {
 } from "../schemas/claimed-email";
 import { calendarAttachment } from "../templates/calendar-attachment";
 import type { EmailPractical } from "../templates/practical";
-import { renderEmail } from "../templates/render";
+import { renderEmail, renderRefund } from "../templates/render";
 import {
   EmailTransportError,
   type EmailMessage,
@@ -180,13 +180,20 @@ async function deliver(
   // email up at once (a stable code, nothing about the customer logged).
   let message: EmailMessage | null = email.message;
   if (!message) {
-    const practical = await practicalFor(deps, practicals, email, fields);
+    const practical =
+      email.type === "payment_refunded"
+        ? null
+        : await practicalFor(deps, practicals, email, fields);
     try {
-      const rendered = (deps.render ?? renderEmail)(email, {
-        appUrl: deps.appUrl,
-        practical,
-      });
-      const attachment = calendarAttachment(email);
+      const rendered =
+        email.type === "payment_refunded"
+          ? renderRefund(email)
+          : (deps.render ?? renderEmail)(email, {
+              appUrl: deps.appUrl,
+              practical,
+            });
+      const attachment =
+        email.type === "payment_refunded" ? null : calendarAttachment(email);
       message = {
         to: email.recipient,
         from: deps.from,

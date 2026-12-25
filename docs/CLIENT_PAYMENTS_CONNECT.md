@@ -45,7 +45,7 @@ Migration 20270105100000_refund_on_cancellation.sql. Décidé par Babso le 24/12
 - **Avant de choisir** : `getOnlineMoneyAction({ appointmentId })` liste ce qui a été payé en ligne, avec `refundIfCustomerCancels` et `refundIfAbsent`. Sans `appointmentId` (propriétaire seul) : remboursements en cours (`refunding`) ou bloqués (`review`, à régler à la main).
 - **Côté client** : `BalanceDto.ifCancelled` (`refundCents`, `keptCents`) avant d’annuler, puis `refunding` et `refundedCents`.
 - **Absence** : l’argent part 24 h après, pour laisser corriger une erreur. Redevenu présent avant, rien ne part. Les frais automatiques d’une carte enregistrée attendent aussi 24 h ; demandés à la main, ils partent tout de suite.
-- **Payé sans rendez-vous** (créneau pris ou règle changée entre-temps) : la ligne apparaît dans la liste du ou de la propriétaire avec `appointmentId: null`, et `contact` (e-mail, sinon téléphone) pour joindre la personne. Ces coordonnées sont effacées dès que la somme est rendue. `contact` et le nom peuvent manquer si l’annonce de Stripe arrive plus d’une heure après la fin du délai de paiement.
+- **Payé sans rendez-vous** (créneau pris ou règle changée entre-temps) : la ligne apparaît dans la liste du ou de la propriétaire avec `appointmentId: null`, et `contact` (e-mail, sinon téléphone) pour joindre la personne. Ces coordonnées sont effacées dès que la somme est rendue ; l’adresse reste un jour de plus dans la file d’e-mails, le temps de prévenir la personne. `contact` et le nom peuvent manquer si l’annonce de Stripe arrive plus d’une heure après la fin du délai de paiement.
 - Le reste payé en ligne est toujours rendu si le rendez-vous n’a pas lieu.
 - « Ton argent » garde l’encaissement à sa date et ajoute une ligne `returned` le jour du remboursement.
 - Arrhes, annulation par le ou la pro : Higani rend la somme payée. Le double prévu par la loi reste à régler directement.
@@ -55,6 +55,14 @@ Migration 20270105100000_refund_on_cancellation.sql. Décidé par Babso le 24/12
 - **Rendu autrement** : `markRefundGivenAction({ id, method })`, `method` valant `cash` ou `transfer`, propriétaire seul, uniquement pour une ligne en `review`. La ligne disparaît, « Ton argent » ajoute un `returned` avec ce moyen, et un nouvel échec annoncé par Stripe ne la fait pas revenir. `stale_payment` : Stripe a rendu la somme entre-temps, ou c’est déjà noté ; relire. Pas de retour en arrière : demander confirmation, et rappeler de vérifier dans Stripe que la somme n’est pas déjà partie.
 - Côté client, `BalanceDto.refundedByHandCents` est la part de `refundedCents` qui n’est pas revenue sur la carte.
 
+### Abandon, relance, e-mail
+
+Migrations 20270108100000 et 20270109100000.
+
+- **Paiement abandonné** : `POST /api/client-payments/release` avec `{ checkoutId, requestId }` répond `{ released }`. Stripe annule d’abord le paiement, puis le créneau se libère. `released: false` : la carte est passée ou en cours, relire `status`. À appeler seulement sur un abandon clair (autre créneau, renoncement), jamais quand la page se recharge. Ensuite, un nouveau `requestId`.
+- **Relancer un remboursement** : `retryRefundAction({ id })`, propriétaire seul, ligne en `review`. La ligne repasse en `refunding` et part au passage suivant du cron, cinq minutes au moins après l’essai précédent. Higani lit d’abord chez Stripe ce qui a déjà été rendu : un remboursement déjà fait est reconnu, pas refait. `stale_payment` : relire.
+- **E-mail de remboursement** : envoyé quand Stripe confirme, par la file habituelle. Rien si la somme a été rendue en espèces ou par virement. Si un remboursement confirmé échoue plus tard, aucun second e-mail ne le dit.
+
 ### Carte enregistrée, annulation par téléphone
 
 - `getOnlineMoneyAction({ appointmentId })` ajoute une ligne `label: "fee"`, `state: "card"` tant que le rendez-vous est confirmé : `amount` (frais acceptés, rien n’est pris), `feeIfCustomerCancels` (0 si la personne est encore à temps), `feeIfAbsent`.
@@ -63,7 +71,7 @@ Migration 20270105100000_refund_on_cancellation.sql. Décidé par Babso le 24/12
 - Le ou la pro annule : jamais de frais. Un rendez-vous déjà annulé par le ou la pro ne peut plus être attribué à la personne (`stale_appointment`).
 - Prix, prestation ou fiche changés depuis la réservation : les frais ne sont plus dus, les deux montants valent 0.
 
-Limites connues : ni reçu séparé pour le reste, ni e-mail annonçant le remboursement, ni nouvel essai d’un remboursement en `review` depuis Higani. Absence dont une part a déjà été rendue, puis rendez-vous annulé par le ou la pro : le reste n’est pas rendu tout seul, l’écran doit dire ce qui est encore gardé (`amount` moins `refundCents`). Des frais déjà partis chez Stripe au moment où l’absence est corrigée restent prélevés : les rendre se fait dans Stripe. Un remboursement sans rendez-vous réussi puis rejeté par la banque revient en `review` sans nom ni contact, déjà effacés. « À temps » se mesure sur la date du rendez-vous au moment de l’annulation : déplacé avant, c’est la nouvelle date qui compte. Une somme notée comme rendue en espèces, puis remboursée aussi depuis Stripe, n’est pas signalée.
+Limites connues : pas de reçu séparé pour le reste. Absence dont une part a déjà été rendue, puis rendez-vous annulé par le ou la pro : le reste n’est pas rendu tout seul, l’écran doit dire ce qui est encore gardé (`amount` moins `refundCents`). Des frais déjà partis chez Stripe au moment où l’absence est corrigée restent prélevés : les rendre se fait dans Stripe. Un remboursement sans rendez-vous réussi puis rejeté par la banque revient en `review` sans nom ni contact, déjà effacés. « À temps » se mesure sur la date du rendez-vous au moment de l’annulation : déplacé avant, c’est la nouvelle date qui compte. Une somme notée comme rendue en espèces, puis remboursée aussi depuis Stripe, n’est pas signalée.
 
 ## Exploitation et vérifications avant activation
 

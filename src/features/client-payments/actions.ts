@@ -68,6 +68,26 @@ export async function markRefundGivenAction(input: unknown) {
   );
 }
 
+/**
+ * A refund in `review` asked again: back to `refunding`, sent within minutes.
+ * Owner only. `stale_payment`: it went through meanwhile, read again.
+ */
+export async function retryRefundAction(input: unknown) {
+  return runBusinessAction(
+    refundGivenSchema.pick({ id: true }),
+    input,
+    async ({ client, businessId }, { id }) => {
+      const { data, error } = await client.rpc("client_refund_retry", {
+        p_business_id: businessId,
+        p_id: id,
+      });
+      if (error) throw databaseException(error);
+      if (!data) throw new AppException("stale_payment");
+      return data;
+    },
+  );
+}
+
 /** Owner only, and only once her Stripe account is ready: PostgreSQL decides. */
 export async function savePaymentRuleAction(input: unknown) {
   return runBusinessAction(

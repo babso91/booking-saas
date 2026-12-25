@@ -15,7 +15,12 @@ import {
 export function connectTransport(key: string, http: typeof fetch = fetch) {
   return async (
     account: string,
-    path: "customers" | "payment_intents" | "setup_intents" | "refunds",
+    path:
+      | "customers"
+      | "payment_intents"
+      | "setup_intents"
+      | "refunds"
+      | `${"payment_intents" | "setup_intents"}/${string}/cancel`,
     id: string,
     fields: Record<string, string>,
   ) => {
@@ -41,12 +46,37 @@ export function connectTransport(key: string, http: typeof fetch = fetch) {
       .parse(await response.json());
   };
 }
-export function configuredConnect() {
+const refundsSchema = z.object({
+  data: z.array(
+    z.object({
+      id: z.string(),
+      amount: z.int(),
+      status: z.string().nullable(),
+      metadata: z.record(z.string(), z.string()).nullish(),
+    }),
+  ),
+});
+/** What Stripe already returned of a payment, read before asking again. */
+export function refundsReader(key: string, http: typeof fetch = fetch) {
+  return async (account: string, intent: string) => {
+    const query = new URLSearchParams({ payment_intent: intent, limit: "100" });
+    const response = await http(`https://api.stripe.com/v1/refunds?${query}`, {
+      redirect: "error",
+      signal: AbortSignal.timeout(8000),
+      headers: { Authorization: "Bearer " + key, "Stripe-Account": account },
+    });
+    if (!response.ok) throw new AppException("booking_unavailable");
+    return refundsSchema.parse(await response.json()).data;
+  };
+}
+function connectKey() {
   const key = process.env.STRIPE_CONNECT_SECRET_KEY;
   if (!key || !/^sk_(live|test)_/.test(key))
     throw new AppException("booking_unavailable");
-  return connectTransport(key);
+  return key;
 }
+export const configuredConnect = () => connectTransport(connectKey());
+export const configuredRefunds = () => refundsReader(connectKey());
 type Transport = ReturnType<typeof connectTransport>;
 export async function beginCheckout(
   admin: AppSupabaseClient,
@@ -92,6 +122,47 @@ export async function beginCheckout(
   if (binding.error || binding.data !== true)
     throw new AppException("slot_unavailable");
   return { ...h, clientSecret: intent.client_secret };
+}
+
+const releaseSchema = z.object({
+  released: z.boolean(),
+  account: z.string(),
+  intent: z.string().nullable(),
+});
+/**
+ * A checkout given up: its slot is free at once. False when her card went
+ * through, or may have: the slot stays hers and the signed event decides.
+ */
+export async function releaseCheckout(
+  admin: AppSupabaseClient,
+  ids: { checkoutId: string; requestId: string },
+  send: Transport,
+): Promise<boolean> {
+  const release = async (cancelled: boolean) => {
+    const { data, error } = await admin.rpc("client_checkout_release", {
+      p_id: ids.checkoutId,
+      p_request_id: ids.requestId,
+      p_cancelled: cancelled,
+    });
+    if (error) throw databaseException(error);
+    if (!data) throw new AppException("not_found");
+    return releaseSchema.parse(data);
+  };
+  const { released, account, intent } = await release(false);
+  if (released || !intent) return released;
+  const kind = intent.startsWith("seti_") ? "setup_intents" : "payment_intents";
+  try {
+    const { status } = await send(
+      account,
+      `${kind}/${intent}/cancel`,
+      ids.checkoutId + ":cancel",
+      {},
+    );
+    if (status !== "canceled") return false;
+  } catch {
+    return false;
+  }
+  return (await release(true)).released;
 }
 
 /** The rest of a visit, for the customer signed in to her own space. */
@@ -225,10 +296,13 @@ const work = z.object({
   intent: z.string(),
   customer: z.string().nullable(),
   method: z.string().nullable(),
+  /** How many times the professional asked for this refund again. */
+  tries: z.int().default(0),
 });
 export async function dispatchPayment(
   admin: AppSupabaseClient,
   send: Transport,
+  refundsOf?: ReturnType<typeof refundsReader>,
 ) {
   const job = await admin.rpc("client_payment_claim");
   if (job.error) throw new AppException("internal");
@@ -243,7 +317,7 @@ export async function dispatchPayment(
     request = [
       j.account,
       "refunds",
-      j.checkoutId + ":refund",
+      j.checkoutId + ":refund" + (j.tries ? ":" + j.tries : ""),
       {
         ...meta,
         payment_intent: j.intent,
@@ -269,7 +343,18 @@ export async function dispatchPayment(
   }
   let result;
   try {
-    result = await send(...request);
+    if (j.tries) {
+      // Asked again: what Stripe already returned is never returned twice.
+      if (!refundsOf) throw new AppException("internal");
+      const made = (await refundsOf(j.account, j.intent)).filter(
+        ({ status }) => status !== "failed" && status !== "canceled",
+      );
+      const total = made.reduce((sum, { amount }) => sum + amount, 0);
+      result =
+        made.find((r) => r.metadata?.client_payment === j.checkoutId) ??
+        (total >= j.amount ? made[0] : undefined);
+    }
+    result ??= await send(...request);
   } catch {
     // Refused or uncertain outcome: reconcile manually, never auto-replay.
     result = null;
