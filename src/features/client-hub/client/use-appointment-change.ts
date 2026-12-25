@@ -1,11 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 
-import type { ClientHubAppointmentDetailDto } from "../types";
 import type { HubError, HubResult } from "./api";
 import { useClientHub } from "./session";
 
 /**
- * One change of an appointment (cancelled or moved) at a time, sent for the
+ * One change of an appointment (cancelled, moved, its form answered) at a time, sent for the
  * customer the page confirmed. A lost answer is asked again with the same
  * request id: the server replays it, nothing happens twice.
  */
@@ -25,7 +24,7 @@ export function useAppointmentChange() {
     post: (
       requestId: string,
       signal: AbortSignal,
-    ) => Promise<HubResult<ClientHubAppointmentDetailDto>>,
+    ) => Promise<HubResult<unknown>>,
   ): Promise<"done" | HubError | null> {
     if (busy.current || hub.session.status !== "signed-in") return null;
     busy.current = true;

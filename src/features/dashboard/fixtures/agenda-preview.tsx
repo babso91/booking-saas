@@ -1,7 +1,12 @@
 "use client";
 
 import { DateJump } from "@/features/agenda/components/date-jump";
-import { useMemo, useState, type ComponentType } from "react";
+import {
+  useMemo,
+  useState,
+  useSyncExternalStore,
+  type ComponentType,
+} from "react";
 import { Sheet } from "@/components/ui/sheet";
 import { shiftAnchor, visibleRange } from "@/features/agenda/client/dates";
 import { restrictToDays } from "@/features/agenda/client/layout";
@@ -55,6 +60,12 @@ export function AgendaPreview({
     includeCancelled,
     setIncludeCancelled,
   } = useSamplePosition(date, initialView);
+  // A sheet never opens in the server's page: `&rdv=` waits for the browser.
+  const inBrowser = useSyncExternalStore(
+    () => () => {},
+    () => true,
+    () => false,
+  );
   const [panel, setPanel] = useState<PreviewPanel | null>(() => {
     const visit = week.appointments.find(
       (appointment) => appointment.id === initialVisitId,
@@ -147,7 +158,7 @@ export function AgendaPreview({
       banners={null}
       panels={
         <Sheet
-          open={panel !== null}
+          open={inBrowser && panel !== null}
           onClose={close}
           title={heading}
           description={
@@ -173,6 +184,7 @@ export function AgendaPreview({
               }}
               onRefresh={async () => null}
               onRepeated={() => {}}
+              frozenNow={now}
             />
           )}
           {panel && (panel.kind === "edit" || panel.kind === "create") && (

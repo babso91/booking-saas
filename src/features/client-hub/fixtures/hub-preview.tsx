@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 
+import { starts } from "@/features/client-forms/starts";
+import type { ClientFormDto } from "@/features/client-forms/types";
 import type { BalanceDto } from "@/features/client-payments/contracts";
 import {
   installStripe,
@@ -30,7 +32,8 @@ export type HubPreviewState =
   | "annuler"
   | "garde"
   | "annule"
-  | "remis";
+  | "remis"
+  | "questions";
 
 function installFakes(state: HubPreviewState) {
   const real = window.fetch.bind(window);
@@ -52,7 +55,7 @@ function installFakes(state: HubPreviewState) {
   if (state === "regle") settle();
   // Not begun yet: an hour she may cancel, half of the deposit given back,
   // or none of it.
-  const ahead = state === "annuler" || state === "garde";
+  const ahead = ["annuler", "garde", "questions"].includes(state);
   const back = state === "garde" ? 0 : deposit / 2;
   if (ahead)
     balance = {
@@ -106,7 +109,7 @@ function installFakes(state: HubPreviewState) {
               reason: null,
             },
             reschedule:
-              state === "annuler"
+              state !== "garde"
                 ? {
                     allowed: true,
                     deadlineAt: new Date(startsAt - 86_400_000).toISOString(),
@@ -136,6 +139,31 @@ function installFakes(state: HubPreviewState) {
       endsAt: new Date(Date.parse(startsAt) + 90 * 60_000).toISOString(),
       actions: visit.actions && { ...visit.actions, version: 2 },
     };
+  };
+  const draft = starts.find(({ trade }) => trade === "Coiffure")!.draft;
+  let receipt: ClientFormDto["receipt"] = null;
+  const forms = (): ClientFormDto[] =>
+    state === "questions"
+      ? [
+          {
+            appointmentId: VISIT,
+            assignmentId: "30000000-0000-4000-8000-000000000001",
+            templateVersionId: "30000000-0000-4000-8000-000000000002",
+            title: draft.title,
+            businessName: place.name,
+            intro: draft.intro,
+            status: receipt ? "submitted" : "assigned",
+            expiresAt: visit.startsAt,
+            canSubmit: !receipt,
+            review: draft.review,
+            fields: draft.fields,
+            receipt,
+          },
+        ]
+      : [];
+  const answer = () => {
+    receipt = { receiptId: VISIT, submittedAt: new Date().toISOString() };
+    return { ...receipt, status: "submitted" };
   };
   // Closed on Sundays, a full Wednesday, a few hours left the other days.
   const slotsOn = (date: string) => {
@@ -174,16 +202,20 @@ function installFakes(state: HubPreviewState) {
       ? profile
       : url.pathname.endsWith("/reschedule-slots")
         ? slotsOn(url.searchParams.get("date")!)
-        : url.pathname.endsWith("/balance")
-          ? init?.method === "POST"
-            ? {
-                paymentId: VISIT,
-                account: "acct_apercu",
-                amount: balance.dueCents,
-                clientSecret: "apercu",
-              }
-            : balance
-          : visit;
+        : url.pathname.endsWith("/forms")
+          ? forms()
+          : url.pathname.endsWith("/submission")
+            ? answer()
+            : url.pathname.endsWith("/balance")
+              ? init?.method === "POST"
+                ? {
+                    paymentId: VISIT,
+                    account: "acct_apercu",
+                    amount: balance.dueCents,
+                    clientSecret: "apercu",
+                  }
+                : balance
+              : visit;
     return new Response(JSON.stringify({ data }), {
       headers: {
         "Content-Type": "application/json",

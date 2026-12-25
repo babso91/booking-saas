@@ -10,6 +10,11 @@ import type {
   BalanceCheckoutDto,
   BalanceDto,
 } from "@/features/client-payments/contracts";
+import type {
+  ClientFormDto,
+  FormReceiptDto,
+} from "@/features/client-forms/types";
+import type { SubmissionInput } from "@/features/client-forms/schemas";
 import type { AppErrorCode } from "@/lib/errors";
 
 // The Client Hub routes (docs/CLIENT_HUB_CONTRACT.md), called from the
@@ -244,6 +249,26 @@ export function openBalance(
     ...json("POST", { acceptedCents }),
     signal,
   });
+}
+
+/** The forms asked of her in this business, each naming its visit. */
+export function fetchForms(businessId: string, signal?: AbortSignal) {
+  return request<ClientFormDto[]>(`${business(businessId)}/forms`, {
+    method: "GET",
+    signal,
+  });
+}
+
+export function submitForm(
+  businessId: string,
+  assignmentId: string,
+  input: SubmissionInput,
+  signal?: AbortSignal,
+) {
+  return request<FormReceiptDto>(
+    `${business(businessId)}/forms/${encodeURIComponent(assignmentId)}/submission`,
+    { ...json("POST", input), signal },
+  );
 }
 
 export function fetchLoyalty(businessId: string, signal?: AbortSignal) {

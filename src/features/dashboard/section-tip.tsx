@@ -95,6 +95,11 @@ const tipCopy: Partial<Record<DashboardSection, Copy>> = {
     text: (clients) =>
       `Baisse un prix pour un temps, ou donne un code. Tes ${clients} voient la remise avant de confirmer.`,
   },
+  forms: {
+    title: "Questionnaires",
+    text: (clients) =>
+      `Pose tes questions avant le rendez-vous. Tes ${clients} répondent en ligne, tu lis tout au même endroit.`,
+  },
   loyalty: {
     title: "Fidélité",
     text: (clients) =>

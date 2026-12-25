@@ -32,6 +32,7 @@ import { HubPage, bookingHref, hubHref } from "./hub-shell";
 import { AppointmentCancellation } from "./appointment-cancel";
 import { AppointmentMove } from "./appointment-move";
 import { AppointmentBalance } from "./balance";
+import { VisitForms } from "./visit-forms";
 
 export function HubAppointmentDetail({
   businessId,
@@ -226,6 +227,11 @@ function Detail({
             cardKey={cardKey}
             read={balance}
           />
+        ) : null}
+
+        {/* Only a business that opened her space can ask her something. */}
+        {listed && upcoming ? (
+          <VisitForms businessId={id} appointmentId={appointment.id} />
         ) : null}
 
         {practical ? (

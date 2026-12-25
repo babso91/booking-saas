@@ -263,7 +263,7 @@ function AreaFrame({ business, current = "agenda", children }: ShellProps) {
             href={FORMS}
             className={item("forms")}
           >
-            <NoteIcon size={18} /> Fiches pré-RDV
+            <NoteIcon size={18} /> Questionnaires
           </RoomLink>
           <RoomLink
             section="autofill"

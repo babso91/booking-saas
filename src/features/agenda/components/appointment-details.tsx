@@ -15,6 +15,7 @@ import {
 } from "@/components/ui/icons";
 import type { AgendaAppointmentDto } from "@/features/agenda/data/agenda";
 import { callAction, type UiError } from "@/features/auth/client/call-action";
+import { AppointmentForms } from "@/features/client-forms/components/appointment-forms";
 
 import { formatDuration, formatFullDate, timeOf } from "../client/dates";
 import { formatPrice } from "../client/money";
@@ -80,6 +81,7 @@ export function AppointmentDetails({
   onUpdated,
   onRefresh,
   onRepeated,
+  frozenNow,
 }: {
   appointment: AgendaAppointmentDto;
   /** The business zone sent by the server, or null (labels without offsets). */
@@ -93,6 +95,8 @@ export function AppointmentDetails({
   onRefresh: () => Promise<UiError | null>;
   /** New dates were added to the agenda. */
   onRepeated: () => void;
+  /** A preview's own time, on its invented day. */
+  frozenNow?: number;
 }) {
   const [pending, setPending] = useState<Transition | null>(null);
   const [confirming, setConfirming] = useState<Transition | null>(null);
@@ -105,7 +109,7 @@ export function AppointmentDetails({
   const [error, setError] = useState<UiError | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   // Read once per opening: only used to explain why an action is unavailable.
-  const [openedAt] = useState(() => Date.now());
+  const [openedAt] = useState(() => frozenNow ?? Date.now());
 
   const date = appointment.localStartsAt.slice(0, 10);
   const start = timeWithOccurrence(
@@ -280,6 +284,13 @@ export function AppointmentDetails({
           lazyLoad={travelEnabled && appointment.travel !== null}
         />
       ) : null}
+
+      <AppointmentForms
+        appointment={appointment}
+        timeZone={zone?.timeZone}
+        businessName={businessName?.trim()}
+        ahead={status === "confirmed" && !started}
+      />
 
       <div className="flex flex-col gap-2.5">
         <Button variant="secondary" size="md" fullWidth onClick={onEdit}>
