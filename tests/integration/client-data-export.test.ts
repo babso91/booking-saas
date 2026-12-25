@@ -633,3 +633,110 @@ describe("point 205 with her reviews (point 8)", () => {
     ]);
   });
 });
+
+it("also exports addresses, payments, quotes, packages, gift cards, requests and messages, hers only", async () => {
+  const code = "HIG-ABCD-2345";
+  const token = randomUUID().replaceAll("-", "").repeat(2);
+  const lou = await createClientRecord(business.id, "lou@client.test", "Lou");
+  const onApproval = await createService(business.id, { name: "Projet" });
+  await db.query(
+    "update public.services set requires_approval = true where id = $1",
+    [onApproval],
+  );
+  const fill = async (client: string, email: string, word: string) => {
+    const visit = await insertAppointment({
+      businessId: business.id,
+      clientId: client,
+      serviceId: service,
+      startsAt:
+        word === "HERS" ? "2036-12-02T09:00:00Z" : "2036-12-03T09:00:00Z",
+      endsAt: word === "HERS" ? "2036-12-02T10:00:00Z" : "2036-12-03T10:00:00Z",
+    });
+    await db.query(
+      "update public.appointments set service_address=$2,access_notes='Code 12' where id=$1",
+      [visit, `rue ${word}`],
+    );
+    await db.query(
+      `insert into private.client_checkouts(business_id,service_id,request_id,fingerprint,network_key,account_id,rule,total,amount,
+        occupied,expires_at,state,appointment_id,paid_at,refund_amount,refunded_at,livemode)
+       values($1,$2,gen_random_uuid(),'print','net','acct_secret','{"mode":"deposit","label":"acompte"}',6500,2000,
+        '[2036-12-02,2036-12-03)',now(),'refunded',$3,now(),1500,now(),true)`,
+      [business.id, service, visit],
+    );
+    await db.query(
+      `insert into private.session_packages(business_id,client_id,service_id,issue_request,title,sessions,remaining)
+       values($1,$2,$3,gen_random_uuid(),$4,5,5)`,
+      [business.id, client, service, `Forfait ${word}`],
+    );
+    await db.query(
+      `insert into public.booking_requests(business_id,service_id,request_id,requested_starts_at,requested_duration_minutes,
+        requested_price_cents,service_name_snapshot,client_first_name,client_email,project_brief)
+       values($1,$2,gen_random_uuid(),now(),60,6500,'Soin','X',$3,$4)`,
+      [business.id, onApproval, email, `Projet ${word}`],
+    );
+    await db.query(
+      `insert into public.gift_cards(business_id,code,initial_amount_cents,remaining_amount_cents,buyer_name,recipient_name,
+        recipient_email,personal_message,expires_at)
+       values($1,$2,5000,5000,'Acheteur Discret','X',$3,$4,now()+interval '1 year')`,
+      [
+        business.id,
+        word === "HERS" ? code : "HIG-ZZZZ-9999",
+        email,
+        `Cadeau ${word}`,
+      ],
+    );
+    await db.query(
+      `insert into private.group_quotes(business_id,client_id,token_hash,title,lines,discount_percent,deposit_mode,deposit_percent,
+        subtotal_cents,discount_cents,total_cents,deposit_cents,total_duration_minutes,currency,valid_days,expires_at,request_id)
+       values($1,$2,$3,$4,'[]',0,'none',0,9000,0,9000,0,60,'EUR',30,now()+interval '30 days',gen_random_uuid())`,
+      [
+        business.id,
+        client,
+        word === "HERS" ? token : token.split("").reverse().join(""),
+        `Devis ${word}`,
+      ],
+    );
+    await db.query(
+      "insert into public.sms_outbox(appointment_id,business_id,kind) values($1,$2,'reminder_j1')",
+      [visit, business.id],
+    );
+  };
+  await fill(ines, "ines@client.test", "HERS");
+  await fill(lou, "lou@client.test", "THEIRS");
+
+  const { data, error } = await exportOf(owner, ines);
+  expect(error).toBeNull();
+  expect(data).toMatchObject({
+    homeVisits: [{ address: "rue HERS", accessNotes: "Code 12" }],
+    onlinePayments: [
+      {
+        type: "acompte",
+        amountCents: 2000,
+        state: "refunded",
+        refundedCents: 1500,
+        test: false,
+      },
+    ],
+    moneyReceived: [],
+    receipts: [],
+    receiptBuyer: null,
+    quotes: [{ title: "Devis HERS", totalCents: 9000 }],
+    packages: [{ title: "Forfait HERS", remaining: 5, used: [] }],
+    giftCards: [{ message: "Cadeau HERS", remainingCents: 5000 }],
+    bookingRequests: [{ project: "Projet HERS", photos: 0 }],
+    textMessages: [{ type: "reminder_j1" }],
+    ownChanges: [],
+    reviews: [],
+  });
+  const text = JSON.stringify(data);
+  // Whoever has the code can spend it; who offered it is someone else.
+  for (const hidden of [
+    "THEIRS",
+    code,
+    token,
+    "Acheteur Discret",
+    "acct_secret",
+    "fingerprint",
+  ])
+    expect(text, hidden).not.toContain(hidden);
+});
