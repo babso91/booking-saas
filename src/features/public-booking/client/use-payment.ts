@@ -9,6 +9,7 @@ import {
 
 import {
   postCheckout,
+  postCheckoutRelease,
   postCheckoutStatus,
   type BookingError,
   type Checkout,
@@ -32,6 +33,8 @@ import {
 export type PaymentPhase =
   | "none"
   | "opening"
+  /** Given up: its slot is being freed. */
+  | "leaving"
   /** Her card is asked; `message`: why the last one was refused. */
   | "card"
   | "paying"
@@ -98,6 +101,42 @@ export function usePayment({
     setPhase("none");
   }
 
+  /**
+   * Given up on purpose, before any card was accepted: frees its slot.
+   * "sent": it went through after all, its answer is being asked. "kept":
+   * not freed, so nothing else may be opened (she could pay twice).
+   */
+  async function giveUp(): Promise<"free" | "sent" | "kept"> {
+    if (!held) return "free";
+    if (held.sent !== "no" || lock.current) return "kept";
+    const current = held;
+    lock.current = true;
+    setMessage(null);
+    setPhase("leaving");
+    const ids = [current.checkoutId, current.key.id] as const;
+    const answer = await postCheckoutRelease(...ids);
+    if (answer.ok && answer.data.released) {
+      forget();
+      return "free";
+    }
+    const status = answer.ok ? await postCheckoutStatus(...ids) : null;
+    if (!alive.current) return "kept";
+    if (status?.ok && status.data.state === "expired") {
+      forget();
+      return "free";
+    }
+    if (status?.ok && status.data.state !== "pending") {
+      void check(current);
+      return "sent";
+    }
+    lock.current = false;
+    setMessage(
+      "Ce créneau n’a pas pu être libéré. Réessayez, ou reprenez-le tel quel.",
+    );
+    setPhase("none");
+    return "kept";
+  }
+
   // The slot is let go at its time: the card is not asked any longer.
   const until = held?.sent === "yes" ? null : (held?.until ?? null);
   useEffect(() => {
@@ -153,11 +192,20 @@ export function usePayment({
   }
 
   /** Holds the slot and asks her card; or why it could not. */
-  function open({ fingerprint, ...request }: PaymentRequest) {
+  async function open({
+    fingerprint,
+    ...request
+  }: PaymentRequest): Promise<BookingError | null> {
     // Back from the review with nothing changed: the same fields.
     if (live && held?.key.fingerprint === fingerprint) {
       setPhase("card");
-      return Promise.resolve(null);
+      return null;
+    }
+    // Something changed since: the first one goes, or it would block her.
+    if (held && held.key.fingerprint !== fingerprint) {
+      const left = await giveUp();
+      if (left === "sent") return null;
+      if (left === "kept") return { code: "booking_unavailable" };
     }
     return begin(
       { ...request, key: requestKeyFor(lastKey.current, fingerprint) },
@@ -290,8 +338,8 @@ export function usePayment({
     /** She stepped back to read again: the slot stays hers meanwhile. */
     leave: () => setPhase("none"),
     forget,
+    giveUp,
     takeBack,
-    fail: setMessage,
   };
 }
 

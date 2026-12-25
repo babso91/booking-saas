@@ -36,9 +36,11 @@ export function PaymentStep({
     ? deposit
       ? `Payer ${deposit.the}`
       : "Enregistrer votre carte"
-    : isAwaited(phase) || phase === "opening" || phase === "none"
-      ? "Presque fini"
-      : "Rien n’a été réservé";
+    : phase === "leaving"
+      ? "Un instant"
+      : isAwaited(phase) || phase === "opening" || phase === "none"
+        ? "Presque fini"
+        : "Rien n’a été réservé";
 
   return (
     <section
@@ -71,7 +73,10 @@ export function PaymentStep({
           refusal={payment.message}
           onPay={() => void payment.pay()}
         />
-      ) : isAwaited(phase) || phase === "opening" || phase === "none" ? (
+      ) : isAwaited(phase) ||
+        phase === "opening" ||
+        phase === "leaving" ||
+        phase === "none" ? (
         <Awaiting flow={flow} />
       ) : (
         <Ended flow={flow} />
@@ -176,10 +181,14 @@ function Awaiting({ flow }: { flow: BookingFlow }) {
               ? deposit
                 ? "Paiement envoyé"
                 : "Carte envoyée"
-              : "Un instant"}
+              : phase === "leaving"
+                ? "Votre créneau se libère"
+                : "Un instant"}
           </span>
           <span className="text-[14px] leading-snug text-ink-soft">
-            Votre rendez-vous se confirme, restez sur cette page.
+            {phase === "leaving"
+              ? "Rien n’est débité."
+              : "Votre rendez-vous se confirme, restez sur cette page."}
           </span>
         </p>
       </div>
@@ -258,10 +267,13 @@ function Ended({ flow }: { flow: BookingFlow }) {
 
 /** A payment she left in time: her slot is still hers, one tap away. */
 export function PaymentNotice({ flow }: { flow: BookingFlow }) {
-  const { held, phase, message, forget } = flow.payment;
+  const { held, phase, message } = flow.payment;
   // Read when it appears: it goes by itself at the end of its time.
   const [now] = useState(() => Date.now());
-  if (!held || held.sent !== "no" || (phase !== "none" && phase !== "opening"))
+  if (
+    held?.sent !== "no" ||
+    (phase !== "none" && phase !== "opening" && phase !== "leaving")
+  )
     return null;
   return (
     <Notice
@@ -283,7 +295,7 @@ export function PaymentNotice({ flow }: { flow: BookingFlow }) {
             type="button"
             className={linkAction}
             disabled={flow.isSending}
-            onClick={forget}
+            onClick={flow.actions.leaveHeldSlot}
           >
             Laisser ce créneau
           </button>

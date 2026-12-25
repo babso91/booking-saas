@@ -29,7 +29,7 @@ it("a stuck refund comes first, and says what is left to do", () => {
   const [stuck, onItsWay, waiting] = list
     .getAllByRole("button")
     .filter((button) => button.hasAttribute("aria-expanded"));
-  expect(stuck!.textContent).toMatch(/Inès Faure.*À rendre toi-même.*65/);
+  expect(stuck!.textContent).toMatch(/Inès Faure.*Bloqué, à toi de voir.*65/);
   // The sum that goes back, not the one that was paid.
   expect(onItsWay!.textContent).toMatch(/Hugo Lambert.*Part tout seul.*14,25/);
   // Given back by hand meanwhile, it would be paid twice.
@@ -67,9 +67,20 @@ it("a refund handed over in cash is asked twice, then leaves the list and the to
   fireEvent.click(ask.getByRole("button", { name: "Oui, c’est réglé" }));
   expect(await screen.findByText(/Noté : 65.*rendus en espèces/)).toBeTruthy();
   expect(
-    screen.queryByRole("button", { name: /Inès Faure.*À rendre toi-même/ }),
+    screen.queryByRole("button", { name: /Inès Faure.*Bloqué, à toi de voir/ }),
   ).toBeNull();
   expect(screen.getByText("Remboursement · en espèces")).toBeTruthy();
+});
+
+it("a stuck refund asked again leaves with the others, and the total stays", async () => {
+  show(sampleRefunds);
+  const list = within(screen.getByRole("region", { name: "Remboursements" }));
+  fireEvent.click(list.getByRole("button", { name: "Relancer" }));
+  expect(await screen.findByText(/Remboursement relancé/)).toBeTruthy();
+  expect(
+    list.getByRole("button", { name: /Inès Faure.*Part tout seul/ }),
+  ).toBeTruthy();
+  expect(list.queryByRole("button", { name: "Relancer" })).toBeNull();
 });
 
 it("a late cancellation told by phone waits for the pro, on its own", async () => {
