@@ -24,12 +24,14 @@ it("shows the professional and public calendars on mobile and keeps the cancella
   });
   await page.goto(`${APP}/app/settings/hours`);
   const trigger = await hydrated(
-    page.getByRole("button", { name: "Règle d’annulation", exact: true }),
+    page.getByRole("button", { name: "Annuler ou déplacer en ligne" }),
   );
-  const dialog = page.getByRole("dialog", { name: "Annulation en ligne" });
+  const dialog = page.getByRole("dialog", {
+    name: "Annuler ou déplacer en ligne",
+  });
   expect(await dialog.count()).toBe(0);
   await trigger.click();
-  await dialog.getByLabel("Autoriser l’annulation").waitFor();
+  await dialog.getByLabel("Annuler seul").waitFor();
   await dialog.getByRole("button", { name: "Fermer" }).click();
   await dialog.waitFor({ state: "hidden" });
   expect(await noSideScroll(page)).toBe(true);

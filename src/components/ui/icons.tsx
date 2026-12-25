@@ -308,6 +308,13 @@ export const CoinsIcon = (props: IconProps) => (
   </Icon>
 );
 
+export const TagIcon = (props: IconProps) => (
+  <Icon {...props}>
+    <path d="M4 5.5A1.5 1.5 0 0 1 5.5 4h6.1a2 2 0 0 1 1.4.6l6.4 6.4a2 2 0 0 1 0 2.8l-5.6 5.6a2 2 0 0 1-2.8 0L4.6 13a2 2 0 0 1-.6-1.4z" />
+    <path d="M8.5 8.5h.01" />
+  </Icon>
+);
+
 export const StarIcon = (props: IconProps) => (
   <Icon {...props}>
     <path d="M12 4l2.4 5 5.6.8-4 3.9 1 5.5-5-2.7-5 2.7 1-5.5-4-3.9 5.6-.8z" />

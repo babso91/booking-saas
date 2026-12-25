@@ -65,7 +65,7 @@ it("closes a booked day: one cancelled, one moved, her customers told in her wor
   });
   await planner.getByRole("heading", { name: /^2 rendez-vous le / }).waitFor();
   expect(await planner.innerText()).toContain(
-    "Pas d’e-mail : préviens-la toi-même au 06 11 22 33 44.",
+    "Pas d’e-mail : à prévenir toi-même au 06 11 22 33 44.",
   );
   // Inès: moved two days later, same time.
   await planner

@@ -40,15 +40,18 @@ import type { DirectoryClientDto } from "@/features/crm/types";
 import { PaymentSettingsContext } from "@/features/client-payments/payment-settings-actions";
 import { PaymentsRoom } from "@/features/money/components/payments-room";
 import { MoneyRoom } from "@/features/money/components/money-room";
+import { OffersRoom } from "@/features/money/components/offers-room";
 import { TodayMoney } from "@/features/money/components/today-money";
 import { VisitActionsContext } from "@/features/agenda/client/visit-actions";
 import { MoneyActionsContext } from "@/features/money/money-actions";
+import { OffersActionsContext } from "@/features/money/offers-actions";
 import { CatalogActionsContext } from "@/features/services/client/catalog-actions";
 import { ServicesManager } from "@/features/services/components/services-manager";
 import { PreviewAddClient } from "./preview-add";
 import { sampleCatalogActions } from "./sample-catalog";
 import { samplePaymentActions, samplePayments } from "./sample-payments";
 import { sampleMoney, sampleRefunds } from "./sample-money";
+import { sampleOffers } from "./sample-offers";
 import { sampleVisitActions } from "./sample-visit-actions";
 import { sampleFileActions } from "./sample-file";
 import { readSampleClients, sampleClients } from "./sample-clients";
@@ -83,6 +86,7 @@ const rooms = {
   services: "prestations",
   money: "argent",
   payments: "paiement",
+  offers: "offres",
 } as const;
 type Room = keyof typeof rooms;
 
@@ -138,6 +142,9 @@ export function DashboardPreview() {
   );
   const [catalog] = useState(sampleCatalogActions);
   const [money] = useState(sampleMoney);
+  const [offers] = useState(() =>
+    sampleOffers(query.get("offres") !== "aucune"),
+  );
   const [visitActions] = useState(sampleVisitActions);
   const [detail, setDetail] = useState<string | null>(null);
   const current =
@@ -301,6 +308,10 @@ export function DashboardPreview() {
                       businessName="Atelier Maëlys"
                     />
                   </PaymentSettingsContext>
+                ) : current === "offers" ? (
+                  <OffersActionsContext value={offers.actions}>
+                    <OffersRoom initial={offers.book()} slug="atelier-maelys" />
+                  </OffersActionsContext>
                 ) : current === "today" ? (
                   <Today
                     {...sampleToday}

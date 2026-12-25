@@ -63,7 +63,7 @@ Migration 20270105100000_refund_on_cancellation.sql. Décidé par Babso le 24/12
 - Le ou la pro annule : jamais de frais. Un rendez-vous déjà annulé par le ou la pro ne peut plus être attribué à la personne (`stale_appointment`).
 - Prix, prestation ou fiche changés depuis la réservation : les frais ne sont plus dus, les deux montants valent 0.
 
-Limites connues : ni reçu séparé pour le reste, ni e-mail annonçant le remboursement, ni nouvel essai d’un remboursement en `review` depuis Higani. Absence dont une part a déjà été rendue, puis rendez-vous annulé par le ou la pro : le reste n’est pas rendu tout seul, l’écran doit dire ce qui est encore gardé (`amount` moins `refundCents`). « À temps » se mesure sur la date du rendez-vous au moment de l’annulation : déplacé avant, c’est la nouvelle date qui compte. Une somme notée comme rendue en espèces, puis remboursée aussi depuis Stripe, n’est pas signalée.
+Limites connues : ni reçu séparé pour le reste, ni e-mail annonçant le remboursement, ni nouvel essai d’un remboursement en `review` depuis Higani. Absence dont une part a déjà été rendue, puis rendez-vous annulé par le ou la pro : le reste n’est pas rendu tout seul, l’écran doit dire ce qui est encore gardé (`amount` moins `refundCents`). Des frais déjà partis chez Stripe au moment où l’absence est corrigée restent prélevés : les rendre se fait dans Stripe. Un remboursement sans rendez-vous réussi puis rejeté par la banque revient en `review` sans nom ni contact, déjà effacés. « À temps » se mesure sur la date du rendez-vous au moment de l’annulation : déplacé avant, c’est la nouvelle date qui compte. Une somme notée comme rendue en espèces, puis remboursée aussi depuis Stripe, n’est pas signalée.
 
 ## Exploitation et vérifications avant activation
 

@@ -28,6 +28,7 @@ import {
   PaletteIcon,
   PinIcon,
   SparkIcon,
+  TagIcon,
   UserIcon,
   UsersIcon,
 } from "@/components/ui/icons";
@@ -133,6 +134,7 @@ function AreaFrame({ business, current = "agenda", children }: ShellProps) {
     current === "loyalty" ||
     current === "money" ||
     current === "payments" ||
+    current === "offers" ||
     current === "autofill" ||
     current === "site" ||
     current === "appearance";
@@ -235,6 +237,15 @@ function AreaFrame({ business, current = "agenda", children }: ShellProps) {
             className={item("payments")}
           >
             <CardIcon size={18} /> Paiement en ligne
+          </RoomLink>
+          <RoomLink
+            section="offers"
+            current={current}
+            lane="classique-rail"
+            href="/app/offers"
+            className={item("offers")}
+          >
+            <TagIcon size={18} /> Offres et codes
           </RoomLink>
           <RoomLink
             section="loyalty"

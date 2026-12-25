@@ -7,6 +7,7 @@ import { dayLabel } from "@/features/public-booking/client/business-time";
 
 import { capture } from "./support/capture";
 import { expectAccessible, noSideScroll, signedInPage } from "./support/ecrin";
+import { behindIngress } from "./support/ingress";
 import { APP, Browser, db, professionalWithVisit } from "./support/studio";
 
 // Her published mini-site on the public page, against PostgreSQL: the
@@ -730,6 +731,8 @@ describe("her conditions before booking (point 6)", () => {
     page.on("console", (message) => {
       if (message.type() === "error") consoleErrors.push(message.text());
     });
+    // The last step asks the price of this slot: only behind the ingress.
+    await behindIngress(page.context(), "203.0.113.90");
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.goto(`${APP}/b/${slug}`);
     await page.getByText("Studio Lumière").first().waitFor();

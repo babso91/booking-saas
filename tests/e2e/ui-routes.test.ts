@@ -1,5 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
 
 import { createServerClient } from "@supabase/ssr";
 import { createClient } from "@supabase/supabase-js";
@@ -200,7 +201,12 @@ describe("UI routes against the real backend", () => {
     expect(error).toBeNull();
     const cookiesBefore = browser.header();
 
-    const auth = "supabase_auth_booking-saas";
+    // This checkout's own stack, never another one running beside it.
+    const auth = `supabase_auth_${
+      /^project_id = "(.+)"$/m.exec(
+        readFileSync("supabase/config.toml", "utf8"),
+      )![1]
+    }`;
     const health = async () => {
       try {
         const response = await fetch(`${env.apiUrl}/auth/v1/health`, {
