@@ -39,6 +39,7 @@ import {
 } from "../client/directory-state";
 import { groupsOf } from "../client/directory-groups";
 import { dateWithYear, dayAndTime, timeLabel } from "../client/format";
+import { ClientFileExport } from "./client-file-export";
 import { CreateClientSheet } from "./create-client";
 import { DuplicateHint } from "./duplicate-hint";
 import { CrmError } from "./crm-error";
@@ -84,6 +85,7 @@ type Request = { state: DirectoryQuery; seq: number };
 export function ClientDirectory({
   canManageInvoices = false,
   canRename = false,
+  canExport = false,
   initial,
   scope,
   sample,
@@ -91,6 +93,8 @@ export function ClientDirectory({
   canManageInvoices?: boolean;
   /** Owner or admin: may choose the word used for the people who book. */
   canRename?: boolean;
+  /** The owner only: may take the whole file with her. */
+  canExport?: boolean;
   initial: DirectoryQuery;
   /** The signed-in identity, from the server session (the way back). */
   scope: DraftScope;
@@ -281,7 +285,7 @@ export function ClientDirectory({
                   : `Chargement des ${words.clients}…`}
             </p>
             {sample ? null : <DuplicateHint />}
-            {canRename || canManageInvoices ? (
+            {canRename || canManageInvoices || canExport ? (
               <div className="flex flex-wrap items-center gap-x-5">
                 {canRename ? <ClientWord /> : null}
                 {canManageInvoices ? (
@@ -291,6 +295,9 @@ export function ClientDirectory({
                   >
                     Factures
                   </Link>
+                ) : null}
+                {canExport ? (
+                  <ClientFileExport sample={Boolean(sample)} />
                 ) : null}
               </div>
             ) : null}

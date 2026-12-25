@@ -294,6 +294,7 @@ export function DashboardPreview() {
                   <ClientDirectory
                     key={clients.length}
                     canRename
+                    canExport
                     initial={parseDirectoryQuery({})}
                     scope={SAMPLE_IDENTITY}
                     sample={directory}

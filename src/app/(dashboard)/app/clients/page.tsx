@@ -26,6 +26,7 @@ export default async function ClientsPage({
     >
       <ClientDirectory
         canManageInvoices={business.role === "owner"}
+        canExport={business.role === "owner"}
         canRename={business.role !== "practitioner"}
         initial={initial}
         scope={{ userId: user.id, businessId: business.id }}

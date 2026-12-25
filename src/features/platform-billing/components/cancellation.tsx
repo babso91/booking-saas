@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRef, useState } from "react";
 
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -67,6 +68,12 @@ export function SubscriptionNotice({ summary }: { summary: Summary }) {
             ? "D’ici là, tu gardes tout. Rien d’autre ne sera prélevé."
             : "Rien d’autre ne sera prélevé."}
         </p>
+        <Link
+          href="/app/clients"
+          className="mt-2 inline-flex min-h-11 items-center text-[14px] font-medium text-black/65 underline decoration-black/25 underline-offset-4 hover:text-[#141414]"
+        >
+          Récupérer mon fichier clients
+        </Link>
         {reversible ? (
           <button
             type="button"
