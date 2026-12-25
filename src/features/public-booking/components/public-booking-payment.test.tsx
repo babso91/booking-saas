@@ -270,12 +270,30 @@ describe("paying to book", () => {
     expect(container.textContent).toMatch(/moins de 48 h avant/);
     expect(container.textContent).toMatch(/si Studio Mila le décide/);
     expect(container.textContent).not.toMatch(/remboursable/i);
+    expect(screen.getByText(/compté sur la date d’origine/)).toBeTruthy();
     fireEvent.click(screen.getByRole("checkbox"));
     await press("Continuer vers ma carte");
     await press("Enregistrer ma carte");
     await screen.findByRole("heading", { name: "Rendez-vous confirmé" });
     expect(stripe.confirmSetup).toHaveBeenCalledTimes(1);
     expect(stripe.confirmPayment).not.toHaveBeenCalled();
+  });
+
+  it("moving wins no new delay: said only when the delay changes what goes back", async () => {
+    const first = page();
+    await toReview();
+    await screen.findByText("Acompte à régler");
+    expect(screen.queryByText(/compté sur la date d’origine/)).toBeNull();
+    first.unmount();
+    window.sessionStorage.clear();
+    server.policy.mockReturnValue({
+      data: { ...deposit, keepOnTime: 0, keepLate: 100 },
+    });
+    page();
+    await toReview();
+    expect(
+      await screen.findByText(/compté sur la date d’origine/),
+    ).toBeTruthy();
   });
 
   it("a refused card is tried again on the same checkout", async () => {

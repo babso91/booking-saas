@@ -10,6 +10,7 @@ import {
   goesBack,
   inTimeWords,
   lateWords,
+  MOVE_KEEPS_DELAY,
 } from "../client/payment-terms";
 import styles from "./payment-step.module.css";
 
@@ -94,6 +95,7 @@ export function PaymentTerms({
                 ? `en cas d’absence, ou si vous annulez ${lateWords(policy.delayDays)} le rendez-vous.`
                 : "en cas d’absence."}
             </li>
+            {policy.delayDays > 0 ? <li>{MOVE_KEEPS_DELAY}</li> : null}
             <li>Si {businessName} annule, rien n’est prélevé.</li>
           </ul>
         )}
@@ -178,6 +180,7 @@ function IfCancelled({
         {policy.label === "arrhes"
           ? `Ce sont des arrhes : si ${businessName} annule, la même somme vous est due en plus, à régler directement avec ${businessName}. `
           : ""}
+        {inTime === late ? "" : `${MOVE_KEEPS_DELAY} `}
         Ce qui est rendu revient sur votre carte, en général en quelques jours.
       </p>
     </>

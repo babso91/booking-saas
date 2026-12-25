@@ -26,6 +26,7 @@ import {
   wallDate,
   wallTime,
 } from "@/features/public-booking/client/business-time";
+import { MOVE_KEEPS_DELAY } from "@/features/public-booking/client/payment-terms";
 import { cn } from "@/lib/cn";
 
 import { fetchRescheduleSlots, rescheduleHubAppointment } from "../client/api";
@@ -167,7 +168,7 @@ export function AppointmentMove({
           <p className="text-[13.5px] leading-relaxed text-ink-muted">
             Même prestation, même durée, même prix.
             {paidOnline
-              ? " Ce que vous avez payé en ligne suit le rendez-vous."
+              ? ` Ce que vous avez payé en ligne suit le rendez-vous. ${MOVE_KEEPS_DELAY}`
               : ""}
           </p>
         </div>
