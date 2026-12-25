@@ -13,6 +13,7 @@ import {
   anonClient,
   bookingClient,
   createBusiness,
+  createClientRecord,
   createProfessional,
   createService,
   dateInDays,
@@ -741,4 +742,51 @@ it("keeps payment RPCs server-only and checks both identifiers over HTTP", async
   });
   // Her confirmation email leaves at once.
   expect(kick).toHaveBeenCalledExactlyOnceWith({ appointmentId });
+});
+
+it("a paid booking attributes the referral link it came from, once", async () => {
+  const x = await prepare();
+  const { checkoutId } = await x.start();
+  const { requestId } = x.booking;
+  const referralCode = randomUUID().replaceAll("-", "").slice(0, 22);
+  const referrer = await createClientRecord(
+    x.id,
+    `${randomUUID()}@client.test`,
+    "Léa",
+  );
+  await db.query(
+    `insert into private.loyalty_tier_rules (business_id, tiers, window_days, referral_points, version)
+     values ($1, '[]', 365, 50, 1)`,
+    [x.id],
+  );
+  await db.query(
+    `insert into private.referral_links (business_id, client_id, code, request_id, expires_at)
+     values ($1, $2, $3, gen_random_uuid(), now() + interval '1 day')`,
+    [x.id, referrer, referralCode],
+  );
+  const poll = async (code: string) =>
+    (
+      await getStatus(
+        new Request("http://localhost/api/client-payments/status", {
+          method: "POST",
+          body: JSON.stringify({ checkoutId, requestId, referralCode: code }),
+        }),
+      )
+    ).json();
+  const claims = async () =>
+    (
+      await db.query(
+        "select referrer_client_id as by, reward_points as points from private.referrals where business_id = $1",
+        [x.id],
+      )
+    ).rows;
+  // Paid for nothing yet, then booked: a wrong code changes nothing.
+  expect((await poll(referralCode)).data.state).toBe("pending");
+  expect(await claims()).toEqual([]);
+  expect(await consumeConnect(admin, x.event(checkoutId))).toBe("confirmed");
+  expect((await poll("pas un code")).data.state).toBe("confirmed");
+  expect(await claims()).toEqual([]);
+  await poll(referralCode);
+  await poll(referralCode);
+  expect(await claims()).toEqual([{ by: referrer, points: 50 }]);
 });

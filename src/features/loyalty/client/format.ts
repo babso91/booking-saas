@@ -1,5 +1,6 @@
 import { formatPrice } from "@/features/agenda/client/money";
 
+import type { TierProgressDto } from "../growth/data";
 import type {
   LoyaltyLedgerEntryDto,
   RedemptionStatus,
@@ -8,6 +9,14 @@ import type {
 } from "../types";
 
 // Words and numbers of the loyalty screens.
+
+/** Where a customer stands on the ladder: the level held, the next one. */
+export function tierStanding({ tiers, tierId, currentValue }: TierProgressDto) {
+  return {
+    current: tiers.find(({ id }) => id === tierId) ?? null,
+    next: tiers.find(({ threshold }) => threshold > currentValue) ?? null,
+  };
+}
 
 /** "120 points", "1 point", "−10 points" (a real minus sign). */
 export function points(value: number) {

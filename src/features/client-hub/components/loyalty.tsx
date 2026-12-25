@@ -32,6 +32,7 @@ import {
   SectionHeading,
   Skeleton,
 } from "./hub-parts";
+import { HubLevel, HubReferral } from "./growth";
 import { HubPage } from "./hub-shell";
 import { BalanceCard, progress } from "./loyalty-visuals";
 
@@ -109,6 +110,7 @@ function Content({
         <BalanceCard businessName={business.name} loyalty={loyalty} />
       </div>
       <div className="flex flex-col gap-10 lg:col-start-2 lg:row-span-2 lg:row-start-1">
+        <HubLevel business={business} />
         <section
           aria-labelledby="rewards-title"
           className="flex flex-col gap-4"
@@ -152,6 +154,7 @@ function Content({
           </section>
         ) : null}
 
+        <HubReferral business={business} />
         <History business={business} />
       </div>
 

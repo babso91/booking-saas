@@ -1187,6 +1187,26 @@ describe("where, and how to reach her", () => {
 });
 
 describe("booking", () => {
+  it("from a referral link, its code goes along; anything else never does", async () => {
+    const at = window.location.href;
+    const sent = async (code: string) => {
+      window.history.replaceState(null, "", `?parrainage=${code}`);
+      api.booking.mockImplementationOnce(() =>
+        ok({ booking: bookingFor() }, 201),
+      );
+      const { unmount } = renderPage();
+      await toReview();
+      fireEvent.click(confirmButton());
+      await screen.findByRole("heading", { name: "Rendez-vous confirmé" });
+      unmount();
+      return bookingBodies().at(-1)!.referralCode;
+    };
+    expect(await sent("abcdefghijklmnopqrst-_")).toBe("abcdefghijklmnopqrst-_");
+    window.sessionStorage.clear();
+    expect(await sent("trop-court")).toBeUndefined();
+    window.history.replaceState(null, "", at);
+  });
+
   it("sends exactly the reviewed booking once, then shows the backend's confirmation (no email promised)", async () => {
     api.booking.mockImplementationOnce(() =>
       ok({ booking: bookingFor() }, 201),

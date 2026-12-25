@@ -15,6 +15,11 @@ import type {
   FormReceiptDto,
 } from "@/features/client-forms/types";
 import type { SubmissionInput } from "@/features/client-forms/schemas";
+import type {
+  ReferralLinkDto,
+  ReferralStateDto,
+  TierProgressDto,
+} from "@/features/loyalty/growth/data";
 import type { AppErrorCode } from "@/lib/errors";
 
 // The Client Hub routes (docs/CLIENT_HUB_CONTRACT.md), called from the
@@ -274,6 +279,33 @@ export function submitForm(
 export function fetchLoyalty(businessId: string, signal?: AbortSignal) {
   return request<ClientHubLoyaltyDto>(`${business(businessId)}/loyalty`, {
     method: "GET",
+    signal,
+  });
+}
+
+/** Her level (docs/LOYALTY_TIERS_CONTRACT.md); no `tiers`: none offered. */
+export function fetchTierProgress(businessId: string, signal?: AbortSignal) {
+  return request<TierProgressDto>(`${business(businessId)}/tier-progress`, {
+    method: "GET",
+    signal,
+  });
+}
+
+export function fetchReferral(businessId: string, signal?: AbortSignal) {
+  return request<ReferralStateDto>(`${business(businessId)}/referral`, {
+    method: "GET",
+    signal,
+  });
+}
+
+/** A new link; the previous one stops working. */
+export function createReferral(
+  businessId: string,
+  requestId: string,
+  signal?: AbortSignal,
+) {
+  return request<ReferralLinkDto>(`${business(businessId)}/referral`, {
+    ...json("POST", { requestId }),
     signal,
   });
 }

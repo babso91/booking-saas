@@ -5,16 +5,12 @@ import { useEffect, useRef, useState } from "react";
 
 import { useClientWords } from "@/features/experience/studio/wording";
 import { callAction, type UiError } from "@/features/auth/client/call-action";
-import { getBookingSettingsAction } from "@/features/availability/actions/schedule";
 import { CrmError } from "@/features/crm/components/crm-error";
-import {
-  getLoyaltyProgramAction,
-  listRewardsAction,
-} from "@/features/loyalty/actions/loyalty";
 import type { ServiceView } from "@/features/services/client/service-form";
-import { listServicesAction } from "@/features/services/actions/services";
 
+import { useLoyaltyActions } from "../client/loyalty-actions";
 import type { LoyaltyProgramDto, RewardDto } from "../types";
+import { GrowthSection } from "./growth-section";
 import { ProgramSection } from "./program-section";
 import { RewardsSection } from "./rewards-section";
 import { ServiceRules } from "./service-rules";
@@ -38,6 +34,12 @@ type Load =
  * identity (signed-in user and business).
  */
 export function LoyaltySettings() {
+  const {
+    getLoyaltyProgramAction,
+    listRewardsAction,
+    listServicesAction,
+    getBookingSettingsAction,
+  } = useLoyaltyActions();
   const [load, setLoad] = useState<Load>({ status: "loading" });
   const { clients } = useClientWords();
   const [run, setRun] = useState(0);
@@ -71,7 +73,13 @@ export function LoyaltySettings() {
     return () => {
       reads.current += 1;
     };
-  }, [run]);
+  }, [
+    run,
+    getLoyaltyProgramAction,
+    listRewardsAction,
+    listServicesAction,
+    getBookingSettingsAction,
+  ]);
 
   return (
     <div className="min-h-0 flex-1 overflow-y-auto">
@@ -156,6 +164,9 @@ export function LoyaltySettings() {
                   )
                 }
               />
+            </div>
+            <div className="flex min-w-0 flex-col gap-5 lg:col-span-2">
+              <GrowthSection programActive={load.program.active} />
               <Rules />
             </div>
           </div>

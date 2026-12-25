@@ -8,7 +8,8 @@ export const metadata = { title: "Espace client · Aperçu" };
 // One visit of a fictional customer: nothing is sent, no card is read.
 // ?etat=reste|domicile|regle|rendu|lent (lent: no answer ever comes), or an
 // upcoming one to cancel: annuler|garde; annule: cancelled and given back; remis: by
-// hand; questions: something to answer before coming.
+// hand; questions: something to answer before coming; niveaux: her loyalty
+// page, with a level and a link to share.
 const STATES: HubPreviewState[] = [
   "reste",
   "domicile",
@@ -20,6 +21,7 @@ const STATES: HubPreviewState[] = [
   "annule",
   "remis",
   "questions",
+  "niveaux",
 ];
 
 export default async function HubPreviewPage({

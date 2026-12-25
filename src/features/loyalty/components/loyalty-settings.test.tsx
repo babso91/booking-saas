@@ -41,6 +41,14 @@ vi.mock("@/features/loyalty/actions/loyalty", () => ({
   updateRewardAction: (...args: unknown[]) =>
     actions.updateRewardAction(...args),
 }));
+// Tried on its own (growth-section.test.tsx).
+vi.mock("@/features/loyalty/growth/actions", () => ({
+  getLoyaltyGrowthRulesAction: async () => ({
+    ok: true,
+    data: { tiers: [], windowDays: 365, referralPoints: null, version: 0 },
+  }),
+  setLoyaltyGrowthRulesAction: vi.fn(),
+}));
 vi.mock("@/features/services/actions/services", () => ({
   listServicesAction: (...args: unknown[]) =>
     actions.listServicesAction(...args),

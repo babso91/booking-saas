@@ -43,6 +43,8 @@ import { MoneyRoom } from "@/features/money/components/money-room";
 import { OffersRoom } from "@/features/money/components/offers-room";
 import { TodayMoney } from "@/features/money/components/today-money";
 import { VisitActionsContext } from "@/features/agenda/client/visit-actions";
+import { LoyaltyActionsContext } from "@/features/loyalty/client/loyalty-actions";
+import { LoyaltySettings } from "@/features/loyalty/components/loyalty-settings";
 import { FormsRoom } from "@/features/client-forms/components/forms-room";
 import { FormsActionsContext } from "@/features/client-forms/forms-actions";
 import { MoneyActionsContext } from "@/features/money/money-actions";
@@ -53,6 +55,7 @@ import { PreviewAddClient } from "./preview-add";
 import { sampleCatalogActions } from "./sample-catalog";
 import { samplePaymentActions, samplePayments } from "./sample-payments";
 import { sampleMoney, sampleRefunds } from "./sample-money";
+import { sampleLoyaltyActions } from "./sample-loyalty";
 import { sampleForms } from "./sample-forms";
 import { sampleOffers } from "./sample-offers";
 import { sampleVisitActions } from "./sample-visit-actions";
@@ -91,6 +94,7 @@ const rooms = {
   payments: "paiement",
   offers: "offres",
   forms: "questionnaires",
+  loyalty: "fidelite",
 } as const;
 type Room = keyof typeof rooms;
 
@@ -151,6 +155,9 @@ export function DashboardPreview() {
   );
   const [forms] = useState(() =>
     sampleForms(query.get("questionnaires") !== "aucun"),
+  );
+  const [loyalty] = useState(() =>
+    sampleLoyaltyActions(query.get("fidelite") !== "aucune"),
   );
   const [visitActions] = useState(sampleVisitActions);
   const [detail, setDetail] = useState<string | null>(null);
@@ -323,6 +330,10 @@ export function DashboardPreview() {
                   <FormsActionsContext value={forms.actions}>
                     <FormsRoom initial={forms.list()} />
                   </FormsActionsContext>
+                ) : current === "loyalty" ? (
+                  <LoyaltyActionsContext value={loyalty}>
+                    <LoyaltySettings />
+                  </LoyaltyActionsContext>
                 ) : current === "today" ? (
                   <Today
                     {...sampleToday}

@@ -7,9 +7,9 @@ import { TextField } from "@/components/ui/field";
 import { Sheet } from "@/components/ui/sheet";
 import { formatPrice } from "@/features/agenda/client/money";
 import { callAction, type UiError } from "@/features/auth/client/call-action";
-import { setLoyaltyServiceRuleAction } from "@/features/loyalty/actions/loyalty";
 import type { ServiceView } from "@/features/services/client/service-form";
 
+import { useLoyaltyActions } from "../client/loyalty-actions";
 import { spendPoints } from "../client/program-form";
 import { points } from "../client/format";
 import type { LoyaltyProgramDto } from "../types";
@@ -136,6 +136,7 @@ function RuleSheet({
   onClose: () => void;
   onSaved: (rules: LoyaltyProgramDto["serviceRules"], message: string) => void;
 }) {
+  const { setLoyaltyServiceRuleAction } = useLoyaltyActions();
   const [value, setValue] = useState(current === null ? "" : String(current));
   const [error, setError] = useState<string | undefined>();
   const [write, setWrite] = useState<"idle" | "saving" | "removing" | UiError>(

@@ -71,6 +71,12 @@ vi.mock("@/features/loyalty/client/operation-store", async (importOriginal) => {
     >();
   return { ...real, listOperations: vi.fn(real.listOperations) };
 });
+vi.mock("@/features/loyalty/growth/actions", () => ({
+  getTierProgressAction: async () => ({
+    ok: true,
+    data: { tiers: [], tierId: null, currentValue: 0, windowDays: 365 },
+  }),
+}));
 vi.mock("@/features/loyalty/actions/loyalty", () => ({
   getClientLoyaltyAction: (...args: unknown[]) =>
     actions.getClientLoyaltyAction(...args),

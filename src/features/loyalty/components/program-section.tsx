@@ -8,12 +8,9 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { TextField } from "@/components/ui/field";
 import { Notice } from "@/components/ui/notice";
 import { callAction, type UiError } from "@/features/auth/client/call-action";
-import {
-  configureLoyaltyProgramAction,
-  getLoyaltyProgramAction,
-} from "@/features/loyalty/actions/loyalty";
 import { cn } from "@/lib/cn";
 
+import { useLoyaltyActions } from "../client/loyalty-actions";
 import {
   activationCommand,
   checkProgram,
@@ -60,6 +57,8 @@ export function ProgramSection({
   /** A confirmed program (after a write or a re-read). */
   onProgram: (program: LoyaltyProgramDto) => void;
 }) {
+  const { configureLoyaltyProgramAction, getLoyaltyProgramAction } =
+    useLoyaltyActions();
   const [draft, setDraft] = useState<ProgramDraft>(() => programDraft(program));
   const [errors, setErrors] = useState<Partial<Record<ProgramField, string>>>(
     {},
