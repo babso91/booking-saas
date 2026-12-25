@@ -286,6 +286,47 @@ describe("createCheckout", () => {
     expect(session!.form["invoice_creation[enabled]"]).toBeUndefined();
   });
 
+  it("during the free trial, takes the card and charges at its end", async () => {
+    const calls = stripeSays(
+      reply(200, { id: "higani_signature" }),
+      reply(200, { id: "cs_3", url: "https://checkout.stripe.com/c/3" }),
+    );
+    await createCheckout(
+      env,
+      businessId,
+      {
+        ...target,
+        restartsPeriod: true,
+        trialEnd: "2027-01-10T00:00:00.9Z",
+      },
+      "cus_Unit",
+      "https://app",
+    );
+    expect(calls()[1]!.form["subscription_data[trial_end]"]).toBe(
+      String(Date.parse("2027-01-10T00:00:00Z") / 1000),
+    );
+    const given = (payment_status: string) =>
+      toBillingEvent({
+        id: "evt_1",
+        type: "checkout.session.completed",
+        created: 1,
+        data: {
+          object: {
+            id: "cs_3",
+            payment_status,
+            amount_total: 0,
+            currency: "eur",
+            metadata: { commandId: target.commandId },
+          },
+        },
+      });
+    expect(given("no_payment_required")).toMatchObject({
+      kind: "payment_succeeded",
+      amountMinor: 0,
+    });
+    expect(given("unpaid")).toBeNull();
+  });
+
   it("a prorated upgrade is paid once, with its invoice", async () => {
     const calls = stripeSays(
       reply(200, { id: "higani_signature" }),

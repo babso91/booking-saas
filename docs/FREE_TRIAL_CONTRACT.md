@@ -1,6 +1,6 @@
-# Essai de 14 jours : contrat proposé
+# Essai de 14 jours et arrêt de la page
 
-Rien n'est codé. Il faut une nouvelle migration, à valider avec Babso.
+Migration `20270111100000_free_trial.sql`, à poser avec le reste des paiements.
 
 ## Décidé
 
@@ -9,15 +9,10 @@ Rien n'est codé. Il faut une nouvelle migration, à valider avec Babso.
 - Pendant l'essai, une petite case propose de payer avant la fin.
 - Rien n'est prélevé sans accord.
 
-## Aujourd'hui
+## Règles
 
-`trialing` est permis en base mais rien ne le produit. Un nouvel établissement
-est `legacy` et `active`, sans rien payer. `ended` ramène en Core et **n'arrête
-pas les réservations** : la page continue gratuitement.
-
-## Proposé, à valider
-
-1. **Départ** : la première publication de la page. Avant, rien ne court.
+1. **Départ** : la première publication de la page, ou la première réservation reçue
+   sans page publiée. Avant, rien ne court.
    Dépublier ou republier ne relance jamais l'essai. Un essai par compte
    propriétaire, pas par établissement.
 2. **Arrêt** : plus de nouvelle réservation, demande ni inscription en liste
@@ -26,15 +21,19 @@ pas les réservations** : la page continue gratuitement.
    supprimé. Un paiement de rendez-vous déjà ouvert va à son terme.
    L'arrêt se lit à l'heure, sans attendre une tâche automatique.
 3. **Payer pendant l'essai** : la carte est donnée maintenant, le premier
-   prélèvement se fait à la fin des 14 jours. Aucun jour perdu. Stripe demande
-   au moins 48 h d'avance : dans les deux derniers jours, le prélèvement est
+   prélèvement se fait à la fin des 14 jours. Aucun jour perdu. Changer de
+   formule avant ce prélèvement ne coûte rien non plus. Stripe demanderait au
+   moins 48 h d'avance (à vérifier en mode test) : dans les 50 dernières heures, le prélèvement est
    immédiat et la période payée commence ce jour-là. L'écran le dit avant.
 4. **Payer après l'arrêt** : prélèvement immédiat, la page rouvre au paiement
    vérifié.
 5. **Comptes déjà existants** au moment de la migration, dont celui de la
-   testeuse : jamais concernés.
+   testeuse : jamais arrêtés par l'essai.
 6. **E-mails** : 3 jours avant la fin, puis le jour de l'arrêt. Aucun si la
-   carte est déjà donnée.
+   carte est déjà donnée. Ils partent avec `/api/cron/platform`.
+7. **Résiliation** : la page prend des réservations encore 7 jours après la
+   période payée, puis s'arrête. **Impayé** : elle s'arrête à la fin de la grâce
+   déjà prévue (8 jours avec Stripe).
 
 ## Pour les écrans
 
@@ -44,20 +43,19 @@ pas les réservations** : la page continue gratuitement.
 trial: {
   state: "not_started" | "running" | "secured" | "ended";
   endsAt: string | null; // null avant l'ouverture de la page
-  chargesImmediately: boolean; // moins de 48 h, ou essai terminé
+  chargesImmediately: boolean; // moins de 50 h, ou essai terminé
 } | null;
+bookingStopsAt: string | null; // quand la page s'arrête, ou s'est arrêtée
 ```
 
 - `secured` : la carte est donnée, la suite est assurée. La case disparaît.
 - `ended` ici veut dire « page arrêtée », à la différence de `state: "ended"`.
 - Même parcours : devis, confirmation, `startPaymentAction`.
-- Réservation arrêtée : code public `booking_paused`, et l'information dès la
-  lecture de la page, pour ne pas laisser choisir un créneau. Le message public
+- Réservation arrêtée : code public `booking_paused`, et `isBookingPaused(client, slug)`
+  dès la lecture de la page, pour ne pas laisser choisir un créneau. Le message public
   ne parle jamais d'essai ni de paiement.
 
-## Questions ouvertes
+## Question ouverte
 
-- Quelle formule pendant l'essai : Core ou Signature ? Rien n'est figé ici.
-- Un abonnement payé puis résilié, ou impayé après la relance : la page
-  s'arrête-t-elle aussi ? Sinon, payer un mois puis résilier donnerait Higani
-  gratuit pour toujours.
+- Quelle formule pendant l'essai : Core ou Signature ? Rien n'est figé : le code
+  ne change pas la formule de l'essai.

@@ -15,6 +15,7 @@ const domainMessages: Record<string, AppErrorCode> = {
   business_not_found: "business_not_found",
   service_not_found: "service_not_found",
   payment_required: "payment_required",
+  booking_paused: "booking_paused",
   checkout_closed: "slot_unavailable",
   connect_unavailable: "booking_unavailable",
   slot_unavailable: "slot_unavailable",

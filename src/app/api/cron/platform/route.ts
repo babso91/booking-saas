@@ -1,4 +1,5 @@
 import { syncStripeSubscriptions } from "@/features/platform-billing/sync";
+import { sendTrialEmails } from "@/features/platform-billing/trial-email";
 import { sendWelcome } from "@/features/platform-billing/welcome";
 import { isAuthorizedCronRequest } from "@/lib/cron-auth";
 import { getStripeEnv } from "@/lib/env/server";
@@ -39,7 +40,13 @@ async function handle(request: Request) {
   } catch {
     console.error("Welcome emails not sent.");
   }
-  return Response.json({ data, stripe, welcomes });
+  let trials = 0;
+  try {
+    trials = await sendTrialEmails(service);
+  } catch {
+    console.error("Trial emails not sent.");
+  }
+  return Response.json({ data, stripe, welcomes, trials });
 }
 
 export const GET = handle;

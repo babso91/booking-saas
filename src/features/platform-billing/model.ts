@@ -33,6 +33,14 @@ export type Summary = {
   graceUntil: string | null;
   cancellation: { effectiveAt: string; requestedAt: string } | null;
   upcomingAppointments: number;
+  /** When the page stops taking bookings, or stopped; null: not planned. */
+  bookingStopsAt?: string | null;
+  /** The free trial (docs/FREE_TRIAL_CONTRACT.md); null once it is over for good. */
+  trial?: {
+    state: "not_started" | "running" | "secured" | "ended";
+    endsAt: string | null;
+    chargesImmediately: boolean;
+  } | null;
   pending: Pending | null;
 };
 
