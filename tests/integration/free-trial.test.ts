@@ -35,6 +35,7 @@ type Summary = {
   state: string;
   revision: number;
   bookingStopsAt: string | null;
+  trialFeedbackDue: boolean;
   trial: { state: string; endsAt: string; chargesImmediately: boolean } | null;
 };
 
@@ -365,4 +366,54 @@ it("emails three days before the end and once stopped, each once, never with a c
   expect(
     (await call(owner.client, "platform_claim_trial_emails", {})).error,
   ).not.toBeNull();
+});
+
+it("asks what the pro thought once the trial is over, once, and keeps the reason for leaving", async () => {
+  const say = async (
+    client: unknown,
+    kind: string,
+    answer: string | null,
+    note: string | null = null,
+  ) =>
+    (
+      await call(client, "platform_give_feedback", {
+        p_business_id: business.id,
+        p_kind: kind,
+        p_answer: answer,
+        p_liked: null,
+        p_disliked: "  ",
+        p_note: note,
+      })
+    ).error?.message ?? null;
+  await book();
+  expect((await summary()).trialFeedbackDue).toBe(false);
+  await endsIn("-1 second");
+  expect((await summary()).trialFeedbackDue).toBe(true);
+
+  const stranger = await createProfessional("trial-stranger");
+  expect(await say(stranger.client, "trial", "loved")).toBe("forbidden");
+  expect(await say(anonClient(), "trial", "loved")).not.toBeNull();
+  expect(await say(owner.client, "trial", "price")).toContain("check");
+  expect((await summary()).trialFeedbackDue).toBe(true);
+
+  // « Not now » is not asked again; an answer given later still counts.
+  expect(await say(owner.client, "trial", null)).toBeNull();
+  expect((await summary()).trialFeedbackDue).toBe(false);
+  expect(await say(owner.client, "trial", "mixed")).toBeNull();
+  expect(
+    await say(owner.client, "leaving", "missing", " Un vrai planning "),
+  ).toBeNull();
+  const { rows } = await db.query(
+    "select kind, answer, disliked, note from private.platform_feedback where business_id = $1 order by kind",
+    [business.id],
+  );
+  expect(rows).toEqual([
+    {
+      kind: "leaving",
+      answer: "missing",
+      disliked: null,
+      note: "Un vrai planning",
+    },
+    { kind: "trial", answer: "mixed", disliked: null, note: null },
+  ]);
 });

@@ -2142,6 +2142,9 @@ isOneToOne: false
 "platform_forget_stripe_subscription":
 { Args: { "p_business_id": string,"p_subscription_id": string }; Returns: undefined
                            },
+"platform_give_feedback":
+{ Args: { "p_answer": string,"p_business_id": string,"p_disliked": string,"p_kind": string,"p_liked": string,"p_note": string }; Returns: undefined
+                           },
 "platform_ingest_event":
 { Args: { "p_event": Json }; Returns: string
                            },

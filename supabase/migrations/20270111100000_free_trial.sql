@@ -156,6 +156,39 @@ $$;
 revoke all on function public.platform_claim_trial_emails(),public.platform_settle_trial_email(uuid,text) from public,anon,authenticated;
 grant execute on function public.platform_claim_trial_emails(),public.platform_settle_trial_email(uuid,text) to service_role;
 
+-- What the pro says of Higani, always optional: at the end of the trial, and
+-- on leaving. The last answer of each; an empty one is « not now ».
+create table if not exists private.platform_feedback(
+ business_id uuid not null references public.businesses on delete cascade,
+ kind text not null check(kind in ('trial','leaving')),
+ answer text, liked text check(char_length(liked)<=500), disliked text check(char_length(disliked)<=500),
+ note text check(char_length(note)<=500), created_at timestamptz not null default now(),
+ primary key(business_id,kind),
+ check(answer is null or answer=any(case kind when 'trial' then array['loved','mixed','disliked']
+  else array['price','bookings','missing','hard','closing','other'] end))
+);
+revoke all on private.platform_feedback from public,anon,authenticated;
+
+create or replace function public.platform_give_feedback(p_business_id uuid,p_kind text,p_answer text,p_liked text,p_disliked text,p_note text)
+returns void language plpgsql security definer set search_path='' as $$
+begin
+ perform private.platform_owner(p_business_id);
+ insert into private.platform_feedback(business_id,kind,answer,liked,disliked,note)
+ values(p_business_id,p_kind,nullif(btrim(p_answer),''),nullif(btrim(p_liked),''),nullif(btrim(p_disliked),''),nullif(btrim(p_note),''))
+ on conflict(business_id,kind) do update set answer=excluded.answer,liked=excluded.liked,
+  disliked=excluded.disliked,note=excluded.note,created_at=now();
+end;$$;
+revoke all on function public.platform_give_feedback(uuid,text,text,text,text,text) from public,anon;
+grant execute on function public.platform_give_feedback(uuid,text,text,text,text,text) to authenticated;
+
+-- The trial is over, paid or not, and nothing was answered yet.
+create or replace function private.trial_feedback_due(p_business_id uuid)
+returns boolean language sql stable security definer set search_path='' as $$
+ select exists(select from private.platform_trials where business_id=p_business_id and ends_at<=now())
+  and not exists(select from private.platform_feedback where business_id=p_business_id and kind='trial')
+$$;
+revoke all on function private.trial_feedback_due(uuid) from public;
+
 -- A few lines of the billing engine, otherwise unchanged; stops if it is not
 -- the one expected.
 do $$
@@ -167,6 +200,7 @@ begin
           then s.cancel_at + interval ''7 days'' else s.grace_until end, plan = ''core'','),
   ('private.platform_summary(uuid)','''upcomingAppointments'', (',
    '''trial'', private.trial_json(p_business_id),
+    ''trialFeedbackDue'', private.trial_feedback_due(p_business_id),
     ''bookingStopsAt'', private.booking_stop_at(p_business_id),
     ''upcomingAppointments'', ('),
   ('public.platform_quote_change(uuid,text,text,integer,text)','  v_remaining numeric;',

@@ -32,6 +32,7 @@ export function trialEmail(
             "Ton essai gratuit est terminé. Rien n’a été prélevé.",
             "Ta page ne prend plus de nouvelles réservations. Tes rendez-vous déjà pris, ton agenda et tes fiches clients restent là, et rien n’est supprimé.",
             "Ta page rouvre dès que tu choisis ta formule.",
+            "Et sinon, alors, t’as kiffé ou pas du tout ? Dis-le-nous dans ton espace : c’est comme ça qu’on améliore Higani.",
           ],
         ];
   const url = `${appUrl}/app/abonnement`;

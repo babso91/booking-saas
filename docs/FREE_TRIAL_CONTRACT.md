@@ -55,7 +55,25 @@ bookingStopsAt: string | null; // quand la page s'arrête, ou s'est arrêtée
   dès la lecture de la page, pour ne pas laisser choisir un créneau. Le message public
   ne parle jamais d'essai ni de paiement.
 
-## Question ouverte
+## Retours des pros
 
-- Quelle formule pendant l'essai : Core ou Signature ? Rien n'est figé : le code
-  ne change pas la formule de l'essai.
+`giveFeedbackAction` garde deux questionnaires, réservés au ou à la propriétaire
+et toujours facultatifs. Tout est vide : « pas maintenant ».
+
+- Fin d'essai, à montrer quand `trialFeedbackDue` est vrai (essai terminé, payé
+  ou non) : `{ kind: "trial", answer: "loved" | "mixed" | "disliked", liked, disliked, note }`.
+- Départ : `{ kind: "leaving", answer, note }`. Avec `missing`, `note` répond à
+  « Il te manque quoi ? ».
+
+Les lire, dans le SQL Editor de Supabase :
+
+```sql
+select f.created_at, b.name, f.kind, f.answer, f.liked, f.disliked, f.note
+from private.platform_feedback f join public.businesses b on b.id = f.business_id
+where coalesce(f.answer, f.liked, f.disliked, f.note) is not null
+order by f.created_at desc;
+```
+
+## Formule pendant l'essai
+
+Core, avec un aperçu de Signature que seul le ou la pro voit.

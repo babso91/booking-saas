@@ -41,6 +41,8 @@ export type Summary = {
     endsAt: string | null;
     chargesImmediately: boolean;
   } | null;
+  /** Over, and « alors, t'as kiffé ? » not answered yet. */
+  trialFeedbackDue?: boolean;
   pending: Pending | null;
 };
 
