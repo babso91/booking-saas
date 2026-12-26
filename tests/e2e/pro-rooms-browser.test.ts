@@ -9,7 +9,7 @@ describe.each([
   { name: "phone", width: 390, phone: true, style: "studio" },
   { name: "computer", width: 1280, phone: false, style: "classique" },
 ])("signed in, $name", ({ name, width, phone, style }) => {
-  it("space, site, Studio and back; client file; payments without Stripe", async () => {
+  it("space, site, Studio and back; client file; payments to turn on", async () => {
     const pro = await professionalWithVisit("Nour", "Lou");
     const { page, errors } = await signedInPage(pro.browser, {
       appearance: look(style),
@@ -65,11 +65,13 @@ describe.each([
       expect.soft(await noSideScroll(page), room).toBe(true);
       await capture(page, `rooms ${name} ${room.replace(client, "fiche")}`);
     }
-    // No Stripe key on this server: said plainly, nothing to press.
+    // These servers hold test keys (support/stripe.ts); without any, the room
+    // says « bientôt » (payments-room.test.tsx).
     const payments = page.getByRole("region", { name: "Paiement en ligne" });
     await page.goto(`${APP}/app/settings/payments`);
-    await payments.getByText(/arrive bientôt/).waitFor();
-    expect(await payments.getByRole("button").count()).toBe(0);
+    await payments
+      .getByRole("button", { name: "Activer avec Stripe" })
+      .waitFor();
     expect(errors).toEqual([]);
   });
 });
