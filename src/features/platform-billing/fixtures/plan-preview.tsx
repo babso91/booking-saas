@@ -5,6 +5,8 @@ import { useEffect, useState } from "react";
 import { allowHttp } from "@/features/dashboard/fixtures/allow-http";
 import type { quotePlanChangeAction } from "@/features/platform-billing/actions";
 
+import { SubscriptionNotice } from "../components/cancellation";
+import { Farewell } from "../components/farewell";
 import { PaymentReturn } from "../components/payment-return";
 import { PlanCheckout } from "../components/plan-checkout";
 import {
@@ -33,6 +35,38 @@ const offers: Offer[] = (
   displayTaxMode: "ttc",
   provisional: true,
 }));
+
+/** Just stopped: said plainly first, then the question, which leaves on skip. */
+export function FarewellPreview() {
+  const [asking, setAsking] = useState(true);
+  const [days] = useState(() =>
+    [18, 25].map((n) => new Date(Date.now() + n * 86_400_000).toISOString()),
+  );
+  return (
+    <>
+      <SubscriptionNotice
+        summary={{
+          plan: "core",
+          cadence: "monthly",
+          state: "active",
+          revision: 1,
+          renewsAt: null,
+          graceUntil: null,
+          cancellation: { effectiveAt: days[0]!, requestedAt: days[0]! },
+          upcomingAppointments: 3,
+          bookingStopsAt: days[1]!,
+          pending: null,
+        }}
+      />
+      {asking ? (
+        <Farewell
+          send={() => new Promise((done) => setTimeout(() => done(true), 500))}
+          onSkip={() => setAsking(false)}
+        />
+      ) : null}
+    </>
+  );
+}
 
 /** `daysLeft` free days (0: the page stopped); `paid`: back from Stripe. */
 export function PlanPreview({
