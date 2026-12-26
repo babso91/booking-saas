@@ -1,5 +1,11 @@
 import { expect, it } from "vitest";
 
+import {
+  addDays,
+  businessToday,
+  dayLabel,
+} from "@/features/public-booking/client/business-time";
+
 import { capture } from "./support/capture";
 import {
   expectAccessible,
@@ -56,7 +62,12 @@ it("launches a code, the shared link books at its price, a stopped one is refuse
     const tab = visitor.page;
     await tab.goto(`${APP}/b/${slug}?code=BIENVENUE`);
     await tab.getByRole("button", { name: /Rehaussement de cils/ }).click();
-    const slots = tab.getByRole("list", { name: /^Créneaux du / });
+    // Tomorrow: late in the day, today has no slot left.
+    const tomorrow = dayLabel(addDays(businessToday("Europe/Paris"), 1));
+    await tab
+      .getByRole("button", { name: new RegExp(`, ${tomorrow}$`) })
+      .click();
+    const slots = tab.getByRole("list", { name: `Créneaux du ${tomorrow}` });
     await slots.waitFor();
     await slots.getByRole("button").first().click();
     await tab.getByLabel(/^Prénom/).fill("Inès");
