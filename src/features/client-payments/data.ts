@@ -9,6 +9,7 @@ import type { AppSupabaseClient } from "@/lib/supabase/types";
 
 import { onlineMoneySchema, paymentRuleSchema } from "./contracts";
 import type { ConnectStatus, PaymentSettings } from "./settings";
+import { connectAvailable } from "./stripe";
 
 /** Read for the owner only: the page checks her role first. */
 export async function readPaymentSettings(
@@ -74,10 +75,10 @@ async function readStatus(businessId: string): Promise<ConnectStatus> {
     const { data } = await createAdminSupabaseClient()
       .rpc("client_connect_account", { p_business_id: businessId })
       .throwOnError();
-    if (!data) return "none";
-    return z.object({ ready: z.boolean() }).parse(data).ready
-      ? "ready"
-      : "started";
+    if (data && z.object({ ready: z.boolean() }).parse(data).ready)
+      return "ready";
+    if (!connectAvailable()) return "soon";
+    return data ? "started" : "none";
   } catch {
     return null;
   }
