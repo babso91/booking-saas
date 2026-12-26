@@ -214,6 +214,10 @@ it("takes a card during the trial, charges it at the end, and lets the plan chan
     bookingStopsAt: null,
     trial: { state: "secured" },
   });
+  // Nothing was paid: no SMS is offered yet.
+  expect(
+    await ok(call(owner.client, "sms_usage", { p_business_id: business.id })),
+  ).toMatchObject({ remaining: 0, enabled: false });
   const invoices = async () =>
     (
       await db.query(
