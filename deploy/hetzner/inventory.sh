@@ -6,7 +6,7 @@
 # anything that looks like a key or token are masked.
 #
 # From the Mac:
-#   ssh <user>@178.104.91.44 'bash -s' < deploy/hetzner/inventory.sh > hetzner-inventory.txt
+#   ssh <user>@<server> 'bash -s' < deploy/hetzner/inventory.sh > hetzner-inventory.txt
 # then send hetzner-inventory.txt (check it first: it holds no secret).
 set -uo pipefail
 
