@@ -10,6 +10,8 @@ import { readTodayWeek } from "@/features/dashboard/data/today-week";
 import { StudioToday } from "@/features/dashboard/components/studio-today";
 import { EcrinToday } from "@/features/dashboard/ecrin/ecrin-today";
 import { TodayMoney } from "@/features/money/components/today-money";
+import { PageStopBox } from "@/features/platform-billing/components/page-stop-box";
+import { readPageStop } from "@/features/platform-billing/page-stop";
 import { readMoneyBook } from "@/features/money/data";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { readBusinessToday } from "@/lib/time/business-time";
@@ -30,7 +32,7 @@ export default async function TodayPage() {
   // before included (RLS: members only).
   const client = await createServerSupabaseClient();
   const today = await readBusinessToday(client, business.id);
-  const [agenda, book] = await Promise.all([
+  const [agenda, book, stop] = await Promise.all([
     readTodayWeek(
       client,
       { businessId: business.id, timezone: business.timezone },
@@ -38,6 +40,7 @@ export default async function TodayPage() {
     ),
     // Her day never waits on it: a teammate, or a failure, has no money line.
     readMoneyBook(client, business.id).catch(() => null),
+    readPageStop(business.role),
   ]);
   const money = book ? <TodayMoney {...book} /> : null;
 
@@ -47,6 +50,7 @@ export default async function TodayPage() {
       business={{ name: business.name, slug: business.slug }}
       current="today"
     >
+      {stop ? <PageStopBox stop={stop} /> : null}
       {appearance.style === "carnet" ? (
         <CarnetToday
           firstName={user.firstName}

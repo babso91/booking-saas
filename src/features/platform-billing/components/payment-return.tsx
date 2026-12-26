@@ -92,10 +92,16 @@ export function PaymentReturn({
   const cadence = target?.cadence ?? summary.cadence;
   const offer = offerFor(offers, plan, cadence);
   const currency = intent?.currency ?? offer?.currency ?? "EUR";
-  const paid = intent?.amountMinor || offer?.amountMinor || 0;
+  // Her card given during the free days: nothing is charged yet.
+  const free =
+    summary.trial?.state === "secured" ||
+    (summary.trial?.state === "running" && !summary.trial.chargesImmediately);
+  const paid = free ? 0 : intent?.amountMinor || offer?.amountMinor || 0;
   const name = plan === "signature" ? "Signature" : "Core";
   const status = {
-    confirming: "Confirmation de ton paiement…",
+    confirming: free
+      ? "Enregistrement de ta carte…"
+      : "Confirmation de ton paiement…",
     printing: "Impression de ton reçu",
     done: "C’est confirmé",
     failed: "Le paiement n’a pas abouti",
@@ -177,7 +183,7 @@ export function PaymentReturn({
             </h1>
             <p className="mx-auto mt-2.5 max-w-[32ch] text-[15px] leading-relaxed text-black/60">
               {summary.renewsAt
-                ? `Prochain prélèvement de ${formatPrice(offer?.amountMinor ?? paid, currency)} le ${longDate(summary.renewsAt)}.`
+                ? `${free ? "Rien n’est prélevé aujourd’hui. Premier" : "Prochain"} prélèvement de ${formatPrice(offer?.amountMinor ?? paid, currency)} le ${longDate(summary.renewsAt)}.`
                 : "Ton offre est active dès maintenant."}{" "}
               Résiliable quand tu veux.
             </p>

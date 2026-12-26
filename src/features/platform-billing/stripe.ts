@@ -155,7 +155,14 @@ export function toBillingEvent(event: StripeEvent): BillingEvent | null {
       : undefined;
   switch (event.type) {
     case "checkout.session.completed":
-      if (!metadata.commandId || object.payment_status !== "paid") return null;
+      // A card given during the free trial: nothing due yet.
+      if (
+        !metadata.commandId ||
+        !["paid", "no_payment_required"].includes(
+          object.payment_status as string,
+        )
+      )
+        return null;
       return {
         ...base,
         kind: "payment_succeeded",
@@ -266,6 +273,8 @@ export type CheckoutTarget = {
   currency: string;
   expiresAt: string;
   restartsPeriod: boolean;
+  /** The end of the free trial, when the first charge waits for it. */
+  trialEnd?: string | null;
   customerId: string | null;
 };
 
@@ -307,6 +316,9 @@ export async function createCheckout(
             "line_items[0][price_data][recurring][interval]":
               INTERVALS[target.cadence],
             "subscription_data[metadata][businessId]": businessId,
+            "subscription_data[trial_end]": target.trialEnd
+              ? Math.floor(new Date(target.trialEnd).getTime() / 1000)
+              : undefined,
           }
         : {
             mode: "payment",

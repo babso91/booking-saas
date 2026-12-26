@@ -536,6 +536,7 @@ export function useBookingFlow({
   const isSending =
     submit.status === "sending" ||
     payment.phase === "opening" ||
+    payment.phase === "leaving" ||
     payment.phase === "paying";
   /** The amount asked for the price she sees; what she accepts is both. */
   const priceShown =
@@ -979,11 +980,22 @@ export function useBookingFlow({
     return true;
   }
 
-  /** The slot was let go before she paid: her day again, all kept. */
-  function chooseSlotAgain() {
-    const held = payment.held;
+  /** She leaves the slot held for her: it is free again, for her too. */
+  async function leaveHeldSlot() {
+    const left = await payment.giveUp();
+    if (!alive.current) return;
+    if (left === "sent") setStep("payment");
+    else if (left === "free" && step === "slot") refreshSlots();
+  }
+
+  /** Another slot, whether hers ran out or she changed her mind. */
+  async function chooseSlotAgain() {
+    const { held, phase } = payment;
     if (!held) return startOver();
-    payment.forget();
+    const left = await payment.giveUp();
+    if (!alive.current || left === "sent") return;
+    // Out of time, it goes by itself whatever the answer.
+    if (left === "kept" && phase === "expired") payment.forget();
     backToSlots(held.command, held.localStartsAt);
   }
 
@@ -1120,20 +1132,6 @@ export function useBookingFlow({
   ) {
     switch (error.code) {
       case "slot_unavailable":
-        // Taken by herself: held to pay, then something was corrected. The
-        // server cannot let a held slot go, so nobody else is blamed.
-        if (
-          payment.held?.sent === "no" &&
-          payment.held.command.startsAt === sent.startsAt &&
-          payment.held.until > Date.now()
-        ) {
-          const { firstName, email } = payment.held.command;
-          backToSlots(sent, localStartsAt);
-          payment.fail(
-            `Vous l’aviez gardé avec d’autres informations (${firstName}, ${email}) : reprenez-le tel quel, ou choisissez un autre créneau.`,
-          );
-          return;
-        }
         payment.forget();
         backToSlots(sent, localStartsAt);
         setNotice("slot_unavailable");
@@ -1324,7 +1322,8 @@ export function useBookingFlow({
       accept: (yes: boolean) => setAcceptedTerms(yes ? terms : null),
       resumePayment: () => void resumePayment(),
       takeBackPayment,
-      chooseSlotAgain,
+      chooseSlotAgain: () => void chooseSlotAgain(),
+      leaveHeldSlot: () => void leaveHeldSlot(),
       leavePayment,
       chooseService,
       chooseAnswer,

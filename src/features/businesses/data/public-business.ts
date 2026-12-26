@@ -71,6 +71,15 @@ export async function getPublicBusiness(
   };
 }
 
+/** The page takes no new booking for now (docs/FREE_TRIAL_CONTRACT.md). */
+export async function isBookingPaused(client: AppSupabaseClient, slug: string) {
+  const { data, error } = await client.rpc("get_public_booking_paused", {
+    p_slug: slug,
+  });
+  if (error) throw databaseException(error);
+  return data;
+}
+
 /** Active services only, in display order. Inactive services never leave the database. */
 export async function listPublicServices(
   client: AppSupabaseClient,

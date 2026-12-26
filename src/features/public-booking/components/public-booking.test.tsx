@@ -281,6 +281,18 @@ describe("the business and its services", () => {
 });
 
 describe("from her mini-site", () => {
+  it("in pause: no service nor slot to pick, and who to contact instead", () => {
+    render(
+      <PublicBooking
+        business={business}
+        catalog={catalogOf(services)}
+        paused
+      />,
+    );
+    expect(screen.getByText("Réservations en pause")).toBeTruthy();
+    expect(screen.queryByRole("button")).toBeNull();
+  });
+
   it("a service tapped there opens on its quote and slots, even when React mounts it twice", async () => {
     // StrictMode (development, her studio's preview) unmounts and remounts
     // the flow at once: the first read is aborted, the second must be asked.

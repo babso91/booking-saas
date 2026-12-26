@@ -26,6 +26,7 @@ import {
   wallDate,
   wallTime,
 } from "@/features/public-booking/client/business-time";
+import { MOVE_KEEPS_DELAY } from "@/features/public-booking/client/payment-terms";
 import { cn } from "@/lib/cn";
 
 import { fetchRescheduleSlots, rescheduleHubAppointment } from "../client/api";
@@ -47,12 +48,15 @@ export function AppointmentMove({
   businessId,
   appointment,
   paidOnline,
+  cardKept,
   onMoved,
   onStale,
 }: {
   businessId: string;
   appointment: ClientHubAppointmentDetailDto;
   paidOnline: boolean;
+  /** Kept when booking, for a fee: nothing taken yet. */
+  cardKept: boolean;
   onMoved: () => void;
   /** It is not what the page shows any more: read it again. */
   onStale: () => void;
@@ -169,6 +173,7 @@ export function AppointmentMove({
             {paidOnline
               ? " Ce que vous avez payé en ligne suit le rendez-vous."
               : ""}
+            {paidOnline || cardKept ? ` ${MOVE_KEEPS_DELAY}` : ""}
           </p>
         </div>
       </Sheet>

@@ -106,6 +106,10 @@ export const errorCopy: Record<
     title: "Validation nécessaire",
     message: "Terminez le paiement ou la validation de la carte pour réserver.",
   },
+  booking_paused: {
+    title: "Réservations fermées",
+    message: "Les réservations en ligne sont fermées pour le moment.",
+  },
   slot_unavailable: {
     title: "Créneau indisponible",
     message: "Ce créneau n’est plus disponible.",

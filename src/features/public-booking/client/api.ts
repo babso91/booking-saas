@@ -303,3 +303,12 @@ export function postCheckoutStatus(
     READ_TIMEOUT_MS,
   );
 }
+
+/** She gives it up: `released` tells whether its slot is free again. */
+export function postCheckoutRelease(checkoutId: string, requestId: string) {
+  return request<{ released: boolean }>(
+    "/api/client-payments/release",
+    post({ checkoutId, requestId }),
+    BOOKING_TIMEOUT_MS,
+  );
+}

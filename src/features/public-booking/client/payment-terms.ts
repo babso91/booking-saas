@@ -36,6 +36,10 @@ export const inTimeWords = (minutes: number) =>
     ? "avant le début"
     : `au moins ${minutes > 2880 && minutes % 1440 === 0 ? `${minutes / 1440} jours` : durationLabel(minutes)} avant`;
 
+/** Moving a visit herself wins no new delay: said before she pays or moves. */
+export const MOVE_KEEPS_DELAY =
+  "Si vous déplacez votre rendez-vous, le délai d’annulation reste compté sur la date d’origine, ou sur la nouvelle si elle est plus proche.";
+
 /** What goes back if the customer cancels: rounded as the server does. */
 export function goesBack(
   policy: Extract<PaymentPolicy, { mode: "deposit" }>,

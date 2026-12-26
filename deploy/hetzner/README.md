@@ -1,22 +1,13 @@
 # Booking SaaS sur Hetzner : mise en service
 
-## Le serveur tel qu'il est (inventaire du 8 nov. 2026, lecture seule)
+> **Écrit en novembre 2026 pour la première version de test : le déroulé ci-dessous ne se suit plus tel quel** (nombre de migrations, domaine, Mailpit). `Dockerfile`, `compose.yml` et `booking-saas.env.example` sont à jour.
+>
+> - **Un seul ordonnanceur à la fois.** Mettre en pause les tâches du planificateur externe (cron-job.org), vérifier dans les journaux que les appels s'arrêtent, puis lancer le service `cron`. Jamais deux versions du code sur la même base.
+> - **`client-payments` se coupe seul** : retirer sa ligne dans `compose.yml` et relancer `cron`. Obligatoire entre la pose de `20270105100000` et le nouveau code.
+> - **Mêmes `CALENDAR_TOKEN_*`** que l'hébergement précédent, sinon les agendas liés deviennent illisibles.
+> - **À faire pointer ici** : webhooks Stripe et Google, retour Google, adresses Auth de Supabase, domaines personnalisés.
 
-**Machine :** CX33, Ubuntu 24.04, 7,6 Go de RAM (5,8 Go libres), disque à 19 %. Accès SSH `vps-luminys` (root, par clé), réservé à l'adresse IP de Babere. Seuls les ports 22, 80 et 443 sont ouverts (pare-feu Hetzner et UFW).
-
-**`/opt/luminys`** (projet compose `luminys`) :
-
-- `caddy` est **le seul** à publier 80 et 443. Son Caddyfile est `/opt/luminys/Caddyfile`, avec les blocs `n8n.`, `stats.` puis `booking-saas-staging`.
-- Caddy est relié au réseau externe `booking-saas-staging-proxy` (déclaré dans `compose.caddy.yml`).
-- Les autres services sont n8n et n8n-postgres, plausible, plausible_db et clickhouse.
-
-**`/opt/booking-saas-staging`** (projet compose `booking-saas-staging`) :
-
-- `app` : image `booking-saas-staging:b35b6e0…`, ancienne version, utilise Supabase staging ;
-- `mailpit` ;
-- `email-hook`.
-
-**Bloc Caddy actuel :** authentification Basic sur tout, sauf `/staging/auth-email`. C'est le hook d'emails Auth de Supabase, signé en HMAC, qui dépose les emails dans Mailpit. Mailpit est servi sous `/mailpit/*`.
+L'inventaire du serveur est gardé hors du dépôt, qui est public.
 
 ## Principes
 

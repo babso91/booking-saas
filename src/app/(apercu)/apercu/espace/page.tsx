@@ -18,6 +18,7 @@ const STATES: HubPreviewState[] = [
   "lent",
   "annuler",
   "garde",
+  "carte",
   "annule",
   "remis",
   "questions",

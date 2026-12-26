@@ -261,6 +261,13 @@ export function sampleMoney() {
 
   const actions: MoneyActions = {
     getOnlineMoneyAction: () => ok(refunds),
+    retryRefundAction: (input) => {
+      const { id } = input as { id: string };
+      refunds = refunds.map((item) =>
+        item.id === id ? { ...item, state: "refunding" } : item,
+      );
+      return ok(true);
+    },
     markRefundGivenAction: (input) => {
       const data = input as { id: string; method: string };
       const item = refunds.find((refund) => refund.id === data.id)!;

@@ -1935,6 +1935,9 @@ isOneToOne: false
 "get_public_availability_calendar":
 { Args: { "p_from": string,"p_option_choice_ids"?: (string)[],"p_service_id": string,"p_slug": string,"p_to": string }; Returns: Json
                            },
+"get_public_booking_paused":
+{ Args: { "p_slug": string }; Returns: boolean
+                           },
 "get_public_business":
 { Args: { "p_slug": string }; Returns: {
               "cancellation_policy": string,"client_term": string,"currency": string,"description": string,"location": string,"logo_path": string,"maximum_booking_advance_days": number,"minimum_booking_notice_minutes": number,"name": string,"require_client_phone": boolean,"slot_interval_minutes": number,"slug": string,"timezone": string,"today": string,"waitlist_enabled": boolean
@@ -2146,6 +2149,11 @@ isOneToOne: false
 "platform_checkout_target":
 { Args: { "p_business_id": string,"p_command_id": string }; Returns: Json
                            },
+"platform_claim_trial_emails":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "business_id": string,"email": string,"ends_at": string,"kind": string
+            }[]
+                           },
 "platform_claim_welcome":
 { Args: { "p_business_id": string }; Returns: {
               "business_id": string,"claimed_at": string,"email": string
@@ -2159,6 +2167,9 @@ isOneToOne: false
                            },
 "platform_forget_stripe_subscription":
 { Args: { "p_business_id": string,"p_subscription_id": string }; Returns: undefined
+                           },
+"platform_give_feedback":
+{ Args: { "p_answer": string,"p_business_id": string,"p_disliked": string,"p_kind": string,"p_liked": string,"p_note": string }; Returns: undefined
                            },
 "platform_ingest_event":
 { Args: { "p_event": Json }; Returns: string
@@ -2186,6 +2197,9 @@ isOneToOne: false
                            },
 "platform_set_flag":
 { Args: { "p_enabled": boolean,"p_key": string,"p_note": string }; Returns: Json
+                           },
+"platform_settle_trial_email":
+{ Args: { "p_business_id": string,"p_kind": string }; Returns: undefined
                            },
 "platform_settle_welcome":
 { Args: { "p_business_id": string,"p_claimed_at": string,"p_sent": boolean }; Returns: boolean

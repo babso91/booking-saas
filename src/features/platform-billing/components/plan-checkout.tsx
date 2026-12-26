@@ -17,6 +17,7 @@ import {
   longDate,
   monthsOffered,
   offerFor,
+  pageStop,
   type Cadence,
   type Command,
   type Offer,
@@ -54,7 +55,10 @@ export function PlanCheckout({
   startPayment,
   interrupted,
   footer,
+  askQuote = quotePlanChangeAction,
 }: {
+  /** The preview answers its own. */
+  askQuote?: typeof quotePlanChangeAction;
   offers: Offer[];
   summary: Summary;
   paidBefore: boolean;
@@ -80,6 +84,9 @@ export function PlanCheckout({
         : { name: "choose" },
   );
   const revision = summary.revision;
+  const [now] = useState(() => Date.now());
+  const stop = pageStop(summary, now);
+  const trial = summary.trial;
   const [quote, setQuote] = useState<Quote | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -98,7 +105,7 @@ export function PlanCheckout({
   useEffect(() => {
     if (!recapPlan) return;
     let live = true;
-    quotePlanChangeAction({
+    askQuote({
       targetPlan: recapPlan,
       targetCadence: cadence,
       expectedSubscriptionRevision: revision,
@@ -114,7 +121,7 @@ export function PlanCheckout({
       setQuote(null);
       setError(null);
     };
-  }, [recapPlan, cadence, revision]);
+  }, [recapPlan, cadence, revision, askQuote]);
 
   async function pay(commandId: string, plan: PlanCode, amountMinor: number) {
     if (!startPayment) {
@@ -214,10 +221,24 @@ export function PlanCheckout({
               id="choose-title"
               className="text-[30px] leading-[1.05] font-semibold tracking-[-0.02em] text-[#141414]"
             >
-              {paidBefore ? "Change d’offre" : "Choisis ton offre"}
+              {stop?.urgency === "closed"
+                ? "Rouvre ta page"
+                : stop?.daysLeft
+                  ? "Continue avec Higani"
+                  : paidBefore
+                    ? "Change d’offre"
+                    : "Choisis ton offre"}
             </h1>
             <p className="mt-2 text-[15px] text-black/60">
-              Tu peux changer quand tu veux. Tes réglages restent gardés.
+              {stop?.urgency === "closed"
+                ? "Choisis ta formule : tes réservations reprennent dès que ton paiement est confirmé. Rien n’a été supprimé."
+                : stop?.daysLeft && trial?.endsAt
+                  ? trial.chargesImmediately
+                    ? `Ton essai se termine le ${longDate(trial.endsAt)}. Si tu choisis maintenant, tu paies aujourd’hui et ta période commence tout de suite.`
+                    : `${stop.title}. Si tu choisis maintenant, rien n’est prélevé avant le ${longDate(trial.endsAt)}.`
+                  : trial?.state === "not_started" && !paidBefore
+                    ? "Rien ne presse : tes 14 jours offerts commencent quand tu publies ta page."
+                    : "Tu peux changer quand tu veux. Tes réglages restent gardés."}
             </p>
 
             <CadenceSwitch
@@ -362,6 +383,16 @@ export function PlanCheckout({
                 {longDate(quote.effective.at)}, à la fin de ta période.
               </p>
             ) : null}
+            {quote?.effective.mode === "after_verified_payment" &&
+            trial?.state !== "not_started" &&
+            trial?.state !== "ended" &&
+            trial ? (
+              <p className="mt-3 text-[14px] leading-relaxed text-black/60">
+                {quote.dueNowMinor > 0
+                  ? "Ton essai se termine bientôt : tu paies aujourd’hui, et ta période commence tout de suite."
+                  : "Tu donnes ta carte maintenant. Rien n’est prélevé avant la fin de tes jours offerts, et tu peux arrêter avant."}
+              </p>
+            ) : null}
             <button
               type="button"
               disabled={!quote || busy}
@@ -374,7 +405,9 @@ export function PlanCheckout({
                   ? "Calcul du montant…"
                   : quote.dueNowMinor > 0
                     ? `Payer ${formatPrice(quote.dueNowMinor, quote.currency)}`
-                    : "Confirmer le changement"}
+                    : quote.effective.mode === "after_verified_payment"
+                      ? "Enregistrer ma carte"
+                      : "Confirmer le changement"}
             </button>
             <p className="mt-3 text-center text-[12.5px] text-black/45">
               Prix TTC · Paiement sécurisé par Stripe · Résiliable quand tu veux

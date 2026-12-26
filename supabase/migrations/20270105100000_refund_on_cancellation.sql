@@ -6,7 +6,7 @@ begin;
 --  * the customer, too late or absent: keep_late % is kept (a deposit: 100;
 --    the whole price: chosen by the professional, never guessed).
 -- "In time" is the cancellation delay the customer already sees, frozen with
--- the appointment; 24 h when none was set.
+-- the appointment; 24 h when none was set. Moving the visit does not extend it.
 
 alter table private.client_payment_rules add column if not exists keep_on_time int not null default 100
  check(keep_on_time between 0 and 100);
@@ -120,11 +120,28 @@ alter table private.client_checkouts add column if not exists refund_method text
 alter table private.client_balance_payments add column if not exists refund_method text
  check(refund_method in ('cash','transfer'));
 
+-- The date the delay is counted from. A customer who moves her own visit does
+-- not win a new delay: the earliest date of her latest moves counts. Moved by
+-- the professional since, it starts again from there.
+create or replace function private.delay_date(a public.appointments)
+returns timestamptz language sql stable set search_path='' as $$
+ with recursive moved(at,version) as (
+  select a.starts_at,a.version+1
+  union all
+  select h.from_starts_at,h.version_after from moved m
+  cross join lateral(select from_starts_at,to_starts_at,version_after from private.hub_appointment_changes
+   where appointment_id=a.id and business_id=a.business_id and kind='reschedule' and version_after<m.version
+   order by version_after desc limit 1) h
+  where h.to_starts_at=m.at)
+ select min(at) from moved
+$$;
+revoke all on function private.delay_date(public.appointments) from public;
+
 -- What goes back if the customer cancels at that moment, or does not come.
 -- Rules agreed before this existed said nothing goes back by itself.
 create or replace function private.customer_refund(p_rule jsonb,p_amount int,p_visit public.appointments,p_at timestamptz)
 returns int language sql stable set search_path='' as $$
- select p_amount-round(p_amount::numeric*coalesce((p_rule->>case when p_at is not null and p_at<=p_visit.starts_at
+ select p_amount-round(p_amount::numeric*coalesce((p_rule->>case when p_at is not null and p_at<=private.delay_date(p_visit)
   -make_interval(mins=>private.cancel_lead((p_visit.policy_snapshot->>'cancellationLeadMinutes')::int))
   then 'keepOnTime' else 'keepLate' end)::int,100)/100)::int
 $$;
@@ -208,7 +225,7 @@ returns boolean language sql stable set search_path='' as $$
 $$;
 create or replace function private.fee_free_until(c private.client_checkouts,a public.appointments)
 returns timestamptz language sql stable set search_path='' as $$
- select a.starts_at-make_interval(hours=>24*(c.rule->>'delayDays')::int)
+ select private.delay_date(a)-make_interval(hours=>24*(c.rule->>'delayDays')::int)
 $$;
 revoke all on function private.fee_agreed(private.client_checkouts,public.appointments),
  private.fee_free_until(private.client_checkouts,public.appointments) from public;
@@ -556,7 +573,12 @@ begin
     'keptCents',c.amount-private.customer_refund(c.rule,c.amount,a,now()))
    from private.client_checkouts c join public.appointments a on a.id=c.appointment_id
    where a.id=p_appointment_id and a.status='confirmed' and a.starts_at>now()
-    and c.state='confirmed' and c.rule->>'mode'='deposit'));
+    and c.state='confirmed' and c.rule->>'mode'='deposit'),
+  -- A card kept: the fee she then owes, 0 in time. Null: no card kept.
+  'feeIfCancelled',(select case when now()>private.fee_free_until(c,a) then c.amount else 0 end
+   from private.client_checkouts c join public.appointments a on a.id=c.appointment_id
+   where a.id=p_appointment_id and a.status='confirmed' and a.starts_at>now()
+    and c.fee_state is null and private.fee_agreed(c,a)));
 end;$$;
 
 revoke all on function public.agenda_cancel_for_client(uuid,uuid,int,text),

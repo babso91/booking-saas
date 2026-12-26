@@ -4,7 +4,11 @@ import { AppException } from "@/lib/errors";
 import { sampleSiteConfig } from "@/features/sites/site-fixture";
 
 const { data, sites, catalog } = vi.hoisted(() => ({
-  data: { getPublicBusiness: vi.fn(), getPublicBusinessHours: vi.fn() },
+  data: {
+    getPublicBusiness: vi.fn(),
+    getPublicBusinessHours: vi.fn(),
+    isBookingPaused: vi.fn(),
+  },
   sites: { getPublishedSite: vi.fn() },
   catalog: { getPublicCatalog: vi.fn() },
 }));
@@ -49,6 +53,8 @@ beforeEach(() => {
   data.getPublicBusiness.mockReset();
   data.getPublicBusinessHours.mockReset();
   data.getPublicBusinessHours.mockResolvedValue([]);
+  data.isBookingPaused.mockReset();
+  data.isBookingPaused.mockResolvedValue(false);
   sites.getPublishedSite.mockReset();
   catalog.getPublicCatalog.mockReset();
   data.getPublicBusiness.mockResolvedValue({
@@ -215,6 +221,15 @@ describe("/b/[slug]", () => {
         },
       },
     });
+  });
+
+  it("a page that takes no booking for now says it, and opens anyway when that is unknown", async () => {
+    data.isBookingPaused.mockResolvedValue(true);
+    const paused = await PublicBookingPage(params("studio-mila") as never);
+    expect(paused.props.children[1].props.paused).toBe(true);
+    data.isBookingPaused.mockRejectedValue(new AppException("internal"));
+    const open = await PublicBookingPage(params("studio-mila") as never);
+    expect(open.props.children[1].props.paused).toBe(false);
   });
 
   it("a direct link to a service opens its booking, on her site or her booking page (Higani 29)", async () => {

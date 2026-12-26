@@ -237,6 +237,18 @@ export function MoneyRoom({
     });
   }
 
+  async function retryRefund(item: OnlineMoney) {
+    const result = await send(item.id, () =>
+      callAction(() => actions.retryRefundAction({ id: item.id })),
+    );
+    await readRefunds();
+    if (!result) return;
+    setBusy(null);
+    setSaid({
+      text: "Remboursement relancé. Stripe réessaie dans quelques minutes.",
+    });
+  }
+
   async function endExpense(line: MoneyLine, remove: boolean) {
     const result = await send(line.id, () =>
       callAction(() => actions.endExpenseAction({ id: line.id, remove })),
@@ -370,6 +382,7 @@ export function MoneyRoom({
                           setOpened(opened === item.id ? null : item.id)
                         }
                         busy={busy !== null}
+                        onRetry={() => void retryRefund(item)}
                         onGiven={(method) => setGiving({ item, method })}
                       />
                     ))}
@@ -886,6 +899,7 @@ function Refund({
   open,
   busy,
   onToggle,
+  onRetry,
   onGiven,
 }: {
   item: OnlineMoney;
@@ -895,6 +909,8 @@ function Refund({
   open: boolean;
   busy: boolean;
   onToggle: () => void;
+  /** Stuck only: Stripe is asked once more. */
+  onRetry: () => void;
   /** Stuck only: she handed the sum over instead. */
   onGiven: (method: Given["method"]) => void;
 }) {
@@ -919,7 +935,7 @@ function Refund({
           <b>{item.client ?? item.contact ?? "Sans nom"}</b>
           <span data-stuck={stuck || undefined}>
             {stuck
-              ? "À rendre toi-même"
+              ? "Bloqué, à toi de voir"
               : item.waiting
                 ? "Attend ton solde Stripe"
                 : "Part tout seul"}
@@ -960,7 +976,7 @@ function Refund({
             ) : null}
             <p>
               {stuck
-                ? "Stripe n’a pas pu rendre cette somme. Rends-la depuis ton espace Stripe, en une seule fois : la ligne partira d’elle-même. Ou rends-la autrement, puis dis-le ici."
+                ? "Stripe n’a pas pu rendre cette somme. Relance d’abord. Si ça bloque encore, la carte n’est peut-être plus valable : rends la somme autrement, puis dis-le ici."
                 : item.waiting
                   ? "Ton solde Stripe est trop bas pour l’instant. Stripe enverra la somme tout seul dès qu’il suffira. Ne la rends surtout pas à la main en attendant : la personne serait remboursée deux fois."
                   : unbooked
@@ -969,6 +985,9 @@ function Refund({
             </p>
             {stuck ? (
               <div className={styles.methods}>
+                <button type="button" disabled={busy} onClick={onRetry}>
+                  Relancer
+                </button>
                 <button
                   type="button"
                   disabled={busy}

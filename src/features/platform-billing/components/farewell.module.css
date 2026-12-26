@@ -1,0 +1,209 @@
+.card {
+  width: 100%;
+  max-width: 440px;
+  margin: 0 auto 24px;
+  padding: 24px 20px 20px;
+  border-radius: 26px;
+  background: #fff;
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.06);
+  color: #141414;
+  text-align: center;
+}
+.poke {
+  display: block;
+  margin: 0 auto;
+  border-radius: 40px;
+  cursor: pointer;
+  transition: scale 120ms ease-out;
+}
+.poke:active {
+  scale: 0.94;
+}
+.face {
+  display: block;
+  width: 240px;
+  height: 150px;
+  margin: 0 auto;
+  overflow: visible;
+}
+.face[data-close] {
+  width: 64px;
+  height: 64px;
+}
+.verdicts {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-top: 18px;
+}
+.verdict {
+  display: grid;
+  gap: 8px;
+  padding: 14px 4px 12px;
+  border: 1px solid rgb(0 0 0 / 0.12);
+  border-radius: 20px;
+  font-size: 15px;
+  font-weight: 650;
+  transition: scale 120ms ease-out;
+}
+.verdict:active {
+  scale: 0.95;
+}
+.later {
+  min-height: 44px;
+  margin-top: 10px;
+  padding: 0 16px;
+  font-size: 14px;
+  color: rgb(0 0 0 / 0.65);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.title {
+  margin-top: 14px;
+  font-size: 26px;
+  font-weight: 650;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+  outline: none;
+}
+.text {
+  max-width: 34ch;
+  margin: 8px auto 0;
+  font-size: 15px;
+  line-height: 1.5;
+  color: rgb(0 0 0 / 0.65);
+}
+.form {
+  margin-top: 8px;
+  text-align: left;
+}
+.note {
+  display: block;
+  margin-top: 18px;
+  font-size: 14px;
+  color: rgb(0 0 0 / 0.7);
+}
+.note textarea {
+  display: block;
+  width: 100%;
+  margin-top: 6px;
+  padding: 12px 14px;
+  border: 1px solid rgb(0 0 0 / 0.18);
+  border-radius: 16px;
+  background: #fff;
+  font-size: 16px;
+  color: #141414;
+  resize: vertical;
+}
+.failed {
+  margin-top: 12px;
+  font-size: 14px;
+  color: #b3261e;
+}
+.actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-top: 18px;
+}
+.actions button {
+  height: 50px;
+  border-radius: 999px;
+  font-size: 15px;
+  font-weight: 650;
+  transition: scale 120ms ease-out;
+}
+.actions button:active {
+  scale: 0.97;
+}
+.skip {
+  border: 1px solid rgb(0 0 0 / 0.2);
+}
+.send {
+  background: #141414;
+  color: #fff;
+}
+.send:disabled {
+  opacity: 0.4;
+}
+
+/* Still by default: tears down, a puddle under it. The sobbing is a few
+   seconds, then it stays there, sniffing. */
+.puddle {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.face[data-level="0"] .puddle {
+  scale: 0.75 0.8;
+}
+.face[data-level="1"] .puddle {
+  scale: 1.15 1.2;
+}
+.face[data-level="2"] .puddle {
+  scale: 1.7 1.7;
+}
+.stream {
+  transform-box: fill-box;
+  transform-origin: top;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .face[data-mood="crying"] .head {
+    animation: sob 0.5s ease-in-out 9;
+  }
+  .stream {
+    animation: pour 0.45s ease-out both;
+  }
+  .mouth {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: wail 0.5s ease-in-out 9;
+  }
+  .drop {
+    animation: fly 0.9s ease-in 5 both;
+  }
+  .drop[data-side="left"] {
+    --away: -46px;
+  }
+  .drop[data-side="right"] {
+    --away: 46px;
+    animation-delay: 0.35s;
+  }
+  .puddle {
+    animation: spread 1.4s ease-out both;
+  }
+}
+@keyframes sob {
+  50% {
+    transform: translateY(4px) rotate(0.6deg);
+  }
+}
+@keyframes pour {
+  from {
+    transform: scaleY(0);
+  }
+}
+@keyframes wail {
+  50% {
+    transform: scale(1.08, 1.25);
+  }
+}
+@keyframes fly {
+  from {
+    transform: scale(0.4);
+    opacity: 0;
+  }
+  25% {
+    opacity: 1;
+  }
+  to {
+    transform: translate(var(--away), 48px);
+    opacity: 0;
+  }
+}
+@keyframes spread {
+  from {
+    transform: scale(0.2);
+    opacity: 0;
+  }
+}

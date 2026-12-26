@@ -14,7 +14,7 @@ export const metadata = { title: "Paiement · Aperçu" };
 
 // Paying to book, on a fictional site: nothing is sent, no card is read.
 // ?regle=acompte|arrhes|total|empreinte, ?univers=mila|alma|nail-lab (none: the
-// plain booking page), ?vivant=nuee (a living universe over it).
+// plain booking page), ?vivant=nuee (a living universe over it), ?pause=1.
 const revision = "50000000-0000-4000-8000-000000000001";
 const RULES: Record<string, PaymentPolicy> = {
   acompte: {
@@ -63,7 +63,7 @@ const UNIVERSES: UniverseId[] = ["mila", "alma", "nail-lab"];
 export default async function PaymentPreviewPage({
   searchParams,
 }: PageProps<"/apercu/paiement">) {
-  const { regle, univers, vivant } = await searchParams;
+  const { regle, univers, vivant, pause } = await searchParams;
   const universe = UNIVERSES.find((id) => id === univers);
   const world = livingWorldIds.find((id) => id === vivant);
   const config = universe
@@ -111,6 +111,7 @@ export default async function PaymentPreviewPage({
       catalog={sampleCatalog}
       config={config}
       fontClasses={siteFontClasses}
+      paused={pause === "1"}
     />
   );
 }

@@ -27,6 +27,26 @@ export const cancellationSchema = z.object({
   operationId: z.uuid(),
 });
 
+const words = z.string().trim().max(500).optional();
+
+/** What the pro says of Higani. Everything is optional: nothing at all is « not now ». */
+export const feedbackSchema = z.discriminatedUnion("kind", [
+  z.object({
+    kind: z.literal("trial"),
+    answer: z.enum(["loved", "mixed", "disliked"]).optional(),
+    liked: words,
+    disliked: words,
+    note: words,
+  }),
+  z.object({
+    kind: z.literal("leaving"),
+    answer: z
+      .enum(["price", "bookings", "missing", "hard", "closing", "other"])
+      .optional(),
+    note: words,
+  }),
+]);
+
 /** A billing event as the provider adapter normalises it (no provider format). */
 export const billingEventSchema = z.object({
   eventId: z.string().min(1).max(200),

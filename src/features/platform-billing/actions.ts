@@ -9,6 +9,7 @@ import {
   cancelScheduledSchema,
   cancellationSchema,
   confirmChangeSchema,
+  feedbackSchema,
   quoteChangeSchema,
 } from "@/features/platform-billing/schemas";
 import {
@@ -174,6 +175,25 @@ export async function undoCancellationAction(input: unknown) {
   if (result.ok) revalidatePath("/app", "layout");
   await followInStripe(result);
   return result;
+}
+
+/** The end of the trial, or the reason for leaving. The owner only. */
+export async function giveFeedbackAction(input: unknown) {
+  return runBusinessAction(
+    feedbackSchema,
+    input,
+    async ({ client, businessId }, data) => {
+      await rpc(client, "platform_give_feedback", {
+        p_business_id: businessId,
+        p_kind: data.kind,
+        p_answer: data.answer ?? null,
+        p_liked: data.kind === "trial" ? (data.liked ?? null) : null,
+        p_disliked: data.kind === "trial" ? (data.disliked ?? null) : null,
+        p_note: data.note ?? null,
+      });
+      return null;
+    },
+  );
 }
 
 export async function listInvoicesAction() {

@@ -91,6 +91,7 @@ const server = {
   policy: vi.fn<() => Answer>(),
   checkout: vi.fn<(body: Record<string, unknown>) => Answer>(),
   status: vi.fn<() => Answer>(),
+  release: vi.fn<(body: Record<string, unknown>) => Answer>(),
   booking: vi.fn<() => Answer>(),
 };
 const stripe = {
@@ -118,6 +119,7 @@ beforeEach(() => {
   server.status
     .mockReset()
     .mockReturnValue({ data: { state: "confirmed", appointmentId: "a1" } });
+  server.release.mockReset().mockReturnValue({ data: { released: true } });
   server.booking.mockReset().mockReturnValue({ code: "payment_required" });
   stripe.open.mockReset();
   stripe.confirmPayment.mockReset().mockResolvedValue(succeeded);
@@ -129,6 +131,7 @@ beforeEach(() => {
     const body = init?.body ? JSON.parse(String(init.body)) : {};
     if (pathname.endsWith("/policy")) return respond(server.policy());
     if (pathname.endsWith("/checkout")) return respond(server.checkout(body));
+    if (pathname.endsWith("/release")) return respond(server.release(body));
     if (pathname.endsWith("/status")) return respond(server.status());
     if (pathname === "/api/bookings") return respond(server.booking());
     return respond({
@@ -267,12 +270,30 @@ describe("paying to book", () => {
     expect(container.textContent).toMatch(/moins de 48 h avant/);
     expect(container.textContent).toMatch(/si Studio Mila le décide/);
     expect(container.textContent).not.toMatch(/remboursable/i);
+    expect(screen.getByText(/compté sur la date d’origine/)).toBeTruthy();
     fireEvent.click(screen.getByRole("checkbox"));
     await press("Continuer vers ma carte");
     await press("Enregistrer ma carte");
     await screen.findByRole("heading", { name: "Rendez-vous confirmé" });
     expect(stripe.confirmSetup).toHaveBeenCalledTimes(1);
     expect(stripe.confirmPayment).not.toHaveBeenCalled();
+  });
+
+  it("moving wins no new delay: said only when the delay changes what goes back", async () => {
+    const first = page();
+    await toReview();
+    await screen.findByText("Acompte à régler");
+    expect(screen.queryByText(/compté sur la date d’origine/)).toBeNull();
+    first.unmount();
+    window.sessionStorage.clear();
+    server.policy.mockReturnValue({
+      data: { ...deposit, keepOnTime: 0, keepLate: 100 },
+    });
+    page();
+    await toReview();
+    expect(
+      await screen.findByText(/compté sur la date d’origine/),
+    ).toBeTruthy();
   });
 
   it("a refused card is tried again on the same checkout", async () => {
@@ -334,27 +355,59 @@ describe("paying to book", () => {
     expect(b).toEqual(a);
   });
 
-  it("her details corrected after the slot was held: said to be hers, not taken", async () => {
-    page();
-    await toCard();
+  async function correctEmail() {
     await press("Revenir à la vérification");
     await press("Modifier mes coordonnées");
     fireEvent.change(await screen.findByLabelText(/^Email/), {
       target: { value: "ines.b@exemple.fr" },
     });
     await press("Continuer");
-    server.checkout.mockReturnValueOnce({ code: "slot_unavailable" });
     await press("Continuer vers le paiement");
-    expect(
-      await screen.findByText(
-        /d’autres informations \(Inès, ines@exemple.fr\)/,
-      ),
-    ).toBeTruthy();
-    expect(screen.queryByText(/vient d’être pris|plus disponible/)).toBeNull();
-    await press("Reprendre le paiement");
+  }
+  const requestIds = () =>
+    server.checkout.mock.calls.map(
+      ([body]) => (body.booking as { requestId: string }).requestId,
+    );
+
+  it("her details corrected after the slot was held: the first one is let go, then a new request", async () => {
+    page();
+    await toCard();
+    expect(server.release).not.toHaveBeenCalled();
+    await correctEmail();
     await screen.findByRole("heading", { name: "Payer l’acompte" });
-    const [first, , third] = server.checkout.mock.calls.map(([body]) => body);
-    expect(third).toEqual(first);
+    const [first, second] = requestIds();
+    expect(server.release.mock.calls).toEqual([
+      [{ checkoutId: CHECKOUT, requestId: first }],
+    ]);
+    expect(second).not.toBe(first);
+  });
+
+  it("not let go: no second checkout, unless the first turns out paid", async () => {
+    server.release.mockReturnValue({ data: { released: false } });
+    server.status.mockReturnValueOnce({
+      data: { state: "pending", appointmentId: null },
+    });
+    page();
+    await toCard();
+    await correctEmail();
+    expect(await screen.findByText(/n’a pas pu être libéré/)).toBeTruthy();
+    expect(server.checkout).toHaveBeenCalledTimes(1);
+    await press("Laisser ce créneau");
+    await screen.findByRole("heading", { name: "Rendez-vous confirmé" });
+    expect(server.checkout).toHaveBeenCalledTimes(1);
+  });
+
+  it("the slot left on purpose is freed; a reload never frees it", async () => {
+    const first = page();
+    await toCard();
+    first.unmount();
+    page();
+    await screen.findByText("Reprendre le paiement");
+    expect(server.release).not.toHaveBeenCalled();
+    await press("Laisser ce créneau");
+    await waitFor(() => expect(readHeldPayment(business.slug)).toBeNull());
+    expect(server.release).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText("Reprendre le paiement")).toBeNull();
   });
 
   it("a late confirmation never invites to pay again", async () => {
