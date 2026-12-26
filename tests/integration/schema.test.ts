@@ -97,6 +97,8 @@ describe("migrated schema", () => {
       // Range read used by the week and month views. Its payload is limited
       // to dates and public slot starts.
       "get_public_availability_calendar",
+      // Whether the page takes bookings: yes or no, never why (free_trial).
+      "get_public_booking_paused",
       "get_public_business",
       // Her usual week for her site's practical infos: weekday and times
       // only, behind the same slug guard (public_business_hours).
