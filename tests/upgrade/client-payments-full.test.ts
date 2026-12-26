@@ -146,7 +146,7 @@ it("keeps the payments already made, their rules and the money book, and returns
   const across = await opened(deposit, 1625, "08:00");
 
   const added =
-    "array['refund_amount','refund_after','refunded_at','fee_after','refund_method','balance_online','keep_on_time','keep_late']";
+    "array['refund_amount','refund_after','refunded_at','fee_after','refund_method','refund_tries','failed_refunds','balance_online','keep_on_time','keep_late']";
   const rowsOf = async (table: string) =>
     (
       await db.query(
@@ -169,6 +169,13 @@ it("keeps the payments already made, their rules and the money book, and returns
 
   expect(await rowsOf("client_checkouts")).toEqual(before.checkouts);
   expect(await rowsOf("client_payment_rules")).toEqual(before.rules);
+  // No refund was ever tried for them.
+  const { rows: tried } = await db.query(
+    `select 1 from private.client_checkouts where business_id = $1
+      and (refund_tries <> 0 or failed_refunds <> '{}')`,
+    [id],
+  );
+  expect(tried).toHaveLength(0);
   // Same amounts: an answer may only have gained fields.
   expect(await book()).toMatchObject(before.book as object);
 
