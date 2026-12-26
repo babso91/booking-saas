@@ -8,6 +8,7 @@ import type { quotePlanChangeAction } from "@/features/platform-billing/actions"
 import { SubscriptionNotice } from "../components/cancellation";
 import { Farewell } from "../components/farewell";
 import { PaymentReturn } from "../components/payment-return";
+import { TrialFeedback } from "../components/trial-feedback";
 import { PlanCheckout } from "../components/plan-checkout";
 import {
   offerFor,
@@ -65,6 +66,14 @@ export function FarewellPreview() {
         />
       ) : null}
     </>
+  );
+}
+
+export function TrialFeedbackPreview() {
+  return (
+    <TrialFeedback
+      send={() => new Promise((done) => setTimeout(() => done(true), 500))}
+    />
   );
 }
 

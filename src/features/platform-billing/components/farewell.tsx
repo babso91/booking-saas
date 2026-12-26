@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { ChoiceChips } from "@/components/ui/choice-chips";
 
+import { Face } from "./face";
 import styles from "./farewell.module.css";
 
 const DRAMA = [
@@ -19,9 +20,10 @@ const REASONS = [
   { value: "closing", label: "J’arrête mon activité" },
   { value: "other", label: "Autre chose" },
 ];
-export const FAREWELL_NOTE_MAX = 500;
+/** As feedbackSchema takes them. */
+export const WORDS_MAX = 500;
 
-export type FarewellAnswer = { reason: string; note: string };
+export type FarewellAnswer = { answer?: string; note?: string };
 
 /**
  * Asked once the subscription is stopped, never before: an answer, or
@@ -90,9 +92,10 @@ export function Farewell({
           event.preventDefault();
           if (sending) return;
           setState("sending");
-          const kept = await send({ reason, note: note.trim() }).catch(
-            () => false,
-          );
+          const kept = await send({
+            answer: reason || undefined,
+            note: note.trim() || undefined,
+          }).catch(() => false);
           setState(kept ? "thanks" : "failed");
         }}
       >
@@ -104,10 +107,12 @@ export function Farewell({
           onChange={setReason}
         />
         <label className={styles.note}>
-          Tu veux nous en dire plus ? (facultatif)
+          {reason === "missing"
+            ? "Il te manque quoi ? (facultatif)"
+            : "Tu veux nous en dire plus ? (facultatif)"}
           <textarea
             value={note}
-            maxLength={FAREWELL_NOTE_MAX}
+            maxLength={WORDS_MAX}
             rows={3}
             onChange={(event) => setNote(event.target.value)}
           />
@@ -132,88 +137,5 @@ export function Farewell({
         </div>
       </form>
     </section>
-  );
-}
-
-/** Our own drawing. `level`: how far the puddle has risen. */
-function Face({ mood, level }: { mood: "crying" | "brave"; level: number }) {
-  const crying = mood === "crying";
-  return (
-    <svg
-      viewBox="0 0 240 150"
-      aria-hidden="true"
-      className={styles.face}
-      data-mood={mood}
-      data-level={level}
-    >
-      <g className={styles.head}>
-        <circle cx="120" cy="70" r="54" fill="#FFCF3F" />
-        <circle cx="120" cy="70" r="54" fill="url(#farewell-shade)" />
-        <g
-          fill="none"
-          stroke="#141414"
-          strokeWidth="5"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        >
-          <path d={crying ? "M86 48 L104 40" : "M86 45 L103 45"} />
-          <path d={crying ? "M154 48 L136 40" : "M154 45 L137 45"} />
-          <path
-            d={
-              crying
-                ? "M87 65 Q96 58 105 65 M135 65 Q144 58 153 65"
-                : "M88 63 Q96 55 104 63 M136 63 Q144 55 152 63"
-            }
-          />
-          {crying ? (
-            <path
-              className={styles.mouth}
-              d="M99 103 Q120 78 141 103 Q120 97 99 103 Z"
-              fill="#141414"
-            />
-          ) : (
-            <path d="M99 88 Q120 106 141 88" />
-          )}
-        </g>
-        {crying ? (
-          <g fill="#6BB8F2">
-            <path className={styles.stream} d="M90 69 h11 v42 h-11 z" />
-            <path className={styles.stream} d="M139 69 h11 v42 h-11 z" />
-          </g>
-        ) : (
-          <path d="M155 68 q7 10 0 15 q-7 -5 0 -15" fill="#6BB8F2" />
-        )}
-      </g>
-      {crying ? (
-        <>
-          <g fill="#6BB8F2">
-            <path
-              className={styles.drop}
-              data-side="left"
-              d="M72 76 q8 12 0 18 q-8 -6 0 -18"
-            />
-            <path
-              className={styles.drop}
-              data-side="right"
-              d="M168 76 q8 12 0 18 q-8 -6 0 -18"
-            />
-          </g>
-          <ellipse
-            className={styles.puddle}
-            cx="120"
-            cy="140"
-            rx="62"
-            ry="9"
-            fill="#6BB8F2"
-          />
-        </>
-      ) : null}
-      <defs>
-        <radialGradient id="farewell-shade" cx="0.38" cy="0.3" r="0.8">
-          <stop offset="0.45" stopColor="#FFF3C0" stopOpacity="0.55" />
-          <stop offset="1" stopColor="#F08A24" stopOpacity="0.5" />
-        </radialGradient>
-      </defs>
-    </svg>
   );
 }

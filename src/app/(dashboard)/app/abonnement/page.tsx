@@ -18,6 +18,10 @@ import {
   Invoices,
   type Invoice,
 } from "@/features/platform-billing/components/invoices";
+import {
+  LeavingQuestion,
+  TrialQuestion,
+} from "@/features/platform-billing/components/feedback";
 import { PaymentReturn } from "@/features/platform-billing/components/payment-return";
 import { PlanCheckout } from "@/features/platform-billing/components/plan-checkout";
 import type { Offer, Summary } from "@/features/platform-billing/model";
@@ -43,6 +47,12 @@ export default async function SubscriptionPage({
   ]);
   // A saved card means she has paid once: her plan can change, her portal exists.
   const paidBefore = Boolean(card?.ok && card.data);
+  const said = summary.ok ? (summary.data as unknown as Summary) : null;
+  // Leaving, she is asked why, not twice.
+  const asked =
+    said?.trialFeedbackDue && !said.cancellation ? <TrialQuestion /> : null;
+  // Her page stopped: what opens it again comes first.
+  const askedLast = Boolean(said?.bookingStopsAt);
 
   return (
     <div className="flex min-h-dvh flex-1 flex-col bg-[#F3F1EC] px-5 pt-[max(env(safe-area-inset-top),0.75rem)] pb-[max(env(safe-area-inset-bottom),2rem)]">
@@ -80,6 +90,8 @@ export default async function SubscriptionPage({
                 summary={summary.data as unknown as Summary}
               />
             ) : null}
+            <LeavingQuestion stopping={Boolean(said?.cancellation)} />
+            {askedLast ? null : asked}
             <PlanCheckout
               offers={(offers.data as unknown as { offers: Offer[] }).offers}
               summary={summary.data as unknown as Summary}
@@ -88,6 +100,9 @@ export default async function SubscriptionPage({
               interrupted={paiement === "annule"}
               footer={
                 <>
+                  {askedLast && asked ? (
+                    <div className="mt-8">{asked}</div>
+                  ) : null}
                   <Invoices
                     invoices={
                       invoices?.ok

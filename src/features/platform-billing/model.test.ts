@@ -117,6 +117,14 @@ describe("the free trial and the page's stop", () => {
     expect(pageStop(trial("ended", 0), now)?.urgency).toBe("closed");
   });
 
+  it("asks how the trial was once paid, never over what reopens her page", () => {
+    const due = { trialFeedbackDue: true };
+    expect(pageStop(summary(due), now)?.action).toBe("Raconter");
+    expect(pageStop({ ...trial("ended", 0), ...due }, now)?.urgency).toBe(
+      "closed",
+    );
+  });
+
   it("warns of a late payment and of the week after a subscription ended", () => {
     const stops = { bookingStopsAt: at(5) };
     expect(

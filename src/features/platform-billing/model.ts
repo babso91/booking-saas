@@ -155,9 +155,17 @@ export type PageStop = {
   daysLeft?: number;
 };
 
-/** What the owner is told of a page that will stop, or stopped; else null. */
+/** What the owner is told of a page that will stop, or stopped, then asked. */
 export function pageStop(summary: Summary, now: number): PageStop | null {
-  if (!summary.bookingStopsAt) return null;
+  if (!summary.bookingStopsAt)
+    return summary.trialFeedbackDue
+      ? {
+          urgency: "calm",
+          title: "Alors, t’as kiffé ton essai ?",
+          text: "",
+          action: "Raconter",
+        }
+      : null;
   const left = Date.parse(summary.bookingStopsAt) - now;
   const until = longDate(summary.bookingStopsAt);
   const kept =
