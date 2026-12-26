@@ -2,7 +2,7 @@
 
 > **Écrit en novembre 2026 pour la première version de test : le déroulé ci-dessous ne se suit plus tel quel** (nombre de migrations, domaine, Mailpit). `Dockerfile`, `compose.yml` et `booking-saas.env.example` sont à jour.
 >
-> - **Un seul ordonnanceur à la fois.** Arrêter l'ancien, vérifier, puis lancer le service `cron`. Jamais deux versions du code sur la même base.
+> - **Un seul ordonnanceur à la fois.** Mettre en pause les tâches du planificateur externe (cron-job.org), vérifier dans les journaux que les appels s'arrêtent, puis lancer le service `cron`. Jamais deux versions du code sur la même base.
 > - **`client-payments` se coupe seul** : retirer sa ligne dans `compose.yml` et relancer `cron`. Obligatoire entre la pose de `20270105100000` et le nouveau code.
 > - **Mêmes `CALENDAR_TOKEN_*`** que l'hébergement précédent, sinon les agendas liés deviennent illisibles.
 > - **À faire pointer ici** : webhooks Stripe et Google, retour Google, adresses Auth de Supabase, domaines personnalisés.
