@@ -33,6 +33,73 @@ services:
     networks:
       - caddy
 
+  # The app's clock: every /api/cron route, minutes between two calls. A job
+  # still running is not called again.
+  cron:
+    image: ${BOOKING_IMAGE:?set BOOKING_IMAGE}
+    container_name: booking-saas-cron
+    restart: unless-stopped
+    env_file:
+      - booking-saas.env
+    init: true
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    mem_limit: 96m
+    cpus: 0.1
+    # The image's own check probes the web server, which this does not run.
+    healthcheck:
+      disable: true
+    entrypoint: ["node", "-e"]
+    command:
+      - |
+        const jobs = {
+          "emails": 5,
+          "sms": 5,
+          "client-payments": 5,
+          "client-receipts": 5,
+          "waitlist": 5,
+          "growth": 5,
+          "calendar": 15,
+          "site-photos": 15,
+          "domains": 60,
+          "platform": 60,
+        };
+        const headers = { Authorization: "Bearer " + process.env.CRON_SECRET };
+        const busy = new Set();
+        const run = async (job) => {
+          if (busy.has(job)) return;
+          busy.add(job);
+          const say = (what) => console.log(new Date().toISOString(), job, what);
+          try {
+            const r = await fetch("http://booking-saas:3000/api/cron/" + job, {
+              headers,
+              signal: AbortSignal.timeout(70000),
+            });
+            await r.arrayBuffer();
+            say(r.status);
+          } catch (e) {
+            say("error " + e.message);
+          }
+          busy.delete(job);
+        };
+        for (const [job, minutes] of Object.entries(jobs)) {
+          setTimeout(run, 30000, job);
+          setInterval(run, minutes * 60000, job);
+        }
+    depends_on:
+      booking-saas:
+        condition: service_healthy
+    logging:
+      driver: json-file
+      options:
+        max-size: "2m"
+        max-file: "2"
+    networks:
+      - caddy
+
 networks:
   caddy:
     external: true
