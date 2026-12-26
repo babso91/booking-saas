@@ -1,6 +1,12 @@
 import type { Browser as Chromium } from "playwright";
 import { afterAll, beforeAll, expect, inject, it } from "vitest";
 
+import {
+  addDays,
+  businessToday,
+  dayLabel,
+} from "@/features/public-booking/client/business-time";
+
 import { launchBrowser, newProfile, signIn } from "./support/browser";
 import { capture } from "./support/capture";
 import {
@@ -119,7 +125,12 @@ it("sets levels and a referral, and pays whoever sent someone", async () => {
   expect(link.pathname).toBe(`/b/${slug}`);
   await other.goto(APP + link.pathname + link.search);
   await other.getByRole("button", { name: /Rehaussement de cils/ }).click();
-  const slots = other.getByRole("list", { name: /^Créneaux du / });
+  // Tomorrow: late in the day, today has no slot left.
+  const tomorrow = dayLabel(addDays(businessToday("Europe/Paris"), 1));
+  await other
+    .getByRole("button", { name: new RegExp(`, ${tomorrow}$`) })
+    .click();
+  const slots = other.getByRole("list", { name: `Créneaux du ${tomorrow}` });
   await slots.waitFor();
   await slots.getByRole("button").first().click();
   await other.getByLabel(/^Prénom/).fill("Inès");

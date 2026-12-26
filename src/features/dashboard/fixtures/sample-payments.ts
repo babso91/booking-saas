@@ -31,7 +31,13 @@ const rows: [string, number, PaymentRule][] = [
 /** Invented rules; `stripe=` in the address chooses where her account stands. */
 export const samplePayments = (stripe: string | null): PaymentSettings => ({
   status:
-    stripe === "aucun" ? "none" : stripe === "encours" ? "started" : "ready",
+    stripe === "bientot"
+      ? "soon"
+      : stripe === "aucun"
+        ? "none"
+        : stripe === "encours"
+          ? "started"
+          : "ready",
   currency: "EUR",
   cancelLeadMinutes: 1440,
   services: rows.map(([name, priceCents, rule], index) => ({

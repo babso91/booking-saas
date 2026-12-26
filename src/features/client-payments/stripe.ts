@@ -75,6 +75,14 @@ function connectKey() {
     throw new AppException("booking_unavailable");
   return key;
 }
+/** Whether this server can reach Stripe for the pros' accounts at all. */
+export function connectAvailable() {
+  try {
+    return Boolean(connectKey());
+  } catch {
+    return false;
+  }
+}
 export const configuredConnect = () => connectTransport(connectKey());
 export const configuredRefunds = () => refundsReader(connectKey());
 type Transport = ReturnType<typeof connectTransport>;

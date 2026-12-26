@@ -186,6 +186,8 @@ export function createEngine(canvas, page) {
     roll.step(dt / 2);
     roll.step(dt / 2);
     f.dt = dt;
+    // Time as she lives it, a slow phone's too: what must not wait counts on it.
+    f.real = f.still ? 0 : raw;
     f.t += f.still ? 0 : dt;
     f.scroll = y;
     f.speed = f.still ? 0 : roll.v;
