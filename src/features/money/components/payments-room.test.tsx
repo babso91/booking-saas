@@ -52,6 +52,21 @@ function room() {
   return { all, one, sheet: within(screen.getByRole("dialog")) };
 }
 
+it("without a Stripe key on the server: says soon, asks nothing of her", () => {
+  render(
+    <PaymentSettingsContext value={{} as PaymentSettingsActions}>
+      <PaymentsRoom
+        initial={{ ...settings, status: "soon" }}
+        businessName="Studio Mila"
+        back="return"
+      />
+    </PaymentSettingsContext>,
+  );
+  expect(screen.getByText(/arrive bientôt/)).toBeTruthy();
+  expect(screen.queryAllByRole("button")).toEqual([]);
+  expect(screen.queryByText(/Changer une règle/)).toBeNull();
+});
+
 describe("one rule for every service", () => {
   it("shows what each will ask, and names the one left as it was", async () => {
     const { all, one, sheet } = room();
