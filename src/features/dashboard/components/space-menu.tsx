@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useEffect, useRef, useState } from "react";
 
 import { PublicLink } from "@/components/shared/public-link";
 import {
@@ -75,6 +76,12 @@ const groups: { title: string; rooms: Room[] }[] = [
   },
 ];
 
+/** The icon of each room of this menu: « Plus » wears it while she is there. */
+export const menuRoomIcons: Partial<Record<DashboardSection, Room["Icon"]>> =
+  Object.fromEntries(
+    groups.flatMap(({ rooms }) => rooms.map((r) => [r.section, r.Icon])),
+  );
+
 export function SpaceMenu({
   business,
   current,
@@ -89,14 +96,41 @@ export function SpaceMenu({
   React.ComponentProps<typeof Sheet>,
   "open" | "onClose" | "returnFocus"
 >) {
+  const { open, onClose } = sheet;
+  // The menu waits for the room: closing on the tap would show the page she
+  // is leaving again. It goes away with that page, or here in a preview.
+  const [going, setGoing] = useState<DashboardSection>();
+  const leave = () => {
+    setGoing(undefined);
+    onClose();
+  };
+  const close = useRef(leave);
+  const here = useRef<HTMLAnchorElement>(null);
+  useEffect(() => {
+    close.current = leave;
+  });
+  useEffect(() => {
+    if (going === current) close.current();
+  }, [going, current]);
+  useEffect(() => {
+    if (open) here.current?.scrollIntoView?.({ block: "center" });
+  }, [open]);
   const room = ({ section, label, Icon }: Room, className?: string) => (
     <Link
       key={section}
       href={sectionHref[section]}
       aria-current={current === section ? "page" : undefined}
-      onClick={sheet.onClose}
+      ref={current === section ? here : undefined}
+      data-room-origin={section}
+      data-going={going === section ? "" : undefined}
+      onClick={(event) => {
+        if (current === section) return leave();
+        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
+          return;
+        setGoing(section);
+      }}
       className={cn(
-        "flex min-w-0 flex-col justify-between gap-3 px-2.5 py-3 text-[13px] leading-tight font-medium text-ink transition-colors hover:bg-accent-soft/60 focus-visible:-outline-offset-2 active:bg-accent-soft aria-[current=page]:bg-accent-soft aria-[current=page]:text-accent-strong",
+        "menu-room flex min-w-0 flex-col justify-between gap-3 px-2.5 py-3 text-[13px] leading-tight font-medium text-ink transition-colors hover:bg-accent-soft/60 focus-visible:-outline-offset-2 active:bg-accent-soft aria-[current=page]:bg-accent-soft aria-[current=page]:text-accent-strong",
         className ?? "min-h-[78px]",
       )}
     >
@@ -105,10 +139,14 @@ export function SpaceMenu({
     </Link>
   );
   return (
-    <Sheet {...sheet} title={business.name}>
+    <Sheet {...sheet} onClose={leave} title={business.name}>
       <div className="flex flex-col gap-5">
         <PublicLink slug={business.slug} />
-        <nav aria-label="Toutes les rubriques" className="flex flex-col gap-5">
+        <nav
+          aria-label="Toutes les rubriques"
+          aria-busy={going ? true : undefined}
+          className="flex flex-col gap-5"
+        >
           {services ? (
             <div
               className={cn(

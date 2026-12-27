@@ -696,6 +696,55 @@ input[type="search"]::-webkit-search-cancel-button {
   outline: 2px solid currentColor;
   outline-offset: 2px;
 }
+/* « Plus »: the tapped tile answers at once and waits, lit, for its room. */
+.menu-room[data-going] {
+  background-color: var(--accent-soft);
+  color: var(--accent-strong);
+}
+nav[aria-busy="true"] .menu-room:not([data-going]) {
+  opacity: 0.4;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .menu-room {
+    transition: opacity 180ms ease-out;
+  }
+  .menu-room[data-going] svg {
+    animation: menu-room-wait 700ms ease-in-out 250ms infinite alternate;
+  }
+}
+@keyframes menu-room-wait {
+  to {
+    opacity: 0.35;
+  }
+}
+/* The tile becoming its room (route-continuity.tsx), under the bar. */
+.room-opening {
+  position: absolute;
+  z-index: 20;
+  pointer-events: none;
+}
+.room-opening > div {
+  position: fixed;
+  transform-origin: top left;
+}
+.room-opening > [data-part="plate"] {
+  background-color: var(--accent-soft);
+}
+.room-opening span {
+  align-self: flex-start;
+}
+.room-opening > [data-part="name"] {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 12px 10px;
+  font-size: 13px;
+  line-height: 1.25;
+  font-weight: 500;
+  color: var(--accent-strong);
+  white-space: nowrap;
+}
+
 .pro-room-indicator {
   position: absolute;
   inset: 0;

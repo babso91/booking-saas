@@ -15,7 +15,16 @@ import { useScrollBoundary } from "./scroll-boundary";
 
 type Room = { key: string; section: DashboardSection; detail: boolean };
 type ClientTrail = { id: string; from: DOMRect; returning?: DOMRect };
+/** The tile of « Plus » she tapped, and the menu it was in. */
+type RoomTrail = {
+  section: string;
+  tile: HTMLElement;
+  from: DOMRect;
+  menu: string;
+};
 type Continuity = {
+  getRoomTrail: () => RoomTrail | undefined;
+  finishRoomTrail: () => void;
   visitRoom: (room: Room) => Room | undefined;
   getClientTrail: () => ClientTrail | undefined;
   finishClientVisit: (trail: ClientTrail, returning?: DOMRect) => void;
@@ -37,8 +46,13 @@ export function DashboardContinuity({ children }: { children: ReactNode }) {
   useScrollBoundary(dashboard);
   const roomRef = useRef<Room>(undefined);
   const clientTrailRef = useRef<ClientTrail>(undefined);
+  const roomTrailRef = useRef<RoomTrail>(undefined);
   const continuity = useMemo<Continuity>(
     () => ({
+      getRoomTrail: () => roomTrailRef.current,
+      finishRoomTrail() {
+        roomTrailRef.current = undefined;
+      },
       visitRoom(room) {
         const previous = roomRef.current;
         roomRef.current = room;
@@ -65,6 +79,22 @@ export function DashboardContinuity({ children }: { children: ReactNode }) {
       event.altKey
     )
       return;
+    // The menu is a portal: its clicks still come through here.
+    const tile =
+      event.target instanceof Element
+        ? event.target.closest<HTMLElement>("[data-room-origin]")
+        : null;
+    // Any other tap leaves another way: its trail is not this one.
+    roomTrailRef.current = undefined;
+    if (tile) {
+      const sheet = tile.closest("[data-sheet]");
+      roomTrailRef.current = {
+        section: tile.dataset.roomOrigin!,
+        tile: tile.cloneNode(true) as HTMLElement,
+        from: tile.getBoundingClientRect(),
+        menu: sheet ? getComputedStyle(sheet).backgroundColor : "",
+      };
+    }
     const link =
       event.target instanceof Element
         ? event.target.closest<HTMLAnchorElement>("a[data-client-origin]")
@@ -85,6 +115,112 @@ export function DashboardContinuity({ children }: { children: ReactNode }) {
   );
 }
 
+/**
+ * The tile she tapped becomes the room: the menu falls away around it, it
+ * opens to the room's size, and its name goes to the room's title. Drawn
+ * inside the room, so under the bar; transforms and opacity only.
+ */
+function openFromTile(room: HTMLElement, trail: RoomTrail, onOpen: () => void) {
+  const box = room.getBoundingClientRect();
+  const height = Math.min(box.bottom, window.innerHeight) - box.top;
+  if (!box.width || height <= 0) return onOpen();
+  const { from } = trail;
+  const layer = document.createElement("div");
+  layer.className = "room-opening";
+  layer.setAttribute("aria-hidden", "true");
+  layer.inert = true;
+  const part = (kind: string) => {
+    const element = document.createElement("div");
+    element.dataset.part = kind;
+    return layer.appendChild(element);
+  };
+  const menu = part("menu");
+  const plate = part("plate");
+  const name = part("name");
+  for (const element of [menu, plate])
+    Object.assign(element.style, {
+      top: `${box.top}px`,
+      left: `${box.left}px`,
+      width: `${box.width}px`,
+      height: `${height}px`,
+    });
+  menu.style.backgroundColor = trail.menu;
+  Object.assign(name.style, {
+    top: `${from.top}px`,
+    left: `${from.left}px`,
+    width: `${from.width}px`,
+    height: `${from.height}px`,
+  });
+  name.append(...trail.tile.cloneNode(true).childNodes);
+  room.append(layer);
+  const heading = room.querySelector("h1");
+  const title = heading?.getBoundingClientRect();
+  const label = name.querySelector("span")?.getBoundingClientRect();
+  let travel = "none";
+  if (heading && title?.width && label?.width) {
+    // From the label's left edge to the title's, growing towards its size.
+    name.style.transformOrigin = `${label.left - from.left}px ${label.top + label.height / 2 - from.top}px`;
+    travel = `translate(${title.left - label.left}px, ${title.top + title.height / 2 - label.top - label.height / 2}px) scale(${Math.min(2, parseFloat(getComputedStyle(heading).fontSize) / 13)})`;
+  }
+  const time = {
+    id: "pro-room-opening",
+    duration: 440,
+    fill: "both",
+  } as const;
+  const easing = "cubic-bezier(.3,.6,.1,1)";
+  const open = 0.58;
+  const moves = [
+    // Whole until the plate covers it: the room never shows half through.
+    menu.animate(
+      [
+        { opacity: 1 },
+        { opacity: 1, offset: open },
+        { opacity: 0, offset: open },
+        { opacity: 0 },
+      ],
+      time,
+    ),
+    plate.animate(
+      [
+        {
+          transform: `translate(${from.left - box.left}px, ${from.top - box.top}px) scale(${from.width / box.width}, ${from.height / height})`,
+          opacity: 1,
+          easing,
+        },
+        { transform: "none", opacity: 1, offset: open },
+        { transform: "none", opacity: 0 },
+      ],
+      time,
+    ),
+    name.animate(
+      [
+        { transform: "none", opacity: 1, easing },
+        { transform: travel, opacity: 1, offset: open },
+        { transform: travel, opacity: 0 },
+      ],
+      time,
+    ),
+  ];
+  // Its icon is already on « Plus »: only the name goes to the title.
+  const icon = name.querySelector("svg");
+  if (icon)
+    moves.push(
+      icon.animate(
+        [{ opacity: 1 }, { opacity: 0, offset: 0.4 }, { opacity: 0 }],
+        time,
+      ),
+    );
+  const clear = () => {
+    moves.forEach((move) => move.cancel());
+    layer.remove();
+  };
+  moves[1]!.onfinish = () => {
+    clear();
+    onOpen();
+  };
+  return clear;
+}
+
 export function useRoomArrival(
   section: DashboardSection,
   instant: boolean | undefined,
@@ -99,6 +235,9 @@ export function useRoomArrival(
     if (!continuity || !element) return;
     const detail = !!detailKey;
     const previous = continuity.visitRoom({ key, section, detail });
+    const trail = continuity.getRoomTrail();
+    if (trail?.section === section && !instant && canMove(element))
+      return openFromTile(element, trail, continuity.finishRoomTrail);
     if (!previous || previous.key === key || instant || !canMove(element))
       return;
     // Route shells can remount. The active tab and individual card carry

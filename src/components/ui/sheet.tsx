@@ -249,7 +249,7 @@ export function Sheet({
       <div
         aria-hidden="true"
         onClick={dismiss}
-        className="absolute inset-0 animate-fade bg-ink/30 backdrop-blur-[2px]"
+        className="absolute inset-0 animate-fade bg-ink/30 lg:backdrop-blur-[2px]"
       />
       <div
         ref={panelRef}
