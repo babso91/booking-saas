@@ -138,7 +138,7 @@ export function LoginForm({
         setShakeKey((key) => key + 1);
         const word = REFUSALS[refusals.current++];
         if (word) {
-          door?.refuse(word);
+          door?.refuse(word, 0.4 + refusals.current * 0.15);
           passwordRef.current?.select();
         } else {
           door?.away();

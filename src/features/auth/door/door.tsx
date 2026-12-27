@@ -88,7 +88,7 @@ export function DoorStage({ children }: { children: ReactNode }) {
       typed: (email, password) => scene.current?.typed(email, password),
       missing: () => scene.current?.missing(),
       wait: () => scene.current?.wait(),
-      refuse: (word) => scene.current?.refuse(word),
+      refuse: (word, strength) => scene.current?.refuse(word, strength),
       away: () => {
         night.current!.dataset.leaving = "";
         scene.current?.away();

@@ -41,8 +41,11 @@ export function createScene(
   let ready = 0;
   let mood: "calm" | "wait" | "refused" | "enter" | "away" = "calm";
   let since = 0;
-  let squash = still ? 1 : 0.02;
-  let speed = 0;
+  // The hole itself never bends nor moves: what happens, happens inside.
+  let born = Number(still);
+  let rift = 0;
+  let force = 0;
+  let tear = 1;
   // 1: the hole is gone, the page is dark, one word in its middle.
   let away = 0;
   let glow = still ? 1 : 0;
@@ -107,22 +110,17 @@ export function createScene(
     if (still) k = 1;
     k = Math.min(1, k + dt / 0.95);
 
-    // The door itself: a spring, slammed when it refuses.
-    const open =
-      mood === "away"
-        ? 0.03
-        : mood === "refused"
-          ? since < 0.34
-            ? 0.03
-            : 0.52
-          : 1;
-    const stiff = mood === "refused" && since < 0.34 ? 900 : 90;
-    for (let i = 0; i < 4; i += 1) {
-      speed += ((open - squash) * stiff - speed * 11) * (dt / 4);
-      squash = clamp(squash + speed * (dt / 4), 0.02, 1.3);
-    }
-    if (still) squash = open;
-
+    born = near(born, 1, 3.4, dt);
+    // Space gives at once, then heals while the word comes out of it.
+    const torn =
+      mood === "refused"
+        ? since < 0.95
+          ? force
+          : 0
+        : mood === "away" && since < 0.5
+          ? 1
+          : 0;
+    rift = still ? torn : near(rift, torn, torn > rift ? 13 : 3.6, dt);
     away = still
       ? Number(mood === "away")
       : near(away, Number(mood === "away"), 3.2, dt);
@@ -152,22 +150,30 @@ export function createScene(
     const pull = dive ** 3;
     const { w, h, x, y, r } = place;
     const look: SkyLook = {
-      x: mix(x, w / 2, Math.max(ease(dive), away)),
-      y: mix(y, h * 0.42, Math.max(ease(dive), away)),
-      r:
-        mix(r, Math.hypot(w, h) * 1.05, pull) *
-        (1 + pulse * 0.035) *
-        (1 - away * 0.995),
+      x: mix(x, w / 2, ease(dive)),
+      y: mix(y, h * 0.42, ease(dive)),
+      r: mix(r, Math.hypot(w, h) * 1.05, pull) * born * (1 - away * 0.995),
       horizon: mix(place.horizon, h * 2.4, Math.max(pull, away)),
       lum: (glow * (0.86 + pulse * 0.3) + dive * 0.25) * (1 - away),
-      squash,
+      rift,
+      tear,
+      shock: still || !force ? 1 : Math.min(1, since / 0.9),
       // Past both ends when it is whole: no seam at the top.
-      seg: seg[1] > 0.97 && seg[0] < 0.03 ? [-0.02, 1.02] : seg,
+      seg:
+        seg[1] > 0.97 && seg[0] < 0.03
+          ? [-0.02, 1.02]
+          : seg[1] - seg[0] < 0.01
+            ? [0, 0]
+            : seg,
       refl: 0.55,
       dawn: 0,
     };
     // Its grains come at us: past them, the dark, then the day.
-    const at: [number, number, number] = [look.x, look.y, pull * 900];
+    const at: [number, number, number] = [
+      mix(look.x, w / 2, away),
+      mix(look.y, h * 0.42, away),
+      pull * 900,
+    ];
     sky!.frame(dt, {
       A: shape(from),
       B: shape(to),
@@ -208,6 +214,7 @@ export function createScene(
   const feel = (next: typeof mood) => {
     mood = next;
     since = 0;
+    force = 0;
   };
 
   play();
@@ -242,14 +249,18 @@ export function createScene(
       feel("wait");
       show("disc");
     },
-    refuse(word: string) {
+    /** `strength`, 0–1: each time space tears a little wider. */
+    refuse(word: string, strength: number) {
       feel("refused");
+      force = strength;
+      tear += 13;
       sky.burst(0.8);
       show(`!${word}`);
     },
     /** The door shuts for good, for a while. */
     away() {
       feel("away");
+      force = 1;
       sky.burst(1);
       show("#Peace.");
     },

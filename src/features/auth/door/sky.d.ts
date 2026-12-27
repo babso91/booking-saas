@@ -8,8 +8,12 @@ export type SkyLook = {
   horizon: number;
   /** The light of the ring. */
   lum: number;
-  /** 1: open. Towards 0 the hole narrows, like a door pushed to. */
-  squash: number;
+  /** How far space is torn inside the hole, 0–1. */
+  rift: number;
+  /** Which tear it is: each number cracks its own way. */
+  tear: number;
+  /** The wave it sends through the light, 0 to 1 (gone). */
+  shock: number;
   /** The scarlet stretch of the ring, clockwise from the top, 0–1. */
   seg: [number, number];
   /** What the lake gives back of the grains. */
