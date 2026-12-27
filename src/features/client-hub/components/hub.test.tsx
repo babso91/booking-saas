@@ -917,11 +917,13 @@ describe("loyalty", () => {
   it("access revoked by the business: its reads are refused, the hub asks again and stops showing it", async () => {
     inHub(<HubLoyalty businessId={B1} />);
     await screen.findByText("Solde : 340 points");
+    // The history has its own read: loaded before the access is revoked.
+    const older = await screen.findByRole("button", {
+      name: "Afficher les plus anciens",
+    });
     api.on("GET", new RegExp(`${B1}/`), fail("client_hub_not_found", 404));
     me = profile("camille@exemple.fr", [LUMIERE]);
-    fireEvent.click(
-      await screen.findByRole("button", { name: "Afficher les plus anciens" }),
-    );
+    fireEvent.click(older);
     expect(
       await screen.findByRole("heading", { name: "Établissement introuvable" }),
     ).toBeTruthy();
