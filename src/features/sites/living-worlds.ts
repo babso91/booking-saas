@@ -732,7 +732,7 @@ export const livingWorlds = {
     },
   },
   sensoriel: {
-    label: "Sensoriel",
+    label: "Sensoriel animé",
     tag: "De l’eau, de la lumière, du calme",
     options: { lettres: lettersFrom("delicat") },
     tints: () => [
@@ -772,7 +772,7 @@ export const livingWorlds = {
     ground: (_, past) => (past ? "deep" : "field"),
   },
   editorial: {
-    label: "Éditorial",
+    label: "Éditorial animé",
     tag: "Ton nom tissé dans un satin, une couverture dessous",
     options: {
       photos: {
@@ -807,7 +807,7 @@ export const livingWorlds = {
     },
   },
   expressif: {
-    label: "Expressif",
+    label: "Expressif animé",
     tag: "Ton nom gonflé en gel, la couleur qui coule",
     options: { lettres: lettersFrom("haut") },
     tints: () => [

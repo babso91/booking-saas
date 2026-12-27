@@ -278,6 +278,38 @@ const living = z
   .strict()
   .refine(isKnownLiving, "Réglage inconnu de cet univers.");
 
+/** What a universe draws, and she may change: never her words or photos. */
+const look = {
+  tokens: z
+    .object({
+      palette,
+      type: z.enum(siteRegistry.types),
+      grade: z.enum(siteRegistry.grades),
+      motion: z.enum(siteRegistry.motions),
+      shape: z.enum(siteRegistry.shapes),
+      /** The booking buttons' colour; the universe's when absent. */
+      cta: colour.optional(),
+    })
+    .strict(),
+  sections: z
+    .array(section)
+    .min(2)
+    .max(5)
+    .refine(
+      (sections) =>
+        new Set(sections.map((item) => item.kind)).size === sections.length,
+      "Une scène apparaît deux fois.",
+    )
+    .refine(
+      (sections) =>
+        sections.some((item) => item.kind === "opening") &&
+        sections.some((item) => item.kind === "services"),
+      "L’ouverture et les prestations sont toujours présentes.",
+    ),
+  booking: z.enum(["page", "sheet"]),
+  quickBook: z.enum(["bar", "pill"]),
+};
+
 export const siteConfigSchema = z
   .object({
     universe: z.enum(siteRegistry.universes),
@@ -332,32 +364,7 @@ export const siteConfigSchema = z
         ),
       })
       .strict(),
-    tokens: z
-      .object({
-        palette,
-        type: z.enum(siteRegistry.types),
-        grade: z.enum(siteRegistry.grades),
-        motion: z.enum(siteRegistry.motions),
-        shape: z.enum(siteRegistry.shapes),
-        /** The booking buttons' colour; the universe's when absent. */
-        cta: colour.optional(),
-      })
-      .strict(),
-    sections: z
-      .array(section)
-      .min(2)
-      .max(5)
-      .refine(
-        (sections) =>
-          new Set(sections.map((item) => item.kind)).size === sections.length,
-        "Une scène apparaît deux fois.",
-      )
-      .refine(
-        (sections) =>
-          sections.some((item) => item.kind === "opening") &&
-          sections.some((item) => item.kind === "services"),
-        "L’ouverture et les prestations sont toujours présentes.",
-      ),
+    ...look,
     presentation: presentation.optional(),
     // Her scenes and her practical infos (Higani point 197).
     hidden: z
@@ -369,9 +376,7 @@ export const siteConfigSchema = z
         "L’ouverture et les prestations ne se masquent pas.",
       )
       .optional(),
-    booking: z.enum(["page", "sheet"]),
     bookingFormat: z.enum(bookingFormats).optional(),
-    quickBook: z.enum(["bar", "pill"]),
     /** Absent on versions published before it: no block of hers. */
     practical: practical.optional(),
     links: links.optional(),
@@ -392,6 +397,10 @@ export const siteConfigSchema = z
     foldReviews: z.boolean().optional(),
     foldQuestions: z.boolean().optional(),
     living: living.optional(),
+    /** The look she gave each universe she left, given back on return. */
+    looks: z
+      .partialRecord(z.enum(siteRegistry.universes), z.object(look).strict())
+      .optional(),
   })
   .strict();
 

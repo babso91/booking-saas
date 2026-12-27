@@ -1,10 +1,11 @@
-import type { SiteConfig } from "../engine/config";
+import type { Look, SiteConfig } from "../engine/config";
+import { canonical } from "./canonical";
 
 // Higani point 121: changing universe changes how her page looks, never
 // what it says. Every key of a site is classified here, so a new one
 // cannot be added without saying whether it is hers (kept) or the
-// universe's (taken from the new one): TypeScript refuses an unclassified
-// key. Her services, hours and reviews are not in the site at all.
+// universe's (taken from the new one, or as she had left it there):
+// TypeScript refuses an unclassified key. Her services, hours and reviews are not in the site at all.
 
 const KIND: { [Key in keyof SiteConfig]-?: "hers" | "universe" } = {
   universe: "universe",
@@ -13,6 +14,7 @@ const KIND: { [Key in keyof SiteConfig]-?: "hers" | "universe" } = {
   booking: "universe",
   quickBook: "universe",
   living: "universe",
+  looks: "universe",
   brand: "hers",
   content: "hers",
   presentation: "hers",
@@ -34,14 +36,35 @@ export const herKeys = (Object.keys(KIND) as (keyof SiteConfig)[]).filter(
   (key) => KIND[key] === "hers",
 );
 
-/** Her site in another universe: its design, all of her content. */
+const lookOf = ({
+  tokens,
+  sections,
+  booking,
+  quickBook,
+}: SiteConfig): Look => ({
+  tokens,
+  sections,
+  booking,
+  quickBook,
+});
+
+/**
+ * Her site in another universe: its design, all of her content. What she
+ * had changed in the universe she leaves is kept aside, and given back the
+ * day she returns to it. `left`: that universe as it comes.
+ */
 export function inUniverse(
   draft: SiteConfig,
   universe: SiteConfig,
+  left: SiteConfig,
 ): SiteConfig {
-  const next: Record<string, unknown> = { ...universe };
+  const { [universe.universe]: back, ...looks } = draft.looks ?? {};
+  if (canonical(lookOf(draft)) !== canonical(lookOf(left)))
+    looks[draft.universe] = lookOf(draft);
+  const next: Record<string, unknown> = { ...universe, ...back };
   for (const key of herKeys) {
     if (draft[key] !== undefined) next[key] = draft[key];
   }
+  if (Object.keys(looks).length) next.looks = looks;
   return next as SiteConfig;
 }

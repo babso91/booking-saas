@@ -950,8 +950,9 @@ export function Studio({
                         />
                         <p className="text-[13.5px] text-black/60">
                           Change d’univers : ton nom, tes textes et tes photos
-                          te suivent. Tes prestations ne dépendent pas de
-                          l’univers : elles restent exactement les mêmes.
+                          te suivent. Si tu reviens, tes couleurs et tes
+                          réglages t’attendent. Tes prestations ne dépendent pas
+                          de l’univers : elles restent exactement les mêmes.
                         </p>
                         {(Object.keys(universes) as UniverseId[]).map((id) => (
                           <button
