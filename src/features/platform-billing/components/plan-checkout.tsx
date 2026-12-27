@@ -244,7 +244,7 @@ export function PlanCheckout({
                       ? `Ton essai se termine le ${longDate(trial.endsAt)}. Si tu choisis maintenant, tu paies aujourd’hui et ta période commence tout de suite.`
                       : `${stop.title}. Si tu choisis maintenant, rien n’est prélevé avant le ${longDate(trial.endsAt)}.`
                     : trial?.state === "not_started" && !paidBefore
-                      ? "Rien ne presse : tes 14 jours offerts commencent quand tu publies ta page."
+                      ? "Rien ne presse : tes 14 jours offerts n’ont pas encore commencé."
                       : "Tu peux changer quand tu veux. Tes réglages restent gardés."}
             </p>
 
