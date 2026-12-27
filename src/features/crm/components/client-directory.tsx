@@ -7,7 +7,7 @@ import { ClientNameTransition } from "@/features/dashboard/route-continuity";
 import Link from "next/link";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import {
   CloseIcon,
   MailIcon,
@@ -285,23 +285,34 @@ export function ClientDirectory({
                   : `Chargement des ${words.clients}…`}
             </p>
             {sample ? null : <DuplicateHint />}
-            {canRename || canManageInvoices || canExport ? (
-              <div className="flex flex-wrap items-center gap-x-5">
-                {canRename ? <ClientWord /> : null}
-                {canManageInvoices ? (
-                  <Link
-                    href="/app/clients/factures"
-                    className="inline-flex min-h-11 w-fit items-center text-[14px] font-medium text-ink-soft underline decoration-line-strong underline-offset-4 hover:text-ink"
-                  >
-                    Factures
-                  </Link>
-                ) : null}
-                {canExport ? (
-                  <ClientFileExport sample={Boolean(sample)} />
-                ) : null}
-              </div>
-            ) : null}
+            <div className="flex flex-wrap items-center gap-x-5">
+              {canRename ? <ClientWord /> : null}
+              {canManageInvoices ? (
+                <Link
+                  href="/app/clients/factures"
+                  className="inline-flex min-h-11 w-fit items-center text-[14px] font-medium text-ink-soft underline decoration-line-strong underline-offset-4 hover:text-ink"
+                >
+                  Factures
+                </Link>
+              ) : null}
+              <Link
+                href="/app/clients/import"
+                className="inline-flex min-h-11 w-fit items-center text-[14px] font-medium text-ink-soft underline decoration-line-strong underline-offset-4 hover:text-ink sm:hidden"
+              >
+                Importer
+              </Link>
+              {canExport ? <ClientFileExport sample={Boolean(sample)} /> : null}
+            </div>
           </div>
+          <Link
+            href="/app/clients/import"
+            className={cn(
+              buttonVariants.secondary,
+              "ml-auto hidden h-11 shrink-0 items-center rounded-xl px-4 text-[15px] font-medium transition-colors sm:inline-flex",
+            )}
+          >
+            Importer
+          </Link>
           <Button
             size="md"
             onClick={create}
@@ -749,7 +760,8 @@ function NoClientsYet({ onCreate }: { onCreate: () => void }) {
       </p>
       <p className="max-w-prose text-[14.5px] text-ink-soft">
         Chaque rendez-vous ajouté dans l’agenda crée ou complète une fiche. Tu
-        peux aussi en ajouter une toi-même.
+        peux aussi en ajouter une toi-même, ou importer celles que tu as déjà
+        ailleurs.
       </p>
       <div className="flex flex-wrap items-center gap-4 pt-1">
         <button
@@ -759,6 +771,12 @@ function NoClientsYet({ onCreate }: { onCreate: () => void }) {
         >
           Ajouter {aClient}
         </button>
+        <Link
+          href="/app/clients/import"
+          className="text-[14.5px] font-semibold text-ink underline decoration-line-strong underline-offset-4"
+        >
+          Importer un fichier
+        </Link>
         <Link
           href="/app"
           className="text-[14.5px] font-semibold text-ink underline decoration-line-strong underline-offset-4"

@@ -64,7 +64,7 @@ export async function previewCrmImport(
 ): Promise<ImportPreviewDto> {
   if (Buffer.byteLength(input.content, "utf8") > MAX_IMPORT_BYTES) {
     throw new AppException("validation_error", {
-      fieldErrors: { file: ["Le fichier dépasse 2 Mo (file_too_large)."] },
+      fieldErrors: { file: ["Le fichier dépasse 2 Mo."] },
     });
   }
 
@@ -72,9 +72,7 @@ export async function previewCrmImport(
   if (parsed.headers.length === 0 || parsed.rows.length === 0) {
     throw new AppException("validation_error", {
       fieldErrors: {
-        file: [
-          "Le fichier ne contient aucune ligne exploitable (file_unreadable).",
-        ],
+        file: ["Le fichier ne contient aucune ligne exploitable."],
       },
     });
   }
@@ -82,9 +80,7 @@ export async function previewCrmImport(
   if (parsed.rows.length > MAX_IMPORT_ROWS) {
     throw new AppException("validation_error", {
       fieldErrors: {
-        file: [
-          `Maximum ${MAX_IMPORT_ROWS} contacts par import (file_too_large).`,
-        ],
+        file: [`Maximum ${MAX_IMPORT_ROWS} contacts par import.`],
       },
     });
   }

@@ -7,7 +7,9 @@ describe("client import and gift cards, signed in", () => {
   it("a French Excel file keeps its accents", async () => {
     const pro = await professionalWithVisit("Nour", "Lou");
     const { page } = await signedInPage(pro.browser);
-    await page.goto(`${APP}/app/clients/import`);
+    await page.goto(`${APP}/app/clients`);
+    await page.getByRole("link", { name: "Importer", exact: true }).click();
+    await page.waitForURL("**/app/clients/import");
     await page.locator('input[type="file"]').setInputFiles({
       name: "clients.csv",
       mimeType: "text/csv",
@@ -16,8 +18,8 @@ describe("client import and gift cards, signed in", () => {
         "latin1",
       ),
     });
-    await page.getByRole("button", { name: "Analyser sans importer" }).click();
-    await page.getByRole("button", { name: /^Importer 1 / }).click();
+    await page.getByRole("button", { name: "Vérifier 1 ligne" }).click();
+    await page.getByRole("button", { name: "Importer 1 fiche" }).click();
     await page.getByText("Import terminé").first().waitFor();
     const { rows } = await db.query(
       "select first_name, last_name from public.clients where business_id = $1 and email = 'zoe@example.com'",

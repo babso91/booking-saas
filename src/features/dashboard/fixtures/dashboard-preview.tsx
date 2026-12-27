@@ -34,6 +34,7 @@ import { areaIdentityKey } from "../area-identity";
 import { ClassiqueToday } from "@/features/dashboard/classique/classique-today";
 import { ClientActionsContext } from "@/features/crm/client/client-actions";
 import { ClientProfile } from "@/features/crm/components/client-profile";
+import { CrmImportClient } from "@/features/crm-import-server/components/crm-import-client";
 import { ClientDirectory } from "@/features/crm/components/client-directory";
 import { parseDirectoryQuery } from "@/features/crm/client/directory-state";
 import type { DirectoryClientDto } from "@/features/crm/types";
@@ -62,6 +63,7 @@ import { pageStop, type Summary } from "@/features/platform-billing/model";
 import { allowHttp } from "./allow-http";
 import { sampleOffers } from "./sample-offers";
 import { sampleVisitActions } from "./sample-visit-actions";
+import { sampleImport } from "./sample-import";
 import { sampleFileActions } from "./sample-file";
 import { readSampleClients, sampleClients } from "./sample-clients";
 import { useSamplePosition } from "./use-sample-position";
@@ -156,6 +158,9 @@ export function DashboardPreview() {
       onCreate: () => setAdding(true),
     }),
     [clients],
+  );
+  const [importing] = useState(() =>
+    sampleImport(clients.map(({ email }) => email)),
   );
   const [catalog] = useState(sampleCatalogActions);
   const [money] = useState(sampleMoney);
@@ -305,6 +310,8 @@ export function DashboardPreview() {
                   <AppearanceSettings linkedPreview />
                 ) : client ? (
                   <ClientFile key={client.id} client={client} />
+                ) : clientId === "import" ? (
+                  <CrmImportClient sample={importing} />
                 ) : current === "clients" ? (
                   <ClientDirectory
                     key={clients.length}
