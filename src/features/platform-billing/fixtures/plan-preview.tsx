@@ -81,9 +81,12 @@ export function TrialFeedbackPreview() {
 export function PlanPreview({
   daysLeft,
   paid,
+  soon,
 }: {
   daysLeft: number;
   paid: boolean;
+  /** Stripe not connected yet. */
+  soon?: boolean;
 }) {
   useEffect(allowHttp, []);
   const [endsAt] = useState(() =>
@@ -145,6 +148,12 @@ export function PlanPreview({
       paidBefore={false}
       interrupted={false}
       askQuote={quote}
+      startPayment={
+        soon
+          ? undefined
+          : async () =>
+              ({ ok: false, error: { code: "billing_unavailable" } }) as never
+      }
     />
   );
 }

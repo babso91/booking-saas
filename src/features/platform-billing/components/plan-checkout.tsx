@@ -62,7 +62,7 @@ export function PlanCheckout({
   offers: Offer[];
   summary: Summary;
   paidBefore: boolean;
-  /** Absent until Stripe is wired on this branch: the change then waits. */
+  /** Absent until Stripe is connected: the offers are shown, not sold. */
   startPayment?: StartPayment;
   /** Back from Stripe without paying (`?paiement=annule`). */
   interrupted: boolean;
@@ -70,6 +70,7 @@ export function PlanCheckout({
   footer?: ReactNode;
 }) {
   const calm = useReducedMotion();
+  const open = Boolean(startPayment);
   const { clients } = useClientWords();
   const [cadence, setCadence] = useState<Cadence>(summary.cadence);
   const [step, setStep] = useState<Step>(() =>
@@ -80,7 +81,9 @@ export function PlanCheckout({
           plan: summary.pending.target.plan,
         }
       : summary.pending
-        ? { name: "waiting", pending: summary.pending }
+        ? startPayment
+          ? { name: "waiting", pending: summary.pending }
+          : { name: "unavailable", commandId: summary.pending.commandId }
         : { name: "choose" },
   );
   const revision = summary.revision;
@@ -221,24 +224,28 @@ export function PlanCheckout({
               id="choose-title"
               className="text-[30px] leading-[1.05] font-semibold tracking-[-0.02em] text-[#141414]"
             >
-              {stop?.urgency === "closed"
-                ? "Rouvre ta page"
-                : stop?.daysLeft
-                  ? "Continue avec Higani"
-                  : paidBefore
-                    ? "Change d’offre"
-                    : "Choisis ton offre"}
+              {!open
+                ? "Les deux formules"
+                : stop?.urgency === "closed"
+                  ? "Rouvre ta page"
+                  : stop?.daysLeft
+                    ? "Continue avec Higani"
+                    : paidBefore
+                      ? "Change d’offre"
+                      : "Choisis ton offre"}
             </h1>
             <p className="mt-2 text-[15px] text-black/60">
-              {stop?.urgency === "closed"
-                ? "Choisis ta formule : tes réservations reprennent dès que ton paiement est confirmé. Rien n’a été supprimé."
-                : stop?.daysLeft && trial?.endsAt
-                  ? trial.chargesImmediately
-                    ? `Ton essai se termine le ${longDate(trial.endsAt)}. Si tu choisis maintenant, tu paies aujourd’hui et ta période commence tout de suite.`
-                    : `${stop.title}. Si tu choisis maintenant, rien n’est prélevé avant le ${longDate(trial.endsAt)}.`
-                  : trial?.state === "not_started" && !paidBefore
-                    ? "Rien ne presse : tes 14 jours offerts commencent quand tu publies ta page."
-                    : "Tu peux changer quand tu veux. Tes réglages restent gardés."}
+              {!open
+                ? "Les abonnements ouvrent bientôt. Tu n’as rien à choisir ni à payer pour l’instant : tu peux déjà comparer."
+                : stop?.urgency === "closed"
+                  ? "Choisis ta formule : tes réservations reprennent dès que ton paiement est confirmé. Rien n’a été supprimé."
+                  : stop?.daysLeft && trial?.endsAt
+                    ? trial.chargesImmediately
+                      ? `Ton essai se termine le ${longDate(trial.endsAt)}. Si tu choisis maintenant, tu paies aujourd’hui et ta période commence tout de suite.`
+                      : `${stop.title}. Si tu choisis maintenant, rien n’est prélevé avant le ${longDate(trial.endsAt)}.`
+                    : trial?.state === "not_started" && !paidBefore
+                      ? "Rien ne presse : tes 14 jours offerts commencent quand tu publies ta page."
+                      : "Tu peux changer quand tu veux. Tes réglages restent gardés."}
             </p>
 
             <CadenceSwitch
@@ -254,6 +261,7 @@ export function PlanCheckout({
                   price={price("core")}
                   per={cadenceWord[cadence]}
                   current={current("core")}
+                  open={open}
                   lines={[
                     "Ton site dans l’univers de ton choix",
                     "Tes photos, ton nom, tes couleurs",
@@ -269,6 +277,7 @@ export function PlanCheckout({
                   price={price("signature")}
                   per={cadenceWord[cadence]}
                   current={current("signature")}
+                  open={open}
                   lines={signatureLines}
                   lead="Tout Core, et ton propre studio :"
                   onChoose={() => setStep({ name: "recap", plan: "signature" })}
@@ -582,6 +591,7 @@ function PlanCard({
   lead,
   dark = false,
   current,
+  open,
   onChoose,
 }: {
   name: string;
@@ -591,12 +601,13 @@ function PlanCard({
   lead?: string;
   dark?: boolean;
   current: boolean;
+  open: boolean;
   onChoose: () => void;
 }) {
   return (
     <button
       type="button"
-      disabled={current}
+      disabled={current || !open}
       onClick={onChoose}
       className={`group flex w-full flex-col rounded-[26px] p-5 text-left transition-transform active:scale-[0.985] disabled:active:scale-100 ${
         dark
@@ -640,7 +651,7 @@ function PlanCard({
       </span>
       <span
         className={`mt-5 flex h-11 w-full items-center justify-center rounded-full text-[15px] font-semibold ${
-          current
+          current || !open
             ? dark
               ? "bg-white/10 text-white/70"
               : "bg-black/[0.05] text-black/55"
@@ -649,7 +660,7 @@ function PlanCard({
               : "bg-[#141414] text-white"
         }`}
       >
-        {current ? "Ton offre actuelle" : `Choisir ${name}`}
+        {current ? "Ton offre actuelle" : open ? `Choisir ${name}` : "Bientôt"}
       </span>
     </button>
   );

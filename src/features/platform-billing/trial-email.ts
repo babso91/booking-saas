@@ -3,6 +3,7 @@ import "server-only";
 import { getEmailTransport } from "@/features/notifications/transport";
 import { EmailTransportError } from "@/features/notifications/transport/types";
 import { getPublicEnv } from "@/lib/env/public";
+import { getStripeEnv } from "@/lib/env/server";
 import { databaseException } from "@/lib/supabase/errors";
 import type { AppSupabaseClient } from "@/lib/supabase/types";
 
@@ -52,7 +53,8 @@ export function trialEmail(
 /** Sends the ones due (the clock). A refused one is not sent again; answers how many left. */
 export async function sendTrialEmails(service: AppSupabaseClient) {
   const email = getEmailTransport();
-  if (!email) return 0;
+  // They ask to choose a plan: not before one can be paid.
+  if (!email || !getStripeEnv()) return 0;
   const { data, error } = await service.rpc("platform_claim_trial_emails");
   if (error) throw databaseException(error);
   let sent = 0;

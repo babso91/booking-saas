@@ -23,6 +23,7 @@ import {
   TrialQuestion,
 } from "@/features/platform-billing/components/feedback";
 import { PaymentReturn } from "@/features/platform-billing/components/payment-return";
+import { getStripeEnv } from "@/lib/env/server";
 import { PlanCheckout } from "@/features/platform-billing/components/plan-checkout";
 import type { Offer, Summary } from "@/features/platform-billing/model";
 
@@ -96,7 +97,7 @@ export default async function SubscriptionPage({
               offers={(offers.data as unknown as { offers: Offer[] }).offers}
               summary={summary.data as unknown as Summary}
               paidBefore={paidBefore}
-              startPayment={startPaymentAction}
+              startPayment={getStripeEnv() ? startPaymentAction : undefined}
               interrupted={paiement === "annule"}
               footer={
                 <>

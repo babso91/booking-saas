@@ -42,3 +42,13 @@ it("the receipt of a card given during the trial never says she paid", async () 
     }),
   ).toBeTruthy();
 });
+
+it("before Stripe is connected: the offers can be read, nothing can be chosen", () => {
+  render(<PlanPreview daysLeft={9} paid={false} soon />);
+  expect(screen.getByText(/ouvrent bientôt/)).toBeTruthy();
+  expect(screen.queryByRole("button", { name: /Choisir/ })).toBeNull();
+  for (const name of [/^Core/, /^Signature/])
+    expect(
+      screen.getByRole<HTMLButtonElement>("button", { name }).disabled,
+    ).toBe(true);
+});
