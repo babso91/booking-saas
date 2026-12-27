@@ -1035,7 +1035,12 @@ function back(
     loud = look.layout === "affiche",
     up = (t: string) => (loud ? t.toUpperCase() : t);
   const title = up(
-    centre && holder.client ? `Pour ${holder.client}` : "À offrir",
+    // No reward yet: nothing is promised, the back only carries the name.
+    !holder.rewards.length
+      ? look.salon
+      : centre && holder.client
+        ? `Pour ${holder.client}`
+        : "À offrir",
   );
   s.hang(
     title,

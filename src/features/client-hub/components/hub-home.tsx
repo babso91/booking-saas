@@ -211,9 +211,11 @@ function BusinessCard({ business }: { business: ClientHubBusinessDto }) {
           ) : (
             <Link
               href={hubHref.loyalty(id)}
-              aria-label={`Ma fidélité chez ${business.name}`}
               className="block rounded-[24px] transition-transform duration-300 ease-soft hover:-translate-y-0.5"
             >
+              <span className="sr-only">
+                Ma fidélité chez {business.name}.{" "}
+              </span>
               <CustomerCard
                 business={business}
                 loyalty={loyalty.data}
