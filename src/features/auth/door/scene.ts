@@ -39,10 +39,12 @@ export function createScene(
   let k = 1;
   let name = "";
   let ready = 0;
-  let mood: "calm" | "wait" | "refused" | "enter" = "calm";
+  let mood: "calm" | "wait" | "refused" | "enter" | "away" = "calm";
   let since = 0;
   let squash = still ? 1 : 0.02;
   let speed = 0;
+  // 1: the hole is gone, the page is dark, one word in its middle.
+  let away = 0;
   let glow = still ? 1 : 0;
   let seg: [number, number] = [0, 0];
   let pulse = 0;
@@ -73,11 +75,16 @@ export function createScene(
     if (made) return made;
     if (key === "flower") made = sky!.shapes.cutout(flower, place.r * 1.18);
     else if (key === "disc") made = sky!.shapes.disc(place.r);
-    else
-      made = sky!.shapes.word(key.slice(1), place.word, place.r * 0.8, {
-        red: key[0] === "!" ? 1 : 0.07,
-        one: true,
-      });
+    else if (key[0] === "#") {
+      const wide = Math.min(place.w - 48, 820);
+      made = sky!.shapes.word(key.slice(1), wide, wide * 0.4);
+    } else
+      made = sky!.shapes.word(
+        key.slice(1),
+        place.word,
+        place.r * (key.includes(" ") ? 1.05 : 0.8),
+        { red: key[0] === "!" ? 1 : 0.07 },
+      );
     // The last few only: every name on its way to the right one is a drawing.
     for (const [old, drawn] of shapes)
       if (shapes.size > 5 && ![from, to, want].includes(old)) {
@@ -101,7 +108,14 @@ export function createScene(
     k = Math.min(1, k + dt / 0.95);
 
     // The door itself: a spring, slammed when it refuses.
-    const open = mood === "refused" ? (since < 0.34 ? 0.03 : 0.52) : 1;
+    const open =
+      mood === "away"
+        ? 0.03
+        : mood === "refused"
+          ? since < 0.34
+            ? 0.03
+            : 0.52
+          : 1;
     const stiff = mood === "refused" && since < 0.34 ? 900 : 90;
     for (let i = 0; i < 4; i += 1) {
       speed += ((open - squash) * stiff - speed * 11) * (dt / 4);
@@ -109,6 +123,9 @@ export function createScene(
     }
     if (still) squash = open;
 
+    away = still
+      ? Number(mood === "away")
+      : near(away, Number(mood === "away"), 3.2, dt);
     glow = near(glow, 1, 1.6, dt);
     pulse = near(pulse, 0, 6, dt);
     if (mood === "wait") {
@@ -122,7 +139,9 @@ export function createScene(
             : 0
           : mood === "enter"
             ? 1
-            : ready;
+            : mood === "away"
+              ? 0
+              : ready;
       seg = [
         near(seg[0], 0, 9, dt),
         near(seg[1], goal, mood === "refused" ? 14 : 7, dt),
@@ -133,11 +152,14 @@ export function createScene(
     const pull = dive ** 3;
     const { w, h, x, y, r } = place;
     const look: SkyLook = {
-      x: mix(x, w / 2, ease(dive)),
-      y: mix(y, h * 0.42, ease(dive)),
-      r: mix(r, Math.hypot(w, h) * 1.05, pull) * (1 + pulse * 0.035),
-      horizon: mix(place.horizon, h * 2.4, pull),
-      lum: glow * (0.86 + pulse * 0.3) + dive * 0.25,
+      x: mix(x, w / 2, Math.max(ease(dive), away)),
+      y: mix(y, h * 0.42, Math.max(ease(dive), away)),
+      r:
+        mix(r, Math.hypot(w, h) * 1.05, pull) *
+        (1 + pulse * 0.035) *
+        (1 - away * 0.995),
+      horizon: mix(place.horizon, h * 2.4, Math.max(pull, away)),
+      lum: (glow * (0.86 + pulse * 0.3) + dive * 0.25) * (1 - away),
       squash,
       // Past both ends when it is whole: no seam at the top.
       seg: seg[1] > 0.97 && seg[0] < 0.03 ? [-0.02, 1.02] : seg,
@@ -220,10 +242,16 @@ export function createScene(
       feel("wait");
       show("disc");
     },
-    refuse() {
+    refuse(word: string) {
       feel("refused");
       sky.burst(0.8);
-      show("!Oups.");
+      show(`!${word}`);
+    },
+    /** The door shuts for good, for a while. */
+    away() {
+      feel("away");
+      sky.burst(1);
+      show("#Peace.");
     },
     calm() {
       feel("calm");

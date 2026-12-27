@@ -20,11 +20,15 @@ import {
 
 import { useDoor } from "@/features/auth/door/door";
 import doorStyles from "@/features/auth/door/door.module.css";
+import { Pause } from "@/features/auth/door/pause";
 
 import { AuthHeading } from "./auth-heading";
 import { ErrorNotice } from "./error-notice";
 
 type Field = "email" | "password";
+
+/** What the sky says of each wrong password; after them, a pause. */
+const REFUSALS = ["Nope.", "Toujours pas.", "Sérieux, bro\u00a0?", "Bruh."];
 
 /** Filled by hand or by a password manager, which some browsers hide until a tap. */
 function filled(input: HTMLInputElement | null) {
@@ -60,6 +64,8 @@ export function LoginForm({
   const passwordRef = useRef<HTMLInputElement>(null);
   const door = useDoor();
   const shyRef = useRef<HTMLDivElement>(null);
+  const refusals = useRef(0);
+  const [paused, setPaused] = useState(false);
   const dodges = useRef({ count: 0, right: false });
   const complete = Boolean(values.email.trim() && values.password);
 
@@ -130,8 +136,14 @@ export function LoginForm({
       setFormError(result.error);
       if (result.error.code === "invalid_credentials") {
         setShakeKey((key) => key + 1);
-        door?.refuse();
-        passwordRef.current?.select();
+        const word = REFUSALS[refusals.current++];
+        if (word) {
+          door?.refuse(word);
+          passwordRef.current?.select();
+        } else {
+          door?.away();
+          setPaused(true);
+        }
       } else door?.calm();
       return;
     }
@@ -146,8 +158,18 @@ export function LoginForm({
     } else window.setTimeout(() => router.replace(destination), 450);
   }
 
+  function resume() {
+    refusals.current = 0;
+    setPaused(false);
+    setFormError(null);
+    update("password", "");
+    door?.calm();
+    passwordRef.current?.focus();
+  }
+
   return (
     <div className="flex flex-col gap-6 lg:gap-9">
+      {paused ? <Pause onEnd={resume} /> : null}
       <AuthHeading
         title={
           <>

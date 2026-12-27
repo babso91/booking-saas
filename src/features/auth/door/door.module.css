@@ -169,6 +169,61 @@
   width: 58%;
 }
 
+/* Too many wrong passwords: the page is dark, the sky writes in its middle. */
+.pause {
+  --half: calc(min(100vw - 48px, 820px) * 0.17);
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  padding: 0 24px;
+  color: #e9edf5;
+  text-align: center;
+  background: none;
+  border: 0;
+  outline: none;
+  animation: dusk 600ms 500ms both;
+}
+.pause::backdrop {
+  background: none;
+}
+.pause h2,
+.pause div {
+  position: absolute;
+  right: 24px;
+  left: 24px;
+}
+/* The sky is as tall as the screen without the browser's bars. */
+.pause h2 {
+  top: calc(42lvh - var(--half) - 1.6em);
+  font-family: var(--font-serif), serif;
+  font-size: clamp(34px, 9vw, 60px);
+  font-style: italic;
+  line-height: 1;
+}
+.pause div {
+  top: calc(42lvh + var(--half) + 12px);
+  font-size: 17px;
+  line-height: 1.5;
+}
+.pause em {
+  display: block;
+  margin-bottom: 6px;
+  font-family: var(--font-serif), serif;
+  font-size: clamp(26px, 6.6vw, 38px);
+  line-height: 1.15;
+}
+.left {
+  margin-top: 26px;
+  color: #a3abbd;
+}
+.left b {
+  color: #ff5c7c;
+  font-variant-numeric: tabular-nums;
+}
+
 /* On the body, over everything, for the time of the passage. */
 .dark {
   position: fixed;

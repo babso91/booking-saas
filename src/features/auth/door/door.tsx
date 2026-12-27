@@ -18,7 +18,7 @@ import type { DoorScene } from "./scene";
 
 type Door = Pick<
   DoorScene,
-  "typed" | "missing" | "wait" | "refuse" | "calm" | "open"
+  "typed" | "missing" | "wait" | "refuse" | "away" | "calm" | "open"
 >;
 
 const DoorContext = createContext<Door | null>(null);
@@ -88,8 +88,15 @@ export function DoorStage({ children }: { children: ReactNode }) {
       typed: (email, password) => scene.current?.typed(email, password),
       missing: () => scene.current?.missing(),
       wait: () => scene.current?.wait(),
-      refuse: () => scene.current?.refuse(),
-      calm: () => scene.current?.calm(),
+      refuse: (word) => scene.current?.refuse(word),
+      away: () => {
+        night.current!.dataset.leaving = "";
+        scene.current?.away();
+      },
+      calm: () => {
+        delete night.current!.dataset.leaving;
+        scene.current?.calm();
+      },
       open: (next) => {
         if (!scene.current) return next();
         night.current!.dataset.leaving = "";
