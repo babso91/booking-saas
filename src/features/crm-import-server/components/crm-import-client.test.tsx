@@ -58,9 +58,9 @@ describe("CrmImportClient", () => {
     const file = new File([csvText], "export-planity.csv", {
       type: "text/csv",
     });
-    // Polyfill file.text() in jsdom if absent.
-    Object.defineProperty(file, "text", {
-      value: async () => csvText,
+    // Polyfill file.arrayBuffer() in jsdom if absent.
+    Object.defineProperty(file, "arrayBuffer", {
+      value: async () => new TextEncoder().encode(csvText).buffer,
     });
 
     fireEvent.change(input, { target: { files: [file] } });

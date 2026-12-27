@@ -14,6 +14,7 @@ import {
 } from "../actions/import";
 import {
   buildUnimportedReportCsv,
+  decodeCsv,
   guessImportMapping,
   parseCsvContent,
 } from "../lib/csv-parser";
@@ -74,7 +75,7 @@ export function CrmImportClient() {
       return;
     }
 
-    const text = await file.text();
+    const text = decodeCsv(await file.arrayBuffer());
     const parsed = parseCsvContent(text);
     if (parsed.headers.length === 0 || parsed.rows.length === 0) {
       setLocalError(
@@ -209,7 +210,9 @@ export function CrmImportClient() {
             ? Object.values(serverError.fieldErrors ?? {})
                 .flat()
                 .join(" ") || "Vérifie ton fichier CSV."
-            : "Une erreur est survenue. Aucun contact n’a été modifié."}
+            : serverError.code === "network" && step === "preview"
+              ? "La connexion a coupé. Appuie encore sur Importer : rien ne sera créé en double."
+              : "Une erreur est survenue. Aucun contact n’a été modifié."}
         </Notice>
       ) : null}
 
@@ -223,8 +226,7 @@ export function CrmImportClient() {
               Sélectionner un fichier CSV
             </span>
             <span className="text-[13.5px] text-ink-muted">
-              Séparateur « ; » ou « , » · UTF-8 · jusqu’à 2 000 contacts (2 Mo
-              max)
+              Séparateur « ; » ou « , » · jusqu’à 2 000 contacts (2 Mo max)
             </span>
             <input
               id={fileInputId}
