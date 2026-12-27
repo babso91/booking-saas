@@ -80,7 +80,9 @@ export async function withClientHubSession<T>(
     const kept = sessionCookieName(resolved.sessionId);
     over = presented.names.filter((name) => name !== kept);
     account = resolved.accountId;
-    response = jsonOk(await handler(admin, resolved.token, resolved.accountId));
+    const result = await handler(admin, resolved.token, resolved.accountId);
+    // An image is answered as is.
+    response = result instanceof Response ? result : jsonOk(result);
   } catch (error) {
     if (
       error instanceof AppException &&

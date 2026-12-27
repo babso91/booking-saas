@@ -471,6 +471,15 @@ export async function readMemberSitePhoto(
   return readDerivative(writer.service, writer.businessId, assetId, width);
 }
 
+/** The logo of the customer's loyalty card; the caller checked her access. */
+export async function readLoyaltyCardLogo(
+  service: AppSupabaseClient,
+  businessId: string,
+  assetId: string,
+): Promise<ArrayBuffer | null> {
+  return readDerivative(service, businessId, assetId, 480);
+}
+
 export type SitePhotoReconciliation =
   | { skipped: true }
   | {

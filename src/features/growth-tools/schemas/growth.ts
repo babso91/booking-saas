@@ -38,6 +38,8 @@ export const issueGiftCardSchema = z.object({
   ),
   personalMessage: optionalTrimmed(500),
   validMonths: z.number().int().min(1).max(36).default(12),
+  /** The same for a retry: never two cards for one request. */
+  requestId: z.uuid(),
 });
 
 export type IssueGiftCardInput = z.output<typeof issueGiftCardSchema>;

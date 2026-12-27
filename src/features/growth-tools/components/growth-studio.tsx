@@ -50,6 +50,8 @@ export function GrowthStudio({
   >(null);
   // Kept until an answer comes: trying again after a cut never debits twice.
   const debit = useRef<{ key: string; id: string } | null>(null);
+  // The same card tried again after a cut keeps its request: never two cards.
+  const issue = useRef<{ key: string; id: string } | null>(null);
 
   // Google reviews settings state
   const [reviewEnabled, setReviewEnabled] = useState(
@@ -82,20 +84,26 @@ export function GrowthStudio({
       return;
     }
 
+    const card = {
+      amountCents: Math.round(parsedAmount * 100),
+      buyerName,
+      recipientName,
+      recipientEmail: recipientEmail || undefined,
+      personalMessage: personalMessage || undefined,
+      validMonths: Number.parseInt(validMonths, 10) || 12,
+    };
+    const key = JSON.stringify(card);
+    if (issue.current?.key !== key)
+      issue.current = { key, id: crypto.randomUUID() };
+    const requestId = issue.current.id;
     setBusy(true);
     const res = await callAction(() =>
-      issueGiftCardAction({
-        amountCents: Math.round(parsedAmount * 100),
-        buyerName,
-        recipientName,
-        recipientEmail: recipientEmail || undefined,
-        personalMessage: personalMessage || undefined,
-        validMonths: Number.parseInt(validMonths, 10) || 12,
-      }),
+      issueGiftCardAction({ ...card, requestId }),
     );
     setBusy(false);
 
     if (res.ok) {
+      issue.current = null;
       setCards((prev) => [res.data, ...prev]);
       setBuyerName("");
       setRecipientName("");
@@ -103,9 +111,8 @@ export function GrowthStudio({
       setPersonalMessage("");
       setFeedback(`Carte cadeau créée : ${res.data.code}.`);
     } else if (res.error.code === "network") {
-      // shortcut: creating has no request id in the database, add one if the page opens to pros
       setLocalError(
-        "La connexion a coupé. La carte a peut-être été créée : recharge la page avant de recommencer.",
+        "La connexion a coupé. Réessaie sans rien changer : la carte ne sera pas créée deux fois.",
       );
     } else {
       setServerError(res.error);
