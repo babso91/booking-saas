@@ -5,6 +5,7 @@
 // Every passage from one shape to the next goes through the hole's orbit, then the grains write the next thing.
 // The sky is derived from BoseUI Horizon Light, copyright (c) 2026 Rishabh Bose, MIT (LICENSE-BoseUI).
 import { makeKit, FULL } from "@/features/experience/living/gl";
+import { RIFT } from "./rift";
 
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 const mix = (a, b, t) => a + (b - a) * t;
@@ -15,30 +16,11 @@ const seeded = (h) => () => {
 };
 
 const NIGHT = "vec3(.036,.042,.066)";
-const SKY = `in vec2 uv; out vec4 o; uniform float t,aspect,radius,horizon,lum,dawn,rift,tear,shock; uniform vec2 center,seg;
+const SKY = `in vec2 uv; out vec4 o; uniform float t,aspect,radius,horizon,lum,dawn,shock; uniform vec2 center,seg;
 float hash(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 float noise(vec2 p){vec2 i=floor(p),f=fract(p);vec2 u=f*f*f*(f*(f*6.-15.)+10.);return mix(mix(hash(i),hash(i+vec2(1,0)),u.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),u.x),u.y);}
 float fbm(vec2 p){float s=0.,a=.55;mat2 r=mat2(.8,.6,-.6,.8);for(int i=0;i<3;i++){s+=a*noise(p);p=r*p*1.65+vec2(1.7,9.2);a*=.45;}return s;}
 mat2 rot(float a){float c=cos(a),s=sin(a);return mat2(c,s,-s,c);}
-/** Straight pieces between random heights: how a thing cracks. */
-float crack(float u,float seed){ float i=floor(u); return mix(hash(vec2(i,seed)),hash(vec2(i+1.,seed)),u-i)-.5; }
-/** Space torn open inside the hole: through it, a galaxy. q: from its middle, 1 at its edge. */
-vec3 torn(vec2 q){
-  q=rot(-.42)*q; float along=q.y, size=.35+.6*rift, taper=clamp(1.-along*along/(size*size),0.,1.);
-  float line=(crack(along*3.4+7.,tear)*.42+crack(along*9.+3.,tear+1.)*.17+crack(along*26.,tear+2.)*.05)*(.35+.65*taper), wide=rift*.2*pow(taper,.8)*(.62+.9*(crack(along*6.,tear+4.)+.5));
-  float d=abs(q.x-line)-wide, edge=max(d,0.);
-  // thinner cracks leave it, to one side then the other
-  float thin=9.; for(int i=0;i<4;i++){ float k=float(i), at=(hash(vec2(k,tear+9.))-.5)*size*1.3, way=mod(k,2.)*2.-1., out_=(q.x-line)*way, reach=rift*(.3+.45*hash(vec2(k,tear+5.))); float y=at+out_*(hash(vec2(k,tear+6.))-.5)*1.7+crack(out_*13.+k*5.,tear+7.)*.09; thin=min(thin,abs(along-y)+step(out_,0.)*9.+max(out_-reach,0.)*9.+.012*out_); }
-  // the other side: arms of stars turning round a white heart
-  float far=length(q*vec2(1.,.8)), turn=atan(q.y,q.x)*2.+log(far+.05)*5.-t*1.6; float arms=.5+.5*sin(turn+fbm(q*5.+t*.2)*3.), dust=fbm(q*7.+vec2(t*.3,-t*.2)), star=step(.985,hash(floor(q*95.)))*hash(floor(q*95.)+2.);
-  vec3 other=mix(vec3(.035,.004,.03),vec3(.95,.12,.3),smoothstep(.18,.75,arms*(.35+dust)))+vec3(.5,.55,.95)*pow(1.-arms,3.)*dust*.35+vec3(1.,.82,.88)*exp(-far*9.)*1.1+star;
-  vec3 col=other*smoothstep(.006,-.012,d)*step(.001,taper);
-  float lit=exp(-abs(d)*75.)*step(.0001,taper), glow=(d>0.?exp(-edge*7.)*.34+exp(-edge*22.)*.5:exp(d*30.)*.84)*smoothstep(0.,.35,taper);
-  col+=vec3(1.,.9,.93)*lit*1.15+vec3(1.,.1,.27)*glow+(vec3(1.,.72,.8)*exp(-thin*150.)+vec3(1.,.12,.3)*exp(-thin*26.)*.35);
-  // space shivers around it
-  col+=vec3(1.,.25,.42)*pow(.5+.5*sin(edge*52.-t*7.),6.)*exp(-edge*5.)*.1;
-  return col*smoothstep(0.,.12,rift);
-}
 vec3 sky(vec2 p){
   vec2 d=p-center; float r=length(d); vec2 n=d/max(r,1e-4);
   float x=r/radius, dist=x-1., o=max(dist,0.);
@@ -52,11 +34,10 @@ vec3 sky(vec2 p){
   float dust=exp(-dot(q,q)*70.)*step(.95,hash(id))*(.45+.55*hash(id+1.3))*smoothstep(.03,.18,o)*smoothstep(2.8,1.4,x);
   float out_=smoothstep(-.004,.005,dist);
   // a stretch of the ring in scarlet: an hour on the dial, or points earned. Clockwise, from the top.
-  float turn=fract(atan(n.x,n.y)/6.2832), red=seg.y>seg.x?smoothstep(seg.x-.004,seg.x+.004,turn)*(1.-smoothstep(seg.y-.004,seg.y+.004,turn)):0.;
+  float turn=fract(atan(n.x,n.y)/6.2832), red=seg.y>seg.x?smoothstep(seg.x-.035,seg.x+.035,turn)*(1.-smoothstep(seg.y-.035,seg.y+.035,turn)):0.;
   vec3 bg=${NIGHT}, cool=vec3(.8,.85,.95), hot=mix(vec3(1.),vec3(1.,.13,.29),red);
   vec3 col=bg+((cool*mix(vec3(1.),hot,.85*exp(-o*5.))*(halo+far+arcs)+hot*band*1.7+dust*.9)*out_)*lum;
   col=mix(col,bg*.3+(mix(cool,hot,red)*exp(dist*14.)*lit*.1)*lum,1.-out_);
-  if(rift>.004&&x<1.) col+=torn(d/radius)*(1.-out_)*smoothstep(1.,.86,x)*lum;
   // what the tear sends through the light around: a wave, the ring itself does not move
   if(shock<1.){ float w=o-shock*2.4; col+=vec3(1.,.3,.45)*exp(-w*w*46.)*(1.-shock)*(1.-shock)*out_*(.3+.7*streak)*lum*.8; }
   // the diamond: one point of the ring where the light gets through. At dawn it floods everything.
@@ -124,6 +105,7 @@ export function createNuee(canvas, { still = false } = {}) {
     rnd = seeded(20261224);
   const sky = kit.program(FULL, SKY),
     blit = kit.program(FULL, BLIT),
+    rift = kit.program(FULL, RIFT),
     move = kit.program(MOVE, `out vec4 o; void main(){ o=vec4(0); }`, [
       "P",
       "V",
@@ -411,6 +393,29 @@ export function createNuee(canvas, { still = false } = {}) {
     back = { t: x, f, w: bw, h: bh };
   }
   resize();
+  // Drawn once on one pixel: some browsers only finish preparing a program
+  // when it first draws, and the break would stutter.
+  gl.enable(gl.SCISSOR_TEST);
+  gl.scissor(0, 0, 1, 1);
+  gl.enable(gl.BLEND);
+  gl.blendFuncSeparate(gl.ONE, gl.ONE, gl.ZERO, gl.ONE);
+  rift.use({
+    res: [1, 1],
+    center: [0.5, 0.5],
+    radius: 1,
+    horizon: 2,
+    open: 1,
+    grow: 1,
+    spark: 1,
+    gather: 1,
+    force: 1,
+    seed: 1,
+    t: 0,
+    lean: [0, 0],
+  });
+  kit.quad();
+  gl.disable(gl.BLEND);
+  gl.disable(gl.SCISSOR_TEST);
 
   const lean = [0, 0],
     hand = { x: -999, y: -999, near: 0, down: 0 };
@@ -484,8 +489,6 @@ export function createNuee(canvas, { still = false } = {}) {
           center: [(s.x - px) / H - W / H / 2, 1 - (s.y - py) / H],
           horizon: 1 - s.horizon / H,
           lum: s.lum,
-          rift: s.rift,
-          tear: s.tear,
           shock: s.shock,
           seg: s.seg,
           dawn: s.dawn,
@@ -496,6 +499,29 @@ export function createNuee(canvas, { still = false } = {}) {
       gl.viewport(0, 0, canvas.width, canvas.height);
       blit.use({ s: back.t, t });
       kit.quad();
+      const b = now.rift;
+      if (b && (b.open > 0.002 || b.spark > 0.004 || b.gather > 0.004)) {
+        // Only where the hole and its reflection are.
+        const x = (s.x - s.r) * dpr,
+          top = (s.y - s.r) * dpr,
+          tall = canvas.height - top;
+        gl.enable(gl.SCISSOR_TEST);
+        gl.scissor(x, 0, s.r * 2 * dpr, tall);
+        gl.enable(gl.BLEND);
+        gl.blendFuncSeparate(gl.ONE, gl.ONE, gl.ZERO, gl.ONE);
+        rift.use({
+          ...b,
+          t,
+          res: [W, H],
+          center: [s.x - lean[0] * 0.012 * W, s.y - lean[1] * 0.01 * H],
+          radius: s.r,
+          horizon: s.horizon,
+          lean,
+        });
+        kit.quad();
+        gl.disable(gl.BLEND);
+        gl.disable(gl.SCISSOR_TEST);
+      }
       if (s.dawn > 0.85) return;
       const turn = (a, z) =>
           spinOf(
@@ -523,7 +549,7 @@ export function createNuee(canvas, { still = false } = {}) {
           pull: 84,
           drag: 12,
           flow: still ? 0 : 7,
-          swirl: 0.82,
+          swirl: now.swirl ?? 0.82,
           hole: [s.x, s.y, s.r],
           burst: n ? 0 : burst,
           grip: still ? 1 : grip,

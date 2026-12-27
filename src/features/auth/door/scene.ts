@@ -1,5 +1,5 @@
 import { closeDark } from "./passage";
-import { createNuee, type Shape, type SkyLook } from "./sky";
+import { createNuee, type Rift, type Shape, type SkyLook } from "./sky";
 
 const clamp = (value: number, low = 0, high = 1) =>
   Math.min(high, Math.max(low, value));
@@ -18,6 +18,27 @@ export function nameOf(email: string) {
   return word
     ? word[0]!.toLocaleUpperCase("fr") + word.slice(1).toLocaleLowerCase("fr")
     : "";
+}
+
+/** When space gives, after the breath it takes; when it is whole again. */
+export const BREAK = 0.44;
+export const WHOLE = 2.05;
+
+/** The break, by the seconds since the refusal. */
+export function breakAt(since: number): Omit<Rift, "force" | "seed"> {
+  const after = since - BREAK;
+  const shut = ease(clamp((since - 1.3) / (WHOLE - 1.3)));
+  return {
+    gather: after < 0 ? clamp(since / BREAK) ** 3 : Math.exp(-after * 14),
+    grow: 1 - (1 - clamp(after / 0.2)) ** 3,
+    open: after < 0 ? 0 : (1 - Math.exp(-after * 7)) * (1 - shut),
+    // It lights as it runs, then once more as the two sides meet.
+    spark:
+      after < 0
+        ? 0
+        : Math.exp(-after * 5) +
+          0.8 * Math.exp(-(((since - WHOLE) / 0.13) ** 2)),
+  };
 }
 
 export type DoorScene = NonNullable<ReturnType<typeof createScene>>;
@@ -43,9 +64,11 @@ export function createScene(
   let since = 0;
   // The hole itself never bends nor moves: what happens, happens inside.
   let born = Number(still);
-  let rift = 0;
+  let next = "";
+  // The break runs on its own clock: typing again does not cut it short.
   let force = 0;
-  let tear = 1;
+  let hit = 0;
+  let seed = 1;
   // 1: the hole is gone, the page is dark, one word in its middle.
   let away = 0;
   let glow = still ? 1 : 0;
@@ -77,6 +100,7 @@ export function createScene(
     let made = shapes.get(key);
     if (made) return made;
     if (key === "flower") made = sky!.shapes.cutout(flower, place.r * 1.18);
+    else if (key === "seed") made = sky!.shapes.disc(place.r * 0.035);
     else if (key === "disc") made = sky!.shapes.disc(place.r);
     else if (key[0] === "#") {
       const wide = Math.min(place.w - 48, 820);
@@ -102,28 +126,27 @@ export function createScene(
 
   function draw(dt: number) {
     since += dt;
+    hit += dt;
+    if (hit > 3) force = 0;
     if (k >= 1 && want !== to) {
       from = to;
       to = want;
       k = 0;
     }
     if (still) k = 1;
-    k = Math.min(1, k + dt / 0.95);
+    k = Math.min(1, k + dt / (force ? (to === "seed" ? 0.34 : 0.8) : 0.95));
 
     born = near(born, 1, 3.4, dt);
-    // Space gives at once, then heals while the word comes out of it.
-    const torn =
-      mood === "refused"
-        ? since < 0.95
-          ? force
-          : 0
-        : mood === "away" && since < 0.5
-          ? 1
-          : 0;
-    rift = still ? torn : near(rift, torn, torn > rift ? 13 : 3.6, dt);
-    away = still
-      ? Number(mood === "away")
-      : near(away, Number(mood === "away"), 3.2, dt);
+    // Everything falls to a point; space breaks; the word comes out of it.
+    if (next && hit > BREAK) {
+      if (hit - dt <= BREAK) sky!.burst(0.9);
+      want = next;
+      next = "";
+    }
+    const broken = force > 0 && !still;
+    const rift = broken ? { ...breakAt(hit), force, seed } : undefined;
+    const gone = mood === "away" && (still || since > 1);
+    away = still ? Number(gone) : near(away, Number(gone), 4.5, dt);
     glow = near(glow, 1, 1.6, dt);
     pulse = near(pulse, 0, 6, dt);
     if (mood === "wait") {
@@ -154,14 +177,15 @@ export function createScene(
       y: mix(y, h * 0.42, ease(dive)),
       r: mix(r, Math.hypot(w, h) * 1.05, pull) * born * (1 - away * 0.995),
       horizon: mix(place.horizon, h * 2.4, Math.max(pull, away)),
-      lum: (glow * (0.86 + pulse * 0.3) + dive * 0.25) * (1 - away),
-      rift,
-      tear,
-      shock: still || !force ? 1 : Math.min(1, since / 0.9),
+      lum:
+        (glow * (0.86 + pulse * 0.3) + dive * 0.25) *
+        (1 - away) *
+        (1 - 0.55 * (rift?.gather ?? 0)),
+      shock: broken ? clamp((hit - BREAK) / 0.9) || 1 : 1,
       // Past both ends when it is whole: no seam at the top.
       seg:
-        seg[1] > 0.97 && seg[0] < 0.03
-          ? [-0.02, 1.02]
+        seg[1] > 0.9 && seg[0] < 0.1
+          ? [-0.04, 1.04]
           : seg[1] - seg[0] < 0.01
             ? [0, 0]
             : seg,
@@ -172,7 +196,10 @@ export function createScene(
     const at: [number, number, number] = [
       mix(look.x, w / 2, away),
       mix(look.y, h * 0.42, away),
-      pull * 900,
+      // Out of the break, from far behind the glass.
+      broken && hit > BREAK && mood === "refused"
+        ? -900 * (1 - clamp((hit - BREAK) / 0.75)) ** 2
+        : pull * 900,
     ];
     sky!.frame(dt, {
       A: shape(from),
@@ -185,6 +212,8 @@ export function createScene(
       scale: 1,
       scale2: 1,
       dim: 1,
+      swirl: force ? 0.12 : undefined,
+      rift,
       sky: look,
     });
     if (dive >= 1 && enter) {
@@ -211,10 +240,20 @@ export function createScene(
     want = key;
     if (still) draw(0.03);
   };
-  const feel = (next: typeof mood) => {
-    mood = next;
+  /** To the point first, then the word. */
+  const fall = (word: string) => {
+    if (still) return show(word);
+    show("seed");
+    k = 1;
+    next = word;
+  };
+  const feel = (now: typeof mood) => {
+    mood = now;
     since = 0;
-    force = 0;
+    next = "";
+    // Not broken yet: nothing breaks. Broken: it closes from where it is.
+    if (hit < BREAK) force = 0;
+    else hit = Math.max(hit, 1.3);
   };
 
   play();
@@ -253,16 +292,17 @@ export function createScene(
     refuse(word: string, strength: number) {
       feel("refused");
       force = strength;
-      tear += 13;
-      sky.burst(0.8);
-      show(`!${word}`);
+      hit = 0;
+      seed += 13;
+      fall(`!${word}`);
     },
     /** The door shuts for good, for a while. */
     away() {
       feel("away");
-      force = 1;
-      sky.burst(1);
-      show("#Peace.");
+      force = 1.5;
+      hit = 0;
+      seed += 13;
+      fall("#Peace.");
     },
     calm() {
       feel("calm");
@@ -271,6 +311,7 @@ export function createScene(
     open(next: () => void) {
       if (still) return next();
       feel("enter");
+      force = 0;
       enter = next;
     },
     free() {

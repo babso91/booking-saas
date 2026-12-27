@@ -184,7 +184,7 @@
   background: none;
   border: 0;
   outline: none;
-  animation: dusk 600ms 500ms both;
+  animation: dusk 600ms 1500ms both;
 }
 .pause::backdrop {
   background: none;
