@@ -184,20 +184,19 @@ describe("relationship overview", () => {
     });
   });
 
-  it("who she is, since her first visit, and four facts", async () => {
+  it("who she is, since her first visit, and how often she comes", async () => {
     await renderProfile();
     expect(
       screen.getByRole("heading", { level: 1, name: "Emma Laurent" }),
     ).toBeTruthy();
     expect(screen.getByText("Première visite en mars 2025")).toBeTruthy();
-    const facts = screen.getAllByRole("term").map((term) => term.textContent);
-    expect(facts.slice(0, 4)).toEqual([
-      "Visites terminées",
-      "Dernière visite",
-      "Prestation favorite",
-      "À venir",
-    ]);
-    expect(screen.getByText("7 fois")).toBeTruthy();
+    const visits = within(screen.getByRole("region", { name: "Ses visites" }));
+    expect(visits.getByText("12")).toBeTruthy();
+    // 560 days between her first and last visits, over 11 intervals.
+    expect(visits.getByText("Toutes les 7 semaines environ")).toBeTruthy();
+    expect(
+      visits.getByText("Le plus souvent : Remplissage cil à cil"),
+    ).toBeTruthy();
   });
 
   it("never visited: the record's creation date, never presented as the start of the relationship", async () => {
@@ -232,9 +231,9 @@ describe("relationship overview", () => {
     const next = within(
       screen.getByRole("region", { name: "Prochain rendez-vous" }),
     );
-    expect(next.getByText("Prochain rendez-vous · 14:30 – 15:45")).toBeTruthy();
+    expect(next.getByText("sam. 24 oct. · 14:30")).toBeTruthy();
     expect(
-      next.getByText(/Rehaussement de cils · 65,00\s€ prévus/),
+      next.getByText(/Rehaussement de cils · jusqu’à 15:45 · 65,00\s€ prévus/),
     ).toBeTruthy();
     expect(next.getByText("et 1 autre à venir")).toBeTruthy();
     const link = next.getByRole("link", {
@@ -250,14 +249,10 @@ describe("relationship overview", () => {
     ).toBeTruthy();
   });
 
-  it("phones: one compact line instead of the four facts, then Historique | Dossier", async () => {
+  it("phones: her visits, then Historique | Dossier", async () => {
     useViewport(false);
     await renderProfile();
-    expect(
-      screen.getByText(
-        "12 visites · dernière le 2 oct. · favorite : Remplissage cil à cil",
-      ),
-    ).toBeTruthy();
+    expect(screen.getByRole("region", { name: "Ses visites" })).toBeTruthy();
     const tabs = screen.getAllByRole("tab");
     expect(tabs.map((tab) => tab.textContent)).toEqual([
       "Historique",
@@ -285,6 +280,33 @@ describe("relationship overview", () => {
     expect(screen.getAllByRole("region", { name: "Coordonnées" })).toHaveLength(
       1,
     );
+  });
+});
+
+describe("reaching her", () => {
+  it("one tap to call, write a message or an email", async () => {
+    await renderProfile();
+    expect(
+      ["Appeler", "Message à", "Email à"].map((start) =>
+        screen
+          .getByRole("link", { name: `${start} Emma Laurent` })
+          .getAttribute("href"),
+      ),
+    ).toEqual([
+      "tel:0612345678",
+      "sms:0612345678",
+      "mailto:emma.laurent@exemple.fr",
+    ]);
+  });
+
+  it("without a number: a button to add it, never a dead link", async () => {
+    await renderProfile(profile({ client: { phone: null } }));
+    expect(
+      screen.queryByRole("link", { name: /^(Appeler|Message)/ }),
+    ).toBeNull();
+    expect(
+      screen.getByRole("button", { name: /^Téléphone.*ajouter à la fiche/ }),
+    ).toBeTruthy();
   });
 });
 
@@ -860,13 +882,11 @@ describe("timeline", () => {
     const items = history().getAllByRole("article");
     expect(within(items[0]!).getByText("Terminé")).toBeTruthy();
     expect(
-      within(items[0]!).getByText(
-        /14:30 – 15:30 · 55,00\s€ · réservé en ligne/,
-      ),
+      within(items[0]!).getByText("14:30 – 15:30 · réservé en ligne"),
     ).toBeTruthy();
-    expect(
-      within(items[0]!).getByText("Marqué terminé le 2 octobre 2026 à 15:42"),
-    ).toBeTruthy();
+    expect(within(items[0]!).getByText(/^55,00\s€$/)).toBeTruthy();
+    // Marked done the same day: nothing worth a line.
+    expect(within(items[0]!).queryByText(/^Marqué terminé/)).toBeNull();
 
     // Cancelled: dated by its scheduled time, never "annulé le …".
     expect(within(items[1]!).getByText("Annulé")).toBeTruthy();
@@ -1337,7 +1357,9 @@ describe("profile reads: only the newest one is ever shown", () => {
     return { promise, resolve };
   };
   const shownVisits = () =>
-    screen.getByText(/^\d+ visites · /).textContent?.split(" ")[0];
+    within(screen.getByRole("region", { name: "Ses visites" })).getByText(
+      /^\d+$/,
+    ).textContent;
   const reload = () =>
     fireEvent.click(screen.getByRole("button", { name: "Recharger la fiche" }));
 
@@ -1362,7 +1384,7 @@ describe("profile reads: only the newest one is ever shown", () => {
   }
 
   it("automatic A, then manual B: B answers first, A's late answer never replaces it", async () => {
-    useViewport(false); // the compact line says "N visites · …"
+    useViewport(false); // the dossier and its own reads stay closed
     const automatic = await renderWithPendingAutomaticRead();
     const manual = deferred();
     actions.getClientProfileAction.mockReturnValueOnce(manual.promise);
@@ -1388,7 +1410,7 @@ describe("profile reads: only the newest one is ever shown", () => {
   });
 
   it("reverse order: A's answer, arriving while B is pending, is never shown", async () => {
-    useViewport(false); // the compact line says "N visites · …"
+    useViewport(false); // the dossier and its own reads stay closed
     const automatic = await renderWithPendingAutomaticRead();
     const manual = deferred();
     actions.getClientProfileAction.mockReturnValueOnce(manual.promise);
@@ -1406,7 +1428,7 @@ describe("profile reads: only the newest one is ever shown", () => {
   });
 
   it("a late failure of an older read never replaces a newer result with an error", async () => {
-    useViewport(false); // the compact line says "N visites · …"
+    useViewport(false); // the dossier and its own reads stay closed
     const automatic = await renderWithPendingAutomaticRead();
     const first = deferred();
     const second = deferred();

@@ -1,17 +1,11 @@
 "use client";
 
+import { Crystal } from "@/features/appearance/optics/crystal";
 import { DayBrief } from "@/features/dashboard/components/day-brief";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import {
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  useSyncExternalStore,
-  type ReactNode,
-} from "react";
+import { useToday } from "@/features/dashboard/use-today";
+import { useRef, useState, type ReactNode } from "react";
 
 import {
   dayNumber,
@@ -26,33 +20,26 @@ import type {
   AgendaDto,
 } from "@/features/agenda/data/agenda";
 import { ChevronRightIcon } from "@/components/ui/icons";
-import { zoneOf } from "@/features/agenda/client/zone";
+import { wallOf, zoneOf } from "@/features/agenda/client/zone";
 import { cn } from "@/lib/cn";
 
 import { visitLookOf } from "../agenda/visit-look";
 import {
   minutesUntil,
-  todayModel,
   type TodayModel,
   type TodayVisit,
 } from "../client/today-model";
 import { EcrinVisitCard, visitHref } from "./ecrin-visit-card";
+import { useDialTones } from "../vivante/cadran";
 import { EcrinDial } from "./ecrin-dial";
 import { ecrinLookClass, ecrinLookLabel } from "./looks";
 
 // "Aujourd’hui" in Écrin: the day as an object. The dial in the middle says
 // the hour, what is going on and what comes next; beside it, the next visit
 // and those that follow, then what the day and the week hold. Everything
-// comes from her agenda's reading (TodayModel, the same as Studio's): no
-// money before the payment record exists, no invented state, and her notes
-// only when she asks.
-
-function subscribeClock(callback: () => void) {
-  const timer = window.setInterval(callback, 30_000);
-  return () => window.clearInterval(timer);
-}
-const clockNow = () => Math.floor(Date.now() / 30_000) * 30_000;
-const REFRESH_MS = 5 * 60_000;
+// comes from her agenda's reading (TodayModel, the same as Studio's) and
+// her money line from her own book: no invented state, and her notes only
+// when she asks.
 
 type OpenVisit = (
   appointment: AgendaAppointmentDto,
@@ -69,7 +56,9 @@ export function EcrinToday({
   serverNow,
   frozenNow,
   previewQuery,
+  money,
 }: {
+  money?: ReactNode;
   firstName?: string;
   agenda: AgendaDto;
   date: string;
@@ -78,17 +67,15 @@ export function EcrinToday({
   frozenNow?: number;
   previewQuery?: string;
 }) {
-  const router = useRouter();
-  const ticking = useSyncExternalStore(
-    subscribeClock,
-    clockNow,
-    () => serverNow,
-  );
-  const now = frozenNow ?? ticking;
-  const model = useMemo(
-    () => todayModel(agenda, date, now),
-    [agenda, date, now],
-  );
+  const { now, model } = useToday({ agenda, date, serverNow, frozenNow });
+
+  const living = useDialTones();
+  // Where she turned the hand; back to engraved, there is no hand to turn.
+  const [turned, setAt] = useState<number | null>(null);
+  const at = living ? turned : null;
+  const atTime =
+    (at !== null && wallOf(zoneOf(agenda), at)?.slice(11, 16)) || "";
+  const there = whoIsThere(model, at ?? now);
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const source = useRef<HTMLElement | null>(null);
@@ -101,24 +88,6 @@ export function EcrinToday({
     (trigger ?? dialSection.current)?.focus({ preventScroll: true });
     setSelectedId(appointment.id);
   };
-
-  const rolledOver = model.nowTime === null && now > model.span.start;
-  useEffect(() => {
-    if (rolledOver && frozenNow === undefined) router.refresh();
-  }, [rolledOver, frozenNow, router]);
-
-  useEffect(() => {
-    if (frozenNow !== undefined) return;
-    const refresh = () => {
-      if (document.visibilityState === "visible") router.refresh();
-    };
-    const timer = window.setInterval(refresh, REFRESH_MS);
-    document.addEventListener("visibilitychange", refresh);
-    return () => {
-      window.clearInterval(timer);
-      document.removeEventListener("visibilitychange", refresh);
-    };
-  }, [frozenNow, router]);
 
   return (
     <div
@@ -143,8 +112,21 @@ export function EcrinToday({
             model={model}
             now={now}
             onOpen={(appointment) => openVisit(appointment)}
+            living={living}
+            at={at}
+            onAt={setAt}
+            said={at === null ? "maintenant" : `${atTime}, ${there.said}`}
           >
-            <DialSays model={model} now={now} onOpen={openVisit} />
+            {at === null ? (
+              <DialSays model={model} now={now} onOpen={openVisit} />
+            ) : (
+              <DialSaysAt
+                {...there}
+                time={atTime}
+                onOpen={openVisit}
+                onNow={() => setAt(null)}
+              />
+            )}
           </EcrinDial>
         </section>
 
@@ -154,7 +136,7 @@ export function EcrinToday({
           onOpen={openVisit}
           previewQuery={previewQuery}
         />
-        <Holdings model={model} />
+        <Holdings model={model} money={money} />
       </div>
       {selected ? (
         <EcrinVisitCard
@@ -170,6 +152,92 @@ export function EcrinToday({
   );
 }
 
+/** Who is with her at that instant, or who comes next. */
+function whoIsThere(model: TodayModel, at: number) {
+  const visit = model.visits.find((one) => one.start <= at && at < one.end);
+  const pause = model.pauses.find((one) => one.start <= at && at < one.end);
+  const next = model.visits.find((one) => one.start > at);
+  return {
+    visit,
+    next,
+    said:
+      visit?.appointment.client.displayName ??
+      pause?.label ??
+      (next ? "Libre" : "Plus personne"),
+  };
+}
+
+function DialSaysAt({
+  visit,
+  next,
+  said,
+  time,
+  onOpen,
+  onNow,
+}: ReturnType<typeof whoIsThere> & {
+  time: string;
+  onOpen: OpenVisit;
+  onNow: () => void;
+}) {
+  return (
+    <>
+      <p className={cn(caps, "max-w-full truncate")}>
+        {visit
+          ? visit.appointment.service.name
+          : next
+            ? `Jusqu’à ${timeOf(next.appointment.localStartsAt)}`
+            : "Jusqu’au soir"}
+      </p>
+      <p className={hours}>
+        {time.slice(0, 2)}
+        <span className="mx-[0.04em] align-[0.5em] text-[0.4em] text-ink-soft">
+          h
+        </span>
+        {time.slice(3)}
+      </p>
+      {visit ? (
+        <VisitName appointment={visit.appointment} onOpen={onOpen} />
+      ) : (
+        <p className={named}>{said}</p>
+      )}
+      <button
+        type="button"
+        onClick={onNow}
+        className="relative cursor-pointer rounded-md text-[clamp(12.5px,3.4vw,15px)] leading-snug text-accent underline underline-offset-4 after:absolute after:inset-x-0 after:top-1/2 after:min-h-11 after:-translate-y-1/2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+      >
+        Revenir à maintenant
+      </button>
+    </>
+  );
+}
+
+const hours =
+  "text-[clamp(44px,14.5vw,84px)] leading-[0.95] font-extralight tracking-[-0.02em] text-ink tabular-nums";
+const named =
+  "font-engraved line-clamp-2 text-[clamp(15px,4.4vw,22px)] leading-tight tracking-[0.02em] text-ink [overflow-wrap:anywhere]";
+
+function VisitName({
+  appointment,
+  onOpen,
+}: {
+  appointment: AgendaAppointmentDto;
+  onOpen: OpenVisit;
+}) {
+  return (
+    <button
+      type="button"
+      aria-haspopup="dialog"
+      onClick={(event) => onOpen(appointment, event.currentTarget)}
+      className="group relative flex max-w-full cursor-pointer items-center justify-center gap-1 rounded-md font-engraved text-[clamp(15px,4.4vw,22px)] leading-tight text-ink after:absolute after:inset-x-0 after:top-1/2 after:min-h-11 after:-translate-y-1/2 hover:text-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+    >
+      <span className="line-clamp-2 [overflow-wrap:anywhere]">
+        {appointment.client.displayName}
+      </span>
+      <ChevronRightIcon size={14} className="shrink-0 text-accent" />
+    </button>
+  );
+}
+
 function DialSays({
   model,
   now,
@@ -181,7 +249,7 @@ function DialSays({
 }) {
   const { phase, current, currents, next, visits } = model;
   const clock = (
-    <p className="text-[clamp(44px,14.5vw,84px)] leading-[0.95] font-extralight tracking-[-0.02em] text-ink tabular-nums">
+    <p className={hours}>
       {model.nowTime ? (
         <>
           {model.nowTime.slice(0, 2)}
@@ -195,23 +263,9 @@ function DialSays({
       )}
     </p>
   );
-  const name = (text: string) => (
-    <p className="font-engraved line-clamp-2 text-[clamp(15px,4.4vw,22px)] leading-tight tracking-[0.02em] text-ink [overflow-wrap:anywhere]">
-      {text}
-    </p>
-  );
+  const name = (text: string) => <p className={named}>{text}</p>;
   const visitName = (appointment: AgendaAppointmentDto) => (
-    <button
-      type="button"
-      aria-haspopup="dialog"
-      onClick={(event) => onOpen(appointment, event.currentTarget)}
-      className="group relative flex max-w-full cursor-pointer items-center justify-center gap-1 rounded-md font-engraved text-[clamp(15px,4.4vw,22px)] leading-tight text-ink after:absolute after:inset-x-0 after:top-1/2 after:min-h-11 after:-translate-y-1/2 hover:text-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-    >
-      <span className="line-clamp-2 [overflow-wrap:anywhere]">
-        {appointment.client.displayName}
-      </span>
-      <ChevronRightIcon size={14} className="shrink-0 text-accent" />
-    </button>
+    <VisitName appointment={appointment} onOpen={onOpen} />
   );
   const hint = (text: string) => (
     <p className="text-[clamp(12.5px,3.4vw,15px)] leading-snug text-accent">
@@ -317,6 +371,7 @@ function Visits({
 
       {visits.length === 0 ? (
         <p className="ecrin-object rounded-[24px] p-5 text-[15px] leading-relaxed text-ink-soft">
+          <Crystal kind="card" />
           {model.closure
             ? "Ton espace est fermé aujourd’hui : aucune réservation possible."
             : model.closures.length
@@ -499,7 +554,7 @@ function ClosureLine({ model }: { model: TodayModel }) {
 }
 
 /** What the day and the week hold; her notes on demand. */
-function Holdings({ model }: { model: TodayModel }) {
+function Holdings({ model, money }: { model: TodayModel; money?: ReactNode }) {
   const [notesShown, setNotesShown] = useState(false);
   const fill = (day: TodayModel["week"][number]) =>
     day.bookableMinutes > 0
@@ -515,6 +570,7 @@ function Holdings({ model }: { model: TodayModel }) {
       aria-label="Chiffres"
       className="mx-auto flex w-full max-w-[520px] flex-col gap-6 xl:col-start-3 xl:row-start-1 xl:max-w-none"
     >
+      {money}
       <div className="grid grid-cols-3 gap-3">
         <Pearl value={String(model.counts.total)} label="Aujourd’hui" />
         <Pearl value={String(model.counts.left)} label="À venir" />
@@ -527,6 +583,7 @@ function Holdings({ model }: { model: TodayModel }) {
       </p>
 
       <div className="ecrin-object flex flex-col gap-3 rounded-[28px] p-5">
+        <Crystal kind="card" />
         <h2 className={caps}>Cette semaine</h2>
         <p className="text-[15px] text-ink">
           <span className="font-engraved text-[26px]">{model.weekVisits}</span>{" "}
@@ -565,6 +622,7 @@ function Holdings({ model }: { model: TodayModel }) {
 
       {count ? (
         <div className="ecrin-object flex flex-col gap-2 rounded-[28px] p-5">
+          <Crystal kind="card" />
           <div className="flex items-center justify-between gap-3">
             <h2 className={caps}>
               À ne pas oublier · {count} note{count > 1 ? "s" : ""}
@@ -601,6 +659,7 @@ function Holdings({ model }: { model: TodayModel }) {
 function Pearl({ value, label }: { value: ReactNode; label: string }) {
   return (
     <p className="ecrin-object flex aspect-square flex-col items-center justify-center gap-0.5 rounded-full text-center">
+      <Crystal kind="card" />
       <span className="text-[clamp(24px,7vw,32px)] leading-none font-light text-ink tabular-nums">
         {value}
       </span>

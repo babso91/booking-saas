@@ -1,6 +1,6 @@
 "use client";
 
-import type { Ref } from "react";
+import { useRef, useState, type Ref } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Notice } from "@/components/ui/notice";
@@ -27,6 +27,7 @@ import {
   type BookingPlace,
   whatsLeft,
 } from "./booking-parts";
+import { PaymentTerms } from "./payment-terms";
 
 /** Step 4: everything that will be booked, then the confirmation. */
 export function ReviewStep({
@@ -55,7 +56,19 @@ export function ReviewStep({
     pending,
     notice,
   } = flow;
+  const consent = useRef<HTMLInputElement>(null);
+  const [unread, setUnread] = useState(false);
   if (!service || !slot || !quote) return null;
+  const asked = flow.policy && flow.amountCents !== null ? flow.policy : null;
+  const refusedTerms = unread && !flow.accepted;
+  function confirm() {
+    if (asked && !pending && !flow.accepted) {
+      setUnread(true);
+      consent.current?.focus();
+      return;
+    }
+    flow.actions.confirm();
+  }
   const details = canonicalContact(contact);
   const homeAddress = isMobileService ? travelAddress.address?.trim() : null;
   const lieu = homeAddress
@@ -91,6 +104,14 @@ export function ReviewStep({
           L’établissement vient de modifier cette prestation : rien n’a été
           réservé. Voici le prix et la durée à jour ; confirmez à nouveau si
           cela vous convient.
+        </Notice>
+      ) : null}
+
+      {notice === "payment_required" ? (
+        <Notice tone="warning" title="Une étape de plus pour réserver">
+          L’établissement vient de modifier ses conditions : rien n’a été
+          réservé ni débité. Lisez-les ci-dessous, puis confirmez à nouveau si
+          elles vous conviennent.
         </Notice>
       ) : null}
 
@@ -193,6 +214,20 @@ export function ReviewStep({
         </section>
       ) : null}
 
+      {asked && flow.amountCents !== null ? (
+        <PaymentTerms
+          policy={asked}
+          amountCents={flow.amountCents}
+          quote={quote}
+          businessName={business.name}
+          accepted={flow.accepted}
+          onAccept={flow.actions.accept}
+          missing={refusedTerms}
+          disabled={isSending}
+          inputRef={consent}
+        />
+      ) : null}
+
       {failure && !pending ? <Failure flow={flow} code={failure.code} /> : null}
       {/* Higani point 70: chosen, being sent, booked: never confused. */}
       {preview ? null : (
@@ -205,8 +240,14 @@ export function ReviewStep({
           }
         >
           {isSending
-            ? "Envoi de votre réservation… Restez sur cette page, la réponse arrive."
-            : "Ce créneau n’est pas encore réservé : il le sera quand vous confirmerez."}
+            ? asked
+              ? "Nous gardons votre créneau…"
+              : "Envoi de votre réservation… Restez sur cette page, la réponse arrive."
+            : asked
+              ? asked.mode === "deposit"
+                ? "Rien n’est encore débité ni réservé : votre carte est demandée à l’étape suivante."
+                : "Ce créneau n’est pas encore réservé : il le sera une fois votre carte enregistrée."
+              : "Ce créneau n’est pas encore réservé : il le sera quand vous confirmerez."}
         </p>
       )}
 
@@ -214,11 +255,17 @@ export function ReviewStep({
         size="lg"
         fullWidth
         state={isSending ? "loading" : "idle"}
-        loadingLabel="Réservation en cours…"
+        loadingLabel={asked ? "Un instant…" : "Réservation en cours…"}
         disabled={flow.blockedByPending}
-        onClick={flow.actions.confirm}
+        onClick={confirm}
       >
-        {preview ? "Simuler la confirmation" : "Confirmer la réservation"}
+        {preview
+          ? "Simuler la confirmation"
+          : asked
+            ? asked.mode === "deposit"
+              ? "Continuer vers le paiement"
+              : "Continuer vers ma carte"
+            : "Confirmer la réservation"}
       </Button>
     </section>
   );

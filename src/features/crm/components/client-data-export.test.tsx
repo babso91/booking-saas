@@ -12,7 +12,10 @@ const actions = vi.hoisted(() => ({
   eraseClientDataAction: vi.fn(),
 }));
 vi.mock("@/features/crm/actions/client-export", () => actions);
-const records = vi.hoisted(() => ({ getClientRecordAction: vi.fn() }));
+const records = vi.hoisted(() => ({
+  getClientRecordAction: vi.fn(),
+  updateClientAction: vi.fn(),
+}));
 vi.mock("@/features/crm/actions/client-management", () => records);
 
 const CLIENT = "20000000-0000-4000-8000-000000000001";

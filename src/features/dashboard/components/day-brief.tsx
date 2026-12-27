@@ -5,13 +5,11 @@ export function DayBrief({
   model,
   firstName,
   children,
-  showNext = false,
   className = "",
 }: {
   model: TodayModel;
   firstName?: string;
   children?: ReactNode;
-  showNext?: boolean;
   className?: string;
 }) {
   if (!model.nowTime) return null;
@@ -25,8 +23,7 @@ export function DayBrief({
       : null;
   const { total, left } = model.counts;
   const upcoming = left - model.currents.length;
-  const greeting =
-    model.nowTime >= "18:00" || model.nowTime < "05:00" ? "Bonsoir" : "Bonjour";
+  const greeting = greetingOf(model);
   const summary =
     total === 0
       ? model.closure
@@ -45,13 +42,6 @@ export function DayBrief({
         {firstName ? ` ${firstName}` : ""}.
       </p>
       {children ?? <p className="mt-1 text-sm text-ink-soft">{summary}</p>}
-      {showNext && model.next && (
-        <p className="mt-1 text-sm text-ink">
-          Prochain rendez-vous à{" "}
-          {model.next.appointment.localStartsAt.slice(11, 16)} avec{" "}
-          {model.next.appointment.client.displayName}.
-        </p>
-      )}
       {fill !== null && (
         <p className="mt-1 text-xs text-ink-soft">
           {fill} % du temps disponible réservé
@@ -60,3 +50,6 @@ export function DayBrief({
     </section>
   );
 }
+
+export const greetingOf = ({ nowTime }: TodayModel) =>
+  nowTime && nowTime < "18:00" && nowTime >= "05:00" ? "Bonjour" : "Bonsoir";

@@ -40,7 +40,7 @@ function normalMap(shape: Shape) {
   canvas.width = w;
   canvas.height = h;
   if (typeof CanvasRenderingContext2D === "undefined") return "";
-  const ctx = canvas.getContext("2d");
+  const ctx = canvas.getContext("2d", { willReadFrequently: true });
   if (!ctx) return "";
   const image = ctx.createImageData(w, h);
   for (let y = 0; y < h; y++)
@@ -77,7 +77,24 @@ const refs = {
   dial: mapRef("dial"),
 };
 
-export function LiquidFilters() {
+// Static vertical normals, available in the initial HTML. Keep the centre
+// neutral and bend only the outer 12% of the backdrop towards the card.
+const cardNormals =
+  "data:image/svg+xml," +
+  encodeURIComponent(
+    `<svg xmlns="http://www.w3.org/2000/svg" width="1" height="64" viewBox="0 0 1 64" preserveAspectRatio="none">
+    <linearGradient id="g" x2="0" y2="1">
+      <stop stop-color="#80ff00"/>
+      <stop offset=".12" stop-color="#808000"/>
+      <stop offset=".88" stop-color="#808000"/>
+      <stop offset="1" stop-color="#800000"/>
+    </linearGradient>
+    <path fill="url(#g)" d="M0 0H1V64H0Z"/>
+  </svg>`,
+  );
+const shapes = [...(Object.keys(lenses) as Shape[]), "card"] as const;
+
+export function LiquidFilters({ bend = 1.2 }: { bend?: number }) {
   return (
     <svg
       width="0"
@@ -87,7 +104,7 @@ export function LiquidFilters() {
       className="pointer-events-none absolute overflow-hidden"
     >
       <defs>
-        {(Object.keys(lenses) as Shape[]).map((shape) => (
+        {shapes.map((shape) => (
           <filter
             key={shape}
             id={"hg-liquid-" + shape}
@@ -100,7 +117,8 @@ export function LiquidFilters() {
             colorInterpolationFilters="sRGB"
           >
             <feImage
-              ref={refs[shape]}
+              ref={shape === "card" ? undefined : refs[shape]}
+              href={shape === "card" ? cardNormals : undefined}
               x="0"
               y="0"
               width="1"
@@ -111,7 +129,9 @@ export function LiquidFilters() {
             <feDisplacementMap
               in="SourceGraphic"
               in2="normals"
-              scale={lenses[shape].displacement}
+              scale={
+                shape === "card" ? bend * 0.19 : lenses[shape].displacement
+              }
               xChannelSelector="R"
               yChannelSelector="G"
             />

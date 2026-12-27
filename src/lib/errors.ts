@@ -82,6 +82,8 @@ export const appErrorMessages = {
     "Ce rendez-vous a été modifié entre-temps. Rechargez-le avant de réessayer.",
   stale_block:
     "Cette période bloquée a été modifiée entre-temps. Rechargez-la avant de réessayer.",
+  stale_payment:
+    "Ce paiement a déjà été noté ailleurs, ou son montant a changé. Rechargez avant de réessayer.",
   invalid_status_transition: "Ce changement de statut n’est pas possible.",
   appointment_not_editable:
     "Seul un rendez-vous confirmé peut être déplacé ou modifié.",
@@ -354,6 +356,7 @@ export const httpStatusByErrorCode: Record<AppErrorCode, number> = {
   stale_business_hours: 409,
   booking_unavailable: 503,
   stale_appointment: 409,
+  stale_payment: 409,
   stale_block: 409,
   invalid_status_transition: 409,
   appointment_not_editable: 409,

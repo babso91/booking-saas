@@ -1,5 +1,6 @@
 "use client";
 
+import { Crystal } from "@/features/appearance/optics/crystal";
 import {
   useEffect,
   useMemo,
@@ -139,6 +140,7 @@ export function EcrinAgenda(props: StudioAgendaProps) {
                 isOnToday ? "text-ink-soft" : "text-ink",
               )}
             >
+              <Crystal kind="card" />
               Aujourd’hui
             </button>
             <Round
@@ -147,6 +149,7 @@ export function EcrinAgenda(props: StudioAgendaProps) {
             >
               <ChevronRightIcon size={19} />
             </Round>
+            {props.dateJump}
             <CancelledToggle
               on={props.includeCancelled}
               onChange={props.onIncludeCancelled}
@@ -163,6 +166,7 @@ export function EcrinAgenda(props: StudioAgendaProps) {
               onClick={props.onNewAppointment}
               className="ecrin-press flex h-11 cursor-pointer items-center gap-2 rounded-full bg-signature px-5 text-[14.5px] font-medium text-on-signature shadow-[0_12px_26px_-14px_rgb(var(--shadow-rgb)/0.7)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
             >
+              <Crystal kind="solid" />
               <PlusIcon size={18} />
               Nouveau rendez-vous
             </button>
@@ -180,9 +184,11 @@ export function EcrinAgenda(props: StudioAgendaProps) {
                 data-on-today={false}
                 className="ecrin-object h-11 cursor-pointer rounded-full px-3.5 text-[13.5px] text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
               >
+                <Crystal kind="card" />
                 Aujourd’hui
               </button>
             )}
+            {props.dateJump}
             <Options
               includeCancelled={props.includeCancelled}
               onIncludeCancelled={props.onIncludeCancelled}
@@ -267,13 +273,14 @@ export function EcrinAgenda(props: StudioAgendaProps) {
 
       {/* Phone: days and "+" under the thumb, above the navigation. */}
       {wide ? null : (
-        <div className="pointer-events-none fixed inset-x-2.5 bottom-[calc(env(safe-area-inset-bottom)+80px)] z-20 flex flex-col items-end gap-2">
+        <div className="pointer-events-none fixed inset-x-2.5 bottom-[calc(env(safe-area-inset-bottom)+var(--rail-clearance,80px))] z-20 flex flex-col items-end gap-2">
           <button
             type="button"
             onClick={props.onNewAppointment}
             aria-label="Nouveau rendez-vous"
             className="ecrin-press pointer-events-auto grid size-14 cursor-pointer place-items-center rounded-full bg-signature text-on-signature shadow-[0_16px_30px_-12px_rgb(var(--shadow-rgb)/0.7)] focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-accent"
           >
+            <Crystal kind="solid" />
             <PlusIcon size={26} />
           </button>
           <div className="ecrin-object pointer-events-auto flex w-full max-w-[420px] items-center gap-0.5 self-center rounded-full px-1 py-1">
@@ -283,6 +290,7 @@ export function EcrinAgenda(props: StudioAgendaProps) {
               onClick={() => props.onShift(-7)}
               className="grid h-11 w-7 shrink-0 cursor-pointer place-items-center rounded-full text-ink-soft focus-visible:outline-2 focus-visible:outline-accent"
             >
+              <Crystal kind="button" />
               <ChevronLeftIcon size={16} />
             </button>
             <AgendaDayStrip
@@ -297,6 +305,7 @@ export function EcrinAgenda(props: StudioAgendaProps) {
               onClick={() => props.onShift(7)}
               className="grid h-11 w-7 shrink-0 cursor-pointer place-items-center rounded-full text-ink-soft focus-visible:outline-2 focus-visible:outline-accent"
             >
+              <Crystal kind="button" />
               <ChevronRightIcon size={16} />
             </button>
           </div>
@@ -361,6 +370,7 @@ function Round({
       onClick={onClick}
       className="ecrin-object ecrin-press grid size-11 cursor-pointer place-items-center rounded-full text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
     >
+      <Crystal kind="card" />
       {children}
     </button>
   );
@@ -420,7 +430,7 @@ function Options({
         onClick={toggle}
         className="ecrin-object grid size-11 cursor-pointer place-items-center rounded-full text-[20px] leading-none text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
       >
-        ⋯
+        <Crystal kind="card" />⋯
       </button>
       {rendered ? (
         <div
@@ -430,6 +440,7 @@ function Options({
           id="ecrin-agenda-options"
           className="ecrin-object absolute top-12 right-0 z-50 flex w-64 max-w-[calc(100vw-2rem)] flex-col gap-1 rounded-[22px] p-2"
         >
+          <Crystal kind="panel" />
           <button
             type="button"
             onClick={() => leaveFor(onNewBlock)}

@@ -10,12 +10,18 @@ export function useSelectionIndicator(
   lane: string,
   axis: Axis,
   id: string,
+  column?: number,
 ) {
   const marker = useRef<HTMLSpanElement>(null);
 
   useLayoutEffect(() => {
     const element = marker.current;
     if (!element || !marks) return;
+    // Place the persistent lens after measuring the previous position
+    // in the cleanup, before measuring the new target.
+    // Both lines: placed absolutely, an open end would run to the last column.
+    if (column !== undefined)
+      element.style.gridColumn = `${column} / ${column + 1}`;
     const box = element.getBoundingClientRect();
     const visible = box.width > 0 && box.height > 0;
     const previous = visible ? marks.get(lane) : undefined;
@@ -46,7 +52,12 @@ export function useSelectionIndicator(
     };
     if (animation) {
       element.setAttribute("data-indicator-moving", "");
-      const done = () => element.removeAttribute("data-indicator-moving");
+      const done = () => {
+        if (
+          !element.getAnimations?.().some((a) => a.id === id && a !== animation)
+        )
+          element.removeAttribute("data-indicator-moving");
+      };
       void animation.finished.then(done, done);
       preference?.addEventListener("change", respectMotion);
     }
@@ -59,7 +70,7 @@ export function useSelectionIndicator(
         marks.set(lane, { rect, at: performance.now() });
       animation?.cancel();
     };
-  }, [axis, id, lane, marks]);
+  }, [axis, id, lane, marks, column]);
 
   return marker;
 }

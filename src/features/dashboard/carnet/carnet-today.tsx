@@ -3,14 +3,13 @@
 import { DayBrief } from "@/features/dashboard/components/day-brief";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useSyncExternalStore } from "react";
+import { useToday } from "@/features/dashboard/use-today";
+import { useMemo, type ReactNode } from "react";
 
 import { dayNumber, formatWeekdayLong } from "@/features/agenda/client/dates";
 import type { AgendaDto } from "@/features/agenda/data/agenda";
 
 import { dayFlow } from "../agenda/day-flow";
-import { todayModel } from "../client/today-model";
 import { sectionHref } from "../sections";
 import { CarnetEntries } from "./carnet-entries";
 import { MarginNotes, Register, WeekVials } from "./carnet-margin";
@@ -20,14 +19,7 @@ import { folioOf, ledeOf, monthOf } from "./folio";
 // "Aujourd’hui" in Carnet: today's page. The date set large, one sentence that
 // says the day, the entries, and in the margin the register, her notes and her
 // week. Everything comes from her agenda's reading (TodayModel and dayFlow, as
-// in every style): no money before the payment record exists, nothing invented.
-
-function subscribeClock(callback: () => void) {
-  const timer = window.setInterval(callback, 30_000);
-  return () => window.clearInterval(timer);
-}
-const clockNow = () => Math.floor(Date.now() / 30_000) * 30_000;
-const REFRESH_MS = 5 * 60_000;
+// in every style), and her money line from her own book: nothing invented.
 
 const capitalize = (value: string) =>
   value.charAt(0).toUpperCase() + value.slice(1);
@@ -53,7 +45,9 @@ export function CarnetToday({
   date,
   serverNow,
   frozenNow,
+  money,
 }: {
+  money?: ReactNode;
   firstName?: string;
   agenda: AgendaDto;
   date: string;
@@ -61,41 +55,13 @@ export function CarnetToday({
   /** A fixed instant, for previews: the clock is not consulted. */
   frozenNow?: number;
 }) {
-  const router = useRouter();
-  const ticking = useSyncExternalStore(
-    subscribeClock,
-    clockNow,
-    () => serverNow,
-  );
-  const now = frozenNow ?? ticking;
-  const model = useMemo(
-    () => todayModel(agenda, date, now),
-    [agenda, date, now],
-  );
+  const { now, model } = useToday({ agenda, date, serverNow, frozenNow });
   const flow = useMemo(() => dayFlow(agenda, date, now), [agenda, date, now]);
 
-  const rolledOver = model.nowTime === null && now > model.span.start;
-  useEffect(() => {
-    if (rolledOver && frozenNow === undefined) router.refresh();
-  }, [rolledOver, frozenNow, router]);
-
-  useEffect(() => {
-    if (frozenNow !== undefined) return;
-    const refresh = () => {
-      if (document.visibilityState === "visible") router.refresh();
-    };
-    const timer = window.setInterval(refresh, REFRESH_MS);
-    document.addEventListener("visibilitychange", refresh);
-    return () => {
-      window.clearInterval(timer);
-      document.removeEventListener("visibilitychange", refresh);
-    };
-  }, [frozenNow, router]);
-
   return (
-    <div tabIndex={0} className={styles.scroll}>
+    <div data-page-scroll="" tabIndex={0} className={styles.scroll}>
       <div className={styles.spread}>
-        <div className={`liquid-card ${styles.page}`}>
+        <div className={styles.page}>
           <p className={styles.folio}>{folioOf(date)}</p>
           <Dateline date={date} />
           <DayBrief model={model} firstName={firstName} className="mt-3">
@@ -138,6 +104,7 @@ export function CarnetToday({
         </div>
 
         <aside className={`liquid-card ${styles.margin}`} aria-label="En marge">
+          {money}
           <Register model={model} flow={flow} />
           <MarginNotes flow={flow} />
           <WeekVials model={model} />

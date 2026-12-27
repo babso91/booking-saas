@@ -1,0 +1,324 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+
+import { Button } from "@/components/ui/button";
+import { CheckIcon, ChevronRightIcon } from "@/components/ui/icons";
+import { Notice } from "@/components/ui/notice";
+import { TextAction } from "@/features/agenda/components/agenda-error";
+import { useDashboardStyle } from "@/features/appearance/components/appearance-provider";
+import { Crystal } from "@/features/appearance/optics/crystal";
+import type { UiError } from "@/features/auth/client/call-action";
+import { describeError } from "@/features/auth/client/error-copy";
+import type { PaymentRule } from "@/features/client-payments/contracts";
+import { usePaymentSettings } from "@/features/client-payments/payment-settings-actions";
+import type {
+  ConnectStatus,
+  PaymentSettings,
+  ServiceRule,
+} from "@/features/client-payments/settings";
+import { useClientWords } from "@/features/experience/studio/wording";
+import { amountOf } from "@/features/public-booking/client/payment-terms";
+import { cn } from "@/lib/cn";
+
+import { euros } from "../model";
+import styles from "./money.module.css";
+import { Ticks } from "./money-hero";
+import { RuleSheet } from "./rule-sheet";
+
+// "Paiement en ligne": her Stripe account, then what each service asks when
+// booked. Same idea as "Ton argent": what works is solid, what is not
+// finished is only sketched.
+
+const words = {
+  none: "À activer",
+  started: "À finir",
+  ready: "Activé",
+  unknown: "À vérifier",
+};
+const share = { none: 0, started: 0.5, ready: 1, unknown: 0 };
+
+export function PaymentsRoom({
+  initial,
+  businessName,
+  back,
+}: {
+  initial: PaymentSettings;
+  businessName: string;
+  /** She comes back from Stripe, finished or with an expired link. */
+  back?: "return" | "refresh";
+}) {
+  const look = useDashboardStyle();
+  const { client, clients } = useClientWords();
+  const actions = usePaymentSettings();
+  const [status, setStatus] = useState<ConnectStatus>(initial.status);
+  const [services, setServices] = useState(initial.services);
+  const [busy, setBusy] = useState<"check" | "go" | null>(
+    back === "return" ? "check" : null,
+  );
+  const [error, setError] = useState<UiError | null>(null);
+  const [said, setSaid] = useState<string | null>(
+    back === "refresh"
+      ? "Le lien de Stripe avait expiré. Reprends quand tu veux, rien n’est perdu."
+      : null,
+  );
+  const [editing, setEditing] = useState<ServiceRule | null>(null);
+  const checked = useRef(false);
+
+  /** Stripe says where the account stands; `go` continues there if needed. */
+  async function check(go: boolean) {
+    setBusy(go ? "go" : "check");
+    setError(null);
+    setSaid(null);
+    const result = await actions.connect();
+    if (!result.ok) setError(result.error);
+    else if (result.data.ready) {
+      setStatus("ready");
+      setSaid(
+        "Ton compte est prêt. Choisis ce que tu demandes à la réservation.",
+      );
+    } else {
+      setStatus("started");
+      // The button keeps turning while the browser leaves.
+      if (go && result.data.url) return actions.leaveFor(result.data.url);
+      setSaid("Stripe attend encore une information, ou vérifie les tiennes.");
+    }
+    setBusy(null);
+  }
+
+  async function openStripe() {
+    setBusy("go");
+    setError(null);
+    const result = await actions.openStripe();
+    if (result.ok) return actions.leaveFor(result.data.url);
+    setError(result.error);
+    setBusy(null);
+  }
+
+  useEffect(() => {
+    if (!back || checked.current) return;
+    checked.current = true;
+    window.history.replaceState(null, "", window.location.pathname);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- Stripe's answer, asked once when she comes back.
+    if (back === "return") void check(false);
+  });
+
+  const state = status ?? "unknown";
+  const ready = status === "ready";
+  const copy = error
+    ? error.code === "booking_unavailable"
+      ? {
+          title: "Stripe ne répond pas",
+          message: "Rien n’a changé. Réessaie dans un instant.",
+        }
+      : describeError(error)
+    : null;
+
+  const says = (
+    <>
+      <h2>Ton compte Stripe</h2>
+      <p className={cn(styles.total, styles.word)} aria-live="polite">
+        {busy === "check" ? "Vérification…" : words[state]}
+      </p>
+    </>
+  );
+  const rest = (
+    <div className={styles.account}>
+      {look === "classique" ? (
+        <span aria-hidden="true" className={styles.band}>
+          <i style={{ width: `${share[state] * 100}%` }} />
+        </span>
+      ) : null}
+      <p>
+        {ready
+          ? `Ce que tes ${clients} paient arrive sur ton compte Stripe, puis sur ta banque. Higani n’y prend rien ; Stripe retient ses frais.`
+          : status === "started"
+            ? "Il manque encore quelque chose chez Stripe. Tant que ce n’est pas fini, aucun paiement n’est demandé."
+            : `Tes ${clients} paient un acompte ou laissent leur carte en réservant. L’argent va sur ton compte Stripe, puis sur ta banque : il ne passe jamais par Higani.`}
+      </p>
+      {status === "none" ? (
+        <p>
+          Stripe te demandera ton identité, ton activité et ton IBAN, sur sa
+          propre page.
+        </p>
+      ) : null}
+      <div className={styles.accountActions}>
+        <Button
+          size="lg"
+          variant={look === "studio" ? "secondary" : "primary"}
+          state={busy === "go" ? "loading" : "idle"}
+          loadingLabel="Stripe s’ouvre"
+          disabled={busy === "check"}
+          onClick={() => void (ready ? openStripe() : check(true))}
+        >
+          {ready
+            ? "Voir mes paiements"
+            : status === "started"
+              ? "Reprendre chez Stripe"
+              : "Activer avec Stripe"}
+        </Button>
+        {status === "none" ? null : (
+          <button
+            type="button"
+            disabled={busy !== null}
+            onClick={() => void check(false)}
+          >
+            Vérifier l’état
+          </button>
+        )}
+      </div>
+    </div>
+  );
+
+  return (
+    <div data-look={look} className={styles.room}>
+      <div
+        className={styles.scroll}
+        tabIndex={0}
+        role="region"
+        aria-label="Paiement en ligne"
+      >
+        <div className={styles.page}>
+          <header className={styles.head}>
+            <h1>Paiement en ligne</h1>
+          </header>
+
+          {look === "ecrin" ? (
+            <section aria-label="Ton compte Stripe" className={styles.hero}>
+              <div className={cn("ecrin-object", styles.medal)}>
+                <Crystal kind="card" />
+                <Ticks share={state === "none" ? null : share[state]} />
+                <div className={styles.medalSays}>{says}</div>
+              </div>
+              {rest}
+            </section>
+          ) : (
+            <section
+              aria-label="Ton compte Stripe"
+              className={cn(
+                styles.hero,
+                look === "studio" &&
+                  "glass-signature bg-signature text-on-signature",
+              )}
+            >
+              {look === "studio" ? <Crystal kind="solid" /> : null}
+              <div>{says}</div>
+              {rest}
+            </section>
+          )}
+
+          <div className={styles.lists}>
+            <div aria-live="polite" className="empty:hidden">
+              {said ? (
+                <p className={styles.said}>
+                  <CheckIcon size={18} className="mt-0.5 shrink-0" />
+                  <span className="min-w-0 flex-1">{said}</span>
+                </p>
+              ) : null}
+            </div>
+            {copy ? (
+              <Notice
+                tone={error?.code === "network" ? "offline" : "error"}
+                title={copy.title}
+                action={
+                  <TextAction onClick={() => void check(false)}>
+                    Vérifier à nouveau
+                  </TextAction>
+                }
+              >
+                {copy.message}
+              </Notice>
+            ) : null}
+            <section aria-labelledby="payment-rules" className={styles.list}>
+              <h2 id="payment-rules">À la réservation</h2>
+              <p className={styles.empty}>
+                {ready
+                  ? `Prestation par prestation, ce que ta ${client === "cliente" ? "cliente" : "clientèle"} doit faire pour réserver.`
+                  : "Tu choisiras ici ce que chaque prestation demande, dès que ton compte Stripe sera prêt."}
+              </p>
+              {services.length ? (
+                <ul>
+                  {services.map((service) => (
+                    <li key={service.id}>
+                      <button
+                        type="button"
+                        className={styles.line}
+                        disabled={!ready || !service.rule}
+                        onClick={() => setEditing(service)}
+                      >
+                        <span className={styles.who}>
+                          <b>{service.name}</b>
+                          {euros(service.priceCents, initial.currency)}
+                        </span>
+                        <span
+                          className={styles.asked}
+                          data-asks={
+                            service.rule && service.rule.mode !== "none"
+                              ? ""
+                              : undefined
+                          }
+                        >
+                          {service.rule
+                            ? asks(service.rule, service, initial.currency)
+                            : "Illisible, recharge la page"}
+                          {ready && service.rule ? (
+                            <ChevronRightIcon size={16} />
+                          ) : null}
+                        </span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className={styles.empty}>
+                  Aucune prestation en ligne pour l’instant.
+                </p>
+              )}
+            </section>
+            <p className={styles.legal}>
+              Changer une règle ne touche pas les rendez-vous déjà pris. Un
+              acompte n’est jamais rendu tout seul : s’il faut le rendre, c’est
+              à toi de le faire.
+            </p>
+          </div>
+        </div>
+      </div>
+
+      {editing?.rule ? (
+        <RuleSheet
+          key={editing.id}
+          service={editing}
+          rule={editing.rule}
+          currency={initial.currency}
+          businessName={businessName}
+          onClose={() => setEditing(null)}
+          onSaved={(rule) => {
+            setServices((all) =>
+              all.map((item) =>
+                item.id === editing.id ? { ...item, rule } : item,
+              ),
+            );
+            setEditing(null);
+            setError(null);
+            setSaid(`Enregistré pour « ${editing.name} ».`);
+          }}
+        />
+      ) : null}
+    </div>
+  );
+}
+
+/** « Acompte · 18 € », in one glance. */
+function asks(rule: PaymentRule, service: ServiceRule, currency: string) {
+  if (rule.mode === "none") return "Rien";
+  const cents = amountOf({ ...rule, revision: "" }, service.priceCents);
+  const name =
+    rule.mode === "card_hold"
+      ? "Carte"
+      : rule.label === "arrhes"
+        ? "Arrhes"
+        : "Acompte";
+  return cents === null
+    ? `${name} · montant à revoir`
+    : `${name} · ${euros(cents, currency)}`;
+}

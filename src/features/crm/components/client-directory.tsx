@@ -1,14 +1,16 @@
 "use client";
 
+import { Crystal } from "@/features/appearance/optics/crystal";
 import { ClientNameTransition } from "@/features/dashboard/route-continuity";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
 import {
-  ChevronRightIcon,
   CloseIcon,
+  MailIcon,
+  PhoneIcon,
   PlusIcon,
   SearchIcon,
 } from "@/components/ui/icons";
@@ -32,7 +34,8 @@ import {
   directoryKeyFor,
   type DirectoryQuery,
 } from "../client/directory-state";
-import { dateWithYear, dayAndTime } from "../client/format";
+import { groupsOf } from "../client/directory-groups";
+import { dateWithYear, dayAndTime, timeLabel } from "../client/format";
 import { CreateClientSheet } from "./create-client";
 import { DuplicateHint } from "./duplicate-hint";
 import { CrmError } from "./crm-error";
@@ -79,12 +82,16 @@ export function ClientDirectory({
   canManageInvoices = false,
   initial,
   scope,
+  sample,
 }: {
   canManageInvoices?: boolean;
   initial: DirectoryQuery;
   /** The signed-in identity, from the server session (the way back). */
   scope: DraftScope;
+  /** A preview: invented customers, its own form, the address left alone. */
+  sample?: { read: typeof listClientsAction; onCreate: () => void };
 }) {
+  const read = sample?.read ?? listClientsAction;
   const [text, setText] = useState(initial.query);
   const [request, setRequest] = useState<Request>({ state: initial, seq: 0 });
   /** Last rows read successfully (for `listing.key`). */
@@ -96,10 +103,11 @@ export function ClientDirectory({
   } | null>(null);
   const [more, setMore] = useState<"idle" | "loading" | UiError>("idle");
   const [creating, setCreating] = useState(false);
+  const create = sample?.onCreate ?? (() => setCreating(true));
   const latest = useRef(0);
   const reads = useRef(0);
   const firstNew = useRef<string | null>(null);
-  const listRef = useRef<HTMLUListElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
 
   const state = request.state;
   const key = keyOf(state);
@@ -129,6 +137,7 @@ export function ClientDirectory({
   // The address follows what is shown, and the profile's "Clientes" link
   // comes back to it (Back finds it again too).
   useEffect(() => {
+    if (sample) return;
     const href = directoryHref(state);
     window.history.replaceState(window.history.state, "", href);
     try {
@@ -136,7 +145,7 @@ export function ClientDirectory({
     } catch {
       // Storage unavailable: the profile links to the plain directory.
     }
-  }, [state, backKey]);
+  }, [sample, state, backKey]);
 
   // First page of every new read; only the latest one is ever applied.
   useEffect(() => {
@@ -144,16 +153,16 @@ export function ClientDirectory({
     latest.current = seq;
     // Which run of this effect: a run cleaned up (newer read, leaving, or
     // React re-running effects in development) never applies its answer.
-    const read = (reads.current += 1);
+    const run = (reads.current += 1);
     void callAction(() =>
-      listClientsAction({
+      read({
         query: state.query,
         filter: state.filter,
         sort: state.sort,
         limit: PAGE_SIZE,
       }),
     ).then((result) => {
-      if (read !== reads.current) return;
+      if (run !== reads.current) return;
       setMore("idle");
       if (result.ok) {
         setListing({
@@ -179,7 +188,7 @@ export function ClientDirectory({
     if (outcome?.seq !== token || outcome.error) return;
     setMore("loading");
     const result = await callAction(() =>
-      listClientsAction({
+      read({
         query: state.query,
         filter: state.filter,
         sort: state.sort,
@@ -236,13 +245,21 @@ export function ClientDirectory({
   return (
     <div className="min-h-0 flex-1 overflow-y-auto">
       <div className="mx-auto flex w-full max-w-5xl flex-col gap-5 px-4 pt-6 pb-16 sm:px-6 lg:px-8 lg:pt-10">
-        <header className="flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
-          <div className="flex flex-col gap-1.5">
-            <h1 className="font-display text-[34px] leading-none text-ink sm:text-[40px]">
+        <header className="flex items-start justify-between gap-4">
+          <div className="flex min-w-0 flex-col gap-1.5">
+            <h1 className="font-display text-[40px] leading-none text-ink sm:text-[52px]">
               Clientes
+              {current && !narrowed ? (
+                <span aria-hidden="true" className="ml-2.5 text-accent">
+                  {current.totalCount}
+                </span>
+              ) : null}
             </h1>
             <p
-              className="text-[14.5px] text-ink-muted tabular-nums"
+              className={cn(
+                "text-[14.5px] text-ink-muted tabular-nums",
+                current && !narrowed && "sr-only",
+              )}
               aria-live="polite"
             >
               {current
@@ -251,64 +268,78 @@ export function ClientDirectory({
                   ? null
                   : "Chargement des clientes…"}
             </p>
-            <DuplicateHint />
-          </div>
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            {sample ? null : <DuplicateHint />}
             {canManageInvoices && (
               <Link
                 href="/app/clients/factures"
-                className="inline-flex min-h-11 items-center text-sm font-medium text-ink underline underline-offset-4"
+                className="inline-flex min-h-11 w-fit items-center text-sm font-medium text-ink underline underline-offset-4"
               >
                 Factures clients
               </Link>
             )}
-            <Button
-              size="md"
-              onClick={() => setCreating(true)}
-              icon={<PlusIcon size={17} />}
-            >
-              Ajouter une cliente
-            </Button>
           </div>
+          <Button
+            size="md"
+            onClick={create}
+            icon={<PlusIcon size={20} />}
+            aria-label="Ajouter une cliente"
+            className="max-sm:size-12 max-sm:gap-0 max-sm:rounded-full max-sm:px-0"
+          >
+            <span className="max-sm:sr-only">Ajouter une cliente</span>
+          </Button>
         </header>
 
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-          <label className="relative flex min-w-0 flex-1">
-            <span className="sr-only">Rechercher une cliente</span>
-            <SearchIcon
-              size={18}
-              className="pointer-events-none absolute top-1/2 left-4 -translate-y-1/2 text-ink-muted"
-            />
-            <input
-              type="search"
-              value={text}
-              maxLength={100}
-              onChange={(event) => setText(event.target.value)}
-              placeholder="Nom, email ou téléphone"
-              autoComplete="off"
-              enterKeyHint="search"
-              className="h-12 w-full rounded-2xl border border-line bg-paper-raised pr-11 pl-11 text-[16px] text-ink transition-[border-color,box-shadow] duration-200 placeholder:text-ink-muted hover:border-line-strong focus-visible:border-ink focus-visible:shadow-[0_0_0_4px_color-mix(in_srgb,var(--accent)_12%,transparent)] focus-visible:outline-none [&::-webkit-search-cancel-button]:hidden"
-            />
-            {text ? (
-              <button
-                type="button"
-                onClick={clearSearch}
-                aria-label="Vider le champ de recherche"
-                className="absolute top-1/2 right-2 flex size-9 -translate-y-1/2 cursor-pointer items-center justify-center rounded-xl text-ink-muted hover:bg-sand hover:text-ink"
-              >
-                <CloseIcon size={16} />
-              </button>
-            ) : null}
-          </label>
+        {/* Always at hand, however far down the list she is. */}
+        <label className="sticky top-2 z-20 flex min-w-0">
+          <span className="sr-only">Rechercher une cliente</span>
+          <SearchIcon
+            size={19}
+            className="pointer-events-none absolute top-1/2 left-4 z-10 -translate-y-1/2 text-ink-muted"
+          />
+          <input
+            type="search"
+            value={text}
+            maxLength={100}
+            onChange={(event) => setText(event.target.value)}
+            placeholder="Nom, email ou téléphone"
+            autoComplete="off"
+            enterKeyHint="search"
+            className="h-13 w-full rounded-full border border-line bg-paper-raised pr-12 pl-12 text-[16px] text-ink shadow-[0_14px_28px_-20px_rgb(var(--shadow-rgb)/0.5)] transition-[border-color,box-shadow] duration-200 placeholder:text-ink-muted hover:border-line-strong focus-visible:border-ink focus-visible:shadow-[0_0_0_4px_color-mix(in_srgb,var(--accent)_12%,transparent)] focus-visible:outline-none [&::-webkit-search-cancel-button]:hidden"
+          />
+          {text ? (
+            <button
+              type="button"
+              onClick={clearSearch}
+              aria-label="Vider le champ de recherche"
+              className="absolute top-1/2 right-1 flex size-11 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full text-ink-muted hover:text-ink"
+            >
+              <CloseIcon size={16} />
+            </button>
+          ) : null}
+        </label>
 
-          <label className="flex shrink-0 items-center gap-2 text-[14px] text-ink-soft">
+        <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-1">
+          <fieldset className="-mx-4 min-w-0 max-w-[calc(100%+2rem)] sm:mx-0 sm:max-w-full">
+            <legend className="sr-only">Afficher</legend>
+            <div className="flex gap-2 overflow-x-auto [scrollbar-width:none] px-4 pb-1 sm:flex-wrap sm:px-0">
+              {CLIENT_FILTERS.map((filter) => (
+                <FilterChip
+                  key={filter}
+                  filter={filter}
+                  checked={state.filter === filter}
+                  onSelect={(value) => change({ filter: value })}
+                />
+              ))}
+            </div>
+          </fieldset>
+          <label className="ml-auto flex shrink-0 items-center gap-1 text-[14px] text-ink-muted">
             <span>Trier par</span>
             <select
               value={state.sort}
               onChange={(event) =>
                 change({ sort: event.target.value as ClientSort })
               }
-              className="h-12 cursor-pointer rounded-2xl border border-line bg-paper-raised px-3 text-[15px] text-ink hover:border-line-strong focus-visible:border-ink focus-visible:shadow-[0_0_0_4px_color-mix(in_srgb,var(--accent)_12%,transparent)] focus-visible:outline-none"
+              className="h-11 cursor-pointer rounded-lg bg-transparent text-[14px] font-semibold text-ink underline decoration-line-strong underline-offset-4 focus-visible:outline-2 focus-visible:outline-accent"
             >
               {CLIENT_SORTS.map((sort) => (
                 <option key={sort} value={sort}>
@@ -318,20 +349,6 @@ export function ClientDirectory({
             </select>
           </label>
         </div>
-
-        <fieldset className="-mx-4 min-w-0 px-4 sm:mx-0 sm:px-0">
-          <legend className="sr-only">Afficher</legend>
-          <div className="flex gap-2 overflow-x-auto pb-1 sm:flex-wrap">
-            {CLIENT_FILTERS.map((filter) => (
-              <FilterChip
-                key={filter}
-                filter={filter}
-                checked={state.filter === filter}
-                onSelect={(value) => change({ filter: value })}
-              />
-            ))}
-          </div>
-        </fieldset>
 
         {current && failure ? (
           <CrmError error={failure} onRetry={reload}>
@@ -366,35 +383,36 @@ export function ClientDirectory({
               }}
             />
           ) : (
-            <NoClientsYet onCreate={() => setCreating(true)} />
+            <NoClientsYet onCreate={create} />
           )
         ) : (
           <section
             aria-label="Liste des clientes"
             aria-busy={refreshing}
             className={cn(
-              "overflow-hidden rounded-3xl border border-line bg-paper-raised transition-opacity",
+              "flex flex-col gap-3 transition-opacity",
               refreshing && "opacity-60",
             )}
           >
-            <div
-              aria-hidden="true"
-              className="hidden grid-cols-[minmax(0,2.4fr)_0.9fr_1.1fr_1.5fr_1.25rem] gap-4 border-b border-line px-5 py-3 text-[11.5px] font-semibold tracking-[0.08em] text-ink-muted uppercase md:grid"
-            >
-              <span>Cliente</span>
-              <span>Visites</span>
-              <span>Dernière visite</span>
-              <span>Prochain rendez-vous</span>
-              <span />
-            </div>
-            <ul ref={listRef} className="divide-y divide-line">
-              {current.clients.map((client) => (
-                <li key={client.id}>
-                  <ClientRow client={client} year={current.year} />
-                </li>
+            <div ref={listRef} className="flex flex-col gap-3">
+              {groupsOf(current.clients, state.sort).map((group) => (
+                <Group
+                  key={group.clients[0]!.id}
+                  label={group.label}
+                  letter={state.sort === "name"}
+                >
+                  {group.clients.map((client) => (
+                    <ClientRow
+                      key={client.id}
+                      client={client}
+                      year={current.year}
+                      underItsDay={state.sort === "next_appointment"}
+                    />
+                  ))}
+                </Group>
               ))}
-            </ul>
-            <div className="flex flex-col gap-3 border-t border-line px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+            </div>
+            <div className="flex flex-col items-center gap-3 pt-2">
               <p className="text-[13.5px] text-ink-muted tabular-nums">
                 {current.clients.length} sur {current.totalCount}
               </p>
@@ -411,7 +429,7 @@ export function ClientDirectory({
               ) : null}
             </div>
             {typeof more === "object" && settled && !failure ? (
-              <div className="px-5 pb-4">
+              <div>
                 <CrmError error={more} onRetry={() => void loadMore()}>
                   {more.code === "unauthenticated"
                     ? undefined
@@ -471,85 +489,174 @@ function visitsLabel(count: number) {
   return `${count} visite${count > 1 ? "s" : ""}`;
 }
 
+/** Neighbours in her order, and what they share: a letter, a day, a month. */
+function Group({
+  label,
+  letter,
+  children,
+}: {
+  label: string | null;
+  letter: boolean;
+  children: ReactNode;
+}) {
+  const id = useId();
+  return (
+    <div
+      className={cn(
+        label &&
+          (letter
+            ? "grid grid-cols-[30px_minmax(0,1fr)] sm:grid-cols-[52px_minmax(0,1fr)]"
+            : "grid gap-1.5 lg:grid-cols-[132px_minmax(0,1fr)] lg:gap-0"),
+      )}
+    >
+      {label ? (
+        <h2
+          id={id}
+          className={cn(
+            "font-display leading-none",
+            letter
+              ? "sticky top-20 h-fit pt-5 text-[26px] text-accent sm:text-[32px]"
+              : "pt-3 text-[20px] text-ink first-letter:uppercase lg:sticky lg:top-20 lg:h-fit lg:pt-6",
+          )}
+        >
+          {label}
+        </h2>
+      ) : null}
+      <ul
+        aria-labelledby={label ? id : undefined}
+        className="glass-surface min-w-0 rounded-[22px] border border-line bg-paper-raised"
+      >
+        <Crystal />
+        {children}
+      </ul>
+    </div>
+  );
+}
+
+/** Her visits as strokes, so a regular shows before the figure is read. */
+function Visits({ count }: { count: number }) {
+  return (
+    <span
+      aria-hidden="true"
+      className="flex h-3.5 w-[74px] items-stretch gap-[3px] overflow-hidden"
+    >
+      {Array.from({ length: Math.min(count, 15) }, (_, index) => (
+        <span key={index} className="w-0.5 shrink-0 rounded-full bg-accent" />
+      ))}
+    </span>
+  );
+}
+
 function ClientRow({
   client,
   year,
+  underItsDay,
 }: {
   client: DirectoryClientDto;
   year: string;
+  /** The group already says the day of her next visit. */
+  underItsDay: boolean;
 }) {
   const contact = client.email ?? client.phone;
+  const count = client.completedCount;
   const last = client.lastCompletedVisitAt
     ? dateWithYear(client.lastCompletedVisitAt, year)
     : null;
   const next = client.nextAppointment
-    ? dayAndTime(client.nextAppointment.startsAt)
+    ? (underItsDay ? timeLabel : dayAndTime)(client.nextAppointment.startsAt)
     : null;
   const others = client.upcomingCount - 1;
 
   return (
-    <Link
-      href={`/app/clients/${client.id}`}
-      data-client={client.id}
-      data-client-origin={client.id}
-      className="group flex items-center gap-3 px-4 py-3.5 transition-colors hover:bg-paper focus-visible:bg-paper focus-visible:outline-none md:grid md:grid-cols-[minmax(0,2.4fr)_0.9fr_1.1fr_1.5fr_1.25rem] md:gap-4 md:px-5"
-    >
-      <span className="flex min-w-0 flex-1 items-center gap-3">
-        <Monogram firstName={client.firstName} lastName={client.lastName} />
-        <span className="flex min-w-0 flex-col">
-          <ClientNameTransition id={client.id}>
-            <span className="block truncate text-[15.5px] font-semibold text-ink group-focus-visible:underline">
-              {client.displayName}
+    <li className="relative flex items-center not-first-of-type:before:absolute not-first-of-type:before:inset-x-4 not-first-of-type:before:top-0 not-first-of-type:before:h-px not-first-of-type:before:bg-line">
+      <Link
+        href={`/app/clients/${client.id}`}
+        data-client={client.id}
+        data-client-origin={client.id}
+        className="group flex min-w-0 flex-1 items-center gap-3.5 py-3.5 pr-3 pl-3.5 focus-visible:rounded-[20px] focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-accent md:grid md:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)_minmax(0,1.2fr)] md:gap-5 md:pl-4"
+      >
+        <span className="flex min-w-0 flex-1 items-center gap-3.5">
+          <Monogram firstName={client.firstName} lastName={client.lastName} />
+          <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+            <ClientNameTransition id={client.id}>
+              <span className="block truncate text-[17px] leading-snug font-semibold text-ink decoration-line-strong underline-offset-4 group-hover:underline">
+                {client.displayName}
+              </span>
+            </ClientNameTransition>
+            {/* Phone: the one fact that matters, coming or last. */}
+            <span
+              className={cn(
+                "truncate text-[14px] md:hidden",
+                next ? "font-medium text-accent-strong" : "text-ink-muted",
+              )}
+            >
+              {next ?? (last ? `Dernière visite ${last}` : "Pas encore venue")}
             </span>
-          </ClientNameTransition>
-          <span className="truncate text-[13.5px] text-ink-muted md:hidden">
-            {client.completedCount === 0
-              ? "Pas encore venue"
-              : `${visitsLabel(client.completedCount)} · dernière ${last}`}
+            <span className="hidden truncate text-[13.5px] text-ink-muted md:block">
+              {contact ?? "Aucun contact"}
+            </span>
           </span>
-          <span className="hidden truncate text-[13.5px] text-ink-muted md:block">
-            {contact ?? "Aucun contact"}
-          </span>
-          {next ? (
-            <span className="mt-1 w-fit rounded-full bg-accent-soft px-2 py-0.5 text-[12px] font-medium text-accent-strong md:hidden">
-              <span className="sr-only">Prochain rendez-vous : </span>
-              {next}
+          {count > 0 ? (
+            <span
+              aria-hidden="true"
+              className="flex shrink-0 flex-col items-end leading-none md:hidden"
+            >
+              <span className="font-display text-[22px] text-ink tabular-nums">
+                {count}
+              </span>
+              <span className="text-[11.5px] text-ink-muted">
+                visite{count > 1 ? "s" : ""}
+              </span>
             </span>
           ) : null}
         </span>
-      </span>
-      <span
-        className={cn(
-          "hidden text-[14.5px] tabular-nums md:block",
-          client.completedCount === 0 ? "text-ink-muted" : "text-ink",
-        )}
-      >
-        {visitsLabel(client.completedCount)}
-      </span>
-      <span className="hidden text-[14.5px] text-ink-soft md:block">
-        {last ? <span className="sr-only">Dernière le </span> : null}
-        {last ?? "—"}
-      </span>
-      <span className="hidden shrink-0 items-center gap-1.5 md:flex md:min-w-0">
-        {next ? (
-          <span className="truncate rounded-full bg-accent-soft px-2.5 py-1 text-[12.5px] font-medium text-accent-strong">
-            <span className="sr-only">Prochain rendez-vous : </span>
-            {next}
+        <span className="hidden min-w-0 flex-col gap-1.5 md:flex">
+          <span
+            className={cn(
+              "flex items-center gap-2.5 text-[14.5px] whitespace-nowrap tabular-nums",
+              count === 0 ? "text-ink-muted" : "font-medium text-ink",
+            )}
+          >
+            {visitsLabel(count)}
+            {count > 0 ? <Visits count={count} /> : null}
           </span>
-        ) : (
-          <span className="hidden text-[14.5px] text-ink-muted md:inline">
-            <span className="sr-only">Prochain rendez-vous : </span>
-            Aucun
-          </span>
-        )}
-        {next && others > 0 ? (
-          <span className="hidden text-[12.5px] text-ink-muted lg:inline">
-            +{others}
-          </span>
-        ) : null}
-      </span>
-      <ChevronRightIcon size={18} className="shrink-0 text-ink-muted" />
-    </Link>
+          {last ? (
+            <span className="text-[13.5px] text-ink-muted">
+              Dernière le {last}
+            </span>
+          ) : null}
+        </span>
+        <span className="hidden min-w-0 items-baseline justify-end gap-1.5 md:flex">
+          <span className="sr-only">Prochain rendez-vous : </span>
+          {next ? (
+            <span className="truncate text-[14.5px] font-semibold text-accent-strong">
+              {next}
+            </span>
+          ) : (
+            <span className="text-[14.5px] text-ink-muted">Aucun</span>
+          )}
+          {next && others > 0 ? (
+            <span className="text-[13px] text-ink-muted">+{others}</span>
+          ) : null}
+        </span>
+      </Link>
+      {/* Always a way to reach her: a call, otherwise an email. */}
+      {client.phone || client.email ? (
+        <a
+          href={
+            client.phone
+              ? `tel:${client.phone.replace(/[^+\d]/g, "")}`
+              : `mailto:${client.email}`
+          }
+          aria-label={`${client.phone ? "Appeler" : "Écrire un email à"} ${client.displayName}`}
+          className="mr-2 grid size-11 shrink-0 place-items-center rounded-full text-ink-soft transition-[background-color,color,scale] hover:bg-sand hover:text-ink focus-visible:outline-2 focus-visible:outline-accent active:scale-95"
+        >
+          {client.phone ? <PhoneIcon size={19} /> : <MailIcon size={19} />}
+        </a>
+      ) : (
+        <span aria-hidden="true" className="mr-2 w-11 shrink-0" />
+      )}
+    </li>
   );
 }
 

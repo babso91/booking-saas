@@ -74,7 +74,7 @@ describe.each(VARIANTS)(
       const client = await hydrated(
         page
           .getByRole("region", { name: "Liste des clientes" })
-          .getByRole("link", { name: /Camille Visite/ }),
+          .getByRole("link", { name: /^(?!Écrire).*Camille Visite/ }),
       );
       await check(page, "clients");
       await page.getByRole("button", { name: /Ajouter une cliente/ }).click();
@@ -90,11 +90,17 @@ describe.each(VARIANTS)(
 
       // Prestations: her real service, its panel, the add panel.
       await arrive("/app/services", "Prestations");
-      const edit = await hydrated(
-        page.getByRole("button", { name: "Modifier Rehaussement de cils" }),
+      const tools = await hydrated(
+        page.getByRole("button", {
+          name: "Rehaussement de cils",
+          exact: true,
+        }),
       );
       await check(page, "services");
-      await edit.click();
+      await tools.click();
+      await page
+        .getByRole("button", { name: "Modifier Rehaussement de cils" })
+        .click();
       await page.getByRole("dialog").waitFor();
       await check(page, "edit service");
       await closeDialog(page);

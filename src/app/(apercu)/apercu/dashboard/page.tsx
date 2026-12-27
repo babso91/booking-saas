@@ -13,6 +13,14 @@ export default async function Preview({
   searchParams,
 }: PageProps<"/apercu/dashboard">) {
   const query = await searchParams;
+  function optics() {
+    if (typeof query.verre !== "string") return {};
+    try {
+      return finishOptions.partial().parse(JSON.parse(query.verre));
+    } catch {
+      return {};
+    }
+  }
   const initial =
     typeof query.apparence === "string"
       ? parseAppearance(query.apparence)
@@ -27,6 +35,10 @@ export default async function Preview({
         initial={initial}
         initialFinish={{
           ...defaultFinish,
+          opening:
+            finishOptions.shape.opening.safeParse(query.ouverture).data ??
+            defaultFinish.opening,
+          ...optics(),
           tabs:
             finishOptions.shape.tabs.safeParse(query.onglets).data ?? "orbit",
           lighting:

@@ -469,7 +469,7 @@ describe("her booking taken back (points 67, 70)", () => {
 
     await sheet.getByRole("heading", { name: "Vos coordonnées" }).waitFor();
     await sheet.getByText("Créneau choisi, pas encore réservé.").waitFor();
-    expect(await sheet.getByLabel(/^Téléphone/).isVisible()).toBe(false);
+    expect(await sheet.getByLabel(/^Téléphone/).isVisible()).toBe(true);
     await sheet.getByLabel(/^Prénom/).fill("Inès");
     await sheet.getByLabel(/^Email/).fill(`ines-${pro.slug}@client.test.local`);
     await sheet.getByRole("button", { name: "Continuer" }).click();

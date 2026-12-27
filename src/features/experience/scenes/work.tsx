@@ -279,7 +279,13 @@ function Filmstrip({
  * studio, the page behind inert, Escape or the button closes it and focus
  * goes back to the photo that opened it.
  */
-function FullView({ work, onClose }: { work: WorkItem; onClose: () => void }) {
+export function FullView({
+  work,
+  onClose,
+}: {
+  work: WorkItem;
+  onClose: () => void;
+}) {
   const root = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLDivElement>(null);
   const closer = useRef<HTMLButtonElement>(null);

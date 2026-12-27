@@ -4,11 +4,53 @@
   initial-value: 10%;
 }
 
+/* Keep icon lift on the same rendering timeline as the animated SVG edge.
+   A separate composited transform can get ahead on busy Glass frames. */
+@property --rise-lift {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
+
+:is([data-tabs="rise"], [data-tabs="orbit"]) {
+  --rail-clearance: 96px;
+}
 [data-tabs]:not([data-tabs="original"]) [data-native-navigation] {
   display: none;
 }
 [data-tabs]:not([data-tabs="original"]) .glass-ground main {
-  padding-bottom: calc(84px + env(safe-area-inset-bottom));
+  padding-bottom: calc(
+    var(--rail-clearance, 84px) + env(safe-area-inset-bottom)
+  );
+}
+/* A floating bar floats over the page: her page runs to the bottom edge of the
+   screen, seen through the glass, and its own end clears the bar. */
+:is(
+    [data-tabs]:not([data-tabs="original"]),
+    [data-tabs="original"][data-style="studio"]
+  )
+  .glass-ground {
+  & main:has(:is(.min-h-0.flex-1.overflow-y-auto, [data-page-scroll])) {
+    padding-bottom: 0;
+  }
+  & main :is(.min-h-0.flex-1.overflow-y-auto, [data-page-scroll]) {
+    --under-bar: calc(
+      var(--rail-clearance, 84px) + env(safe-area-inset-bottom)
+    );
+    scroll-padding-bottom: var(--under-bar);
+    mask-image: linear-gradient(
+      to top,
+      rgb(0 0 0 / 0.2),
+      rgb(0 0 0 / 0.42) 48px,
+      #000 calc(var(--under-bar) + 6px)
+    );
+    &::after {
+      content: "";
+      display: block;
+      flex: none;
+      height: var(--under-bar);
+    }
+  }
 }
 [data-tabs]:not([data-tabs="original"])[data-style="classique"] .glass-ground {
   flex-direction: column;
@@ -47,14 +89,6 @@
   border-radius: 23px;
   background-color: var(--nav-base);
   box-shadow: inset 0 1px 0 #ffffff52;
-}
-.format-tabs[data-format="orbit"] .tab-base {
-  mask-image: radial-gradient(
-    ellipse calc(var(--tab-icon-size) + 6px) calc(var(--tab-icon-size) + 8px) at
-      var(--tab-center) -4px,
-    transparent 93%,
-    black 100%
-  );
 }
 .format-tabs .tab-marker {
   width: 20%;
@@ -103,14 +137,6 @@
 .format-tabs[data-format="wave"] [data-selected] svg {
   transform: translateY(-3px);
 }
-.format-tabs:is([data-format="orbit"], [data-format="rise"])
-  [data-selected]
-  svg {
-  transform: translateY(-10px);
-}
-.format-tabs[data-format="orbit"] [data-selected] svg {
-  color: var(--on-signature);
-}
 .format-tabs[data-format="wave"] .tab-marker {
   height: 64%;
   top: 0;
@@ -122,16 +148,15 @@
 
 [data-glass] .format-tabs {
   --nav-body: light-dark(var(--ink), var(--paper-raised));
-  --nav-base: color-mix(in srgb, var(--nav-body) 72%, transparent);
+  --nav-base: color-mix(in srgb, var(--nav-body) 82%, transparent);
   --nav-label: light-dark(var(--paper), var(--ink));
   --nav-glow: color-mix(in oklab, var(--signature) 58%, white);
-  --nav-orbit-light: var(--glass-field-light);
   /* A filter on the wrapper would isolate the rail from the scrolling page. */
   filter: none;
 }
 [data-glass] .format-tabs .tab-base {
   background-color: var(--nav-base);
-  background-image: linear-gradient(174deg, #fff2, transparent 49%, #fff2);
+  background-image: linear-gradient(174deg, #fff1, transparent 49%, #fff1);
   box-shadow:
     inset 0 1px 1px #ffffffe0,
     inset 1px 1px 7px #ffffff33,
@@ -158,18 +183,211 @@
 [data-glass] .format-tabs[data-format="beam"] .tab-shape {
   filter: drop-shadow(0 -1px 4px currentColor);
 }
-[data-glass] .format-tabs[data-format="orbit"] .tab-shape circle {
-  filter: drop-shadow(0 2px 3px #0007);
+.format-tabs:is([data-format="rise"], [data-format="orbit"]) {
+  --rail-motion: 320ms cubic-bezier(0.32, 0.1, 0.22, 1);
+  --rail-color: var(--signature);
+  --rail-ray: color-mix(in srgb, var(--rail-color) 54%, white);
+  transition: --tab-center var(--rail-motion);
+
+  & .tab-base,
+  & .rail-shell {
+    position: absolute;
+    top: -16px;
+    height: 74px;
+    width: 100%;
+    pointer-events: none;
+  }
+
+  & .tab-base {
+    border-bottom-left-radius: 5.2% 22px;
+    border-bottom-right-radius: 5.2% 22px;
+  }
+
+  & .rail-shell {
+    z-index: -1;
+    color: var(--rail-ray);
+  }
+
+  & .rail-shell path {
+    transition: d var(--rail-motion);
+  }
+
+  & .tab-marker {
+    display: flex;
+    justify-content: center;
+    top: -11px;
+    height: 40px;
+  }
+
+  /* Include the lifted part of the selected icon in its touch target. */
+  & [data-selected]::before {
+    content: "";
+    position: absolute;
+    inset: var(--touch-top, -12px) 0 100%;
+  }
+  & [data-selected] span {
+    color: color-mix(in srgb, var(--rail-color) 32%, var(--nav-label));
+  }
 }
-[data-glass] .format-tabs[data-format="rise"] .tab-shape {
-  filter: drop-shadow(0 -2px 3px #ffffff49);
+
+.format-tabs[data-format="rise"] {
+  & .rise-lens {
+    position: relative;
+    width: 40px;
+    border-radius: 50%;
+    background:
+      radial-gradient(ellipse at 34% 0%, #fff8, transparent 48%),
+      linear-gradient(
+        155deg,
+        color-mix(in srgb, var(--rail-color) 58%, transparent),
+        color-mix(in srgb, var(--rail-color) 22%, transparent)
+      );
+    box-shadow:
+      inset 0 1px 1px #fffd,
+      inset 0 -2px 3px color-mix(in srgb, var(--rail-ray) 62%, transparent),
+      inset 1px 0 0 #fff6,
+      inset -1px 0 0 #fff6,
+      0 4px 8px #0003,
+      0 0 15px color-mix(in srgb, var(--rail-color) 42%, transparent);
+  }
+
+  & .rise-lens::before {
+    content: "";
+    position: absolute;
+    inset: 3px;
+    border-radius: inherit;
+    border-top: 1px solid #ffffff96;
+    transform: rotate(-24deg);
+    mask-image: linear-gradient(
+      90deg,
+      transparent 10%,
+      black 38%,
+      transparent 76%
+    );
+  }
+
+  & :is(a, button) > svg {
+    /* Center at y=9px, accounting for half the responsive label and gap. */
+    --rise-lift: 0;
+    transform: translateY(calc((0.5lh - 18.5px) * var(--rise-lift)))
+      scale(calc(1 + 0.09 * var(--rise-lift)));
+    transition: --rise-lift 165ms ease-out;
+  }
+  & [data-selected] > svg {
+    --rise-lift: 1;
+    transition: --rise-lift 320ms cubic-bezier(0.45, 0, 0.22, 1);
+  }
+}
+.format-tabs[data-format="orbit"] {
+  --orb-size: clamp(34px, 7vw + 10px, 42px);
+  --touch-top: calc(4px - var(--orb-size) / 2);
+  & .tab-marker {
+    top: var(--touch-top);
+    height: var(--orb-size);
+  }
+  & .tab-base {
+    border-radius: 0 0 5.2% 5.2% / 0 0 22px 22px;
+    background-image:
+      radial-gradient(
+        ellipse 42px 32px at var(--tab-center) 32px,
+        color-mix(in srgb, var(--rail-color) 45%, transparent),
+        transparent
+      ),
+      linear-gradient(174deg, #fff1, transparent 49%, #fff1);
+  }
+  /* Fade the stationary glyph under the moving sphere, including during
+     long jumps and reversals. The five tab centers are 20% apart. */
+  & :is(a, button) > svg {
+    --distance: max(
+      var(--tab-center) - var(--tab-spot),
+      var(--tab-spot) - var(--tab-center)
+    );
+    opacity: clamp(0%, (var(--distance) - 7%) * 20, 100%);
+  }
+  & .orbit-sphere {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: var(--orb-size);
+    border-radius: 50%;
+    color: var(--on-signature);
+    background:
+      radial-gradient(ellipse 49% 28% at 37% 7%, #fffd, transparent),
+      radial-gradient(ellipse at 68% 96%, #fff8, transparent 37%),
+      radial-gradient(
+        circle at 45% 36%,
+        var(--signature) 35%,
+        color-mix(in srgb, var(--signature) 70%, black) 74%,
+        var(--rail-ray)
+      );
+    box-shadow:
+      inset 0 1px 1px #fffe,
+      inset 1px 0 1px #fff8,
+      inset -1px -1px 1px #fff7,
+      inset 0 -3px 4px #0002,
+      0 3px 5px #0004,
+      0 0 14px color-mix(in srgb, var(--rail-color) 38%, transparent);
+  }
+  & .orbit-sphere > svg {
+    width: min(20px, 52%);
+    height: auto;
+  }
+  & .orbit-ring {
+    position: absolute;
+    inset: 15% -16%;
+    transform: rotate(var(--orbit-angle));
+    transition: transform var(--rail-motion);
+    border: 1px solid var(--rail-ray);
+    border-bottom-color: #ffffffe0;
+    border-radius: 50%;
+    mask-image:
+      radial-gradient(
+        circle,
+        transparent calc(var(--orb-size) / 2 - 1px),
+        black calc(var(--orb-size) / 2)
+      ),
+      linear-gradient(transparent 50%, black 50%);
+    filter: drop-shadow(0 1px 1px #0004);
+  }
+  & .orbit-ring::after {
+    content: "";
+    position: absolute;
+    width: 4px;
+    height: 4px;
+    right: -2px;
+    top: calc(50% - 2px);
+    border-radius: 50%;
+    background: white;
+    box-shadow: 0 0 4px 1px var(--rail-ray);
+  }
+  &:has([data-selected]:active) .orbit-ring {
+    transform: rotate(calc(var(--orbit-angle) - 16deg));
+    transition-duration: 100ms;
+  }
+}
+/* Allow for Carnet’s wider serif at the rounded left edge. */
+[data-style="carnet"]
+  .format-tabs:is([data-format="rise"], [data-format="orbit"])
+  a:first-of-type
+  span {
+  font-weight: 600;
+  letter-spacing: -0.035em;
+  translate: 3px 0;
+}
+[data-glass] .format-tabs:is([data-format="rise"], [data-format="orbit"]) {
+  --rail-color: var(--glass-tint, var(--signature));
+  --nav-label: var(--glass-rail-ink);
+  --nav-body: var(--glass-rail-base);
+  --nav-base: color-mix(in srgb, var(--glass-rail-base) 82%, transparent);
 }
 
 @media (prefers-reduced-transparency: reduce), (forced-colors: active) {
-  [data-glass] .format-tabs {
+  [data-glass] .format-tabs,
+  [data-glass] .format-tabs:is([data-format="rise"], [data-format="orbit"]) {
     --nav-base: var(--nav-body);
   }
-  [data-glass] .format-tabs .tab-base {
+  [data-glass] .format-tabs .tab-base,
+  .format-tabs[data-format="orbit"] .tab-base {
     background-image: none;
     box-shadow: none;
   }
@@ -193,7 +411,9 @@
   margin: auto;
 }
 @media (prefers-reduced-motion: reduce) {
-  :is(.format-tabs, .format-tabs *) {
+  :is(.format-tabs, .format-tabs *),
+  .format-tabs *::before,
+  .format-tabs *::after {
     transition: none !important;
   }
 }
@@ -207,8 +427,40 @@
     border: 1px solid CanvasText;
     mask: none;
   }
+  .format-tabs:is([data-format="rise"], [data-format="orbit"])
+    .rail-shell
+    path {
+    stroke: CanvasText;
+  }
+  .format-tabs[data-format="rise"] .rise-lens {
+    border: 2px solid Highlight;
+  }
+  .format-tabs[data-format="orbit"] .orbit-sphere {
+    background: Canvas;
+    color: CanvasText;
+    border: 2px solid Highlight;
+  }
+  .format-tabs[data-format="orbit"] .orbit-ring {
+    display: none;
+  }
   .format-tabs [aria-current="page"] {
     outline: 2px solid Highlight;
     border-radius: 12px;
   }
+}
+
+.format-tabs[data-instant],
+.format-tabs:is([data-format="rise"], [data-format="orbit"])[data-instant]
+  :is(.rail-shell path, .orbit-ring, a > svg, button > svg),
+[data-motion]:not([data-motion="standard"])
+  .format-tabs:is([data-format="rise"], [data-format="orbit"])
+  :is(.rail-shell path, .orbit-ring, a > svg, button > svg) {
+  transition: none;
+}
+/* Exclude outgoing tips from the root screenshot during room changes. */
+[data-section-tip] {
+  view-transition-name: pro-section-tip;
+}
+::view-transition-old(pro-section-tip) {
+  display: none;
 }

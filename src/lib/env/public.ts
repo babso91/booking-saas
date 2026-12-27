@@ -45,3 +45,12 @@ export function hasPublicSupabaseEnv() {
     process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
   );
 }
+
+/**
+ * Stripe's public key for her clients' payments (docs/CLIENT_PAYMENTS_CONNECT.md),
+ * or null: a service that asks for a card then cannot be booked online.
+ */
+export function connectPublishableKey() {
+  const key = process.env.NEXT_PUBLIC_STRIPE_CONNECT_PUBLISHABLE_KEY;
+  return key && /^pk_(test|live)_/.test(key) ? key : null;
+}

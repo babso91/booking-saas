@@ -4,23 +4,18 @@ import { z } from "zod";
 import type { AppSupabaseClient } from "@/lib/supabase/types";
 import { AppException } from "@/lib/errors";
 
-export async function connectAccount(
-  admin: AppSupabaseClient,
-  businessId: string,
-  key: string,
-  origin: string,
-  http: typeof fetch = fetch,
-) {
+/** Calls Stripe for the platform; anything unexpected is one same refusal. */
+function platform(key: string, origin: string, http: typeof fetch) {
   if (
     !/^sk_(live|test)_/.test(key) ||
     (key.startsWith("sk_live_") && !origin.startsWith("https://"))
   )
     throw new AppException("booking_unavailable");
-  async function stripe(
+  return async (
     path: string,
     operation?: string,
     params?: Record<string, string>,
-  ) {
+  ) => {
     const res = await http("https://api.stripe.com/v1/" + path, {
       method: operation ? "POST" : "GET",
       headers: {
@@ -38,7 +33,21 @@ export async function connectAccount(
     });
     if (!res.ok) throw new AppException("booking_unavailable");
     return res.json();
-  }
+  };
+}
+/** One-time links of the professional, on Stripe's own domain only. */
+const linkSchema = z.object({
+  url: z.url({ protocol: /^https$/, hostname: /^connect\.stripe\.com$/ }),
+});
+
+export async function connectAccount(
+  admin: AppSupabaseClient,
+  businessId: string,
+  key: string,
+  origin: string,
+  http: typeof fetch = fetch,
+) {
+  const stripe = platform(key, origin, http);
   const current = await admin
     .rpc("client_connect_account", { p_business_id: businessId })
     .throwOnError();
@@ -74,15 +83,36 @@ export async function connectAccount(
   const link = await stripe("account_links", "link:" + randomUUID(), {
     account,
     type: "account_onboarding",
-    return_url: origin + "/app?connect=return",
-    refresh_url: origin + "/app?connect=refresh",
+    return_url: origin + "/app/settings/payments?connect=return",
+    refresh_url: origin + "/app/settings/payments?connect=refresh",
   });
-  return {
-    ready,
-    url: z
-      .object({
-        url: z.url({ protocol: /^https$/, hostname: /^connect\.stripe\.com$/ }),
-      })
-      .parse(link).url,
-  };
+  return { ready, url: linkSchema.parse(link).url };
+}
+
+/**
+ * Opens her own Stripe space: a link that works once, asked when she taps,
+ * never kept nor logged.
+ */
+export async function dashboardLink(
+  admin: AppSupabaseClient,
+  businessId: string,
+  key: string,
+  origin: string,
+  http: typeof fetch = fetch,
+) {
+  const stripe = platform(key, origin, http);
+  const { data } = await admin
+    .rpc("client_connect_account", { p_business_id: businessId })
+    .throwOnError();
+  if (!data) throw new AppException("not_found");
+  const { account } = z
+    .object({ account: z.string().regex(/^acct_[A-Za-z0-9]+$/) })
+    .parse(data);
+  return linkSchema.parse(
+    await stripe(
+      `accounts/${account}/login_links`,
+      "login:" + randomUUID(),
+      {},
+    ),
+  );
 }

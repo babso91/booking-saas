@@ -1,3 +1,4 @@
+import { Crystal } from "@/features/appearance/optics/crystal";
 import Link from "next/link";
 import { useId, type ReactNode } from "react";
 
@@ -107,6 +108,7 @@ export function Card({
         className,
       )}
     >
+      <Crystal />
       <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
         <div className="flex min-w-0 flex-col gap-1">
           <Heading

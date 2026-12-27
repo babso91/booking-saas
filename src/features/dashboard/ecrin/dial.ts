@@ -24,6 +24,11 @@ export type Span = { start: number; end: number };
 export const angleOf = (span: Span, at: number) =>
   round(-SWEEP / 2 + (positionOf(span, at) / 100) * SWEEP);
 
+/** The instant under that angle; past an end of the ring, that end. */
+export const instantAt = (span: Span, degrees: number) =>
+  span.start +
+  Math.min(1, Math.max(0, degrees / SWEEP + 0.5)) * (span.end - span.start);
+
 export function pointAt(degrees: number, radius: number) {
   const radians = (degrees * Math.PI) / 180;
   return [

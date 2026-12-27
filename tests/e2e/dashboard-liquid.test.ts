@@ -101,7 +101,11 @@ it.skipIf(process.env.DASHBOARD_PREVIEW !== "1")(
       viewport: { width: 375, height: 812 },
     });
     try {
-      await page.goto(APP + "/apercu/dashboard?vue=apparence");
+      // Exercise the CSS fallback explicitly. Native glass retires the
+      // backdrop filter as soon as its first WebGL frame is ready.
+      const url = new URL("/apercu/dashboard?vue=apparence", APP);
+      url.searchParams.set("verre", JSON.stringify({ quality: "eco" }));
+      await page.goto(url.href);
       for (const variant of ["wave", "beam", "rise", "orbit"]) {
         await select(page, "navigation", variant);
         expect(
@@ -118,7 +122,10 @@ it.skipIf(process.env.DASHBOARD_PREVIEW !== "1")(
       for (const style of ["classique", "carnet", "ecrin", "studio"]) {
         await select(page, "style", style);
         const nav = page.locator(".format-tabs");
-        await nav.getByRole("link", { name: "Aujourd’hui" }).click();
+        // The local Next.js badge overlaps the lower left of this tab.
+        await nav
+          .getByRole("link", { name: "Aujourd’hui" })
+          .click({ position: { x: 59, y: 12 } });
         await page
           .getByRole("region", { name: "Ta journée en bref" })
           .waitFor();
@@ -241,17 +248,29 @@ it.skipIf(process.env.DASHBOARD_PREVIEW !== "1")(
           const saturday = strip.getByRole("button", {
             name: /samedi 31 octobre 2026/,
           });
-          const from = () =>
-            strip.locator(".agenda-day-indicator").evaluate((indicator) => {
-              const effect = indicator
-                .getAnimations()
-                .find((a) => a.id === "agenda-day-indicator")?.effect;
-              const frame = (
-                effect as KeyframeEffect | undefined
-              )?.getKeyframes()[0];
-              return frame ? new DOMMatrix(String(frame.transform)).e : null;
-            });
           await wednesday.waitFor();
+          // Capture the actual starting transform at launch. On slow GPUs the
+          // 340ms motion can finish before Playwright returns from click().
+          const moves = await strip
+            .locator(".agenda-day-indicator")
+            .evaluateHandle((indicator) => {
+              const offsets: number[] = [];
+              const animate = indicator.animate.bind(indicator);
+              indicator.animate = (frames, options) => {
+                const animation = animate(frames, options);
+                if (animation.id === "agenda-day-indicator") {
+                  const frame = (
+                    animation.effect as KeyframeEffect
+                  ).getKeyframes()[0];
+                  if (frame)
+                    offsets.push(new DOMMatrix(String(frame.transform)).e);
+                }
+                return animation;
+              };
+              return offsets;
+            });
+          const from = () =>
+            moves.evaluate((offsets) => offsets.shift() ?? null);
           await saturday.press("Enter");
           expect(await saturday.getAttribute("aria-pressed")).toBe("true");
           expect(await from()).toBeLessThan(-50);
@@ -439,7 +458,7 @@ it("keeps the client anchor through the real profile load and back to a filtered
       };
     });
     await page.goto(APP + "/app/clients?q=Lina");
-    const row = page.getByRole("link", { name: /Lina Visite/ });
+    const row = page.getByRole("link", { name: /^(?!Écrire).*Lina Visite/ });
     await row.press("Enter");
     await page
       .getByRole("heading", { name: "Lina Visite", exact: true })

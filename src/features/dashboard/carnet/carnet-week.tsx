@@ -213,7 +213,7 @@ export function CarnetWeek({
 
   return (
     <>
-      <div tabIndex={0} className={styles.plannerScroll}>
+      <div data-page-scroll="" tabIndex={0} className={styles.plannerScroll}>
         <div className={styles.planner}>
           {/* Each day's head: a door to that day. */}
           <div className={styles.plannerHeads}>

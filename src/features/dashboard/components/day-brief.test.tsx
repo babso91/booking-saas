@@ -18,15 +18,12 @@ const at = (time: string) =>
 
 it("uses local time and counts only future starts as upcoming", () => {
   const model = at("14:05");
-  render(<DayBrief model={model} firstName="Maëlys" showNext />);
+  render(<DayBrief model={model} firstName="Maëlys" />);
   expect(screen.getByText("Bonjour Maëlys.")).toBeTruthy();
   const upcoming = model.visits.filter((v) => v.state === "upcoming").length;
   expect(
     screen.getByText(new RegExp("dont " + upcoming + " à venir")),
   ).toBeTruthy();
-  expect(screen.getByText(/Prochain rendez-vous à/).textContent).toContain(
-    model.next!.appointment.client.displayName,
-  );
 });
 it("handles evening, an empty closed day and missing name", () => {
   const model = at("18:00");

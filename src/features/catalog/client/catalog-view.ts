@@ -99,6 +99,20 @@ export function orderAfterMove<
   return ids;
 }
 
+/**
+ * Every service id once a section reads `section` (the same services in
+ * another order): they share out the places they held, the others keep theirs.
+ */
+export function orderWithSection(
+  services: { id: string; name: string; displayOrder: number }[],
+  section: string[],
+): string[] {
+  const queue = [...section];
+  return [...services]
+    .sort(byOrder)
+    .map(({ id }) => (section.includes(id) ? queue.shift()! : id));
+}
+
 /** Every category id after moving one a place (all of them, once). */
 export function categoriesAfterMove(
   categories: CatalogCategory[],

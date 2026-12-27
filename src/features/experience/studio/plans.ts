@@ -66,7 +66,8 @@ export function effective(config: SiteConfig, plan: Plan): SiteConfig {
 
 /** Saved Signature settings that Core does not render (kept, dormant). */
 export function dormant(config: SiteConfig) {
-  const lens = effective(config, "core");
+  // Her site itself: a living universe over it hides nothing of it for good.
+  const lens = effective({ ...config, living: undefined }, "core");
   return (
     canonical(lens.tokens) !== canonical(config.tokens) ||
     canonical(lens.sections) !== canonical(config.sections)

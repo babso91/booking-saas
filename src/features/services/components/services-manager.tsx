@@ -1,5 +1,6 @@
 "use client";
 
+import { Crystal } from "@/features/appearance/optics/crystal";
 import Link from "next/link";
 import { createPortal } from "react-dom";
 import {
@@ -7,8 +8,10 @@ import {
   useRef,
   useState,
   useSyncExternalStore,
+  type PointerEvent,
   type ReactNode,
 } from "react";
+import { Reorder, useDragControls } from "motion/react";
 
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -22,33 +25,26 @@ import {
   scopeId,
   type DraftScope,
 } from "@/features/businesses/client/draft-scope";
-import { getBookingSettingsAction } from "@/features/availability/actions/schedule";
-import {
-  getCatalogAction,
-  moveCategoryAction,
-} from "@/features/catalog/actions/catalog";
 import {
   categoriesAfterMove,
   orderAfterMove,
+  orderWithSection,
   sectionsOf,
   showcase,
   type CatalogCategory,
 } from "@/features/catalog/client/catalog-view";
 import type { ServiceOption } from "@/features/catalog/model";
 import { serviceLinkPath } from "@/features/catalog/service-link";
-import {
-  deleteServiceAction,
-  duplicateServiceAction,
-  reorderServicesAction,
-  setServiceActiveAction,
-  setServiceMobileAction,
-} from "@/features/services/actions/services";
 import { showcaseOf } from "@/features/experience/catalog/model";
 import type { SiteConfig } from "@/features/experience/engine/config";
 import type { UsualHours } from "@/features/experience/practical";
 import { ClientView } from "@/features/experience/studio/client-view";
 import { cn } from "@/lib/cn";
 
+import {
+  useCatalogActions,
+  type CatalogActions,
+} from "../client/catalog-actions";
 import { creationKey, pendingCreationSnapshot } from "../client/service-drafts";
 import {
   durationLabel,
@@ -80,8 +76,8 @@ type Load =
     };
 
 /** One reading of her catalogue: categories, services and their options. */
-async function readCatalog() {
-  const result = await callAction(() => getCatalogAction());
+async function readCatalog(catalog: CatalogActions) {
+  const result = await callAction(() => catalog.getCatalogAction());
   if (!result.ok) return result;
   const { categories, services } = result.data;
   return {
@@ -181,6 +177,9 @@ function ServicesScreen({
   site: SitePreview | null;
   travelEnabled: boolean;
 }) {
+  const catalog = useCatalogActions();
+  /** The row whose tools are out: one at a time. */
+  const [opened, setOpened] = useState<string | null>(null);
   const [previewed, setPreviewed] = useState<
     | { service: string }
     | { command: ServiceCommand; serviceId: string | null }
@@ -210,24 +209,23 @@ function ServicesScreen({
   useEffect(() => {
     const read = (reads.current += 1);
     void Promise.all([
-      readCatalog(),
-      callAction(() => getBookingSettingsAction()),
-    ]).then(([catalog, settings]) => {
+      readCatalog(catalog),
+      callAction(() => catalog.getBookingSettingsAction()),
+    ]).then(([list, settings]) => {
       if (read !== reads.current) return;
-      if (!catalog.ok)
-        return setLoad({ status: "error", error: catalog.error });
+      if (!list.ok) return setLoad({ status: "error", error: list.error });
       if (!settings.ok)
         return setLoad({ status: "error", error: settings.error });
       setLoad({
         status: "ready",
-        ...catalog.data,
+        ...list.data,
         currency: settings.data.currency,
       });
     });
     return () => {
       reads.current += 1;
     };
-  }, [run]);
+  }, [catalog, run]);
 
   const reload = () => setRun((value) => value + 1);
 
@@ -246,7 +244,7 @@ function ServicesScreen({
 
   /** Her catalogue read again, kept in step with the list. */
   async function readAgain() {
-    const result = await readCatalog();
+    const result = await readCatalog(catalog);
     if (result.ok)
       setLoad((value) =>
         value.status === "ready" ? { ...value, ...result.data } : value,
@@ -277,7 +275,7 @@ function ServicesScreen({
     if ((row && !row.error && !afterDelete) || ordering === "saving") return;
     setRow({ id: service.id, kind: "active" });
     const result = await callAction(() =>
-      setServiceActiveAction({
+      catalog.setServiceActiveAction({
         serviceId: service.id,
         active: !service.active,
       }),
@@ -301,7 +299,7 @@ function ServicesScreen({
     setRow({ id: service.id, kind: "mobile" });
     const next = !service.isMobile;
     const result = await callAction(() =>
-      setServiceMobileAction({
+      catalog.setServiceMobileAction({
         serviceId: service.id,
         isMobile: next,
       }),
@@ -320,7 +318,7 @@ function ServicesScreen({
     if (result.error.code === "not_found") reload();
   }
 
-  /** One place up or down within its section (the complete list is sent). */
+  /** One place up or down within its section. */
   async function move(service: ServiceView, delta: -1 | 1) {
     if (load.status !== "ready" || (row && !row.error) || ordering === "saving")
       return;
@@ -330,10 +328,15 @@ function ServicesScreen({
       service.id,
       delta,
     );
-    if (!ids) return;
+    if (ids) await saveOrder(service, ids);
+  }
+
+  /** The complete list, in its new order; `service` is the one she moved. */
+  async function saveOrder(service: ServiceView, ids: string[]) {
+    if (load.status !== "ready") return;
     setOrdering("saving");
     const result = await callAction(() =>
-      reorderServicesAction({ serviceIds: ids }),
+      catalog.reorderServicesAction({ serviceIds: ids }),
     );
     if (result.ok) {
       setLoad((value) =>
@@ -362,7 +365,7 @@ function ServicesScreen({
     const service = deleting;
     setRow({ id: service.id, kind: "delete" });
     const result = await callAction(() =>
-      deleteServiceAction({ serviceId: service.id }),
+      catalog.deleteServiceAction({ serviceId: service.id }),
     );
     if (result.ok || result.error.code === "not_found") {
       setLoad((value) =>
@@ -388,7 +391,7 @@ function ServicesScreen({
     copies.current.set(service.id, requestId);
     setRow({ id: service.id, kind: "duplicate" });
     const result = await callAction(() =>
-      duplicateServiceAction({ serviceId: service.id, requestId }),
+      catalog.duplicateServiceAction({ serviceId: service.id, requestId }),
     );
     if (result.ok) {
       copies.current.delete(service.id);
@@ -431,7 +434,7 @@ function ServicesScreen({
     // A step from where it is NOW on the server: a move made in another tab
     // meanwhile is kept, and her list shows the order that results.
     const result = await callAction(() =>
-      moveCategoryAction({ categoryId: category.id, offset: delta }),
+      catalog.moveCategoryAction({ categoryId: category.id, offset: delta }),
     );
     if (result.ok) {
       setLoad((value) =>
@@ -464,40 +467,37 @@ function ServicesScreen({
     setRow(null);
   }
 
+  /** The scale of the duration strokes: her longest service. */
+  const longest =
+    load.status === "ready"
+      ? Math.max(1, ...load.services.map((item) => item.durationMinutes))
+      : 1;
+
   const deleteError =
     row?.kind === "delete" && row.id === deleting?.id ? row.error : undefined;
 
   return (
     <div className="min-h-0 flex-1 overflow-y-auto">
-      <div className="mx-auto flex w-full max-w-3xl flex-col gap-5 px-4 pt-6 pb-16 sm:px-6 lg:px-8 lg:pt-10">
-        <header className="flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
-          <div className="flex flex-col gap-1.5">
-            <h1 className="font-display text-[34px] leading-none text-ink sm:text-[40px]">
-              Prestations
-            </h1>
-            <p className="text-[14.5px] text-ink-muted">
-              Ce que tu proposes, avec sa durée et son prix, rangé comme tu
-              veux.
-            </p>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <Button
-              variant="secondary"
-              size="md"
-              onClick={() => setCategorySheet({ mode: "create" })}
-              disabled={load.status !== "ready"}
-            >
-              Ajouter une catégorie
-            </Button>
-            <Button
-              size="md"
-              onClick={() => openCreate()}
-              disabled={load.status !== "ready"}
-              icon={<PlusIcon size={17} />}
-            >
-              Ajouter une prestation
-            </Button>
-          </div>
+      <div className="mx-auto flex w-full max-w-4xl flex-col gap-6 px-4 pt-6 pb-16 sm:px-6 lg:px-8 lg:pt-10">
+        <header className="flex items-start justify-between gap-4">
+          <h1 className="font-display min-w-0 text-[40px] leading-none text-ink sm:text-[52px]">
+            Prestations
+            {load.status === "ready" && load.services.length > 0 ? (
+              <span aria-hidden="true" className="ml-2.5 text-accent">
+                {load.services.length}
+              </span>
+            ) : null}
+          </h1>
+          <Button
+            size="md"
+            onClick={() => openCreate()}
+            disabled={load.status !== "ready"}
+            icon={<PlusIcon size={20} />}
+            aria-label="Ajouter une prestation"
+            className="max-sm:size-12 max-sm:gap-0 max-sm:rounded-full max-sm:px-0"
+          >
+            <span className="max-sm:sr-only">Ajouter une prestation</span>
+          </Button>
         </header>
 
         {unconfirmedCreation && load.status === "ready" ? (
@@ -576,10 +576,6 @@ function ServicesScreen({
           </div>
         ) : (
           <>
-            <p className="text-[13.5px] text-ink-muted">
-              Une prestation désactivée n’est plus proposée pour un nouveau
-              rendez-vous. Les rendez-vous déjà pris la gardent.
-            </p>
             {travelEnabled ? (
               <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-line bg-paper-raised px-4 py-3 text-[13.5px]">
                 <span className="flex items-center gap-2 text-ink-soft">
@@ -605,73 +601,88 @@ function ServicesScreen({
             ) : null}
             {sectionsOf(load.categories, load.services).map(
               (section, sectionIndex, sections) => {
-                const rows = section.services.map((service, index) => (
-                  <ServiceRow
-                    key={service.id}
-                    service={service}
-                    options={load.options[service.id] ?? []}
-                    currency={load.currency}
-                    index={index}
-                    count={section.services.length}
-                    headingLevel={load.categories.length > 0 ? 3 : 2}
-                    // Booked online: active, in a category shown online.
-                    link={
-                      service.active && section.category?.visible !== false
-                        ? serviceLinkPath(slug, service)
-                        : null
+                const list = (
+                  <ServiceList
+                    label={
+                      load.categories.length === 0
+                        ? "Tes prestations, dans l’ordre"
+                        : `Prestations : ${section.category?.name ?? "Sans catégorie"}`
                     }
-                    row={row?.id === service.id ? row : null}
+                    services={section.services}
+                    busy={ordering === "saving"}
                     locked={pending || ordering === "saving"}
-                    travelEnabled={travelEnabled}
-                    onEdit={() => setSheet({ mode: "edit", service })}
-                    onSimulate={
-                      site
-                        ? () => setPreviewed({ service: service.id })
-                        : undefined
+                    onOrder={(moved, ids) =>
+                      saveOrder(moved, orderWithSection(load.services, ids))
                     }
-                    readCurrent={() => readCurrent(service.id)}
-                    onQuickSaved={(saved) => {
-                      replace(saved);
-                      setAnnouncement(`${saved.name} est enregistrée.`);
-                    }}
-                    onGone={() => {
-                      setAnnouncement(
-                        "Cette prestation n’existe plus : la liste a été rechargée.",
-                      );
-                      reload();
-                    }}
-                    onToggle={() => void toggleActive(service)}
-                    onToggleMobile={() => void toggleMobile(service)}
-                    onDuplicate={() => void duplicate(service)}
-                    onMove={(delta) => void move(service, delta)}
-                    onDelete={() => {
-                      setRow(null);
-                      setDeleting(service);
-                    }}
-                  />
-                ));
+                  >
+                    {(service, index, grip) => (
+                      <ServiceRow
+                        service={service}
+                        grip={grip}
+                        longest={longest}
+                        open={opened === service.id}
+                        onOpen={(open) => setOpened(open ? service.id : null)}
+                        options={load.options[service.id] ?? []}
+                        currency={load.currency}
+                        index={index}
+                        count={section.services.length}
+                        headingLevel={load.categories.length > 0 ? 3 : 2}
+                        // Booked online: active, in a category shown online.
+                        link={
+                          service.active && section.category?.visible !== false
+                            ? serviceLinkPath(slug, service)
+                            : null
+                        }
+                        row={row?.id === service.id ? row : null}
+                        locked={pending || ordering === "saving"}
+                        travelEnabled={travelEnabled}
+                        onEdit={() => setSheet({ mode: "edit", service })}
+                        onSimulate={
+                          site
+                            ? () => setPreviewed({ service: service.id })
+                            : undefined
+                        }
+                        readCurrent={() => readCurrent(service.id)}
+                        onQuickSaved={(saved) => {
+                          replace(saved);
+                          setAnnouncement(`${saved.name} est enregistrée.`);
+                        }}
+                        onGone={() => {
+                          setAnnouncement(
+                            "Cette prestation n’existe plus : la liste a été rechargée.",
+                          );
+                          reload();
+                        }}
+                        onToggle={() => void toggleActive(service)}
+                        onToggleMobile={() => void toggleMobile(service)}
+                        onDuplicate={() => void duplicate(service)}
+                        onMove={(delta) => void move(service, delta)}
+                        onDelete={() => {
+                          setRow(null);
+                          setDeleting(service);
+                        }}
+                      />
+                    )}
+                  </ServiceList>
+                );
                 // Without any category: her list as it always was.
                 if (load.categories.length === 0)
                   return (
-                    <ol
-                      key="all"
-                      aria-label="Tes prestations, dans l’ordre"
-                      aria-busy={ordering === "saving"}
-                      className="flex flex-col gap-3"
-                    >
-                      {rows}
-                    </ol>
+                    <div key="all" className={card}>
+                      <Crystal />
+                      {list}
+                    </div>
                   );
                 return (
                   <CategorySection
                     key={section.category?.id ?? "none"}
                     category={section.category}
+                    services={section.services.length}
                     index={sectionIndex}
                     count={
                       sections.filter((item) => item.category !== null).length
                     }
                     locked={pending || ordering === "saving"}
-                    busy={ordering === "saving"}
                     onEdit={(category) =>
                       setCategorySheet({
                         mode: "edit",
@@ -684,13 +695,28 @@ function ServicesScreen({
                     }
                     onAdd={(category) => openCreate(category.id)}
                   >
-                    {rows}
+                    {list}
                   </CategorySection>
                 );
               },
             )}
+            <p className="text-[13.5px] text-ink-muted">
+              Une prestation désactivée n’est plus proposée pour un nouveau
+              rendez-vous. Les rendez-vous déjà pris la gardent.
+            </p>
           </>
         )}
+        {load.status === "ready" ? (
+          <Button
+            variant="secondary"
+            size="md"
+            onClick={() => setCategorySheet({ mode: "create" })}
+            className="self-start"
+            icon={<PlusIcon size={17} />}
+          >
+            Ajouter une catégorie
+          </Button>
+        ) : null}
 
         <p className="sr-only" role="status">
           {announcement}
@@ -888,8 +914,112 @@ function previewCatalog(
   );
 }
 
+const card = "glass-surface rounded-[24px] border border-line bg-paper-raised";
+
+/** A row's grip, in her hand: dragging starts there and nowhere else. */
+type Grip = (event: PointerEvent) => void;
+
+/**
+ * A section's services, moved by their grip. The order she leaves is shown
+ * until the server answers; refused, the one it keeps comes back.
+ */
+function ServiceList({
+  label,
+  services,
+  busy,
+  locked,
+  onOrder,
+  children,
+}: {
+  label: string;
+  services: ServiceView[];
+  busy: boolean;
+  locked: boolean;
+  onOrder: (moved: ServiceView, ids: string[]) => Promise<void>;
+  children: (service: ServiceView, index: number, grip?: Grip) => ReactNode;
+}) {
+  const [order, setOrder] = useState<string[] | null>(null);
+  const byId = new Map(services.map((service) => [service.id, service]));
+  const ids = services.map((service) => service.id);
+  // A service added or removed meanwhile: her unfinished order is void.
+  const shown =
+    order?.length === ids.length && order.every((id) => byId.has(id))
+      ? order
+      : ids;
+  if (services.length === 0) return null;
+  return (
+    <Reorder.Group
+      as="ol"
+      axis="y"
+      values={shown}
+      onReorder={setOrder}
+      aria-label={label}
+      aria-busy={busy}
+    >
+      {shown.map((id, index) => (
+        <ServiceItem
+          key={id}
+          id={id}
+          onDrop={() => {
+            if (shown.some((item, at) => item !== ids[at]))
+              void onOrder(byId.get(id)!, shown).then(() => setOrder(null));
+          }}
+        >
+          {(grip) =>
+            children(
+              byId.get(id)!,
+              index,
+              shown.length > 1 && !locked ? grip : undefined,
+            )
+          }
+        </ServiceItem>
+      ))}
+    </Reorder.Group>
+  );
+}
+
+function ServiceItem({
+  id,
+  onDrop,
+  children,
+}: {
+  id: string;
+  onDrop: () => void;
+  children: (grip: Grip) => ReactNode;
+}) {
+  const controls = useDragControls();
+  const [held, setHeld] = useState(false);
+  return (
+    <Reorder.Item
+      as="li"
+      value={id}
+      dragListener={false}
+      dragControls={controls}
+      onDragStart={() => setHeld(true)}
+      onDragEnd={() => {
+        setHeld(false);
+        onDrop();
+      }}
+      whileDrag={{ scale: 1.02 }}
+      transition={{ type: "spring", bounce: 0, duration: 0.32 }}
+      className={cn(
+        "relative min-w-0",
+        held
+          ? "rounded-[20px] bg-paper-raised shadow-[0_22px_40px_-18px_rgb(var(--shadow-rgb)/0.55)]"
+          : "not-first:before:absolute not-first:before:inset-x-4 not-first:before:top-0 not-first:before:h-px not-first:before:bg-line",
+      )}
+    >
+      {children((event) => controls.start(event))}
+    </Reorder.Item>
+  );
+}
+
 function ServiceRow({
   service,
+  grip,
+  longest,
+  open,
+  onOpen,
   options,
   currency,
   index,
@@ -911,6 +1041,12 @@ function ServiceRow({
   onDelete,
 }: {
   service: ServiceView;
+  /** Unset: alone in its section, or the list is busy. */
+  grip?: Grip;
+  longest: number;
+  /** Its tools are out, under it. */
+  open: boolean;
+  onOpen: (open: boolean) => void;
   options: ServiceOption[];
   currency: string;
   /** Its place within its section. */
@@ -944,21 +1080,52 @@ function ServiceRow({
     setQuick(false);
     opener.current?.focus();
   };
-  const base =
-    "flex h-10 min-w-10 cursor-pointer items-center justify-center rounded-xl px-2.5 text-[13.5px] font-medium disabled:cursor-not-allowed disabled:opacity-40";
-  const small = cn(base, "text-ink-soft hover:bg-sand hover:text-ink");
+  const tool =
+    "flex h-11 min-w-11 cursor-pointer items-center justify-center rounded-full px-4 text-[14px] font-medium transition-[background-color,scale] active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-40";
+  const small = cn(tool, "bg-sand/70 text-ink hover:bg-sand");
   const Heading = headingLevel === 2 ? "h2" : "h3";
+  const toolsId = `tools-${service.id}`;
+  const quiet = !service.active && "opacity-60";
+  const price = formatPrice(service.priceCents, currency).replace(
+    /[,.]00(?=\D*$)/,
+    "",
+  );
   return (
-    <li
-      className={cn(
-        "flex min-w-0 flex-col gap-3 rounded-3xl border border-line bg-paper-raised px-4 py-4 sm:px-5",
-        !service.active && "bg-paper",
-      )}
-    >
-      <div className="flex min-w-0 items-start justify-between gap-3">
-        <div className="flex min-w-0 flex-col gap-0.5">
-          <Heading className="text-[16px] font-semibold wrap-anywhere text-ink">
-            {service.name}
+    <div className="flex min-w-0 flex-col px-3 py-4 sm:px-5">
+      <div className="flex min-w-0 items-center gap-2 sm:gap-4">
+        {count > 1 ? (
+          // Pointer only: the arrows among the tools do the same by keyboard.
+          <span
+            aria-hidden="true"
+            data-grip=""
+            onPointerDown={grip}
+            className={cn(
+              "-my-2 -ml-1.5 grid h-12 w-7 shrink-0 touch-none place-items-center text-ink-muted select-none",
+              grip ? "cursor-grab active:cursor-grabbing" : "opacity-40",
+            )}
+          >
+            <svg width="10" height="18" viewBox="0 0 10 18" fill="currentColor">
+              {[2, 9, 16].map((y) => (
+                <g key={y}>
+                  <circle cx="2" cy={y} r="1.5" />
+                  <circle cx="8" cy={y} r="1.5" />
+                </g>
+              ))}
+            </svg>
+          </span>
+        ) : null}
+        <div className={cn("relative min-w-0 flex-1", quiet)}>
+          <Heading className="text-[17px] leading-snug font-semibold wrap-anywhere text-ink">
+            <button
+              type="button"
+              aria-expanded={open}
+              aria-controls={toolsId}
+              onClick={() => onOpen(!open)}
+              // The whole left of the row opens its tools.
+              className="cursor-pointer rounded text-left after:absolute after:-inset-y-3 after:inset-x-0 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent"
+            >
+              {service.name}
+            </button>
             {!service.active ? (
               <span className="ml-2 rounded-full bg-sand px-2 py-0.5 align-middle text-[11.5px] font-medium text-ink-soft">
                 Désactivée
@@ -970,76 +1137,66 @@ function ServiceRow({
               </span>
             ) : null}
           </Heading>
-          <p className="text-[14px] text-ink-soft tabular-nums">
-            <button
-              ref={opener}
-              type="button"
-              onClick={() => setQuick(!quick)}
-              disabled={locked}
-              aria-expanded={quick}
-              // What is written first (voice control), then what it does.
-              aria-label={`${durationLabel(service.durationMinutes)} · ${formatPrice(service.priceCents, currency)}, changer la durée et le prix de ${service.name}`}
-              className="min-h-11 cursor-pointer underline decoration-line-strong underline-offset-4 hover:text-ink disabled:cursor-default disabled:no-underline"
-            >
-              {durationLabel(service.durationMinutes)} ·{" "}
-              {formatPrice(service.priceCents, currency)}
-            </button>
-            {options.length > 0
-              ? ` · ${options.length} ${options.length > 1 ? "options" : "option"}`
-              : ""}
-          </p>
           {service.description ? (
-            <p className="line-clamp-2 text-[13.5px] wrap-anywhere text-ink-muted">
+            <p className="mt-0.5 line-clamp-2 text-[14px] wrap-anywhere text-ink-muted">
               {service.description}
             </p>
           ) : null}
-        </div>
-        <label
-          htmlFor={switchId}
-          className="flex shrink-0 items-center gap-2 text-[13px] text-ink-soft"
-        >
-          <span className="hidden sm:inline">
-            {service.active ? "Proposée" : "Désactivée"}
+          {/* How long it holds her, against her longest service. */}
+          <span aria-hidden="true" className="mt-2.5 block h-[3px] max-w-56">
+            <span
+              className="block h-full min-w-2 rounded-full bg-accent"
+              style={{
+                width: `${(service.durationMinutes / longest) * 100}%`,
+              }}
+            />
           </span>
-          <Switch
-            id={switchId}
-            checked={service.active}
-            onChange={onToggle}
+        </div>
+        <div className={cn("flex shrink-0 flex-col items-end", quiet)}>
+          <button
+            ref={opener}
+            type="button"
+            onClick={() => setQuick(!quick)}
             disabled={locked}
-            aria-label={`Proposer ${service.name}`}
-          />
-        </label>
+            aria-expanded={quick}
+            // What is written first (voice control), then what it does.
+            aria-label={`${durationLabel(service.durationMinutes)}, ${price}, changer la durée et le prix de ${service.name}`}
+            className="flex min-h-11 cursor-pointer flex-col items-end justify-center gap-1 rounded-lg px-1.5 tabular-nums transition-colors hover:bg-sand/70 focus-visible:outline-2 focus-visible:outline-accent disabled:cursor-default"
+          >
+            <span className="text-[13.5px] leading-none text-ink-muted">
+              {durationLabel(service.durationMinutes)}
+            </span>{" "}
+            <span className="font-display text-[23px] leading-none whitespace-nowrap text-ink">
+              {price}
+            </span>
+          </button>
+          {options.length > 0 ? (
+            <span className="px-1.5 text-[12.5px] text-ink-muted">
+              {options.length} {options.length > 1 ? "options" : "option"}
+            </span>
+          ) : null}
+        </div>
+        <Switch
+          id={switchId}
+          checked={service.active}
+          onChange={onToggle}
+          disabled={locked}
+          aria-label={`Proposer ${service.name}`}
+        />
       </div>
 
       {quick ? (
-        <QuickEdit
-          service={service}
-          currency={currency}
-          readCurrent={readCurrent}
-          onSaved={(saved) => {
-            closeQuick();
-            onQuickSaved(saved);
-          }}
-          onGone={onGone}
-          onClose={closeQuick}
-        />
-      ) : null}
-
-      {travelEnabled ? (
-        <div className="flex items-center justify-between gap-3 rounded-2xl border border-line/80 bg-paper px-3.5 py-2">
-          <label
-            htmlFor={mobileSwitchId}
-            className="flex min-h-11 flex-1 cursor-pointer items-center gap-2 text-[13.5px] font-medium text-ink-soft"
-          >
-            <PinIcon size={15} className="shrink-0 text-ink-muted" />
-            <span>À domicile</span>
-          </label>
-          <Switch
-            id={mobileSwitchId}
-            checked={Boolean(service.isMobile)}
-            onChange={onToggleMobile}
-            disabled={locked}
-            aria-label={`À domicile pour ${service.name}`}
+        <div className="pt-4">
+          <QuickEdit
+            service={service}
+            currency={currency}
+            readCurrent={readCurrent}
+            onSaved={(saved) => {
+              closeQuick();
+              onQuickSaved(saved);
+            }}
+            onGone={onGone}
+            onClose={closeQuick}
           />
         </div>
       ) : null}
@@ -1069,74 +1226,106 @@ function ServiceRow({
         </p>
       ) : null}
 
-      <div className="-mx-1 flex flex-wrap items-center gap-1 border-t border-line pt-2">
-        <button
-          type="button"
-          onClick={onEdit}
-          disabled={locked}
-          aria-label={`Modifier ${service.name}`}
-          className={small}
-        >
-          Modifier
-        </button>
-        <button
-          type="button"
-          onClick={onDuplicate}
-          disabled={locked}
-          aria-label={`Dupliquer ${service.name}`}
-          className={small}
-        >
-          {row?.kind === "duplicate" && !row.error ? "Copie…" : "Dupliquer"}
-        </button>
-        {link ? (
-          <>
-            {onSimulate ? (
-              <button
-                type="button"
-                onClick={onSimulate}
-                aria-label={`Simuler la réservation de ${service.name}`}
-                className={small}
-              >
-                Simuler
-              </button>
+      {/* Kept mounted, so it opens from the row and folds back into it. */}
+      <div
+        id={toolsId}
+        inert={!open}
+        data-open={open}
+        className="grid grid-rows-[0fr] opacity-0 transition-[grid-template-rows,opacity] duration-250 ease-soft data-[open=true]:grid-rows-[1fr] data-[open=true]:opacity-100 motion-reduce:transition-none"
+      >
+        <div className="min-h-0 overflow-hidden">
+          <div className="flex flex-wrap items-center gap-2 px-0.5 pt-4 pb-1">
+            {travelEnabled ? (
+              <div className="flex items-center justify-between gap-3 w-full rounded-2xl bg-sand/50 px-4 py-1.5">
+                <label
+                  htmlFor={mobileSwitchId}
+                  className="flex min-h-11 flex-1 cursor-pointer items-center gap-2 text-[13.5px] font-medium text-ink-soft"
+                >
+                  <PinIcon size={15} className="shrink-0 text-ink-muted" />
+                  <span>À domicile</span>
+                </label>
+                <Switch
+                  id={mobileSwitchId}
+                  checked={Boolean(service.isMobile)}
+                  onChange={onToggleMobile}
+                  disabled={locked}
+                  aria-label={`À domicile pour ${service.name}`}
+                />
+              </div>
             ) : null}
-            <CopyLink path={link} name={service.name} className={small} />
-          </>
-        ) : null}
-        {/* Alone in its section: nowhere to go, no arrows to read. */}
-        {count > 1 ? (
-          <span className="flex">
+
             <button
               type="button"
-              onClick={() => onMove(-1)}
-              disabled={locked || index === 0}
-              aria-label={`Monter ${service.name}`}
-              className={small}
+              onClick={onEdit}
+              disabled={locked}
+              aria-label={`Modifier ${service.name}`}
+              className={cn(tool, "bg-ink text-paper-raised hover:bg-ink-soft")}
             >
-              ↑
+              Modifier
             </button>
             <button
               type="button"
-              onClick={() => onMove(1)}
-              disabled={locked || index === count - 1}
-              aria-label={`Descendre ${service.name}`}
+              onClick={onDuplicate}
+              disabled={locked}
+              aria-label={`Dupliquer ${service.name}`}
               className={small}
             >
-              ↓
+              {row?.kind === "duplicate" && !row.error ? "Copie…" : "Dupliquer"}
             </button>
-          </span>
-        ) : null}
-        <button
-          type="button"
-          onClick={onDelete}
-          disabled={locked}
-          aria-label={`Supprimer ${service.name}`}
-          className={cn(base, "ml-auto text-danger hover:bg-danger-soft/60")}
-        >
-          Supprimer
-        </button>
+            {link ? (
+              <>
+                {onSimulate ? (
+                  <button
+                    type="button"
+                    onClick={onSimulate}
+                    aria-label={`Simuler la réservation de ${service.name}`}
+                    className={small}
+                  >
+                    Simuler
+                  </button>
+                ) : null}
+                <CopyLink path={link} name={service.name} className={small} />
+              </>
+            ) : null}
+            {/* Alone in its section: nowhere to go, no arrows to read. */}
+            {count > 1 ? (
+              <span className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => onMove(-1)}
+                  disabled={locked || index === 0}
+                  aria-label={`Monter ${service.name}`}
+                  className={small}
+                >
+                  ↑
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onMove(1)}
+                  disabled={locked || index === count - 1}
+                  aria-label={`Descendre ${service.name}`}
+                  className={small}
+                >
+                  ↓
+                </button>
+              </span>
+            ) : null}
+            <button
+              type="button"
+              onClick={onDelete}
+              disabled={locked}
+              aria-label={`Supprimer ${service.name}`}
+              className={cn(
+                tool,
+                "bg-transparent text-danger hover:bg-danger-soft/60 sm:ml-auto",
+              )}
+            >
+              Supprimer
+            </button>
+          </div>
+        </div>
       </div>
-    </li>
+    </div>
   );
 }
 
@@ -1201,38 +1390,38 @@ function CopyLink({
  */
 function CategorySection({
   category,
+  services,
   index,
   count,
   locked,
-  busy,
   onEdit,
   onMove,
   onAdd,
   children,
 }: {
   category: CatalogCategory | null;
+  /** How many it holds. */
+  services: number;
   index: number;
   /** How many categories she has. */
   count: number;
   locked: boolean;
-  busy: boolean;
   onEdit: (category: CatalogCategory) => void;
   onMove: (category: CatalogCategory, delta: -1 | 1) => void;
   onAdd: (category: CatalogCategory) => void;
-  children: ReactNode[];
+  children: ReactNode;
 }) {
   const headingId = `category-${category?.id ?? "none"}`;
   const name = category?.name ?? "Sans catégorie";
   const small =
     "flex h-10 min-w-10 cursor-pointer items-center justify-center rounded-xl px-2.5 text-[13.5px] font-medium text-ink-soft hover:bg-sand hover:text-ink disabled:cursor-not-allowed disabled:opacity-40";
-  const services = children.length;
   return (
     <section aria-labelledby={headingId} className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-end justify-between gap-x-3 gap-y-1 border-b border-line pb-2">
+      <div className="flex flex-wrap items-end justify-between gap-x-3 gap-y-1 pt-2 pl-1">
         <div className="flex min-w-0 flex-col gap-0.5">
           <h2
             id={headingId}
-            className="font-display text-[24px] leading-tight wrap-anywhere text-ink"
+            className="font-display text-[27px] leading-tight wrap-anywhere text-ink"
           >
             {name}
           </h2>
@@ -1282,26 +1471,26 @@ function CategorySection({
           </div>
         ) : null}
       </div>
-      {services > 0 ? (
-        <ol
-          aria-label={`Prestations : ${name}`}
-          aria-busy={busy}
-          className="flex flex-col gap-3"
-        >
-          {children}
-        </ol>
-      ) : null}
-      {category ? (
-        <button
-          type="button"
-          onClick={() => onAdd(category)}
-          disabled={locked}
-          className={cn(small, "self-start text-ink")}
-        >
-          + Ajouter une prestation ici
-          <span className="sr-only"> ({name})</span>
-        </button>
-      ) : null}
+      <div className={card}>
+        <Crystal />
+        {children}
+        {category ? (
+          <button
+            type="button"
+            onClick={() => onAdd(category)}
+            disabled={locked}
+            className={cn(
+              "flex min-h-13 w-full cursor-pointer items-center gap-2.5 px-4 text-left text-[14.5px] font-medium text-ink-soft hover:text-ink focus-visible:rounded-[22px] focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-accent disabled:opacity-40 sm:px-6",
+              services > 0 &&
+                "relative before:absolute before:inset-x-4 before:top-0 before:h-px before:bg-line",
+            )}
+          >
+            <PlusIcon size={16} />
+            Ajouter une prestation ici
+            <span className="sr-only"> ({name})</span>
+          </button>
+        ) : null}
+      </div>
     </section>
   );
 }

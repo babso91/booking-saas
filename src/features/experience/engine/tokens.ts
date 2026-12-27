@@ -1,6 +1,15 @@
 import type { CSSProperties } from "react";
 
-import type { GradeId, MotionId, Palette, ShapeId, TypePairId } from "./config";
+import { livingLettering, livingTones } from "@/features/sites/living";
+
+import type {
+  GradeId,
+  MotionId,
+  Palette,
+  ShapeId,
+  SiteConfig,
+  TypePairId,
+} from "./config";
 
 // The token library: each entry is designed, not a free value. A universe
 // picks among them; Signature may mix them across universes.
@@ -245,6 +254,29 @@ export function cssVariables(tokens: {
     "--t-display-tracking": type.displayTracking,
     "--s-radius": `${shape.radius}px`,
     "--s-control": `${shape.control}px`,
+  } as CSSProperties;
+}
+
+/** The same, in the lettering of her living universe when she wears one. */
+export function siteVariables({
+  tokens,
+  living,
+}: Pick<SiteConfig, "tokens" | "living">): CSSProperties {
+  if (!living) return cssVariables(tokens);
+  const { paper } = livingTones(living);
+  const { font, weight, upper, track, lead, scale } = livingLettering(living);
+  return {
+    ...cssVariables(tokens),
+    "--t-display": `var(${font})`,
+    "--t-body": "var(--font-alma-body)",
+    "--t-detail": "var(--font-alma-body)",
+    "--t-display-weight": String(weight),
+    "--t-display-case": upper ? "uppercase" : "none",
+    "--t-display-tracking": `${track}em`,
+    "--l-paper": paper?.field ?? tokens.palette.bg,
+    "--l-on-paper": paper?.ink ?? tokens.palette.ink,
+    "--l-lead": lead,
+    "--l-scale": scale,
   } as CSSProperties;
 }
 

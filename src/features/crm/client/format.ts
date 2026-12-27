@@ -86,9 +86,13 @@ export const timeLabel = (instant: BusinessInstantDto) =>
     null,
   );
 
+/** "ven. 24 oct." */
+export const weekdayDate = (instant: BusinessInstantDto) =>
+  `${weekdayAbbreviation.format(calendarDay(instant.local))} ${shortDate(instant)}`;
+
 /** "ven. 24 oct. · 14:30" */
 export const dayAndTime = (instant: BusinessInstantDto) =>
-  `${weekdayAbbreviation.format(calendarDay(instant.local))} ${shortDate(instant)} · ${timeLabel(instant)}`;
+  `${weekdayDate(instant)} · ${timeLabel(instant)}`;
 
 /** Initials for the monogram: "EL", or "E" without a last name. */
 export function initials(firstName: string, lastName: string | null) {

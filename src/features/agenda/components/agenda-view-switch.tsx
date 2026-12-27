@@ -1,5 +1,6 @@
 "use client";
 
+import { Crystal } from "@/features/appearance/optics/crystal";
 import { useState } from "react";
 import {
   useSelectionIndicator,
@@ -50,6 +51,8 @@ export function AgendaViewSwitch<View extends AgendaView>({
 function ViewIndicator({ positions }: { positions: SelectionPositions }) {
   const ref = useSelectionIndicator(positions, "views", "x", "pro-agenda-view");
   return (
-    <span aria-hidden="true" ref={ref} className="agenda-view-indicator" />
+    <span aria-hidden="true" ref={ref} className="agenda-view-indicator">
+      <Crystal kind="lens" />
+    </span>
   );
 }

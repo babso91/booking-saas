@@ -1,5 +1,6 @@
 "use client";
 
+import { Crystal } from "@/features/appearance/optics/crystal";
 import { useEffect, useState } from "react";
 import type { PublicCatalog } from "@/features/catalog/model";
 import type { DayFlow } from "@/features/dashboard/agenda/day-flow";
@@ -126,6 +127,7 @@ export function ServiceOpenings({
   return (
     <div className="flex flex-col gap-4">
       <div className="grid gap-3 rounded-2xl border border-line bg-paper-raised p-4 glass-surface sm:grid-cols-2">
+        <Crystal kind="card" />
         <label className="grid gap-1 text-sm font-medium text-ink">
           Afficher les disponibilités
           <select

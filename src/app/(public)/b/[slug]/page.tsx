@@ -29,6 +29,7 @@ import { sectionTitle } from "@/features/sites/presentation";
 import { OwnVisitNotice } from "@/features/public-booking/components/booking-mode";
 import { ReviewsSection } from "@/features/reviews/reviews-section";
 import { getPublicTravelConfig } from "@/features/travel-zones/data/travel";
+import { connectPublishableKey } from "@/lib/env/public";
 import { publicSitesIndexable } from "@/lib/env/server";
 import { AppException } from "@/lib/errors";
 import { createPublicSupabaseClient } from "@/lib/supabase/public";
@@ -209,6 +210,7 @@ export default async function PublicBookingPage({
             business: page.business,
             catalog: page.catalog,
             travelConfig: page.travelConfig,
+            cardKey: connectPublishableKey(),
           }}
           hours={page.hours}
           nextSlots={page.nextSlots}
@@ -227,6 +229,7 @@ export default async function PublicBookingPage({
         business={page.business}
         catalog={page.catalog}
         travelConfig={page.travelConfig}
+        cardKey={connectPublishableKey()}
         initialServiceId={linked?.id}
       />
       {reviews}

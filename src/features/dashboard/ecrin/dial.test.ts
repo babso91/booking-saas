@@ -7,7 +7,7 @@ import {
   sampleInstant,
   sampleWeek,
 } from "../fixtures/sample-week";
-import { angleOf, dialArcs, dialTicks, handAngle } from "./dial";
+import { angleOf, dialArcs, dialTicks, handAngle, instantAt } from "./dial";
 
 const at = (time: string, date = SAMPLE_TODAY) =>
   Date.parse(sampleInstant(date, time));
@@ -75,6 +75,15 @@ describe("the dial's geometry", () => {
       (tick) => tick.label,
     );
     expect(labelled.length).toBeLessThan(10);
+  });
+
+  it("a turned hand says the hour under it, and stops at the ends", () => {
+    for (const time of ["09:00", "14:00", "16:30"])
+      expect(
+        instantAt(model.span, angleOf(model.span, at(time))) - at(time),
+      ).toBeCloseTo(0, -4);
+    expect(instantAt(model.span, 170)).toBe(model.span.end);
+    expect(instantAt(model.span, -170)).toBe(model.span.start);
   });
 
   it("paths are rounded: the server and the browser draw the same", () => {

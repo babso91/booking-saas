@@ -1,5 +1,6 @@
 "use client";
 
+import { Crystal } from "@/features/appearance/optics/crystal";
 import { useId, type ReactNode, type SelectHTMLAttributes } from "react";
 
 import { cn } from "@/lib/cn";
@@ -33,6 +34,7 @@ export function SelectField({
         {label}
       </label>
       <div className="relative">
+        <Crystal kind="select" />
         <select
           id={id}
           aria-invalid={error ? true : undefined}

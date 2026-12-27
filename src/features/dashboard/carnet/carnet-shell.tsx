@@ -1,5 +1,6 @@
 "use client";
 
+import { Crystal } from "@/features/appearance/optics/crystal";
 import { DashboardLogo } from "@/features/appearance/components/dashboard-media-provider";
 import { NotificationBell } from "../components/booking-notifications";
 
@@ -7,11 +8,7 @@ import { RoomLink, RoomIndicator } from "../room-navigation";
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
 
-import { PublicLink } from "@/components/shared/public-link";
-import { Sheet } from "@/components/ui/sheet";
-import { SignOutButton } from "@/features/auth/components/sign-out-button";
-import { ReportProblem } from "@/features/support/components/report-problem";
-
+import { SpaceMenu } from "../components/space-menu";
 import type { DashboardSection } from "../sections";
 import { sectionHref } from "../sections";
 import styles from "./carnet.module.css";
@@ -32,17 +29,6 @@ const tabs: { section: DashboardSection; label: string }[] = [
 
 const ribbon = tabs.slice(0, 3);
 
-const settings: { section: DashboardSection; label: string }[] = [
-  { section: "forms", label: "Fiches pré-RDV" },
-  { section: "autofill", label: "Remplissage" },
-  { section: "hours", label: "Horaires" },
-  { section: "travel", label: "Déplacements" },
-  { section: "calendar", label: "Google Calendar" },
-  { section: "site", label: "Mon site" },
-  { section: "appearance", label: "Apparence" },
-  { section: "subscription", label: "Abonnement" },
-];
-
 /** A new appointment, from anywhere: the agenda's own form opens there. */
 const NOTE_HREF = { pathname: "/app", query: { noter: "1" } } as const;
 
@@ -56,8 +42,8 @@ export function CarnetShell({
   children: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
-  const inSettings = settings.some((item) => item.section === current);
-  const inMore = inSettings || current === "services" || current === "loyalty";
+  const inSettings = !tabs.some((item) => item.section === current);
+  const inMore = !ribbon.some((item) => item.section === current);
 
   return (
     <div data-carnet-frame="" className={`glass-ground ${styles.desk}`}>
@@ -123,6 +109,7 @@ export function CarnetShell({
         aria-label="Navigation principale"
         className={`glass-dock ${styles.ribbon}`}
       >
+        <Crystal kind="dock" />
         {ribbon.map((tab) => (
           <RoomLink
             key={tab.section}
@@ -145,43 +132,13 @@ export function CarnetShell({
         </button>
       </nav>
 
-      <Sheet
+      <SpaceMenu
         open={open}
         onClose={() => setOpen(false)}
-        title={business.name}
-        description="Ton espace professionnel"
-      >
-        <div className="flex flex-col gap-3">
-          <ul className={styles.index}>
-            {/* In the tabs on a computer; on a phone, here. */}
-            {tabs.slice(3).map((tab) => (
-              <li key={tab.section} className={styles.phoneOnly}>
-                <Link
-                  href={sectionHref[tab.section]}
-                  onClick={() => setOpen(false)}
-                  aria-current={current === tab.section ? "page" : undefined}
-                >
-                  {tab.label}
-                </Link>
-              </li>
-            ))}
-            {settings.map((item) => (
-              <li key={item.section}>
-                <Link
-                  href={sectionHref[item.section]}
-                  onClick={() => setOpen(false)}
-                  aria-current={current === item.section ? "page" : undefined}
-                >
-                  {item.label}
-                </Link>
-              </li>
-            ))}
-          </ul>
-          <PublicLink slug={business.slug} className="mt-2" />
-          <ReportProblem tone="app" where="Espace pro · menu" />
-          <SignOutButton />
-        </div>
-      </Sheet>
+        business={business}
+        current={current}
+        services="min-[900px]:hidden"
+      />
     </div>
   );
 }

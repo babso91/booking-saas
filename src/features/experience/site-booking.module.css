@@ -7,6 +7,9 @@
   --line: color-mix(in srgb, var(--ink) 20%, var(--paper));
   --line-strong: color-mix(in srgb, var(--ink) 48%, var(--paper));
   --sand: color-mix(in srgb, var(--ink) 7%, var(--paper));
+  /* What is wrong reads on her paper, dark or light. */
+  --danger: color-mix(in srgb, #c4503c 60%, var(--ink));
+  --danger-strong: var(--danger);
   --font-serif: var(--t-display);
   font-family: var(--t-body);
 }
@@ -27,4 +30,10 @@
 .universe :global(.bg-sand\/70),
 .universe :global(.bg-sand\/80) {
   color: var(--ink);
+}
+/* On its own light fill, whole: never her dark paper showing through. */
+.universe :global(.bg-danger-soft\/70) {
+  --danger: #9c3d2e;
+  --danger-strong: #7a2f23;
+  background: var(--danger-soft);
 }

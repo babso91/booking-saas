@@ -36,12 +36,13 @@ describe("Studio 1 against the real backend", () => {
     expect(today.html).toContain(`rdv=${mine.appointmentId}`);
   });
 
-  it("Classique: this address leads to the agenda", async () => {
+  it("Classique: her day too, in its own frame", async () => {
     const { browser } = await professionalWithVisit("Jade", "Rose");
     await wear(browser, "atelier.light.standard.-.classique");
     const response = await browser.get("/app/today");
-    expect(response.status).toBe(307);
-    expect(new URL(response.location!, APP).pathname).toBe("/app");
+    expect(response.status).toBe(200);
+    expect(response.html).toContain('data-style="classique"');
+    expect(response.html).toContain("Rose Visite");
   });
 
   it("a hostile old appearance cookie never breaks a page (no 500)", async () => {

@@ -216,8 +216,13 @@ describe("services list", () => {
     expect(
       items.map((item) => within(item).getByRole("heading").textContent),
     ).toEqual(["Pose cil à cil", "RetoucheDésactivée"]);
-    expect(within(items[0]!).getByText(/2 h · 110,00\s€/)).toBeTruthy();
-    expect(within(items[1]!).getByText(/45 min · 45,50\s€/)).toBeTruthy();
+    // A round price is written without its cents, and read out the same.
+    expect(within(items[0]!).getByText(/^110\s€$/)).toBeTruthy();
+    expect(
+      within(items[0]!).getByRole("button", { name: /^2 h, 110\s€/ }),
+    ).toBeTruthy();
+    expect(within(items[1]!).getByText("45 min")).toBeTruthy();
+    expect(within(items[1]!).getByText(/^45,50\s€$/)).toBeTruthy();
     expect(
       (within(items[1]!).getByRole("switch") as HTMLInputElement).checked,
     ).toBe(false);
@@ -557,7 +562,7 @@ describe("editing and deactivating", () => {
       expectedVersion: existing.version,
       changes: { priceCents: 7000 },
     });
-    expect(list().getByText(/70,00\s€/)).toBeTruthy();
+    expect(list().getByText(/^70\s€$/)).toBeTruthy();
   });
 
   describe("on its row (Higani 42)", () => {
@@ -594,7 +599,7 @@ describe("editing and deactivating", () => {
         expectedVersion: existing.version,
         changes: { priceCents: 7000 },
       });
-      expect(list().getByText(/70,00\s€/)).toBeTruthy();
+      expect(list().getByText(/^70\s€$/)).toBeTruthy();
       expect(list().queryByRole("form")).toBeNull();
     });
 
@@ -1812,7 +1817,7 @@ describe("her categories", () => {
     });
     render(<ServicesManager scope={A} slug="studio-test" />);
     await flush();
-    expect(list().getByText(/· 1 option$/)).toBeTruthy();
+    expect(list().getByText("1 option")).toBeTruthy();
     fireEvent.click(list().getByRole("button", { name: "Modifier Henné" }));
     await flush();
     // CATALOG_CONTRACT.md § 10: not before the public booking knows them.

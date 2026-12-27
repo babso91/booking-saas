@@ -1,5 +1,6 @@
 "use client";
 
+import { Crystal } from "@/features/appearance/optics/crystal";
 import { useEffect, useMemo, useRef, type MouseEvent } from "react";
 
 import { PinIcon } from "@/components/ui/icons";
@@ -125,7 +126,13 @@ export function TimeGrid({
     : "grid-cols-[3.5rem_repeat(7,minmax(0,1fr))]";
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
+    <div
+      className={cn(
+        "flex min-h-0 flex-1 flex-col",
+        // A single day never stretches over a whole screen.
+        single && "mx-auto w-full max-w-5xl",
+      )}
+    >
       {/* Day headers (week view) and all-day row */}
       {!single || hasAllDay ? (
         <div className={cn("grid border-b border-line bg-paper", columns)}>
@@ -335,7 +342,7 @@ export function TimeGrid({
                           appointment={appointment}
                           zone={zone}
                           heightPx={style.height}
-                          roomy={single}
+                          roomy={single && lanes === 1}
                           onOpen={() => onOpenAppointment(appointment)}
                           style={style}
                         />
@@ -360,7 +367,7 @@ export function TimeGrid({
                 {nowY !== null && nowY >= startY && nowY <= endY ? (
                   <div
                     aria-hidden="true"
-                    className="pointer-events-none absolute inset-x-0 z-30 flex items-center"
+                    className="pointer-events-none absolute inset-x-0 z-10 flex items-center"
                     style={{ top: top(nowY) }}
                   >
                     <span className="-ml-1 size-2 rounded-full bg-accent" />
@@ -401,6 +408,19 @@ function AppointmentCard({
   const cancelled = appointment.status === "cancelled";
   const price = formatPrice(appointment.priceCents, appointment.currency);
   const homeLocation = formatHomeLocation(appointment.travel);
+  const name = (
+    <span
+      className={cn(
+        "truncate leading-tight font-semibold text-ink",
+        roomy ? "min-w-0 flex-1 text-[14.5px]" : "shrink-0 text-[13px]",
+        cancelled && "line-through",
+      )}
+    >
+      {appointment.client.displayName}
+    </span>
+  );
+  // Alone on its line, a visit says it all in two: who, then what.
+  const what = roomy ? 38 : 56;
 
   return (
     <button
@@ -413,7 +433,13 @@ function AppointmentCard({
       )}
       style={style}
     >
-      <span className="flex shrink-0 items-center justify-between gap-1">
+      <Crystal kind="card" />
+      <span
+        className={cn(
+          "flex shrink-0 items-center justify-between",
+          roomy ? "gap-2.5" : "gap-1",
+        )}
+      >
         <span
           className={cn(
             "shrink-0 text-[11.5px] font-semibold text-ink-soft tabular-nums",
@@ -422,18 +448,12 @@ function AppointmentCard({
         >
           {start}
         </span>
+        {roomy ? name : null}
         {heightPx >= 40 || roomy ? (
           <StatusBadge status={appointment.status} compact collapsible />
         ) : null}
       </span>
-      <span
-        className={cn(
-          "shrink-0 truncate text-[13px] leading-tight font-semibold text-ink",
-          cancelled && "line-through",
-        )}
-      >
-        {appointment.client.displayName}
-      </span>
+      {roomy ? null : name}
       {homeLocation ? (
         <span
           title={appointment.travel?.address}
@@ -442,7 +462,7 @@ function AppointmentCard({
           <PinIcon size={11} className="shrink-0" />
           <span className="truncate">
             {homeLocation}
-            {heightPx >= 56 && heightPx < 76 ? (
+            {!roomy && heightPx >= 56 && heightPx < 76 ? (
               <span className="font-normal text-ink-soft">
                 {" "}
                 · {appointment.service.name}
@@ -451,12 +471,15 @@ function AppointmentCard({
           </span>
         </span>
       ) : null}
-      {heightPx >= (homeLocation ? 76 : 56) ? (
+      {heightPx >= what + (homeLocation ? 20 : 0) ? (
         <span className="shrink-0 truncate text-[12px] leading-tight text-ink-soft">
           {appointment.service.name}
+          {roomy
+            ? ` · ${formatDuration(appointment.durationMinutes)} · ${price}`
+            : null}
         </span>
       ) : null}
-      {heightPx >= (homeLocation ? 94 : 76) ? (
+      {!roomy && heightPx >= (homeLocation ? 98 : 80) ? (
         <span className="shrink-0 truncate text-[11.5px] leading-tight text-ink-muted">
           {formatDuration(appointment.durationMinutes)} · {price}
         </span>

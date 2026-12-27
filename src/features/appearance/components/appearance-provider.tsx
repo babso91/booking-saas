@@ -1,5 +1,6 @@
 "use client";
 
+import { CrystalProvider } from "../optics/crystal";
 import {
   createContext,
   useCallback,
@@ -35,6 +36,7 @@ import {
 import type { StyleId } from "../palettes";
 import { FinishProvider, useFinish } from "./finish-provider";
 import type { Finish } from "../finish";
+import { dayRoom, dayTones } from "@/features/dashboard/vivante/tones";
 import { recordSheetTrigger } from "@/components/ui/sheet-motion";
 import { LiquidFilters } from "../optics/liquid-filters";
 import { AccountNotice } from "./account-notice";
@@ -87,8 +89,19 @@ function AppearanceFrame({
     () => appearanceCss(appearance, finish.lighting),
     [appearance, finish.lighting],
   );
+  // Her living day colours the whole area: its rooms, its bar, its sheets.
+  const room = useMemo(() => {
+    const day =
+      appearance.style === "studio" &&
+      dayTones(finish.opening, appearance.accent);
+    return day
+      ? `[data-appearance]{${Object.entries(dayRoom(day))
+          .map(([name, value]) => `${name}:${value}`)
+          .join(";")}}`
+      : "";
+  }, [appearance.style, appearance.accent, finish.opening]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const root = document.documentElement;
     root.setAttribute("data-appearance", "");
     root.toggleAttribute("data-glass", appearance.mode === "glass");
@@ -117,23 +130,48 @@ function AppearanceFrame({
 
   return (
     <Context.Provider value={value}>
-      <style>{css}</style>
+      <style>{css + room}</style>
       <div
         data-appearance=""
         onClickCapture={(event) => recordSheetTrigger(event.target)}
         onKeyDownCapture={() => recordSheetTrigger(null)}
         data-tabs={finish.tabs}
         data-scenery={scenery}
+        data-theme={
+          appearance.mode === "glass"
+            ? [
+                appearance.style,
+                appearance.ambiance,
+                appearance.accent,
+                finish.lighting,
+                scenery,
+              ].join("-")
+            : undefined
+        }
         style={
-          image ? ({ "--liquid-wallpaper": image } as CSSProperties) : undefined
+          {
+            "--liquid-wallpaper": image,
+            "--liquid-card-fill": `${Math.max(
+              finish.material === "tinted" ? 52 : 0,
+              100 - (finish.transparency ?? 78),
+            )}%`,
+          } as CSSProperties
         }
         data-glass={appearance.mode === "glass" ? "" : undefined}
         data-motion={appearance.motion}
         data-style={appearance.style}
         className="contents"
       >
-        {appearance.mode === "glass" && <LiquidFilters />}
-        {children}
+        {appearance.mode === "glass" && <LiquidFilters bend={finish.bend} />}
+        <CrystalProvider
+          finish={
+            appearance.mode === "glass" && appearance.motion !== "none"
+              ? finish
+              : null
+          }
+        >
+          {children}
+        </CrystalProvider>
       </div>
     </Context.Provider>
   );
@@ -250,15 +288,11 @@ export function AccountAppearanceProvider({
   // Before paint: the next page is already in her account's style.
   useLayoutEffect(() => driver.applyReceivedStyle(), [driver, pathname]);
   useLayoutEffect(() => {
-    if (receivedWaits && pathname === TODAY) driver.applyReceivedStyle();
-  }, [driver, pathname, receivedWaits]);
-
-  // Her account moved to Classique from elsewhere: « Aujourd’hui » is not
-  // one of its pages (the server redirects there too).
-  const leaveToday = pathname === TODAY && appearance.style === "classique";
-  useEffect(() => {
-    if (leaveToday) router.replace("/app");
-  }, [leaveToday, router]);
+    if (!receivedWaits || pathname !== TODAY) return;
+    driver.applyReceivedStyle();
+    // Each style has its own day, drawn by the server.
+    router.refresh();
+  }, [driver, pathname, receivedWaits, router]);
 
   const value = useMemo<AppearanceContext>(
     () => ({
@@ -307,6 +341,11 @@ export function AccountAppearanceProvider({
  */
 export function useDashboardStyle() {
   return useContext(Context)?.appearance.style ?? "classique";
+}
+
+/** The colour she chose, if she did. */
+export function useAccent() {
+  return useContext(Context)?.appearance.accent ?? null;
 }
 
 export function useAppearance() {

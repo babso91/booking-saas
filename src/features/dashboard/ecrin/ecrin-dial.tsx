@@ -1,5 +1,6 @@
 "use client";
 
+import { Crystal } from "@/features/appearance/optics/crystal";
 import { useId, type CSSProperties, type ReactNode } from "react";
 
 import type { AgendaAppointmentDto } from "@/features/agenda/data/agenda";
@@ -7,6 +8,7 @@ import { cn } from "@/lib/cn";
 
 import type { TodayModel } from "../client/today-model";
 import type { VisitLookId } from "../agenda/visit-look";
+import { DialHand, LivingRing, type useDialTones } from "../vivante/cadran";
 import {
   arcPath,
   dialArcs,
@@ -40,6 +42,10 @@ export function EcrinDial({
   onOpen,
   className,
   children,
+  living,
+  at = null,
+  onAt,
+  said,
 }: {
   model: TodayModel;
   now: number | null;
@@ -49,14 +55,60 @@ export function EcrinDial({
   className?: string;
   /** What the dial says, in its centre. */
   children?: ReactNode;
+  /** Her visits in living grains on the ring, and a hand she can turn. */
+  living?: ReturnType<typeof useDialTones>;
+  /** The instant she turned it to; null: now. */
+  at?: number | null;
+  onAt?: (at: number | null) => void;
+  /** Who is there at that hour, for the slider. */
+  said?: string;
 }) {
   const faceId = useId();
   const engravingId = useId();
   const { span } = model;
   const arcs = dialArcs(model.visits, span, now);
-  const hand = model.nowTime === null ? null : handAngle(span, now);
+  const hand = model.nowTime === null ? null : handAngle(span, at ?? now);
   const handFrom = pointAt(0, 176);
   const handTo = pointAt(0, 246);
+
+  const view = compact
+    ? `0 0 ${SIZE} ${SIZE}`
+    : `-8 -8 ${SIZE + 16} ${SIZE + 16}`;
+  const handMark =
+    hand !== null ? (
+      <g
+        className="ecrin-hand"
+        style={{
+          transform: `rotate(${hand}deg)`,
+          // Under her finger the hand does not lag behind.
+          transition: at === null ? undefined : "none",
+          transformOrigin: `${dialCentre}px ${dialCentre}px`,
+        }}
+      >
+        <g
+          className="ecrin-winding"
+          style={{ "--ecrin-wind": `${-150 - hand}deg` } as CSSProperties}
+        >
+          <line
+            x1={handFrom[0]}
+            y1={handFrom[1]}
+            x2={handTo[0]}
+            y2={handTo[1]}
+            stroke="var(--accent)"
+            strokeWidth={compact ? 8 : 2.5}
+            strokeLinecap="round"
+          />
+          <circle
+            cx={handTo[0]}
+            cy={handTo[1]}
+            r={compact ? 16 : 7}
+            fill="var(--accent)"
+            stroke="var(--paper-raised)"
+            strokeWidth={3}
+          />
+        </g>
+      </g>
+    ) : null;
 
   return (
     <div
@@ -66,8 +118,9 @@ export function EcrinDial({
         className,
       )}
     >
+      {!compact && <Crystal kind="dial" />}
       <svg
-        viewBox={`${compact ? 0 : -8} ${compact ? 0 : -8} ${compact ? SIZE : SIZE + 16} ${compact ? SIZE : SIZE + 16}`}
+        viewBox={view}
         aria-hidden="true"
         className="absolute inset-0 size-full overflow-visible"
       >
@@ -191,43 +244,33 @@ export function EcrinDial({
           />
         ))}
 
-        {hand !== null ? (
-          <g
-            className="ecrin-hand"
-            style={{
-              transform: `rotate(${hand}deg)`,
-              transformOrigin: `${dialCentre}px ${dialCentre}px`,
-            }}
-          >
-            <g
-              className="ecrin-winding"
-              style={{ "--ecrin-wind": `${-150 - hand}deg` } as CSSProperties}
-            >
-              <line
-                x1={handFrom[0]}
-                y1={handFrom[1]}
-                x2={handTo[0]}
-                y2={handTo[1]}
-                stroke="var(--accent)"
-                strokeWidth={compact ? 8 : 2.5}
-                strokeLinecap="round"
-              />
-              <circle
-                cx={handTo[0]}
-                cy={handTo[1]}
-                r={compact ? 16 : 7}
-                fill="var(--accent)"
-                stroke="var(--paper-raised)"
-                strokeWidth={3}
-              />
-            </g>
-          </g>
-        ) : null}
+        {living ? null : handMark}
       </svg>
+      {living && now !== null ? (
+        <>
+          <LivingRing model={model} now={now} at={at} tones={living} />
+          <svg
+            viewBox={view}
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 size-full overflow-visible"
+          >
+            {handMark}
+          </svg>
+        </>
+      ) : null}
       {children ? (
         <div className="ecrin-reading absolute inset-[21%] flex flex-col items-center justify-center gap-1 text-center">
           {children}
         </div>
+      ) : null}
+      {living && onAt && now !== null && hand !== null ? (
+        <DialHand
+          span={span}
+          at={at ?? now}
+          angle={hand}
+          said={said}
+          onAt={onAt}
+        />
       ) : null}
     </div>
   );

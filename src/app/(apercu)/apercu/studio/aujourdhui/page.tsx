@@ -6,6 +6,7 @@ import {
   parseAppearance,
 } from "@/features/appearance/appearance";
 import { AppearanceProvider } from "@/features/appearance/components/appearance-provider";
+import { defaultFinish, finishOptions } from "@/features/appearance/finish";
 import { StudioToday } from "@/features/dashboard/components/studio-today";
 import {
   SAMPLE_TODAY,
@@ -22,11 +23,12 @@ export const metadata = { title: "Studio · Aujourd’hui" };
 // ?jour=YYYY-MM-DD picks a day of that week (default Tuesday 27) and
 // ?heure=HH:MM the moment (default 14:05); ?jeu=charge a heavy Tuesday, nuit a visit
 // across midnight, formation a partly closed Thursday;
+// ?ouverture=nuit|jour|couleur opens it in living grains;
 // ?apparence= takes a cookie value (e.g. atelier.dark.standard.f2512e.studio).
 export default async function StudioTodayPreview({
   searchParams,
 }: PageProps<"/apercu/studio/aujourdhui">) {
-  const { heure, apparence, jour, jeu, verre } = await searchParams;
+  const { heure, apparence, jour, jeu, verre, ouverture } = await searchParams;
   const agenda =
     jeu === "charge"
       ? sampleBusyWeek
@@ -64,7 +66,15 @@ export default async function StudioTodayPreview({
     </AppShell>
   );
   return (
-    <AppearanceProvider initial={appearance}>
+    <AppearanceProvider
+      initial={appearance}
+      initialFinish={{
+        ...defaultFinish,
+        opening:
+          finishOptions.shape.opening.safeParse(ouverture).data ??
+          defaultFinish.opening,
+      }}
+    >
       {verre === "1" ? (
         <OpticalDockPreview>{dashboard}</OpticalDockPreview>
       ) : (

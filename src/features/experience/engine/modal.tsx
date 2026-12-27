@@ -10,7 +10,7 @@ import {
 import { createPortal } from "react-dom";
 
 import { useEngine } from "./engine";
-import { cssVariables } from "./tokens";
+import { siteVariables } from "./tokens";
 import pressStyles from "./press.module.css";
 
 // The site's modal surfaces (booking, full-screen photo) share one
@@ -29,6 +29,8 @@ const FACES = [
   "--font-nail-display",
   "--font-nail-body",
   "--font-nail-mono",
+  "--font-living-soft",
+  "--font-living-bloom",
   "--font-site-sans",
 ];
 
@@ -63,7 +65,7 @@ export function SitePortal({
       className={`relative ${MODAL_LAYER} ${pressStyles.site}`}
       style={{
         ...fonts,
-        ...cssVariables(config.tokens),
+        ...siteVariables(config),
         fontFamily: "var(--t-body)",
       }}
     >

@@ -1,5 +1,6 @@
 "use client";
 
+import { Crystal } from "@/features/appearance/optics/crystal";
 import Link from "next/link";
 import {
   createContext,
@@ -241,6 +242,7 @@ export function NotificationBell() {
       onClick={(event) => show(event.currentTarget)}
       className="glass-surface relative grid size-11 shrink-0 cursor-pointer place-items-center rounded-full border border-line bg-paper-raised text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
     >
+      <Crystal kind="card" />
       <BellIcon size={21} />
       {unread > 0 && (
         <span

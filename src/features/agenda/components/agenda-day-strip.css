@@ -1,7 +1,7 @@
 .agenda-days {
   --day-height: 56px;
   --day-radius: 16px;
-  --day-fill: color-mix(in srgb, var(--ink) 12%, var(--paper));
+  --day-fill: var(--accent-soft);
   --day-selected: var(--ink);
   position: relative;
   display: grid;
@@ -33,10 +33,11 @@
 }
 .agenda-days .agenda-day-indicator {
   position: absolute;
+  grid-row: 1;
+  border-radius: var(--day-radius);
   inset: 0;
   z-index: 0;
   pointer-events: none;
-  border-radius: inherit;
   background: var(--day-fill);
   box-shadow: inset 0 0 0 1px var(--line-strong);
 }
@@ -64,6 +65,12 @@
 .agenda-days > button[aria-pressed="true"] {
   color: var(--day-selected);
 }
+/* As wide as the day under it, and no wider. */
+.agenda-days[data-agenda-days="classique"] {
+  width: 100%;
+  max-width: 64rem;
+  margin-inline: auto;
+}
 .agenda-days[data-agenda-days="studio"] {
   --day-height: 60px;
   --day-radius: 14px;
@@ -82,7 +89,6 @@
 .agenda-days[data-agenda-days="ecrin"] {
   --day-height: 44px;
   --day-radius: 50%;
-  --day-fill: var(--accent-soft);
   --day-selected: var(--accent-strong);
   gap: 0;
 }
@@ -208,4 +214,39 @@
   .agenda-view-switch button[aria-pressed="true"] {
     outline: 2px solid Highlight;
   }
+}
+.agenda-days[data-rolling] {
+  --cell: 20%;
+  display: flex;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  overscroll-behavior-x: contain;
+  gap: 0;
+  padding-inline: 0;
+}
+.agenda-days[data-rolling] > button {
+  flex: 0 0 var(--cell);
+  scroll-snap-align: center;
+}
+.agenda-days[data-rolling]::before,
+.agenda-days[data-rolling]::after {
+  content: "";
+  flex: 0 0 max(0px, calc(50% - var(--cell) / 2));
+}
+
+@media (min-width: 480px) {
+  .agenda-days[data-rolling] {
+    --cell: calc(100% / 7);
+  }
+}
+/* 14 days precede the anchor. The spacer centers the first day. */
+.agenda-days[data-rolling] .agenda-day-indicator {
+  left: calc(50% + (var(--agenda-radius) - 0.5) * var(--cell));
+  right: auto;
+  width: var(--cell);
+}
+.agenda-days[data-rolling][data-agenda-days="ecrin"] .agenda-day-indicator {
+  left: calc(50% + var(--agenda-radius) * var(--cell));
+  width: min(var(--cell), 36px);
 }

@@ -71,7 +71,7 @@ const numbersOf = (groups: ShowcaseGroup[]) =>
 // word of the description or of a booking question (catalog/search.ts).
 // What is shown is her catalogue filtered, in her order; her numbering
 // stays. Below SEARCH_FROM services there is no field: the list is short.
-function useSearch(catalog: ShowcaseGroup[]) {
+export function useSearch(catalog: ShowcaseGroup[]) {
   const [query, setQuery] = useState("");
   const groups = useMemo(() => searchCatalog(catalog, query), [catalog, query]);
   return {
@@ -86,7 +86,7 @@ function useSearch(catalog: ShowcaseGroup[]) {
 type Search = ReturnType<typeof useSearch>;
 
 /** The search field, drawn in the scene's own colours (currentColor). */
-function SceneSearch({ search }: { search: Search }) {
+export function SceneSearch({ search }: { search: Search }) {
   if (!search.offered) return null;
   const count = countServices(search.groups);
   return (
@@ -136,14 +136,14 @@ function SceneSearch({ search }: { search: Search }) {
 }
 
 /** Long names get a smaller size instead of breaking the composition. */
-const long = (name: string) => name.length > 38;
+export const long = (name: string) => name.length > 38;
 
 /** From four headings on, a row of shortcuts to jump to a category. */
 /**
  * Her groups as shown (Higani point 33): once others have a name, those
  * without one are « Autres prestations », not taken for the last category.
  */
-function shownGroups<G extends ShowcaseGroup>(
+export function shownGroups<G extends ShowcaseGroup>(
   groups: G[],
   all: readonly ShowcaseGroup[],
 ): G[] {
@@ -160,7 +160,7 @@ function shownGroups<G extends ShowcaseGroup>(
  * from its heading, so eighty services stay a short list. A search shows
  * all it finds; in the studio, the service she edits stays in sight.
  */
-function useFolds(catalog: ShowcaseGroup[], searching: boolean) {
+export function useFolds(catalog: ShowcaseGroup[], searching: boolean) {
   const { config, edit } = useEngine();
   const [open, setOpen] = useState<ReadonlySet<string>>(() => new Set());
   const on =
@@ -186,7 +186,7 @@ function useFolds(catalog: ShowcaseGroup[], searching: boolean) {
 type Folds = ReturnType<typeof useFolds>;
 
 /** A folded category's heading: its name, its count, and which way it goes. */
-function FoldHead({
+export function FoldHead({
   id,
   open,
   folds,
@@ -234,7 +234,7 @@ function FoldHead({
  * A folded category's services: they grow from its heading, and go back
  * into it. Clipped only while moving, so a focus ring is never cut.
  */
-function FoldBody({
+export function FoldBody({
   id,
   open,
   on,
@@ -281,7 +281,7 @@ function FoldBody({
   );
 }
 
-function CategoryNav({
+export function CategoryNav({
   groups,
   folds,
 }: {
@@ -331,7 +331,7 @@ function CategoryNav({
 }
 
 /** In the studio: the service being edited, outlined in the preview. */
-function editMark(
+export function editMark(
   edit: EngineEdit | undefined,
   service: CatalogService,
   base: string,
@@ -370,7 +370,7 @@ export function ServicePhoto({
 }
 
 /** "Avez-vous besoin d’une dépose ?": the questions asked when booking. */
-function OptionsNote({ service }: { service: CatalogService }) {
+export function OptionsNote({ service }: { service: CatalogService }) {
   if (!service.options.length) return null;
   return (
     <Note>
@@ -381,7 +381,7 @@ function OptionsNote({ service }: { service: CatalogService }) {
 }
 
 /** Her next slot for this service (Higani point 2), when she has one. */
-function NextSlotNote({
+export function NextSlotNote({
   service,
   className = "",
 }: {
@@ -400,14 +400,14 @@ function NextSlotNote({
 
 // Her price and duration as her booking page says them: at least, "dès"
 // when an answer can add to them (startingAt).
-function priceOf(service: CatalogService) {
+export function priceOf(service: CatalogService) {
   const from = startingAt(service);
   return from.priceVaries
     ? `dès ${euros(from.priceCents, service.currency)}`
     : price(from.priceCents, service.currency);
 }
 
-function minutesOf(service: CatalogService) {
+export function minutesOf(service: CatalogService) {
   const from = startingAt(service);
   return `${from.durationVaries ? "dès " : ""}${minutes(from.durationMinutes)}`;
 }
@@ -872,7 +872,7 @@ function Tiles() {
  * Nothing to book yet: the scene keeps its place and its surface (the
  * composition does not jump), and says so; in the studio, what to do.
  */
-function Empty({ variant }: { variant: ServicesVariant }) {
+export function Empty({ variant }: { variant: ServicesVariant }) {
   const { config, edit } = useEngine();
   const night = variant === "tiles";
   return (

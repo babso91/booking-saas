@@ -8,11 +8,7 @@ import { Notice } from "@/components/ui/notice";
 import { callAction, type UiError } from "@/features/auth/client/call-action";
 import { describeError } from "@/features/auth/client/error-copy";
 
-import {
-  eraseClientDataAction,
-  exportClientDataAction,
-} from "../actions/client-export";
-import { getClientRecordAction } from "../actions/client-management";
+import { useClientActions } from "@/features/crm/client/client-actions";
 
 /** "Inès Martin" → "ines-martin", for a file name. */
 const fileSlug = (name: string) =>
@@ -37,6 +33,7 @@ export function ClientDataExport({
   /** Her record changed: read it again. */
   onErased?: () => void;
 }) {
+  const { exportClientDataAction } = useClientActions();
   const [pending, setPending] = useState(false);
   const [done, setDone] = useState(false);
   const [error, setError] = useState<UiError | null>(null);
@@ -125,6 +122,7 @@ function ClientErasure({
   displayName: string;
   onErased?: () => void;
 }) {
+  const { eraseClientDataAction, getClientRecordAction } = useClientActions();
   const [asking, setAsking] = useState(false);
   const [pending, setPending] = useState(false);
   const [outcome, setOutcome] = useState<"erased" | "already" | null>(null);

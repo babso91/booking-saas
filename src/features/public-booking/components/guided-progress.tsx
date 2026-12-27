@@ -8,6 +8,7 @@ const labels = {
   address: "Adresse",
   contact: "Coordonnées",
   review: "Vérification",
+  payment: "Carte",
 } as const;
 
 export function GuidedProgress({ flow }: { flow: BookingFlow }) {
@@ -44,7 +45,9 @@ export function GuidedProgress({ flow }: { flow: BookingFlow }) {
               <button
                 type="button"
                 disabled={flow.isSending}
-                onClick={() => flow.actions.goTo(step)}
+                onClick={() => {
+                  if (step !== "payment") flow.actions.goTo(step);
+                }}
                 className="min-h-11 w-full text-left font-medium underline underline-offset-4"
               >
                 {labels[step]}

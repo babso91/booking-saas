@@ -34,6 +34,17 @@
   );
 }
 
+/* Paint the artwork once on the shell. Before WebGL's first frame and
+   on fallback, let that same artwork show through instead of tiling it. */
+[data-glass][data-scenery="universe"] {
+  --liquid-surface-scene: none;
+}
+[data-glass][data-scenery="universe"]
+  .glass-ground
+  :is(.glass-surface, .liquid-card):not(.glass-tinted) {
+  --liquid-fill: var(--liquid-card-fill, 22%);
+  --liquid-control-sheen: none;
+}
 [data-glass][data-scenery="universe"][data-style="studio"] {
   --liquid-scene:
     linear-gradient(
@@ -137,9 +148,9 @@
     [data-sheet],
     [data-agenda-menu],
     :where(.glass-ground, [data-sheet])
-      :where(.bg-paper-raised, .bg-paper, .bg-sand, .bg-accent-soft)
-      :where([class*="rounded"])
-      :not(
+      :where(.bg-paper-raised, .bg-paper, .bg-sand, .bg-accent-soft):where(
+        [class*="rounded"]
+      ):not(
         :where(input, textarea, select, span, .animate-pulse, [role="switch"])
       )
   ) {
@@ -233,13 +244,14 @@
 [data-glass]
   :where(.glass-ground, [data-sheet])
   :where(
-    button:not(:disabled),
-    input:not([type="radio"], [type="checkbox"], [type="range"]),
+    button:not(:disabled):is([class^="bg-"], [class*=" bg-"]),
     select,
     textarea,
     a.bg-ink,
     a.bg-signature
-  ):where([class*="rounded"]):not([class*="repeating-linear-gradient"]) {
+  ):where([class*="rounded"]):not(.bg-transparent):not(
+    [class*="repeating-linear-gradient"]
+  ) {
   background-image: var(--liquid-control-sheen);
 }
 [data-glass]
@@ -310,7 +322,7 @@
   border-radius: 18px;
   padding: clamp(12px, 2vw, 24px);
 }
-[data-glass] .glass-surface:has(input:checked) {
+[data-glass] .glass-surface:has(input:checked:not([role="switch"])) {
   outline: 1px solid var(--accent);
   outline-offset: -2px;
 }
@@ -356,6 +368,7 @@
     --liquid-decoration: none;
   }
   [data-glass][data-scenery] .glass-ground {
+    --liquid-card-fill: 100%;
     background: var(--paper);
   }
   [data-glass] :where(.glass-dock, .glass-studio-dock, .liquid-rail) {
@@ -409,4 +422,146 @@
   [data-glass] .ecrin-instrument .ecrin-dial-lens {
     fill-opacity: 1;
   }
+}
+
+/* The first frame uses the actual wallpaper, never a repeated copy. The
+   canvas fades over this surface before removing the filter and rim. */
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) and (not (prefers-reduced-transparency: reduce)) {
+  [data-glass]:is([data-scenery="universe"], [data-scenery="photo"])
+    .glass-ground
+    :is(.glass-surface, .liquid-card):not(.glass-tinted):has(
+      > [data-crystal-initial],
+      > [data-crystal="card"]:not([data-glass-ready])
+    ) {
+    backdrop-filter: url("#hg-liquid-card");
+
+    --liquid-edge:
+      inset 0 2px 3px #17132d30, inset 0 -1px 1px var(--liquid-ray),
+      inset 1px 0 1px var(--liquid-reflection),
+      inset -1px 0 1px var(--liquid-ray), 0 0 0 1px var(--liquid-rim),
+      0 10px 21px -18px rgb(var(--shadow-rgb) / 0.72);
+
+    &::before {
+      background: linear-gradient(
+        to bottom,
+        light-dark(#27274b1f, #eef1ff0b),
+        light-dark(#27274b1b, #eef1ff09) 48%,
+        light-dark(#27274b07, #eef1ff03) 80%,
+        #fff1
+      );
+      opacity: 1;
+      filter: none;
+      box-shadow:
+        inset 0 0 12px 1px #24204816,
+        inset 9px 0 8px -5px #24204822,
+        inset -9px 0 8px -5px #24204822;
+    }
+
+    /* Both decorative layers sit behind the incoming canvas. */
+    &::before,
+    &::after {
+      z-index: -2;
+    }
+  }
+}
+
+/* The native canvas occupies a decorative sibling of the content. */
+@layer base {
+  :where(:has(> [data-crystal])) {
+    position: relative;
+    isolation: isolate;
+  }
+}
+[data-glass] [data-crystal] {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  border-radius: inherit;
+  overflow: visible;
+  background-color: inherit;
+}
+[data-glass] [data-crystal="dial"] {
+  border-radius: 50%;
+}
+[data-glass] [data-crystal="select"] {
+  border-radius: 1rem;
+}
+[data-glass]
+  :has(> [data-crystal][data-glass-ready]):not(
+    :has(
+      > [data-crystal="solid"],
+      > [data-crystal="lens"],
+      > [data-crystal="panel"]
+    )
+  ) {
+  background-color: transparent !important;
+  background-image: none !important;
+  backdrop-filter: none !important;
+}
+[data-glass] :has(> [data-crystal][data-glass-ready]) {
+  --liquid-decoration: none;
+}
+[data-glass] [data-crystal="select"][data-glass-ready] + select:not(:disabled) {
+  background-color: transparent;
+}
+.hg-reel [data-reel-drum] {
+  color: var(--ink-muted);
+}
+.hg-reel {
+  padding-block: 0.5rem;
+  color: var(--ink);
+  display: grid;
+  justify-items: center;
+  overflow-x: auto;
+}
+.hg-reel [data-reel] input {
+  background: transparent !important;
+  box-shadow: none !important;
+  border: none !important;
+}
+.hg-reel [data-reel] input:focus-visible {
+  outline: 2px solid var(--accent) !important;
+}
+[data-glass] [data-look]:has(> [data-crystal="card"]) {
+  border-radius: 8px;
+}
+[data-glass] [data-crystal="panel"] {
+  overflow: hidden;
+}
+.hg-reel [data-reel] input {
+  color: transparent !important;
+  -webkit-text-fill-color: transparent !important;
+  caret-color: transparent !important;
+  opacity: 0 !important;
+}
+.hg-reel [data-reel]:has(input:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+  border-radius: 12px;
+}
+.hg-reel [data-reel-window] {
+  color: var(--accent-strong);
+}
+[data-glass] [data-crystal]:not([data-glass-ready]) {
+  background: transparent;
+}
+[data-glass] [data-crystal="solid"]:not([data-glass-ready]),
+[data-glass] [data-crystal="lens"]:not([data-glass-ready]) {
+  background-color: inherit;
+}
+
+/* Keep the dialog readable over the navigation, including during its morph. */
+[data-glass] [data-sheet]:has(> [data-crystal="panel"]) {
+  background: var(--paper-raised);
+}
+[data-glass] button:active:has(> [data-crystal="button"][data-glass-ready]) {
+  scale: 1;
+}
+[data-glass] [data-client-moving]::before {
+  content: none;
+}
+[data-glass] [data-crystal="select"] + select {
+  appearance: none;
+  background-image: none;
 }

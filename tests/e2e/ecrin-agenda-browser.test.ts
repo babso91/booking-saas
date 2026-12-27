@@ -75,7 +75,7 @@ describe("Écrin in a browser", () => {
         .getByRole("region", { name: "Rendez-vous du jour" })
         .getByRole("link", { name: /Lou Visite/ }),
     );
-    expect((await page.locator("body").innerText()).match(/\d\s?€/)).toBeNull();
+    await page.getByRole("link", { name: /^Reçu aujourd’hui/ }).waitFor();
 
     // Tab order starts in her frame, and focus shows.
     await page.keyboard.press("Tab");

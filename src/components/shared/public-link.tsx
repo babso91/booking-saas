@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 
 import { BookingHost } from "@/components/shared/booking-host";
+import { CheckIcon, CopyIcon } from "@/components/ui/icons";
 import { cn } from "@/lib/cn";
 
 /**
@@ -39,35 +40,49 @@ export function PublicLink({
   }
 
   return (
-    <div className={cn("flex flex-col gap-1.5 text-[13px]", className)}>
-      <span className="text-ink-muted">Ta page, où tes clientes réservent</span>
-      <a
-        ref={address}
-        href={path}
-        target="_blank"
-        rel="noopener"
-        className="break-all text-ink-soft underline decoration-line-strong underline-offset-4 hover:text-ink"
-      >
-        <BookingHost />
-        {path}
-        <span className="sr-only"> (s’ouvre dans un nouvel onglet)</span>
-      </a>
-      <div className="flex flex-wrap items-center gap-2">
-        <button
-          type="button"
-          onClick={copy}
-          className="h-10 cursor-pointer rounded-full border border-line px-3.5 text-[13.5px] font-medium text-ink transition-colors hover:border-line-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-        >
-          Copier le lien
-        </button>
-        <span role="status" className="text-[12.5px] text-ink-muted">
-          {copied === "yes"
-            ? "Lien copié"
-            : copied === "failed"
-              ? "Adresse sélectionnée : copie-la"
-              : ""}
+    <div
+      className={cn(
+        "flex flex-wrap items-center justify-between gap-x-4 gap-y-3",
+        className,
+      )}
+    >
+      <p className="flex min-w-0 flex-1 basis-44 flex-col gap-1">
+        <span className="text-[13px] text-ink-soft">
+          Ta page de réservation
         </span>
-      </div>
+        <a
+          ref={address}
+          href={path}
+          target="_blank"
+          rel="noopener"
+          className="text-[15.5px] leading-snug font-semibold wrap-anywhere text-ink underline decoration-line-strong underline-offset-4 hover:decoration-ink"
+        >
+          <BookingHost />
+          {path}
+          <span className="sr-only"> (s’ouvre dans un nouvel onglet)</span>
+        </a>
+      </p>
+      <button
+        type="button"
+        onClick={copy}
+        aria-label="Copier le lien"
+        className="inline-flex h-11 shrink-0 cursor-pointer items-center gap-2 rounded-full bg-ink px-4 text-[14px] font-semibold text-paper transition-colors hover:bg-ink/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+      >
+        {copied === "yes" ? <CheckIcon size={17} /> : <CopyIcon size={17} />}
+        {copied === "yes" ? "Copié" : "Copier"}
+      </button>
+      <span
+        role="status"
+        className={
+          copied === "failed" ? "text-[13px] text-ink-soft" : "sr-only"
+        }
+      >
+        {copied === "yes"
+          ? "Lien copié"
+          : copied === "failed"
+            ? "Adresse sélectionnée : copie-la"
+            : ""}
+      </span>
     </div>
   );
 }
