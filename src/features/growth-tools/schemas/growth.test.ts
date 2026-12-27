@@ -15,6 +15,7 @@ describe("growth-tools Zod schemas", () => {
         recipientName: "Julie",
         recipientEmail: "  JULIE@Example.com ",
         validMonths: 12,
+        requestId: "22222222-2222-4222-8222-222222222222",
       }).success,
     ).toBe(true);
 
@@ -23,6 +24,7 @@ describe("growth-tools Zod schemas", () => {
         amountCents: 200,
         buyerName: "Claire",
         recipientName: "Julie",
+        requestId: "22222222-2222-4222-8222-222222222222",
       }).success,
     ).toBe(false);
   });

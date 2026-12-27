@@ -268,14 +268,15 @@ export async function insertAppointment(options: {
   endsAt: string;
   status?: "confirmed" | "completed" | "cancelled" | "no_show";
   bufferMinutes?: number;
+  createdBy?: string;
 }): Promise<string> {
   const { rows } = await db.query<{ id: string }>(
     `insert into public.appointments (
        business_id, client_id, service_id, starts_at, ends_at, status,
        service_name_snapshot, duration_minutes_snapshot, price_cents_snapshot,
-       buffer_minutes_snapshot
+       buffer_minutes_snapshot,created_by
      )
-     select $1, $2, s.id, $4, $5, $6, s.name, s.duration_minutes, s.price_cents, $7
+     select $1, $2, s.id, $4, $5, $6, s.name, s.duration_minutes, s.price_cents, $7, $8::uuid
      from public.services s
      where s.id = $3
      returning id`,
@@ -287,6 +288,7 @@ export async function insertAppointment(options: {
       options.endsAt,
       options.status ?? "confirmed",
       options.bufferMinutes ?? 0,
+      options.createdBy ?? null,
     ],
   );
 

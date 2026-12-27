@@ -13,6 +13,14 @@ import {
   insertAppointment,
 } from "./support/fixtures";
 
+import {
+  openTransaction,
+  closeTransaction,
+  waitUntilBlocked,
+  blockingPids,
+  outcome,
+} from "./support/transactions";
+
 const admin = bookingClient();
 async function prepare() {
   const { client, userId } = await createProfessional("documents");
@@ -384,5 +392,119 @@ it.each([
       await tx.query("rollback");
       tx.release();
     }
+  },
+);
+
+it("erases the editable buyer, keeps archived documents and prevents stale saves", async () => {
+  const x = await prepare(),
+    other = await prepare();
+  await x.profiles();
+  await other.profiles();
+  await x.finish(await x.add(10));
+  await db.query(
+    "update private.client_documents set retry_at='1998-01-01' where business_id=$1",
+    [x.id],
+  );
+  expect(await generateDocuments(admin, 1)).toEqual({ stored: 1, failed: 0 });
+  const before = await x.rows();
+  expect(before[0].serial).toBeTruthy();
+  expect((await PDFDocument.load(before[0].pdf)).getTitle()).toContain(
+    "Facture",
+  );
+  const args = { p_business_id: x.id, p_client_id: x.clientId };
+  const setting = () => x.client.rpc("receipt_settings", args);
+  const version = (
+    await db.query("select version from public.clients where id=$1", [
+      x.clientId,
+    ])
+  ).rows[0].version;
+  const erase = (v: number) =>
+    x.client.rpc("privacy_erase_client", { ...args, p_expected_version: v });
+  expect((await erase(version - 1)).error?.message).toBe("stale_client");
+  expect((await setting()).data).toMatchObject({
+    name: x.buyer.name,
+    address: x.buyer.address,
+  });
+  expect((await erase(version)).data).toMatchObject({ erased: true });
+  expect((await erase(version)).data).toMatchObject({ erased: false });
+  expect.soft((await setting()).error?.code).toBe("42501");
+  expect
+    .soft(
+      (
+        await db.query(
+          "select 1 from private.receipt_buyers where client_id=$1",
+          [x.clientId],
+        )
+      ).rowCount,
+    )
+    .toBe(0);
+  expect
+    .soft(
+      (await x.client.rpc("receipt_profile", { ...args, p_profile: x.buyer }))
+        .error?.code,
+    )
+    .toBe("42501");
+  expect(await x.rows()).toEqual(before);
+  expect(
+    (await x.client.rpc("receipt_settings", { p_business_id: x.id })).data,
+  ).toMatchObject({ enabled: true });
+  expect(
+    (
+      await other.client.rpc("receipt_settings", {
+        p_business_id: other.id,
+        p_client_id: other.clientId,
+      })
+    ).data,
+  ).toMatchObject({ name: other.buyer.name, address: other.buyer.address });
+});
+
+it.each(["erase", "save"])(
+  "serializes buyer edits and erasure with %s first",
+  async (first) => {
+    const x = await prepare();
+    if (first === "save") await x.profiles();
+    const {
+      rows: [{ version }],
+    } = await db.query("select version from public.clients where id=$1", [
+      x.clientId,
+    ]);
+    const who = { role: "authenticated" as const, userId: x.userId };
+    const a = await openTransaction(who),
+      b = await openTransaction(who);
+    const run = (tx: typeof a, erase: boolean) =>
+      erase
+        ? tx.connection.query("select public.privacy_erase_client($1,$2,$3)", [
+            x.id,
+            x.clientId,
+            version,
+          ])
+        : tx.connection.query("select public.receipt_profile($1,$2,$3)", [
+            x.id,
+            x.buyer,
+            x.clientId,
+          ]);
+    let released = false,
+      committed = false;
+    try {
+      await run(a, first === "erase");
+      const pending = outcome(run(b, first !== "erase"));
+      await waitUntilBlocked(b.pid);
+      expect(await blockingPids(b.pid)).toContain(a.pid);
+      released = true;
+      await closeTransaction(a, "commit");
+      expect(await pending).toBe(first === "erase" ? "forbidden" : "ok");
+      committed = first === "save";
+    } finally {
+      if (!released) await closeTransaction(a, "rollback");
+      await closeTransaction(b, committed ? "commit" : "rollback");
+    }
+    expect(
+      (
+        await db.query(
+          "select 1 from private.receipt_buyers where client_id=$1",
+          [x.clientId],
+        )
+      ).rowCount,
+    ).toBe(0);
   },
 );

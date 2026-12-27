@@ -747,6 +747,68 @@ it("keeps payment RPCs server-only and checks both identifiers over HTTP", async
   expect(kick).toHaveBeenCalledExactlyOnceWith({ appointmentId });
 });
 
+it("a paid home visit keeps its address, checked before she pays", async () => {
+  const p = await prepare();
+  const travel = {
+    address: "12 rue des Lilas",
+    postalCode: "75011",
+    city: "Paris",
+    accessNotes: "Code 1234",
+  };
+  const start = (extra: object) =>
+    beginCheckout(
+      admin,
+      {
+        ...p.input,
+        booking: { ...p.booking, requestId: randomUUID(), ...extra },
+      },
+      randomIp(),
+      p.send,
+    );
+  await db.query("update public.services set is_mobile = true where id = $1", [
+    p.booking.serviceId,
+  ]);
+  await db.query(
+    `insert into public.business_travel_settings (business_id, enabled, travel_fee_cents)
+     values ($1, true, 1000)`,
+    [p.id],
+  );
+  await db.query(
+    `insert into public.business_travel_zones (business_id, weekday, label, postal_codes)
+     select $1, extract(dow from $2::timestamptz at time zone 'UTC')::int, 'Paris', array['75']`,
+    [p.id, p.booking.startsAt],
+  );
+
+  await expect(start({})).rejects.toMatchObject({
+    code: "validation_error",
+    fieldErrors: { travel: expect.anything() },
+  });
+  await expect(
+    start({ travel: { ...travel, postalCode: "69001" } }),
+  ).rejects.toMatchObject({ fieldErrors: { travel: expect.anything() } });
+  expect(p.send).not.toHaveBeenCalled();
+
+  const address = async (checkoutId: string) =>
+    (
+      await db.query(
+        `select a.service_address, a.service_postal_code, a.access_notes, a.travel_fee_cents_snapshot
+         from private.client_checkouts c join public.appointments a on a.id = c.appointment_id
+         where c.id = $1`,
+        [checkoutId],
+      )
+    ).rows[0];
+  const visit = await start({ travel });
+  expect(await consumeConnect(admin, p.event(visit.checkoutId))).toBe(
+    "confirmed",
+  );
+  expect(await address(visit.checkoutId)).toEqual({
+    service_address: "12 rue des Lilas",
+    service_postal_code: "75011",
+    access_notes: "Code 1234",
+    travel_fee_cents_snapshot: 1000,
+  });
+});
+
 it("a paid booking attributes the referral link it came from, once", async () => {
   const x = await prepare();
   const { checkoutId } = await x.start();

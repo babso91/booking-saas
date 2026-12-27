@@ -117,6 +117,7 @@ export async function issueGiftCard(
     p_recipient_email: input.recipientEmail ?? null,
     p_personal_message: input.personalMessage ?? null,
     p_valid_months: input.validMonths,
+    p_request_id: input.requestId,
   });
 
   if (error) {

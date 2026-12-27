@@ -683,13 +683,13 @@ isOneToOne: false
                   ]
                 },"gift_cards": {
                   Row: {
-                    "business_id": string,"buyer_name": string,"code": string,"created_at": string,"created_by": string | null,"currency": string,"expires_at": string,"id": string,"initial_amount_cents": number,"personal_message": string | null,"recipient_email": string | null,"recipient_name": string,"remaining_amount_cents": number,"status": string,"updated_at": string
+                    "business_id": string,"buyer_name": string,"code": string,"created_at": string,"created_by": string | null,"currency": string,"expires_at": string,"id": string,"initial_amount_cents": number,"personal_message": string | null,"recipient_email": string | null,"recipient_name": string,"remaining_amount_cents": number,"request_id": string | null,"status": string,"updated_at": string
                   }
                   Insert: {
-                    "business_id": string,"buyer_name": string,"code": string,"created_at"?: string,"created_by"?: string | null,"currency"?: string,"expires_at": string,"id"?: string,"initial_amount_cents": number,"personal_message"?: string | null,"recipient_email"?: string | null,"recipient_name": string,"remaining_amount_cents": number,"status"?: string,"updated_at"?: string
+                    "business_id": string,"buyer_name": string,"code": string,"created_at"?: string,"created_by"?: string | null,"currency"?: string,"expires_at": string,"id"?: string,"initial_amount_cents": number,"personal_message"?: string | null,"recipient_email"?: string | null,"recipient_name": string,"remaining_amount_cents": number,"request_id"?: string | null,"status"?: string,"updated_at"?: string
                   }
                   Update: {
-                    "business_id"?: string,"buyer_name"?: string,"code"?: string,"created_at"?: string,"created_by"?: string | null,"currency"?: string,"expires_at"?: string,"id"?: string,"initial_amount_cents"?: number,"personal_message"?: string | null,"recipient_email"?: string | null,"recipient_name"?: string,"remaining_amount_cents"?: number,"status"?: string,"updated_at"?: string
+                    "business_id"?: string,"buyer_name"?: string,"code"?: string,"created_at"?: string,"created_by"?: string | null,"currency"?: string,"expires_at"?: string,"id"?: string,"initial_amount_cents"?: number,"personal_message"?: string | null,"recipient_email"?: string | null,"recipient_name"?: string,"remaining_amount_cents"?: number,"request_id"?: string | null,"status"?: string,"updated_at"?: string
                   }
                   Relationships: [
                     {
@@ -1298,6 +1298,9 @@ isOneToOne: false
             "accept_beta_invitation":
 { Args: { "p_email": string,"p_proof_session"?: string,"p_token_hash": string,"p_user_id": string }; Returns: string
                            },
+"accept_group_quote":
+{ Args: { "p_client_ip": unknown,"p_token_hash": string }; Returns: Json
+                           },
 "accept_team_invitation":
 { Args: { "p_token_hash": string }; Returns: string
                            },
@@ -1603,6 +1606,9 @@ isOneToOne: false
 "client_hub_loyalty":
 { Args: { "p_business_id": string,"p_session_token": string }; Returns: Json
                            },
+"client_hub_loyalty_card":
+{ Args: { "p_business_id": string,"p_session_token": string }; Returns: Json
+                           },
 "client_hub_loyalty_ledger":
 { Args: { "p_before_position"?: number,"p_business_id": string,"p_limit"?: number,"p_session_token": string }; Returns: Json
                            },
@@ -1752,6 +1758,9 @@ isOneToOne: false
                            },
 "create_form_template":
 { Args: { "p_business_id": string,"p_draft": Json,"p_request_id": string }; Returns: Json
+                           },
+"create_group_quote":
+{ Args: { "p_business_id": string,"p_draft": Json,"p_request_id": string,"p_token_hash": string }; Returns: Json
                            },
 "create_public_booking":
 { Args: { "p_client_ip": unknown,"p_email": string,"p_expected_duration_minutes"?: number,"p_expected_price_cents"?: number,"p_first_name": string,"p_last_name"?: string,"p_option_choice_ids"?: (string)[],"p_phone"?: string,"p_quote_ref"?: string,"p_request_id": string,"p_service_id": string,"p_slug": string,"p_starts_at": string }; Returns: {
@@ -1903,6 +1912,9 @@ isOneToOne: false
 "email_outbox_release":
 { Args: { "p_claim_id": string,"p_id": string }; Returns: boolean
                            },
+"erase_group_quote_personal_data":
+{ Args: { "p_business_id": string,"p_quote_id": string }; Returns: Json
+                           },
 "expire_site_photo_conversions":
 { Args: { "p_limit": number }; Returns: number
                            },
@@ -1948,6 +1960,9 @@ isOneToOne: false
 "get_public_clients_word":
 { Args: { "p_slug": string }; Returns: string
                            },
+"get_public_group_quote":
+{ Args: { "p_token_hash": string }; Returns: Json
+                           },
 "get_public_next_slots":
 { Args: { "p_slug": string }; Returns: {
               "ends_at": string,"local_ends_at": string,"local_starts_at": string,"service_id": string,"starts_at": string
@@ -1973,6 +1988,17 @@ isOneToOne: false
                            },
 "get_team":
 { Args: { "p_business_id": string }; Returns: Json
+                           },
+"group_quote_claim_acceptance":
+{ Args: { "p_quote_id": string }; Returns: {
+              "business_name": string,"claimed_at": string,"client_name": string,"currency": string,"email": string,"quote_id": string,"title": string,"total_cents": number
+            }[]
+                           },
+"group_quote_settle_acceptance":
+{ Args: { "p_claimed_at": string,"p_quote_id": string,"p_sent": boolean }; Returns: boolean
+                           },
+"group_quotes_purge":
+{ Args: Record<PropertyKey, never>; Returns: number
                            },
 "growth_authorize":
 { Args: { "p_fence": number,"p_occurrence_id": string,"p_unsubscribe_token_hash": string }; Returns: Json
@@ -2009,7 +2035,7 @@ isOneToOne: false
 { Args: { "target_business_id": string }; Returns: boolean
                            },
 "issue_gift_card":
-{ Args: { "p_amount_cents": number,"p_business_id": string,"p_buyer_name": string,"p_code": string,"p_personal_message"?: string,"p_recipient_email"?: string,"p_recipient_name": string,"p_valid_months"?: number }; Returns: Json
+{ Args: { "p_amount_cents": number,"p_business_id": string,"p_buyer_name": string,"p_code": string,"p_personal_message"?: string,"p_recipient_email"?: string,"p_recipient_name": string,"p_request_id"?: string,"p_valid_months"?: number }; Returns: Json
                            },
 "issue_unsubscribe_link":
 { Args: { "p_business_id": string,"p_channel": string,"p_client_id": string,"p_token_hash": string }; Returns: string
@@ -2017,11 +2043,17 @@ isOneToOne: false
 "list_form_templates":
 { Args: { "p_business_id": string }; Returns: Json
                            },
+"list_group_quotes":
+{ Args: { "p_business_id": string }; Returns: Json
+                           },
 "loyalty_adjust_points":
 { Args: { "p_business_id": string,"p_client_id": string,"p_points_delta": number,"p_reason": string,"p_request_id": string }; Returns: string
                            },
 "loyalty_cancel_redemption":
 { Args: { "p_business_id": string,"p_reason"?: string,"p_redemption_id": string }; Returns: undefined
+                           },
+"loyalty_card_look":
+{ Args: { "p_business_id": string }; Returns: Json
                            },
 "loyalty_client_ledger":
 { Args: { "p_before_seq"?: number,"p_business_id": string,"p_client_id": string,"p_limit"?: number }; Returns: {
@@ -2051,6 +2083,9 @@ isOneToOne: false
                            },
 "loyalty_reverse_adjustment":
 { Args: { "p_business_id": string,"p_entry_id": string,"p_reason"?: string }; Returns: string
+                           },
+"loyalty_set_card_look":
+{ Args: { "p_business_id": string,"p_expected_version": number,"p_look": Json }; Returns: Json
                            },
 "loyalty_set_growth_rules":
 { Args: { "p_business_id": string,"p_expected_version": number,"p_referral_points": number,"p_tiers": Json,"p_window_days": number }; Returns: Json
@@ -2327,6 +2362,9 @@ isOneToOne: false
                            },
 "revoke_business_ical_feed":
 { Args: { "p_business_id": string }; Returns: Json
+                           },
+"revoke_group_quote":
+{ Args: { "p_business_id": string,"p_quote_id": string }; Returns: Json
                            },
 "revoke_site_asset":
 { Args: { "p_actor": string,"p_asset_id": string,"p_business_id": string }; Returns: undefined
