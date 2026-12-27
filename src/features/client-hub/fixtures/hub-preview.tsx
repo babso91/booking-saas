@@ -11,12 +11,14 @@ import {
 } from "@/features/experience/fixtures/fake-stripe";
 
 import { sampleTiers } from "@/features/dashboard/fixtures/sample-loyalty";
+import { models } from "@/features/loyalty/card/print";
 import type {
   ReferralLinkDto,
   TierProgressDto,
 } from "@/features/loyalty/growth/data";
 
 import { HubAppointmentDetail } from "../components/appointment-detail";
+import { HubHome } from "../components/hub-home";
 import { HubRoot } from "../components/hub-shell";
 import { HubLoyalty } from "../components/loyalty";
 import type {
@@ -43,7 +45,8 @@ export type HubPreviewState =
   | "annule"
   | "remis"
   | "questions"
-  | "niveaux";
+  | "niveaux"
+  | "accueil";
 
 function installFakes(state: HubPreviewState) {
   const real = window.fetch.bind(window);
@@ -205,6 +208,11 @@ function installFakes(state: HubPreviewState) {
     ],
     issuedRewards: [],
   };
+  // ?carte=Bonbon: one of the workshop's starting points.
+  const model = models[new URLSearchParams(location.search).get("carte") ?? ""];
+  const look = model
+    ? { v: 1, name: null, letter: null, logo: null, ...model }
+    : null;
   const level: TierProgressDto = {
     tiers: sampleTiers,
     tierId: "t3",
@@ -257,32 +265,36 @@ function installFakes(state: HubPreviewState) {
     const post = init?.method === "POST";
     const data = url.pathname.endsWith("/me")
       ? profile
-      : url.pathname.endsWith("/loyalty")
-        ? loyalty
-        : url.pathname.endsWith("/ledger")
-          ? { items: [], nextCursor: null }
-          : url.pathname.endsWith("/tier-progress")
-            ? level
-            : url.pathname.endsWith("/referral")
-              ? post
-                ? refer()
-                : { offered: true, link: referral }
-              : url.pathname.endsWith("/reschedule-slots")
-                ? slotsOn(url.searchParams.get("date")!)
-                : url.pathname.endsWith("/forms")
-                  ? forms()
-                  : url.pathname.endsWith("/submission")
-                    ? answer()
-                    : url.pathname.endsWith("/balance")
-                      ? init?.method === "POST"
-                        ? {
-                            paymentId: VISIT,
-                            account: "acct_apercu",
-                            amount: balance.dueCents,
-                            clientSecret: "apercu",
-                          }
-                        : balance
-                      : visit;
+      : url.pathname.endsWith("/loyalty/card")
+        ? { look }
+        : url.pathname.endsWith("/loyalty")
+          ? loyalty
+          : url.pathname.endsWith("/appointments")
+            ? { items: [visit], nextCursor: null }
+            : url.pathname.endsWith("/ledger")
+              ? { items: [], nextCursor: null }
+              : url.pathname.endsWith("/tier-progress")
+                ? level
+                : url.pathname.endsWith("/referral")
+                  ? post
+                    ? refer()
+                    : { offered: true, link: referral }
+                  : url.pathname.endsWith("/reschedule-slots")
+                    ? slotsOn(url.searchParams.get("date")!)
+                    : url.pathname.endsWith("/forms")
+                      ? forms()
+                      : url.pathname.endsWith("/submission")
+                        ? answer()
+                        : url.pathname.endsWith("/balance")
+                          ? init?.method === "POST"
+                            ? {
+                                paymentId: VISIT,
+                                account: "acct_apercu",
+                                amount: balance.dueCents,
+                                clientSecret: "apercu",
+                              }
+                            : balance
+                          : visit;
     return new Response(JSON.stringify({ data }), {
       headers: {
         "Content-Type": "application/json",
@@ -302,7 +314,9 @@ export function HubPreview({ state }: { state: HubPreviewState }) {
   });
   return (
     <HubRoot>
-      {state === "niveaux" ? (
+      {state === "accueil" ? (
+        <HubHome />
+      ) : state === "niveaux" ? (
         <HubLoyalty businessId={BUSINESS} />
       ) : (
         <HubAppointmentDetail

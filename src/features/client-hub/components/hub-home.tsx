@@ -36,7 +36,7 @@ import {
   Skeleton,
 } from "./hub-parts";
 import { HubPage, bookingHref, hubHref } from "./hub-shell";
-import { BalanceCard } from "./loyalty-visuals";
+import { CustomerCard, useCardLook } from "./customer-card";
 
 export function HubHome() {
   return (
@@ -117,6 +117,7 @@ function BusinessCard({ business }: { business: ClientHubBusinessDto }) {
   const loyalty = useHubRead(`loyalty:${id}`, (signal) =>
     fetchLoyalty(id, signal),
   );
+  const card = useCardLook(id);
   const forms = useHubRead(`forms:${id}`, (signal) => fetchForms(id, signal));
   const waiting =
     forms.status === "ready" ? forms.data.filter((form) => form.canSubmit) : [];
@@ -213,9 +214,10 @@ function BusinessCard({ business }: { business: ClientHubBusinessDto }) {
               aria-label={`Ma fidélité chez ${business.name}`}
               className="block rounded-[24px] transition-transform duration-300 ease-soft hover:-translate-y-0.5"
             >
-              <BalanceCard
-                businessName={business.name}
+              <CustomerCard
+                business={business}
                 loyalty={loyalty.data}
+                card={card}
                 size="md"
               />
             </Link>

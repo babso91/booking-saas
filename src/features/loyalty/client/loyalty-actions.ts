@@ -13,6 +13,7 @@ import {
   setLoyaltyServiceRuleAction,
   updateRewardAction,
 } from "../actions/loyalty";
+import { getLoyaltyCardAction, setLoyaltyCardAction } from "../card/actions";
 import {
   getLoyaltyGrowthRulesAction,
   setLoyaltyGrowthRulesAction,
@@ -29,6 +30,14 @@ const live = {
   getBookingSettingsAction,
   getLoyaltyGrowthRulesAction,
   setLoyaltyGrowthRulesAction,
+  getLoyaltyCardAction,
+  setLoyaltyCardAction,
+  /** Her logo among her photos, for the business this screen was opened for. */
+  sendLoyaltyLogo: async (businessId: string, file: File) =>
+    (await import("@/features/experience/studio/actions"))
+      .studioActionsFor(businessId)
+      .upload(file, "image/png", "logo"),
+  loyaltyLogoUrl: (id: string) => `/api/sites/photos/${id}/480`,
 };
 export type LoyaltyActions = typeof live;
 

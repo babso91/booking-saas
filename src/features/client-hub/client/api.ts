@@ -1,3 +1,4 @@
+import type { LoyaltyCardLook } from "@/features/loyalty/card/schemas";
 import type {
   ClientHubAppointmentDetailDto,
   ClientHubAppointmentsPageDto,
@@ -282,6 +283,16 @@ export function fetchLoyalty(businessId: string, signal?: AbortSignal) {
     signal,
   });
 }
+
+/** null: the simple card (docs/LOYALTY_CARD_CONTRACT.md). */
+export function fetchLoyaltyCard(businessId: string, signal?: AbortSignal) {
+  return request<{ look: LoyaltyCardLook | null }>(
+    `${business(businessId)}/loyalty/card`,
+    { method: "GET", signal },
+  );
+}
+export const loyaltyCardLogoUrl = (businessId: string) =>
+  `${business(businessId)}/loyalty/card/logo`;
 
 /** Her level (docs/LOYALTY_TIERS_CONTRACT.md); no `tiers`: none offered. */
 export function fetchTierProgress(businessId: string, signal?: AbortSignal) {

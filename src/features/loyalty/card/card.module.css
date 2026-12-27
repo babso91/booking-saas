@@ -1,0 +1,492 @@
+@property --field {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #d9d4ca;
+}
+@property --pool {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #f1eee7;
+}
+
+/* The room around the card: its tones come from the card itself (print.ts). */
+.room {
+  position: relative;
+  overflow: hidden;
+  color: var(--on-field);
+  background: radial-gradient(
+    110% 70% at 32% 14%,
+    var(--pool),
+    var(--field) 72%
+  );
+  transition:
+    --field 0.8s,
+    --pool 0.8s;
+}
+.host {
+  position: absolute;
+  inset: 0;
+  cursor: grab;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.host:active {
+  cursor: grabbing;
+}
+.host:focus-visible {
+  outline: 3px solid currentColor;
+  outline-offset: -8px;
+  border-radius: 28px;
+}
+.full {
+  touch-action: none;
+}
+.host canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.host .flat {
+  width: auto;
+  height: 84%;
+  margin: 0 auto;
+  translate: 0 9%;
+  border-radius: 7%/5%;
+}
+.tilt {
+  position: absolute;
+  bottom: 12px;
+  left: 50%;
+  min-height: 44px;
+  padding: 0 16px;
+  translate: -50%;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+/* The workshop: the whole screen is the room, the choices are at hand. */
+.workshop {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  padding: 0;
+  margin: 0;
+  overflow: hidden;
+  border: 0;
+  color: var(--ink);
+  background: var(--paper);
+}
+.workshop::backdrop {
+  background: transparent;
+}
+.workshop .room {
+  position: absolute;
+  inset: 0;
+}
+.workshop button,
+.file,
+.wells label {
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.workshop button:active {
+  transform: scale(0.96);
+}
+.workshop button:disabled {
+  cursor: default;
+  opacity: 0.45;
+}
+.workshop button:focus-visible {
+  outline: 3px solid currentColor;
+  outline-offset: 2px;
+}
+.top {
+  position: absolute;
+  top: calc(8px + env(safe-area-inset-top));
+  right: 10px;
+  left: 6px;
+  display: flex;
+  align-items: center;
+  pointer-events: none;
+}
+.top button {
+  min-height: 44px;
+  padding: 0 10px;
+  font-weight: 600;
+  white-space: nowrap;
+  pointer-events: auto;
+}
+.top .save {
+  padding: 0 20px;
+  margin-left: auto;
+  color: var(--field);
+  background: var(--on-field);
+  border-radius: 999px;
+}
+.said {
+  position: absolute;
+  top: calc(66px + env(safe-area-inset-top));
+  right: var(--side, 0px);
+  left: 0;
+  padding: 0 20px;
+  font-size: 18px;
+  font-weight: 600;
+  text-align: center;
+  text-wrap: balance;
+  pointer-events: none;
+}
+.play {
+  position: absolute;
+  right: 0;
+  bottom: calc(26px + env(safe-area-inset-bottom));
+  left: 0;
+  display: flex;
+  justify-content: center;
+}
+.play button {
+  min-height: 52px;
+  padding: 0 24px;
+  font-weight: 650;
+  color: var(--field);
+  background: var(--on-field);
+  border-radius: 999px;
+}
+.panel {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  padding: 4px 0 calc(12px + env(safe-area-inset-bottom));
+  color: var(--ink);
+  background: var(--paper-raised);
+  border-radius: 28px 28px 0 0;
+  transition:
+    transform 0.5s cubic-bezier(0.32, 0.72, 0, 1),
+    visibility 0s;
+}
+.panel[data-away] {
+  visibility: hidden;
+  transform: translateY(100%);
+  transition:
+    transform 0.4s cubic-bezier(0.32, 0.72, 0, 1),
+    visibility 0s 0.4s;
+}
+.tabs,
+.row {
+  display: flex;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+.tabs {
+  padding: 0 8px;
+}
+.tabs button {
+  flex: none;
+  min-height: 50px;
+  padding: 0 11px;
+  font-size: 16px;
+  color: var(--ink-soft);
+  white-space: nowrap;
+}
+.tabs button[aria-selected="true"] {
+  font-weight: 680;
+  color: var(--ink);
+  box-shadow: inset 0 -3px 0 -0.5px var(--ink);
+}
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  justify-content: center;
+  height: 196px;
+}
+.row {
+  gap: 8px;
+  padding: 4px 16px;
+}
+.row > * {
+  flex: none;
+}
+.pair {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 4px 16px;
+}
+.row button,
+.pair button,
+.file {
+  display: inline-flex;
+  gap: 9px;
+  align-items: center;
+  min-height: 46px;
+  padding: 0 14px;
+  font-size: 15px;
+  white-space: nowrap;
+  background: color-mix(in srgb, var(--ink) 7%, var(--paper-raised));
+  border-radius: 15px;
+}
+.row button[aria-pressed="true"],
+.pair button[aria-pressed="true"] {
+  box-shadow: 0 0 0 2.5px var(--ink);
+}
+.field {
+  flex: 1;
+  min-width: 0;
+}
+.field input {
+  width: 100%;
+  height: 46px;
+  padding: 0 14px;
+  font-size: 17px;
+  color: var(--ink);
+  background: var(--paper-raised);
+  border: 1.5px solid var(--ink-muted);
+  border-radius: 15px;
+}
+.letter {
+  flex: 0 0 92px;
+}
+.letter input {
+  font-weight: 650;
+  text-align: center;
+}
+.file {
+  position: relative;
+  font-weight: 600;
+}
+.file input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  cursor: pointer;
+  opacity: 0;
+}
+.file:focus-within {
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
+}
+.faces button {
+  max-width: 210px;
+  font-size: 21px;
+}
+.faces span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: 1.5;
+}
+.dot {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+}
+.trio {
+  display: flex;
+}
+.trio i {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px var(--paper-raised);
+}
+.trio i + i {
+  margin-left: -11px;
+}
+.wells {
+  gap: 6px;
+}
+.wells label {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  min-height: 54px;
+  padding: 0 13px 0 6px;
+  font-size: 15px;
+}
+.wells input {
+  width: 42px;
+  height: 42px;
+  padding: 0;
+  cursor: pointer;
+  appearance: none;
+  background: none;
+  border: 0;
+  border-radius: 50%;
+}
+.wells input::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+.wells input::-webkit-color-swatch {
+  border: 1.5px solid var(--ink-muted);
+  border-radius: 50%;
+}
+.wells input::-moz-color-swatch {
+  border: 1.5px solid var(--ink-muted);
+  border-radius: 50%;
+}
+.motifs button {
+  display: grid;
+  place-items: center;
+  width: 54px;
+  height: 54px;
+  padding: 0;
+  overflow: hidden;
+  font-size: 14px;
+}
+.motifs canvas {
+  width: 54px;
+  height: 54px;
+}
+.row.tiles {
+  gap: 4px;
+  padding: 4px 10px;
+}
+.tiles button {
+  display: grid;
+  gap: 4px;
+  justify-items: center;
+  padding: 6px 6px 8px;
+  font-size: 14px;
+  background: none;
+  border-radius: 18px;
+}
+.tiles canvas {
+  display: block;
+  width: 92px;
+  height: 138px;
+}
+.tiles button[aria-pressed="true"] {
+  font-weight: 680;
+  background: color-mix(in srgb, var(--ink) 7%, var(--paper-raised));
+  box-shadow: none;
+}
+.matters canvas {
+  width: 104px;
+  height: 128px;
+  border-radius: 14px;
+}
+.matters button[aria-pressed="true"] canvas {
+  box-shadow: 0 0 0 2.5px var(--ink);
+}
+.note {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  padding: 14px 16px 6px;
+  font-size: 15px;
+}
+.note p {
+  flex: 1 1 220px;
+}
+.note button {
+  min-height: 44px;
+  padding: 0 16px;
+  font-weight: 600;
+  background: color-mix(in srgb, var(--ink) 7%, var(--paper-raised));
+  border-radius: 14px;
+}
+
+@media (min-width: 900px) {
+  .workshop {
+    --side: 516px;
+  }
+  .workshop[data-big] {
+    --side: 0px;
+  }
+  .panel {
+    right: 28px;
+    bottom: 50%;
+    left: auto;
+    width: 460px;
+    padding-bottom: 16px;
+    border-radius: 28px;
+    transform: translateY(50%);
+  }
+  .panel[data-away] {
+    transform: translate(115%, 50%);
+  }
+  .tabs button {
+    padding: 0 9px;
+  }
+  .page {
+    justify-content: start;
+    height: auto;
+    min-height: 250px;
+    max-height: 66vh;
+    padding: 14px 0;
+    overflow-y: auto;
+  }
+  .page .row {
+    flex-wrap: wrap;
+  }
+  .matters canvas {
+    width: 92px;
+    height: 110px;
+  }
+}
+@media (max-height: 640px) and (max-width: 899px) {
+  .page {
+    gap: 4px;
+    height: 166px;
+  }
+  .tiles canvas {
+    width: 74px;
+    height: 111px;
+  }
+  .matters canvas {
+    width: 84px;
+    height: 104px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .room,
+  .panel,
+  .panel[data-away],
+  .workshop button {
+    transition: none;
+  }
+}
+
+/* The card as a still picture, its words beside it. */
+.picture {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 20px;
+  align-items: center;
+  min-height: 216px;
+  padding: 18px 20px;
+  border-radius: 24px;
+}
+.picture canvas {
+  display: block;
+  width: 118px;
+  height: 177px;
+  border-radius: 9px;
+  rotate: -4deg;
+  box-shadow: 0 16px 28px -12px rgb(0 0 0 / 45%);
+}
+.picture p {
+  font-size: 15px;
+}
+.picture strong {
+  font-size: 46px;
+  font-weight: inherit;
+  line-height: 0.95;
+}
+.picture span {
+  display: block;
+  margin-top: 8px;
+  font-size: 14px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}

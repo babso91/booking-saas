@@ -8,6 +8,7 @@ import { callAction, type UiError } from "@/features/auth/client/call-action";
 import { CrmError } from "@/features/crm/components/crm-error";
 import type { ServiceView } from "@/features/services/client/service-form";
 
+import { CardSection } from "../card/card-section";
 import { useLoyaltyActions } from "../client/loyalty-actions";
 import type { LoyaltyProgramDto, RewardDto } from "../types";
 import { GrowthSection } from "./growth-section";
@@ -33,7 +34,11 @@ type Load =
  * applies only if it is the latest. The page mounts one instance per
  * identity (signed-in user and business).
  */
-export function LoyaltySettings() {
+export function LoyaltySettings({
+  business,
+}: {
+  business: { id: string; name: string };
+}) {
   const {
     getLoyaltyProgramAction,
     listRewardsAction,
@@ -124,6 +129,9 @@ export function LoyaltySettings() {
           </CrmError>
         ) : (
           <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+            <div className="min-w-0 lg:col-span-2">
+              <CardSection business={business} rewards={load.rewards} />
+            </div>
             <div className="flex min-w-0 flex-col gap-5">
               <ProgramSection
                 key={run}

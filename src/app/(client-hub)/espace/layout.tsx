@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 
 import { HubRoot } from "@/features/client-hub/components/hub-shell";
+// The faces a loyalty card can be printed in.
+import "@/features/experience/fonts";
 
 // The customer's hub. Its pages are shells: no page reads the session
 // cookie (sent along to every path of the host, as its __Host- prefix

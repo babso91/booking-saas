@@ -355,7 +355,9 @@ export function DashboardPreview() {
                   </FormsActionsContext>
                 ) : current === "loyalty" ? (
                   <LoyaltyActionsContext value={loyalty}>
-                    <LoyaltySettings />
+                    <LoyaltySettings
+                      business={{ id: "apercu", name: "Atelier Maëlys" }}
+                    />
                   </LoyaltyActionsContext>
                 ) : current === "today" ? (
                   <>

@@ -1,4 +1,6 @@
 import type { LoyaltyActions } from "@/features/loyalty/client/loyalty-actions";
+import type { LoyaltyCardDto } from "@/features/loyalty/card/data";
+import { setLoyaltyCardLookSchema } from "@/features/loyalty/card/schemas";
 import type { GrowthRulesDto } from "@/features/loyalty/growth/data";
 import type { GrowthRulesInput } from "@/features/loyalty/growth/schemas";
 import type { LoyaltyProgramDto, RewardDto } from "@/features/loyalty/types";
@@ -59,7 +61,21 @@ export function sampleLoyaltyActions(some: boolean): LoyaltyActions {
     rewards = [...rewards.filter((item) => item.id !== id), reward];
     return ok(reward);
   };
+  let card: LoyaltyCardDto = { look: null, version: 0 };
+  const logos = new Map<string, string>();
   return {
+    getLoyaltyCardAction: async () => ok(card),
+    setLoyaltyCardAction: async (input) => {
+      const { look } = setLoyaltyCardLookSchema.parse(input);
+      card = { look, version: card.version + 1 };
+      return ok(card);
+    },
+    sendLoyaltyLogo: async (_, file) => {
+      const id = crypto.randomUUID();
+      logos.set(id, URL.createObjectURL(file));
+      return ok({ id });
+    },
+    loyaltyLogoUrl: (id) => logos.get(id)!,
     getLoyaltyProgramAction: async () => ok(program),
     configureLoyaltyProgramAction: async (input) => {
       program = {

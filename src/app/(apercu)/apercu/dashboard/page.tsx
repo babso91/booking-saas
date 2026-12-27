@@ -1,3 +1,5 @@
+// The faces a loyalty card can be printed in.
+import "@/features/experience/fonts";
 import { DashboardMediaProvider } from "@/features/appearance/components/dashboard-media-provider";
 import {
   defaultAppearance,

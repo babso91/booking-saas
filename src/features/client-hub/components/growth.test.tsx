@@ -53,6 +53,7 @@ beforeEach(() => {
       ok(profile("camille@exemple.fr", [business(B1, "Studio Mila")])),
     )
     .on("GET", /\/loyalty$/, ok(loyalty(340)))
+    .on("GET", /\/loyalty\/card$/, ok({ look: null }))
     .on("GET", /\/ledger$/, ok({ items: [], nextCursor: null }))
     .on("GET", /\/tier-progress$/, ok(progress()))
     .on("GET", /\/referral$/, ok({ offered: true, link: null }))
