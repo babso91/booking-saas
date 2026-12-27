@@ -14,6 +14,7 @@ import {
 } from "../actions/import";
 import {
   buildUnimportedReportCsv,
+  decodeCsv,
   guessImportMapping,
   parseCsvContent,
 } from "../lib/csv-parser";
@@ -70,11 +71,11 @@ export function CrmImportClient() {
     if (!file) return;
 
     if (file.size > MAX_IMPORT_BYTES) {
-      setLocalError("Le fichier dépasse 2 Mo. Découpez-le en plusieurs lots.");
+      setLocalError("Le fichier dépasse 2 Mo. Découpe-le en plusieurs lots.");
       return;
     }
 
-    const text = await file.text();
+    const text = decodeCsv(await file.arrayBuffer());
     const parsed = parseCsvContent(text);
     if (parsed.headers.length === 0 || parsed.rows.length === 0) {
       setLocalError(
@@ -116,7 +117,7 @@ export function CrmImportClient() {
     );
     if (!hasContactCol) {
       setLocalError(
-        "Associez au moins une colonne E-mail ou Téléphone avant de continuer.",
+        "Associe au moins une colonne E-mail ou Téléphone avant de continuer.",
       );
       return;
     }
@@ -193,12 +194,12 @@ export function CrmImportClient() {
           Fichier clients · Import CSV
         </p>
         <h1 className="font-display text-[32px] leading-tight text-ink">
-          Importer vos fiches clients
+          Importer tes fiches clients
         </h1>
         <p className="text-[15px] text-ink-soft">
-          Importez directement votre export CSV depuis Planity, Fresha,
-          Treatwell, Excel ou Google Contacts. Rien n’est fusionné sans votre
-          accord : chaque ligne est vérifiée avant création.
+          Importe directement ton export CSV depuis Planity, Fresha, Treatwell,
+          Excel ou Google Contacts. Rien n’est fusionné sans ton accord : chaque
+          ligne est vérifiée avant création.
         </p>
       </header>
 
@@ -208,8 +209,10 @@ export function CrmImportClient() {
           {serverError.code === "validation_error"
             ? Object.values(serverError.fieldErrors ?? {})
                 .flat()
-                .join(" ") || "Vérifiez votre fichier CSV."
-            : "Une erreur est survenue. Aucun contact n’a été modifié."}
+                .join(" ") || "Vérifie ton fichier CSV."
+            : serverError.code === "network" && step === "preview"
+              ? "La connexion a coupé. Appuie encore sur Importer : rien ne sera créé en double."
+              : "Une erreur est survenue. Aucun contact n’a été modifié."}
         </Notice>
       ) : null}
 
@@ -223,8 +226,7 @@ export function CrmImportClient() {
               Sélectionner un fichier CSV
             </span>
             <span className="text-[13.5px] text-ink-muted">
-              Séparateur « ; » ou « , » · UTF-8 · jusqu’à 2 000 contacts (2 Mo
-              max)
+              Séparateur « ; » ou « , » · jusqu’à 2 000 contacts (2 Mo max)
             </span>
             <input
               id={fileInputId}
@@ -245,7 +247,7 @@ export function CrmImportClient() {
                 Associer les colonnes ({fileName})
               </h2>
               <p className="text-[13.5px] text-ink-soft">
-                Vérifiez la correspondance détectée automatiquement.
+                Vérifie la correspondance détectée automatiquement.
               </p>
             </div>
             <Button variant="ghost" size="md" onClick={() => setStep("file")}>

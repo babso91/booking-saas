@@ -19,7 +19,7 @@ export const postalCodePatternSchema = z
   .trim()
   .regex(
     /^[0-9]{2,5}$/,
-    "Indiquez un code postal (5 chiffres) ou un préfixe département/secteur (2 à 4 chiffres).",
+    "Indique un code postal (5 chiffres) ou un préfixe département/secteur (2 à 4 chiffres).",
   );
 
 export const fullPostalCodeSchema = z
@@ -38,7 +38,7 @@ export const travelZoneInputSchema = z.object({
     .max(80, "80 caractères maximum."),
   postalCodes: z
     .array(postalCodePatternSchema)
-    .min(1, "Ajoutez au moins un code postal ou préfixe.")
+    .min(1, "Ajoute au moins un code postal ou préfixe.")
     .max(50, "50 codes postaux maximum par secteur.")
     .transform((codes) => [...new Set(codes)]),
 });

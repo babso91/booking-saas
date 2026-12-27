@@ -468,7 +468,7 @@ export function NoteComposerSheet({
           }}
           error={fieldError}
           counterMax={MAX_NOTE_LENGTH}
-          placeholder="Par exemple : souhaite essayer une courbure D au prochain rendez-vous."
+          placeholder="Par exemple : préfère les rendez-vous du matin."
           data-autofocus=""
           rows={5}
         />

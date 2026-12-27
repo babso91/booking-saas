@@ -72,7 +72,7 @@ export const reviewSettingsSchema = z
         .max(500)
         .refine(
           (val) => /^https:\/\/[a-z0-9.-]+\.[a-z]{2,}/i.test(val),
-          "Indiquez une URL HTTPS valide (ex. https://g.page/r/…).",
+          "Indique une adresse en https valide (ex. https://g.page/r/…).",
         )
         .optional(),
     ),
@@ -85,7 +85,7 @@ export const reviewSettingsSchema = z
         code: "custom",
         path: ["googleReviewUrl"],
         message:
-          "Ajoutez votre lien d’avis Google avant d’activer la relance automatique.",
+          "Ajoute ton lien d’avis Google avant d’activer la relance automatique.",
       });
     }
   });

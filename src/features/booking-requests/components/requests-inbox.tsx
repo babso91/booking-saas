@@ -111,7 +111,7 @@ export function RequestsInbox({
         ),
       );
       setFeedback(
-        `Demande de ${req.client.displayName} validée et ajoutée à votre agenda.`,
+        `Demande de ${req.client.displayName} validée et ajoutée à ton agenda.`,
       );
     } else {
       setError(res.error);
@@ -184,9 +184,9 @@ export function RequestsInbox({
           Demandes à valider
         </h1>
         <p className="text-[15px] text-ink-soft">
-          Consultez le brief et les photos envoyées par le client, ajustez la
-          durée ou le tarif si besoin, puis validez en un clic pour placer le
-          rendez-vous dans votre agenda.
+          Regarde la demande et les photos reçues, ajuste la durée ou le tarif
+          si besoin, puis valide en un clic pour placer le rendez-vous dans ton
+          agenda.
         </p>
       </header>
 
@@ -215,7 +215,7 @@ export function RequestsInbox({
       {error ? (
         <Notice tone="error" title="Action impossible">
           {error.code === "slot_unavailable"
-            ? "Ce créneau est déjà occupé dans votre agenda."
+            ? "Ce créneau est déjà occupé dans ton agenda."
             : "Une erreur est survenue lors de la mise à jour de la demande."}
         </Notice>
       ) : null}

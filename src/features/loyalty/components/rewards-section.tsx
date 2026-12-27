@@ -138,8 +138,8 @@ export function RewardsSection({
             Aucune récompense pour l’instant
           </p>
           <p className="text-[14px] text-ink-muted">
-            Par exemple : 5 € de remise pour 50 points, ou un remplissage offert
-            pour 100 points.
+            Par exemple : 5 € de remise pour 50 points, ou une prestation
+            offerte pour 100 points.
           </p>
         </div>
       ) : (

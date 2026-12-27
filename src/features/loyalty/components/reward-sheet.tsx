@@ -272,7 +272,7 @@ export function RewardSheet({
             onChange={(event) => change({ name: event.target.value })}
             error={errors.name}
             counterMax={REWARD_NAME_MAX}
-            placeholder="Ex. Remplissage offert"
+            placeholder="Ex. Une prestation offerte"
             data-autofocus=""
           />
           <TextAreaField
