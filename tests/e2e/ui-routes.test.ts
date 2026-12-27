@@ -110,7 +110,7 @@ describe("UI routes against the real backend", () => {
     // Without an invitation, the private beta is said, with no form.
     const signup = await browser.get("/signup");
     expect(signup.status).toBe(200);
-    expect(signup.html).toContain("Bêta privée");
+    expect(signup.html).toContain("ouvre le lien personnel");
     expect(signup.html).not.toContain("Créer mon compte");
     // With one, the form (the server checks the token on submit).
     const invited = await browser.get("/signup?invitation=inv_example");
