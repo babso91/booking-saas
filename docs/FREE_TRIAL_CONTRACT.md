@@ -9,9 +9,16 @@ Migration `20270111100000_free_trial.sql`, à poser avec le reste des paiements.
 - Pendant l'essai, une petite case propose de payer avant la fin.
 - Rien n'est prélevé sans accord.
 
+## Ouverture
+
+Aucun essai ne démarre tant que les abonnements ne peuvent pas être payés : sinon une
+page s'arrêterait sans moyen de la rouvrir. Le jour où Stripe est branché et vérifié,
+une seule fois, dans le SQL Editor : `select private.open_trials();`. Les pages déjà
+ouvertes reçoivent alors 14 jours à partir de ce jour-là, les suivantes à leur ouverture.
+
 ## Règles
 
-1. **Départ** : la première publication de la page, ou la première réservation reçue
+1. **Départ**, une fois les abonnements ouverts : la première publication de la page, ou la première réservation reçue
    sans page publiée. Avant, rien ne court.
    Dépublier ou republier ne relance jamais l'essai. Un essai par compte
    propriétaire, pas par établissement.

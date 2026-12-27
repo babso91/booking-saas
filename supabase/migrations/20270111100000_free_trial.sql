@@ -20,6 +20,13 @@ alter table private.platform_subscriptions add column if not exists stop_at time
 -- The first charge waits until then: what the quote promised, kept.
 alter table private.platform_quotes add column if not exists defer_until timestamptz;
 
+-- Closed until a subscription can be paid: nobody is stopped with no way to
+-- go on. Opened once, by hand: select private.open_trials();
+create table if not exists private.platform_trials_opening(
+ one boolean primary key default true check(one), opened_at timestamptz not null default now()
+);
+revoke all on private.platform_trials_opening from public,anon,authenticated;
+
 -- One trial per owner: another business of hers shares the first one's end.
 create or replace function private.start_trial(p_business_id uuid)
 returns void language sql security definer set search_path='' as $$
@@ -28,9 +35,27 @@ returns void language sql security definer set search_path='' as $$
    join public.business_members other on other.user_id=mine.user_id and other.role='owner'
    join private.platform_trials t on t.business_id=other.business_id
    where mine.business_id=p_business_id and mine.role='owner'),now()+interval '14 days')
+ where exists(select from private.platform_trials_opening)
  on conflict(business_id) do nothing
 $$;
 revoke all on function private.start_trial(uuid) from public;
+
+-- The pages already open since get their fourteen days from now. Once only:
+-- the businesses it started, 0 when it was already open.
+create or replace function private.open_trials()
+returns integer language plpgsql security definer set search_path='' as $$
+declare n integer;
+begin
+ insert into private.platform_trials_opening default values on conflict do nothing;
+ if not found then return 0;end if;
+ select count(private.start_trial(b.id)) into n from public.businesses b
+ where not exists(select from private.platform_trials t where t.business_id=b.id)
+  and (exists(select from public.sites s where s.business_id=b.id and s.published_version_id is not null)
+   or exists(select from public.appointments a where a.business_id=b.id and a.created_by is null)
+   or exists(select from public.booking_requests r where r.business_id=b.id));
+ return n;
+end;$$;
+revoke all on function private.open_trials() from public,anon,authenticated;
 
 create or replace function private.page_opened()
 returns trigger language plpgsql security definer set search_path='' as $$

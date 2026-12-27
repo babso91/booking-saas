@@ -7,6 +7,7 @@ import {
   bookingClient,
   bookingRequest,
   createBusiness,
+  createClientRecord,
   createProfessional,
   createService,
   dateInDays,
@@ -180,6 +181,44 @@ it("starts with the page, lasts fourteen days, then stops new bookings only", as
       call(anonClient(), "get_public_booking_paused", { p_slug: second.slug }),
     ),
   ).toBe(true);
+});
+
+it("starts nowhere until subscriptions open, then gives fourteen days from that day, once", async () => {
+  const quiet = await createProfessional("trial-quiet");
+  const unopened = await createBusiness(quiet.userId);
+  const clientId = await createClientRecord(
+    business.id,
+    `essai-${randomUUID().slice(0, 8)}@client.test`,
+    "Alix",
+  );
+  const client = await db.connect();
+  const end = async (id: string) =>
+    (
+      await client.query<{ days: number }>(
+        "select extract(epoch from ends_at - now())::int / 86400 as days from private.platform_trials where business_id = $1",
+        [id],
+      )
+    ).rows;
+  try {
+    await client.query("begin");
+    await client.query("delete from private.platform_trials_opening");
+    // Booked from the page while closed: taken, and no trial runs.
+    await client.query(
+      `insert into public.appointments (business_id, client_id, service_id, starts_at, ends_at, status, service_name_snapshot, duration_minutes_snapshot, price_cents_snapshot, currency)
+       values ($1, $2, $3, now() + interval '2 days', now() + interval '49 hours', 'confirmed', 'Soin', 60, 5000, 'EUR')`,
+      [business.id, clientId, service],
+    );
+    expect(await end(business.id)).toEqual([]);
+    await client.query("select private.open_trials()");
+    expect(await end(business.id)).toEqual([{ days: 14 }]);
+    // Never opened its page: its trial has not started.
+    expect(await end(unopened.id)).toEqual([]);
+    const { rows } = await client.query("select private.open_trials() as n");
+    expect(rows).toEqual([{ n: 0 }]);
+  } finally {
+    await client.query("rollback");
+    client.release();
+  }
 });
 
 it("stops requests, the waiting list and online payments too", async () => {
