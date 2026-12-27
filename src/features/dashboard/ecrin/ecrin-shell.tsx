@@ -16,7 +16,7 @@ import {
 } from "@/components/ui/icons";
 import { cn } from "@/lib/cn";
 
-import { SpaceMenu } from "../components/space-menu";
+import { menuRoomIcons, SpaceMenu } from "../components/space-menu";
 import type { DashboardSection } from "../sections";
 import { initialsOf, sectionHref } from "../sections";
 
@@ -70,6 +70,7 @@ export function EcrinShell({
   const [open, setOpen] = useState(false);
   const inBar = rooms.find((item) => item.section === current);
   const inMore = !inBar;
+  const MoreIcon = menuRoomIcons[current];
   const inMobileMore = !inBar || Boolean(inBar.wide);
 
   return (
@@ -132,12 +133,16 @@ export function EcrinShell({
             className="flex min-w-0 flex-1 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-[20px] py-1.5 text-[11.5px] text-ink-soft focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent md:hidden"
           >
             {inMobileMore && <RoomIndicator lane="ecrin" />}
-            <span
-              aria-hidden="true"
-              className="text-[18px] leading-[21px] font-medium"
-            >
-              ⋯
-            </span>
+            {MoreIcon ? (
+              <MoreIcon size={21} />
+            ) : (
+              <span
+                aria-hidden="true"
+                className="text-[18px] leading-[21px] font-medium"
+              >
+                ⋯
+              </span>
+            )}
             Plus
           </button>
         </nav>
