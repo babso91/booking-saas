@@ -8,6 +8,15 @@
   overscroll-behavior-y: none;
 }
 
+/* A hidden radio is placed from its nearest positioned parent: without this it
+   hangs below the page, and choosing it slides the whole screen into the void.
+   In base, so a list that places itself keeps its own position. */
+@layer base {
+  [data-room] :is(.overflow-y-auto, .overflow-auto) {
+    position: relative;
+  }
+}
+
 [data-scroll-pull="top"] {
   transform-origin: center bottom;
 }
