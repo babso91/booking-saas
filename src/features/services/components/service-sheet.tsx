@@ -842,7 +842,7 @@ function ServiceFields({
         readOnly={busy}
         maxLength={MAX_NAME}
         autoComplete="off"
-        placeholder="Rehaussement, motif au henné, épilation…"
+        placeholder="Coupe, séance photo, cours d’une heure…"
         data-autofocus=""
       />
       <TextAreaField

@@ -85,7 +85,7 @@ export function DetailsStep({
           label="Présentation courte"
           optional
           name="description"
-          placeholder="Je te reçois dans mon atelier, sur rendez-vous, pour des soins pensés pour toi."
+          placeholder="Sur rendez-vous, avec le temps qu’il faut pour bien faire les choses."
           counterMax={DESCRIPTION_MAX_LENGTH}
           value={draft.description}
           onChange={(event) => update("description", event.target.value)}

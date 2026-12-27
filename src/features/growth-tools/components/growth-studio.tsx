@@ -195,7 +195,7 @@ export function GrowthStudio({
 
   const previewReviewText = buildGoogleReviewMessage({
     businessName,
-    reviewUrl: googleReviewUrl.trim() || "https://g.page/r/votre-fiche/review",
+    reviewUrl: googleReviewUrl.trim() || "https://g.page/r/ta-fiche/review",
     clientFirstName: "Camille",
     customMessage,
   });
@@ -210,8 +210,8 @@ export function GrowthStudio({
           Cartes cadeaux & avis Google
         </h1>
         <p className="text-[15px] text-ink-soft">
-          Vendez des bons cadeaux traçables sans commission et récoltez plus
-          d’avis Google Maps après vos rendez-vous terminés.
+          Vends des bons cadeaux traçables sans commission et reçois plus d’avis
+          Google Maps après tes rendez-vous terminés.
         </p>
       </header>
 
@@ -250,7 +250,7 @@ export function GrowthStudio({
           {serverError.code === "validation_error"
             ? Object.values(serverError.fieldErrors ?? {})
                 .flat()
-                .join(" ") || "Vérifiez les champs saisis."
+                .join(" ") || "Vérifie ce que tu as écrit."
             : "Une erreur est survenue."}
         </Notice>
       ) : null}
@@ -421,7 +421,7 @@ export function GrowthStudio({
                 Demander un avis Google après chaque rendez-vous terminé
               </p>
               <p className="text-[14px] text-ink-soft">
-                Booste gratuitement votre visibilité Google Maps locale sans
+                Booste gratuitement ta visibilité Google Maps locale sans
                 dépendre d’un annuaire ni payer de commission.
               </p>
             </div>
@@ -437,7 +437,7 @@ export function GrowthStudio({
             placeholder="https://g.page/r/..."
             value={googleReviewUrl}
             onChange={(e) => setGoogleReviewUrl(e.target.value)}
-            hint="Trouvez-le dans Google Business Profile → « Demander des avis »."
+            hint="Tu le trouves dans Google Business Profile → « Demander des avis »."
           />
 
           <SelectField
@@ -453,7 +453,7 @@ export function GrowthStudio({
           <TextAreaField
             label="Message personnalisé"
             optional
-            placeholder="Laissez vide pour utiliser notre message naturel par défaut."
+            placeholder="Laisse vide pour utiliser notre message naturel par défaut."
             maxLength={600}
             value={customMessage}
             onChange={(e) => setCustomMessage(e.target.value)}

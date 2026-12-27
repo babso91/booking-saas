@@ -6,7 +6,7 @@ import { CrmImportClient } from "@/features/crm-import-server/components/crm-imp
 import { areaIdentityOf } from "@/features/dashboard/area-identity";
 
 export const metadata: Metadata = {
-  title: "Importer vos clients",
+  title: "Importer tes clients",
 };
 
 export default async function CrmImportPage() {

@@ -70,7 +70,7 @@ export function CrmImportClient() {
     if (!file) return;
 
     if (file.size > MAX_IMPORT_BYTES) {
-      setLocalError("Le fichier dépasse 2 Mo. Découpez-le en plusieurs lots.");
+      setLocalError("Le fichier dépasse 2 Mo. Découpe-le en plusieurs lots.");
       return;
     }
 
@@ -116,7 +116,7 @@ export function CrmImportClient() {
     );
     if (!hasContactCol) {
       setLocalError(
-        "Associez au moins une colonne E-mail ou Téléphone avant de continuer.",
+        "Associe au moins une colonne E-mail ou Téléphone avant de continuer.",
       );
       return;
     }
@@ -193,12 +193,12 @@ export function CrmImportClient() {
           Fichier clients · Import CSV
         </p>
         <h1 className="font-display text-[32px] leading-tight text-ink">
-          Importer vos fiches clients
+          Importer tes fiches clients
         </h1>
         <p className="text-[15px] text-ink-soft">
-          Importez directement votre export CSV depuis Planity, Fresha,
-          Treatwell, Excel ou Google Contacts. Rien n’est fusionné sans votre
-          accord : chaque ligne est vérifiée avant création.
+          Importe directement ton export CSV depuis Planity, Fresha, Treatwell,
+          Excel ou Google Contacts. Rien n’est fusionné sans ton accord : chaque
+          ligne est vérifiée avant création.
         </p>
       </header>
 
@@ -208,7 +208,7 @@ export function CrmImportClient() {
           {serverError.code === "validation_error"
             ? Object.values(serverError.fieldErrors ?? {})
                 .flat()
-                .join(" ") || "Vérifiez votre fichier CSV."
+                .join(" ") || "Vérifie ton fichier CSV."
             : "Une erreur est survenue. Aucun contact n’a été modifié."}
         </Notice>
       ) : null}
@@ -245,7 +245,7 @@ export function CrmImportClient() {
                 Associer les colonnes ({fileName})
               </h2>
               <p className="text-[13.5px] text-ink-soft">
-                Vérifiez la correspondance détectée automatiquement.
+                Vérifie la correspondance détectée automatiquement.
               </p>
             </div>
             <Button variant="ghost" size="md" onClick={() => setStep("file")}>
