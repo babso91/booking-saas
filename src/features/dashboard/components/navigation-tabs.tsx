@@ -12,7 +12,7 @@ import {
 } from "@/components/ui/icons";
 import { useFinish } from "@/features/appearance/components/finish-provider";
 import type { Finish } from "@/features/appearance/finish";
-import { SpaceMenu } from "./space-menu";
+import { menuRoomIcons, SpaceMenu } from "./space-menu";
 import { sectionHref, type DashboardSection } from "../sections";
 
 const main = [
@@ -247,7 +247,9 @@ export function NavigationTabs({
   if (finish.tabs === "original") return null;
   const position = main.findIndex((item) => item.section === current);
   const slot = position === -1 || open ? main.length : position;
-  const OrbitIcon = main[slot]?.Icon ?? MenuIcon;
+  // In a room of the menu, « Plus » wears that room's icon.
+  const MoreIcon = menuRoomIcons[current] ?? MenuIcon;
+  const OrbitIcon = main[slot]?.Icon ?? MoreIcon;
   const marker = (
     <span aria-hidden="true" className="tab-marker">
       {finish.tabs === "rise" ? (
@@ -304,7 +306,7 @@ export function NavigationTabs({
           style={{ "--tab-spot": tabCenter(main.length) } as CSSProperties}
           data-selected={slot === main.length ? "" : undefined}
         >
-          <MenuIcon size={19} />
+          <MoreIcon size={19} />
           <span>Plus</span>
         </button>
       </nav>

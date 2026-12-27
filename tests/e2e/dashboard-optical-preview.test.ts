@@ -27,7 +27,7 @@ it.skipIf(process.env.DASHBOARD_PREVIEW !== "1")(
         await page.goto(url + "?verre=1");
         const toggle = page.getByRole("button", { name: "Réfraction" });
         await toggle.waitFor();
-        await page.getByText("Bonjour Maëlys.", { exact: true }).waitFor();
+        await page.getByText(/ Maëlys\.$/).waitFor();
         expect(
           await page
             .locator("nav.glass-studio-dock a:visible")
