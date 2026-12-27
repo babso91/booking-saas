@@ -124,7 +124,7 @@ export function PreferencesStep({ draft, update, headingRef }: StepProps) {
       />
 
       <ChoiceChips
-        legend="Une pause entre deux clientes ?"
+        legend="Une pause entre deux rendez-vous ?"
         description="Le temps de ranger, désinfecter et souffler un peu."
         icon={<CupIcon size={18} />}
         name="buffer"

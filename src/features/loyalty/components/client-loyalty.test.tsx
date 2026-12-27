@@ -24,6 +24,7 @@ import type {
   RewardDto,
 } from "../types";
 import { points } from "../client/format";
+import type { TierProgressDto } from "../growth/data";
 import { ClientLoyalty } from "./client-loyalty";
 
 // Loyalty in a customer's file, from what the professional sees and does.
@@ -42,6 +43,10 @@ const { actions } = vi.hoisted(() => ({
     adjustPointsAction: vi.fn(),
     reverseAdjustmentAction: vi.fn(),
   },
+}));
+const tier = vi.hoisted(() => vi.fn());
+vi.mock("@/features/loyalty/growth/actions", () => ({
+  getTierProgressAction: tier,
 }));
 vi.mock("@/features/loyalty/actions/loyalty", () =>
   Object.fromEntries(
@@ -186,12 +191,25 @@ const SCOPE = {
   clientId: CLIENT,
 };
 
+const progress = (patch: Partial<TierProgressDto> = {}): TierProgressDto => ({
+  tiers: [],
+  tierId: null,
+  currentValue: 0,
+  nextThreshold: null,
+  windowDays: 365,
+  windowEnd: null,
+  ruleVersion: 0,
+  ...patch,
+});
+
 async function renderCard({
   loyalty = summary(),
+  level = { ok: true, data: progress() } as unknown,
   redemptions = [] as RedemptionDto[],
   onChanged = vi.fn(),
   scope = SCOPE,
 } = {}) {
+  tier.mockResolvedValue(level);
   actions.getClientLoyaltyAction.mockResolvedValue(ok(loyalty));
   actions.listRewardsAction.mockResolvedValue(ok(rewards));
   actions.listClientRedemptionsAction.mockResolvedValue(ok(redemptions));
@@ -1213,5 +1231,30 @@ describe("storage that cannot record an operation", () => {
         }) as HTMLButtonElement
       ).disabled,
     ).toBe(false);
+  });
+});
+
+describe("the level", () => {
+  const tiers = [
+    { id: "t3", name: "Fidèle", threshold: 3, perk: "Café offert" },
+    { id: "t8", name: "Complice", threshold: 8, perk: null },
+  ];
+  const level = (patch: Partial<TierProgressDto>) =>
+    ok(progress({ tiers, ...patch }));
+
+  it("says what to give, and what is left before the next one", async () => {
+    await renderCard({ level: level({ tierId: "t3", currentValue: 6 }) });
+    expect(card().getByText("Niveau Fidèle")).toBeTruthy();
+    expect(card().getByText("À lui offrir : Café offert")).toBeTruthy();
+    expect(card().getByText(/Encore 2.visites avant Complice/)).toBeTruthy();
+  });
+
+  it("no levels: nothing; unreadable: said, and the rest still shows", async () => {
+    const { unmount } = await renderCard();
+    expect(card().queryByText(/niveau/i)).toBeNull();
+    unmount();
+    await renderCard({ level: fail("internal") });
+    expect(card().getByText("Son niveau n’a pas pu être lu.")).toBeTruthy();
+    expect(card().getByText("Récompenses attribuées")).toBeTruthy();
   });
 });

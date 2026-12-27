@@ -7,7 +7,7 @@ import { parseDirectoryQuery } from "@/features/crm/client/directory-state";
 import { ClientDirectory } from "@/features/crm/components/client-directory";
 
 export const metadata: Metadata = {
-  title: "Clientes",
+  title: "Clients",
 };
 
 export default async function ClientsPage({
@@ -26,6 +26,8 @@ export default async function ClientsPage({
     >
       <ClientDirectory
         canManageInvoices={business.role === "owner"}
+        canExport={business.role === "owner"}
+        canRename={business.role !== "practitioner"}
         initial={initial}
         scope={{ userId: user.id, businessId: business.id }}
       />

@@ -1,11 +1,9 @@
-// Product identity used across the auth and onboarding surfaces. The final
-// product name is not decided yet: keep every mention behind this constant.
+// Product identity used across the auth and onboarding surfaces.
 export const brand = {
-  name: "Booking",
-  tagline: "L’agenda des indépendantes beauté",
+  name: "Higani",
 } as const;
 
-// Host shown in booking-link previews ("booking.app/b/studio-mila"). Derived
+// Host shown in booking-link previews ("app.higani.com/b/studio-mila"). Derived
 // from the canonical app URL when available so previews match production.
 export function bookingHost(): string {
   const appUrl = process.env.NEXT_PUBLIC_APP_URL;
@@ -18,13 +16,13 @@ export function bookingHost(): string {
     }
   }
 
-  return "booking.app";
+  return "app.higani.com";
 }
 
 // Full public URL of a booking page, for copying and sharing.
 export function bookingUrl(slug: string): string {
   const appUrl = process.env.NEXT_PUBLIC_APP_URL;
-  let origin = "https://booking.app";
+  let origin = "https://app.higani.com";
 
   if (appUrl) {
     try {

@@ -32,8 +32,10 @@ import {
   SectionHeading,
   Skeleton,
 } from "./hub-parts";
+import { CustomerCard, useCardLook } from "./customer-card";
+import { HubLevel, HubReferral } from "./growth";
 import { HubPage } from "./hub-shell";
-import { BalanceCard, progress } from "./loyalty-visuals";
+import { progress } from "./loyalty-visuals";
 
 const PAGE = 20;
 
@@ -58,6 +60,7 @@ function Loyalty({
   const read = useHubRead(`loyalty:${id}`, (signal) =>
     fetchLoyalty(id, signal),
   );
+  const card = useCardLook(id);
 
   return (
     <>
@@ -82,7 +85,7 @@ function Loyalty({
           Votre fidélité n’a pas pu être chargée.
         </HubErrorNotice>
       ) : (
-        <Content business={business} loyalty={read.data} />
+        <Content business={business} loyalty={read.data} card={card} />
       )}
     </>
   );
@@ -91,9 +94,11 @@ function Loyalty({
 function Content({
   business,
   loyalty,
+  card,
 }: {
   business: ClientHubBusinessDto;
   loyalty: ClientHubLoyaltyDto;
+  card: ReturnType<typeof useCardLook>;
 }) {
   const rewards = [...loyalty.rewards].sort(
     (a, b) =>
@@ -106,9 +111,10 @@ function Content({
     // Large screens: the card and the explanation alongside the lists.
     <div className="flex flex-col gap-8 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] lg:grid-rows-[auto_1fr] lg:items-start">
       <div className="animate-rise [animation-delay:60ms] lg:col-start-1 lg:row-start-1">
-        <BalanceCard businessName={business.name} loyalty={loyalty} />
+        <CustomerCard business={business} loyalty={loyalty} card={card} />
       </div>
       <div className="flex flex-col gap-10 lg:col-start-2 lg:row-span-2 lg:row-start-1">
+        <HubLevel business={business} />
         <section
           aria-labelledby="rewards-title"
           className="flex flex-col gap-4"
@@ -152,6 +158,7 @@ function Content({
           </section>
         ) : null}
 
+        <HubReferral business={business} />
         <History business={business} />
       </div>
 
@@ -174,8 +181,8 @@ function HowItWorks({ business }: { business: ClientHubBusinessDto }) {
           rendez-vous terminé.
         </li>
         <li>
-          Une récompense disponible se demande sur place : c’est votre
-          professionnelle qui l’attribue et l’utilise lors d’un rendez-vous.
+          Une récompense disponible se demande sur place : c’est {business.name}{" "}
+          qui l’attribue et l’utilise lors d’un rendez-vous.
         </li>
         <li>
           Aucune réduction ne s’applique automatiquement à une réservation en

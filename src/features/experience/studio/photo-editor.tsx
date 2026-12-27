@@ -178,8 +178,8 @@ export function PhotoEditor({
         )
       ) : id ? (
         <p className="text-[13.5px] leading-snug text-black/60">
-          Glisse la cible sur ce qui doit toujours rester visible : l’œil,
-          l’ongle, le regard.
+          Glisse la cible sur ce qui doit toujours rester visible : un visage,
+          une main, un détail.
         </p>
       ) : (
         <p className="rounded-xl bg-black/5 p-3 text-[13.5px] leading-snug">

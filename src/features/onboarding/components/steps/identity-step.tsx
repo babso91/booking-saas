@@ -92,7 +92,7 @@ export function IdentityStep({
           autoCapitalize="words"
           enterKeyHint="next"
           placeholder="Atelier Mila"
-          hint="C’est le nom que verront tes clientes."
+          hint="C’est le nom que verra ta clientèle."
           value={draft.businessName}
           onChange={(event) => update("businessName", event.target.value)}
           error={errors.businessName}

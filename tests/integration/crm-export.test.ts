@@ -210,7 +210,7 @@ describe("points 146 and 182: her client file, taken out", () => {
       new Date(),
     );
     expect(file.headers.get("content-disposition")).toBe(
-      `attachment; filename="clientes-${business.slug}-${today}.csv"`,
+      `attachment; filename="clients-${business.slug}-${today}.csv"`,
     );
     expect(file.bom).toBe(true);
     expect(lines(file.text)).toEqual([

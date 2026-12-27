@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 
 import { BookingHost } from "@/components/shared/booking-host";
 import { CheckIcon, CopyIcon } from "@/components/ui/icons";
+import { CODE_LINK_PARAM } from "@/features/public-booking/client/use-offer";
 import { cn } from "@/lib/cn";
 
 /**
@@ -13,14 +14,17 @@ import { cn } from "@/lib/cn";
  */
 export function PublicLink({
   slug,
+  code,
   className,
 }: {
   slug: string;
+  /** A promotional code, already filled in for whoever opens the link. */
+  code?: string;
   className?: string;
 }) {
   const [copied, setCopied] = useState<"yes" | "failed" | null>(null);
   const address = useRef<HTMLAnchorElement>(null);
-  const path = `/b/${slug}`;
+  const path = `/b/${slug}${code ? `?${CODE_LINK_PARAM}=${code}` : ""}`;
 
   async function copy() {
     try {
@@ -48,7 +52,9 @@ export function PublicLink({
     >
       <p className="flex min-w-0 flex-1 basis-44 flex-col gap-1">
         <span className="text-[13px] text-ink-soft">
-          Ta page de réservation
+          {code
+            ? "Ta page, avec le code déjà rempli"
+            : "Ta page de réservation"}
         </span>
         <a
           ref={address}

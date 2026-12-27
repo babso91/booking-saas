@@ -2,7 +2,13 @@ import { describe, expect, it } from "vitest";
 
 import { createPublicBookingSchema } from "@/features/appointments/schemas/public-booking";
 
-import { canonicalContact, checkContact, EMPTY_CONTACT } from "./contact";
+import {
+  canonicalContact,
+  checkContact,
+  contactMessages,
+  EMPTY_CONTACT,
+  serverContactErrors,
+} from "./contact";
 
 const base = {
   slug: "studio-mila",
@@ -21,6 +27,24 @@ describe("contact details of a public booking", () => {
         phone: "",
       }),
     ).toEqual({ firstName: "Inès", email: "ines@exemple.fr" });
+  });
+
+  it("asks for a phone only when the business requires one", () => {
+    const contact = { ...EMPTY_CONTACT, firstName: "Inès", email: "a@b.fr" };
+    expect(checkContact(contact)).toEqual({});
+    expect(checkContact(contact, true)).toEqual({
+      phone: contactMessages.phoneMissing,
+    });
+    expect(checkContact({ ...contact, phone: "06 abc" }, true)).toEqual({
+      phone: contactMessages.phone,
+    });
+    expect(checkContact({ ...contact, phone: "06 39 98 00 01" }, true)).toEqual(
+      {},
+    );
+    // The setting changed since the page was opened: the server says so.
+    expect(serverContactErrors({ phone: ["required"] }, undefined)).toEqual({
+      phone: contactMessages.phoneMissing,
+    });
   });
 
   it("agrees with the backend schema on what is valid", () => {

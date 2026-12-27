@@ -2,17 +2,15 @@
 
 import { useRef, useState } from "react";
 
+import { useClientWords } from "@/features/experience/studio/wording";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { TextField } from "@/components/ui/field";
 import { Notice } from "@/components/ui/notice";
 import { callAction, type UiError } from "@/features/auth/client/call-action";
-import {
-  configureLoyaltyProgramAction,
-  getLoyaltyProgramAction,
-} from "@/features/loyalty/actions/loyalty";
 import { cn } from "@/lib/cn";
 
+import { useLoyaltyActions } from "../client/loyalty-actions";
 import {
   activationCommand,
   checkProgram,
@@ -59,12 +57,15 @@ export function ProgramSection({
   /** A confirmed program (after a write or a re-read). */
   onProgram: (program: LoyaltyProgramDto) => void;
 }) {
+  const { configureLoyaltyProgramAction, getLoyaltyProgramAction } =
+    useLoyaltyActions();
   const [draft, setDraft] = useState<ProgramDraft>(() => programDraft(program));
   const [errors, setErrors] = useState<Partial<Record<ProgramField, string>>>(
     {},
   );
   const [write, setWrite] = useState<Write>({ status: "idle" });
   const [confirming, setConfirming] = useState(false);
+  const { clients } = useClientWords();
   const sending = useRef(false);
   const perAppointmentRef = useRef<HTMLInputElement>(null);
   const perEuroRef = useRef<HTMLInputElement>(null);
@@ -185,7 +186,7 @@ export function ProgramSection({
         title="Programme"
         description={
           program.active
-            ? "Tes clientes gagnent des points à chaque rendez-vous terminé."
+            ? `Tes ${clients} gagnent des points à chaque rendez-vous terminé.`
             : configured
               ? "Le programme est en pause : plus aucun point n’est gagné, mais les points déjà gagnés restent utilisables."
               : "Aucun programme configuré pour l’instant. Il ne démarre que quand tu l’actives."
@@ -364,7 +365,7 @@ export function ProgramSection({
             </li>
             <li>
               Les rendez-vous déjà terminés ne rapportent rien rétroactivement.
-              Tu peux créditer des points à la main depuis une fiche cliente.
+              Tu peux créditer des points à la main depuis une fiche.
             </li>
           </ul>
         )}

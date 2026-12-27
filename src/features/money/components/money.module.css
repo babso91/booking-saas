@@ -290,6 +290,9 @@
   font-variant-numeric: tabular-nums;
   transition: background-color 160ms;
 }
+.room [data-stuck] {
+  color: var(--danger-strong);
+}
 .dueRow:hover .soonChip,
 .due[data-open] .soonChip {
   background: var(--accent-soft);
@@ -1006,6 +1009,85 @@ li[data-void] :is(.sum, .who b) {
 }
 .room[data-look="classique"] .account .band {
   margin-top: 0;
+}
+
+/* ——— Offers: what an offer takes off, solid while it really does ——— */
+.total.gives {
+  font-size: calc(var(--size, 1em) * var(--fit, 1));
+}
+.room[data-look="studio"] .total.gives {
+  --size: clamp(104px, 32vw, 236px);
+}
+.room[data-look="carnet"] .total.gives {
+  margin-top: 10px;
+  --size: clamp(84px, 25vw, 168px);
+}
+.room[data-look="ecrin"] .total.gives {
+  --size: clamp(54px, 17vw, 82px);
+}
+.room[data-look="classique"] .total.gives {
+  --size: clamp(76px, 23vw, 116px);
+}
+.total.gives[data-idle] {
+  background: repeating-linear-gradient(
+    -45deg,
+    currentcolor 0 0.018em,
+    transparent 0.018em 0.055em
+  );
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+.sum.gives[data-idle] {
+  color: var(--ink-muted);
+  font-weight: 400;
+}
+.sum.gives {
+  font-size: 22px;
+}
+.line[aria-pressed="true"] .who b {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 5px;
+}
+.deal {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+}
+.deal b {
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+/* A coupon, cut along its edge. */
+.deal code {
+  padding: 5px 11px;
+  border: 1.5px dashed currentcolor;
+  border-radius: 10px;
+  font-family: ui-monospace, monospace;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  overflow-wrap: anywhere;
+}
+.terms {
+  display: grid;
+  gap: 5px;
+  font-size: 15.5px;
+}
+.room[data-look="carnet"] .deal b {
+  font-size: 26px;
+  font-style: italic;
+  font-weight: 400;
+}
+.room[data-look="ecrin"] .deal {
+  justify-content: center;
+}
+.room[data-look="ecrin"] .deal b {
+  font-family: var(--font-engraved), ui-serif, Georgia, serif;
+  font-weight: 400;
 }
 
 @media (min-width: 640px) {

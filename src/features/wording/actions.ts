@@ -19,7 +19,7 @@ export async function getWordingAction() {
   );
 }
 
-/** « client » ou « cliente » ; propriétaire ou admin (`forbidden` sinon). */
+/** « client », « cliente » ou son propre mot ; propriétaire ou admin (`forbidden` sinon). */
 export async function setClientTermAction(input: unknown) {
   const result = await runBusinessAction(
     z.object({ clientTerm: clientTermSchema }),

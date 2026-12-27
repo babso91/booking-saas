@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 
 import { HubAppointmentDetail } from "@/features/client-hub/components/appointment-detail";
+import { connectPublishableKey } from "@/lib/env/public";
 
 export const metadata: Metadata = { title: "Rendez-vous" };
 
@@ -14,6 +15,7 @@ export default async function ClientHubAppointmentPage({
       key={`${businessId}:${appointmentId}`}
       businessId={businessId}
       appointmentId={appointmentId}
+      cardKey={connectPublishableKey()}
     />
   );
 }

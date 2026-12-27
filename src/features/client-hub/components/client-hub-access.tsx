@@ -136,7 +136,7 @@ export function ClientHubAccess({
       setDone(
         result.data.granted
           ? `Accès ouvert pour ${result.data.email}. Aucune invitation n’est envoyée : transmets-lui le lien de son espace.`
-          : "Accès retiré : elle ne peut plus consulter son historique ni gérer ses rendez-vous depuis ses e-mails.",
+          : "Accès retiré : plus moyen de consulter son historique ni de gérer ses rendez-vous depuis ses e-mails.",
       );
       return;
     }
@@ -262,7 +262,7 @@ export function ClientHubAccess({
           <p>
             Vérifie que cette adresse appartient bien à{" "}
             <strong className="font-semibold text-ink">{displayName}</strong>.
-            En se connectant avec un code reçu à cette adresse, elle verra :
+            Une connexion avec un code reçu à cette adresse montre :
           </p>
           <ul className="flex list-disc flex-col gap-1 pl-5">
             <li>
@@ -300,13 +300,13 @@ export function ClientHubAccess({
           {opened ? (
             <p>
               Dès maintenant, son espace n’affiche plus rien de ton activité,
-              même si elle est déjà connectée, et elle ne peut plus gérer ses
-              rendez-vous depuis ses e-mails. Ses rendez-vous et ses points ne
-              changent pas.
+              même si une page est déjà ouverte, et ses rendez-vous ne se gèrent
+              plus depuis ses e-mails. Ses rendez-vous et ses points ne changent
+              pas.
             </p>
           ) : (
             <p>
-              Dès maintenant, elle ne peut plus gérer ses rendez-vous depuis ses
+              Dès maintenant, ses rendez-vous ne se gèrent plus depuis ses
               e-mails, même si une page est déjà ouverte. Cela vaut pour tous
               ses rendez-vous dans ton activité. Rien ne s’ouvre, et ses
               rendez-vous ne changent pas.
@@ -412,8 +412,8 @@ function Body({
       {access.withdrawn ? (
         <p className="flex items-start gap-2 text-[14px] leading-relaxed text-ink-soft">
           <LockIcon size={15} className="mt-1 shrink-0" />
-          Tu as retiré l’accès de {displayName} : elle ne peut ni consulter son
-          historique, ni gérer ses rendez-vous depuis ses e-mails.
+          Tu as retiré l’accès de {displayName} : son historique est fermé et
+          ses rendez-vous ne se gèrent plus depuis ses e-mails.
         </p>
       ) : null}
       {email ? (
@@ -430,10 +430,10 @@ function Body({
           {access.withdrawn ? null : (
             <p className="flex items-start gap-2 text-[13px] leading-relaxed text-ink-muted">
               <LockIcon size={15} className="mt-0.5 shrink-0" />
-              Tu choisis si la cliente peut consulter son historique. Elle peut
-              aussi gérer un rendez-vous depuis son e-mail de confirmation,
-              selon tes conditions d’annulation. Aucune invitation n’est envoyée
-              : tu lui transmets toi-même le lien de son espace.
+              Tu choisis si {displayName} peut consulter son historique. Un
+              rendez-vous se gère aussi depuis son e-mail de confirmation, selon
+              tes conditions d’annulation. Aucune invitation n’est envoyée : tu
+              lui transmets toi-même le lien de son espace.
             </p>
           )}
           <div className="flex flex-wrap gap-2">

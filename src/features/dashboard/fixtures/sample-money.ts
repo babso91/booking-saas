@@ -1,3 +1,4 @@
+import type { OnlineMoney } from "@/features/client-payments/contracts";
 import type { MoneyBook, MoneyLine } from "@/features/money/model";
 import type { MoneyActions } from "@/features/money/money-actions";
 
@@ -64,6 +65,11 @@ const start: MoneyLine[] = [
   line(4, "2026-10-26", 6000, "card", "Lucie Perrin", "Rehaussement de cils", {
     corrected: true,
   }),
+  line(12, "2026-10-26", 1400, "online", "Karim Vidal", "Pose volume", {
+    source: "online",
+    kind: "returned",
+    label: "acompte",
+  }),
   spent(5, "2026-10-24", 4680, "Produits"),
   line(6, "2026-10-24", 1800, "cash", null, null, { label: "product" }),
   line(7, "2026-10-23", 8500, "card", "Nora Benali", "Pose mixte"),
@@ -82,8 +88,88 @@ const past = [
   ["2026-09-01", 171500, 58300],
 ] as const;
 
+/**
+ * One goes back by itself, one is stuck, one waits for the balance, and one
+ * was paid while its slot was going to someone else.
+ */
+export const sampleRefunds: OnlineMoney[] = [
+  {
+    id: id(80),
+    appointmentId: id(80),
+    label: "acompte",
+    amount: 2850,
+    live: true,
+    state: "refunding",
+    refundCents: 1425,
+    waiting: false,
+    refundIfCustomerCancels: null,
+    refundIfAbsent: null,
+    feeIfCustomerCancels: null,
+    feeIfAbsent: null,
+    service: "Pose volume russe",
+    client: "Hugo Lambert",
+    contact: null,
+    startsAt: "2026-10-29T09:00:00.000Z",
+  },
+  {
+    id: id(81),
+    appointmentId: id(81),
+    label: "total",
+    amount: 6500,
+    live: true,
+    state: "review",
+    refundCents: 6500,
+    waiting: false,
+    refundIfCustomerCancels: null,
+    refundIfAbsent: null,
+    feeIfCustomerCancels: null,
+    feeIfAbsent: null,
+    service: "Rehaussement & teinture",
+    client: "Inès Faure",
+    contact: null,
+    startsAt: "2026-10-22T14:00:00.000Z",
+  },
+  {
+    id: id(82),
+    appointmentId: id(82),
+    label: "arrhes",
+    amount: 4000,
+    live: true,
+    state: "refunding",
+    refundCents: 4000,
+    waiting: true,
+    refundIfCustomerCancels: null,
+    refundIfAbsent: null,
+    feeIfCustomerCancels: null,
+    feeIfAbsent: null,
+    service: "Pose mixte",
+    client: "Samir Colin",
+    contact: null,
+    startsAt: "2026-10-28T13:00:00.000Z",
+  },
+  {
+    id: id(83),
+    appointmentId: null,
+    label: "acompte",
+    amount: 2000,
+    live: true,
+    state: "refunding",
+    refundCents: 2000,
+    waiting: false,
+    refundIfCustomerCancels: null,
+    refundIfAbsent: null,
+    feeIfCustomerCancels: null,
+    feeIfAbsent: null,
+    service: "Pose mixte",
+    client: "Awa Diallo",
+    contact: "awa@example.com",
+    startsAt: "2026-10-30T10:00:00.000Z",
+  },
+];
+
 export function sampleMoney() {
   let lines = start;
+  let refunds = sampleRefunds;
   let due = sampleWeek.appointments
     .filter(
       (visit) =>
@@ -112,6 +198,15 @@ export function sampleMoney() {
       absent: true,
       state: "ask",
     },
+    {
+      appointmentId: id(91),
+      client: "Paul Carlier",
+      service: "Pose mixte",
+      startsAt: "2026-10-26T18:00",
+      amount: 2500,
+      absent: false,
+      state: "ask",
+    },
   ];
   const closed = new Map<string, (typeof due)[number]>();
 
@@ -131,7 +226,7 @@ export function sampleMoney() {
       })),
       {
         month: "2026-10-01",
-        received: total(counted, "received"),
+        received: total(counted, "received") - total(counted, "returned"),
         spent: total(counted, "spent"),
       },
     ];
@@ -165,6 +260,33 @@ export function sampleMoney() {
   };
 
   const actions: MoneyActions = {
+    getOnlineMoneyAction: () => ok(refunds),
+    retryRefundAction: (input) => {
+      const { id } = input as { id: string };
+      refunds = refunds.map((item) =>
+        item.id === id ? { ...item, state: "refunding" } : item,
+      );
+      return ok(true);
+    },
+    markRefundGivenAction: (input) => {
+      const data = input as { id: string; method: string };
+      const item = refunds.find((refund) => refund.id === data.id)!;
+      refunds = refunds.filter((refund) => refund !== item);
+      add({
+        id: item.id,
+        source: "online",
+        kind: "returned",
+        amount: item.refundCents ?? item.amount,
+        method: data.method,
+        label: item.label,
+        day: SAMPLE_TODAY,
+        live: true,
+        corrected: false,
+        client: item.client,
+        service: item.service,
+      });
+      return ok(true);
+    },
     getMoneyBookAction: (input) =>
       ok(book((input as { month?: string }).month)),
     receiveMoneyAction: (input) => {
@@ -215,8 +337,11 @@ export function sampleMoney() {
         ];
       return ok(true);
     },
-    chargeFeeAction: () => {
-      fees = fees.map((item) => ({ ...item, state: "asked" as const }));
+    chargeFeeAction: (input) => {
+      const { visitId } = input as { visitId: string };
+      fees = fees.map((item) =>
+        item.appointmentId === visitId ? { ...item, state: "asked" } : item,
+      );
       return ok(true);
     },
     spendMoneyAction: (input) => {

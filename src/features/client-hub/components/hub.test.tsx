@@ -86,6 +86,10 @@ beforeEach(() => {
       new RegExp(`${B1}/loyalty/ledger$`),
       ok({ items: [], nextCursor: null }),
     )
+    .on("GET", /\/loyalty\/card$/, ok({ look: null }))
+    // No levels nor referral here (growth.test.tsx has them).
+    .on("GET", /\/tier-progress$/, ok({ tiers: [], currentValue: 0 }))
+    .on("GET", /\/referral$/, ok({ offered: false, link: null }))
     .on("DELETE", /\/session$/, () => {
       me = null;
       return ok({ ended: true });
@@ -367,6 +371,124 @@ describe("appointments", () => {
     expect(
       screen.queryByRole("button", { name: /annuler|modifier|déplacer/i }),
     ).toBeNull();
+  });
+});
+
+describe("customer moves her appointment", () => {
+  const current = () => ({
+    ...appointment("a1", inDays(3), "Soin test"),
+    business: {
+      name: "Studio Mila",
+      slug: "studio-mila",
+      timezone: "Europe/Paris",
+      location: null,
+      cancellationPolicy: null,
+    },
+    actions: {
+      version: 4,
+      cancel: { allowed: false, deadlineAt: null, reason: null },
+      reschedule: { allowed: true, deadlineAt: inDays(2), reason: null },
+    },
+  });
+  /** One free time a day, at 14:30 on the business's clock. */
+  const free = (call: { search: URLSearchParams }) => {
+    const date = call.search.get("date")!;
+    return ok({
+      date,
+      timezone: "Europe/Paris",
+      slots: [
+        {
+          startsAt: `${date}T13:30:00Z`,
+          endsAt: `${date}T14:30:00Z`,
+          localStartsAt: `${date}T14:30:00`,
+          localEndsAt: `${date}T15:30:00`,
+        },
+      ],
+    });
+  };
+  async function pick() {
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Déplacer ce rendez-vous" }),
+    );
+    fireEvent.click(await screen.findByRole("button", { name: /à 14:30$/ }));
+  }
+  const send = () =>
+    fireEvent.click(
+      screen.getByRole("button", { name: "Confirmer ce nouveau moment" }),
+    );
+
+  it("reads the week, moves nothing before she confirms, then shows the new time", async () => {
+    let visit = current();
+    api.on("GET", new RegExp(`${B1}/appointments/a1$`), () => ok(visit));
+    api.on("GET", /reschedule-slots$/, free);
+    api.on("POST", /a1\/reschedule$/, (call) => {
+      visit = {
+        ...visit,
+        startsAt: (call.body as { startsAt: string }).startsAt,
+      };
+      return ok(visit);
+    });
+    inHub(<HubAppointmentDetail businessId={B1} appointmentId="a1" />);
+    await pick();
+    expect(api.to(/reschedule-slots$/)).toHaveLength(7);
+    expect(api.to(/\/reschedule$/, "POST")).toHaveLength(0);
+    send();
+    expect(await screen.findByText("Rendez-vous déplacé")).toBeTruthy();
+    const [sent] = api.to(/\/reschedule$/, "POST");
+    expect(sent!.body).toEqual({
+      requestId: expect.any(String),
+      expectedVersion: 4,
+      startsAt: visit.startsAt,
+    });
+  });
+
+  it("taken meanwhile: says it has not moved and reads the times again", async () => {
+    api.on("GET", new RegExp(`${B1}/appointments/a1$`), ok(current()));
+    api.on("GET", /reschedule-slots$/, free);
+    api.on("POST", /a1\/reschedule$/, fail("slot_unavailable", 409));
+    inHub(<HubAppointmentDetail businessId={B1} appointmentId="a1" />);
+    await pick();
+    send();
+    expect(await screen.findByText(/n’a pas bougé/)).toBeTruthy();
+    await waitFor(() => expect(api.to(/reschedule-slots$/)).toHaveLength(14));
+    expect(screen.queryByText("Rendez-vous déplacé")).toBeNull();
+    fireEvent.click(await screen.findByRole("button", { name: /à 14:30$/ }));
+    send();
+    await waitFor(() =>
+      expect(api.to(/\/reschedule$/, "POST")).toHaveLength(2),
+    );
+  });
+
+  it("a lost answer is asked again with the same request id", async () => {
+    let calls = 0;
+    api.on("GET", new RegExp(`${B1}/appointments/a1$`), ok(current()));
+    api.on("GET", /reschedule-slots$/, free);
+    api.on("POST", /a1\/reschedule$/, () =>
+      ++calls === 1 ? "network" : ok(current()),
+    );
+    inHub(<HubAppointmentDetail businessId={B1} appointmentId="a1" />);
+    await pick();
+    send();
+    fireEvent.click(await screen.findByRole("button", { name: "Réessayer" }));
+    await screen.findByText("Rendez-vous déplacé");
+    const [first, second] = api.to(/\/reschedule$/, "POST");
+    expect(second!.body).toEqual(first!.body);
+  });
+
+  it("one unreadable day: no half week is shown as the truth", async () => {
+    let calls = 0;
+    api.on("GET", new RegExp(`${B1}/appointments/a1$`), ok(current()));
+    api.on("GET", /reschedule-slots$/, (call) =>
+      ++calls === 3 ? "network" : free(call),
+    );
+    inHub(<HubAppointmentDetail businessId={B1} appointmentId="a1" />);
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Déplacer ce rendez-vous" }),
+    );
+    expect(
+      await screen.findByText("Les créneaux n’ont pas pu être chargés."),
+    ).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /à 14:30$/ })).toBeNull();
   });
 });
 

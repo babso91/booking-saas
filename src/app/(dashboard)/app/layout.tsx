@@ -11,6 +11,10 @@ import {
 import { requireReadyBusiness } from "@/features/auth/data/guards";
 import { AccountAppearanceProvider } from "@/features/appearance/components/appearance-provider";
 import { loadArea } from "@/features/appearance/server/area-appearance";
+import { ClientTermProvider } from "@/features/experience/studio/wording";
+import { readClientTerm } from "@/features/wording/data";
+import { CLIENT } from "@/features/wording/model";
+import { createServerSupabaseClient } from "@/lib/supabase/server";
 
 // Server-side gate of the professional area: unauthenticated → /login,
 // signed in without business → /onboarding. Data access is still authorised
@@ -23,8 +27,11 @@ export default async function PrivateAppLayout({
 }: LayoutProps<"/app">) {
   const session = await requireReadyBusiness();
   const owner = areaIdentityKey(areaIdentityOf(session));
-  const [area, images] = await Promise.all([
+  const [area, term, images] = await Promise.all([
     loadArea(),
+    createServerSupabaseClient()
+      .then((client) => readClientTerm(client, session.business.id))
+      .catch(() => CLIENT),
     readDashboardMedia(session.business).catch(() => emptyDashboardMedia),
   ]);
 
@@ -43,7 +50,7 @@ export default async function PrivateAppLayout({
         <AccountAppearanceProvider area={area}>
           <BookingNotifications membershipId={session.business.membershipId}>
             <NavigationSession key={owner} owner={owner}>
-              {children}
+              <ClientTermProvider term={term}>{children}</ClientTermProvider>
             </NavigationSession>
           </BookingNotifications>
         </AccountAppearanceProvider>

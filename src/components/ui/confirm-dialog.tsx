@@ -14,6 +14,7 @@ export function ConfirmDialog({
   cancelLabel = "Retour",
   tone = "default",
   state = "idle",
+  confirmDisabled = false,
   onConfirm,
   onCancel,
   children,
@@ -25,6 +26,8 @@ export function ConfirmDialog({
   cancelLabel?: string;
   tone?: "default" | "danger";
   state?: ButtonState;
+  /** What it does is not known yet: not to be confirmed blindly. */
+  confirmDisabled?: boolean;
   onConfirm: () => void;
   onCancel: () => void;
   children?: ReactNode;
@@ -50,6 +53,7 @@ export function ConfirmDialog({
           <Button
             size="md"
             state={state}
+            disabled={confirmDisabled}
             loadingLabel="Un instant…"
             onClick={onConfirm}
             variant={tone === "danger" ? "danger" : "primary"}

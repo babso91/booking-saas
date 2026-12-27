@@ -3,6 +3,7 @@
 import { DateJump } from "@/features/agenda/components/date-jump";
 import {
   startTransition,
+  useCallback,
   useEffect,
   useMemo,
   useState,
@@ -25,26 +26,44 @@ import { BookingNotifications } from "../components/booking-notifications";
 import { StudioToday } from "../components/studio-today";
 import { EcrinAgendaPreview } from "../ecrin/ecrin-agenda-preview";
 import { EcrinToday } from "../ecrin/ecrin-today";
+import { ClientTermProvider } from "@/features/experience/studio/wording";
+import { CLIENT, type ClientTerm } from "@/features/wording/model";
 import { DashboardPreviewActions } from "../preview-context";
 import { NavigationSession } from "../room-navigation";
 import { areaIdentityKey } from "../area-identity";
 import { ClassiqueToday } from "@/features/dashboard/classique/classique-today";
 import { ClientActionsContext } from "@/features/crm/client/client-actions";
 import { ClientProfile } from "@/features/crm/components/client-profile";
+import { CrmImportClient } from "@/features/crm-import-server/components/crm-import-client";
 import { ClientDirectory } from "@/features/crm/components/client-directory";
 import { parseDirectoryQuery } from "@/features/crm/client/directory-state";
 import type { DirectoryClientDto } from "@/features/crm/types";
 import { PaymentSettingsContext } from "@/features/client-payments/payment-settings-actions";
 import { PaymentsRoom } from "@/features/money/components/payments-room";
 import { MoneyRoom } from "@/features/money/components/money-room";
+import { OffersRoom } from "@/features/money/components/offers-room";
 import { TodayMoney } from "@/features/money/components/today-money";
+import { VisitActionsContext } from "@/features/agenda/client/visit-actions";
+import { LoyaltyActionsContext } from "@/features/loyalty/client/loyalty-actions";
+import { LoyaltySettings } from "@/features/loyalty/components/loyalty-settings";
+import { FormsRoom } from "@/features/client-forms/components/forms-room";
+import { FormsActionsContext } from "@/features/client-forms/forms-actions";
 import { MoneyActionsContext } from "@/features/money/money-actions";
+import { OffersActionsContext } from "@/features/money/offers-actions";
 import { CatalogActionsContext } from "@/features/services/client/catalog-actions";
 import { ServicesManager } from "@/features/services/components/services-manager";
 import { PreviewAddClient } from "./preview-add";
 import { sampleCatalogActions } from "./sample-catalog";
 import { samplePaymentActions, samplePayments } from "./sample-payments";
-import { sampleMoney } from "./sample-money";
+import { sampleMoney, sampleRefunds } from "./sample-money";
+import { sampleLoyaltyActions } from "./sample-loyalty";
+import { sampleForms } from "./sample-forms";
+import { PageStopBox } from "@/features/platform-billing/components/page-stop-box";
+import { pageStop, type Summary } from "@/features/platform-billing/model";
+import { allowHttp } from "./allow-http";
+import { sampleOffers } from "./sample-offers";
+import { sampleVisitActions } from "./sample-visit-actions";
+import { sampleImport } from "./sample-import";
 import { sampleFileActions } from "./sample-file";
 import { readSampleClients, sampleClients } from "./sample-clients";
 import { useSamplePosition } from "./use-sample-position";
@@ -78,19 +97,28 @@ const rooms = {
   services: "prestations",
   money: "argent",
   payments: "paiement",
+  offers: "offres",
+  forms: "questionnaires",
+  loyalty: "fidelite",
 } as const;
 type Room = keyof typeof rooms;
 
-/** A phone opens the preview over plain http, where browsers leave this out. */
-function allowHttp() {
-  if (typeof crypto.randomUUID === "function") return;
-  crypto.randomUUID = () => {
-    const hex = Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) =>
-      byte.toString(16).padStart(2, "0"),
-    ).join("");
-    return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+const sampleTrial = (endsAtMs: number): Summary => {
+  const endsAt = new Date(endsAtMs).toISOString();
+  return {
+    plan: "core",
+    cadence: "monthly",
+    state: "active",
+    revision: 1,
+    renewsAt: null,
+    graceUntil: null,
+    cancellation: null,
+    upcomingAppointments: 0,
+    bookingStopsAt: endsAt,
+    trial: { state: "running", endsAt, chargesImmediately: false },
+    pending: null,
   };
-}
+};
 
 /** The real file over invented data, one per customer. */
 function ClientFile({ client }: { client: DirectoryClientDto }) {
@@ -117,6 +145,12 @@ export function DashboardPreview() {
   const { appearance } = useAppearance();
   const { finish } = useFinish();
   const [clients, setClients] = useState(sampleClients);
+  const [term, setTerm] = useState(CLIENT);
+  const saveTerm = useCallback(async (input: unknown) => {
+    const { clientTerm } = input as { clientTerm: ClientTerm };
+    setTerm(clientTerm);
+    return { ok: true as const, data: clientTerm };
+  }, []);
   const [adding, setAdding] = useState(false);
   const directory = useMemo(
     () => ({
@@ -125,8 +159,21 @@ export function DashboardPreview() {
     }),
     [clients],
   );
+  const [importing] = useState(() =>
+    sampleImport(clients.map(({ email }) => email)),
+  );
   const [catalog] = useState(sampleCatalogActions);
   const [money] = useState(sampleMoney);
+  const [offers] = useState(() =>
+    sampleOffers(query.get("offres") !== "aucune"),
+  );
+  const [forms] = useState(() =>
+    sampleForms(query.get("questionnaires") !== "aucun"),
+  );
+  const [loyalty] = useState(() =>
+    sampleLoyaltyActions(query.get("fidelite") !== "aucune"),
+  );
+  const [visitActions] = useState(sampleVisitActions);
   const [detail, setDetail] = useState<string | null>(null);
   const current =
     (Object.keys(rooms) as Room[]).find(
@@ -139,6 +186,12 @@ export function DashboardPreview() {
   const clientId = current === "clients" ? query.get("fiche") : null;
   const client = clients.find(({ id }) => id === clientId);
   const names = Object.entries(sectionHref);
+  // ?essai=9: that many free days left (0: the page stopped).
+  const freeDays = query.get("essai");
+  const stop =
+    freeDays === null
+      ? null
+      : pageStop(sampleTrial(now + Number(freeDays) * 86_400_000), now);
   // The URL captures the chosen material, colour and shape: it can be
   // bookmarked, refreshed, or copied without an account on the local instance.
   useEffect(() => {
@@ -241,83 +294,116 @@ export function DashboardPreview() {
         ? EcrinAgendaPreview
         : CarnetAgendaPreview;
   return (
-    <DashboardPreviewActions value={setDetail}>
-      <div className="contents" onClickCapture={navigate}>
-        <BookingNotifications sample={sampleNotifications}>
-          <NavigationSession owner={areaIdentityKey(SAMPLE_IDENTITY)}>
-            <AppShell
-              identity={SAMPLE_IDENTITY}
-              business={{ name: "Atelier Maëlys", slug: "atelier-maelys" }}
-              current={current}
-              instantRoom={current === "agenda" && !!rdv}
-              detailKey={client?.id}
-            >
-              {current === "appearance" ? (
-                <AppearanceSettings linkedPreview />
-              ) : client ? (
-                <ClientFile key={client.id} client={client} />
-              ) : current === "clients" ? (
-                <ClientDirectory
-                  key={clients.length}
-                  initial={parseDirectoryQuery({})}
-                  scope={SAMPLE_IDENTITY}
-                  sample={directory}
-                />
-              ) : current === "services" ? (
-                <CatalogActionsContext value={catalog}>
-                  <ServicesManager
+    <ClientTermProvider term={term} save={saveTerm}>
+      <DashboardPreviewActions value={setDetail}>
+        <div className="contents" onClickCapture={navigate}>
+          <BookingNotifications sample={sampleNotifications}>
+            <NavigationSession owner={areaIdentityKey(SAMPLE_IDENTITY)}>
+              <AppShell
+                identity={SAMPLE_IDENTITY}
+                business={{ name: "Atelier Maëlys", slug: "atelier-maelys" }}
+                current={current}
+                instantRoom={current === "agenda" && !!rdv}
+                detailKey={client?.id}
+              >
+                {current === "appearance" ? (
+                  <AppearanceSettings linkedPreview />
+                ) : client ? (
+                  <ClientFile key={client.id} client={client} />
+                ) : clientId === "import" ? (
+                  <CrmImportClient sample={importing} />
+                ) : current === "clients" ? (
+                  <ClientDirectory
+                    key={clients.length}
+                    canRename
+                    canExport
+                    initial={parseDirectoryQuery({})}
                     scope={SAMPLE_IDENTITY}
-                    slug="atelier-maelys"
+                    sample={directory}
                   />
-                </CatalogActionsContext>
-              ) : current === "money" ? (
-                <MoneyActionsContext value={money.actions}>
-                  <MoneyRoom
-                    key={query.get("visit")}
-                    initial={money.book()}
-                    visitId={query.get("visit") ?? undefined}
+                ) : current === "services" ? (
+                  <CatalogActionsContext value={catalog}>
+                    <ServicesManager
+                      scope={SAMPLE_IDENTITY}
+                      slug="atelier-maelys"
+                    />
+                  </CatalogActionsContext>
+                ) : current === "money" ? (
+                  <MoneyActionsContext value={money.actions}>
+                    <MoneyRoom
+                      key={query.get("visit")}
+                      initial={money.book()}
+                      refunds={sampleRefunds}
+                      timezone="Europe/Paris"
+                      visitId={query.get("visit") ?? undefined}
+                    />
+                  </MoneyActionsContext>
+                ) : current === "payments" ? (
+                  <PaymentSettingsContext value={samplePaymentActions}>
+                    <PaymentsRoom
+                      initial={samplePayments(query.get("stripe"))}
+                      businessName="Atelier Maëlys"
+                    />
+                  </PaymentSettingsContext>
+                ) : current === "offers" ? (
+                  <OffersActionsContext value={offers.actions}>
+                    <OffersRoom initial={offers.book()} slug="atelier-maelys" />
+                  </OffersActionsContext>
+                ) : current === "forms" ? (
+                  <FormsActionsContext value={forms.actions}>
+                    <FormsRoom initial={forms.list()} />
+                  </FormsActionsContext>
+                ) : current === "loyalty" ? (
+                  <LoyaltyActionsContext value={loyalty}>
+                    <LoyaltySettings
+                      business={{ id: "apercu", name: "Atelier Maëlys" }}
+                    />
+                  </LoyaltyActionsContext>
+                ) : current === "today" ? (
+                  <>
+                    {stop ? <PageStopBox stop={stop} /> : null}
+                    <Today
+                      {...sampleToday}
+                      money={<TodayMoney {...money.book()} />}
+                    />
+                  </>
+                ) : style === "classique" ? (
+                  <ClassiquePreview
+                    key={date}
+                    date={date}
+                    onDetail={setDetail}
                   />
-                </MoneyActionsContext>
-              ) : current === "payments" ? (
-                <PaymentSettingsContext value={samplePaymentActions}>
-                  <PaymentsRoom
-                    initial={samplePayments(query.get("stripe"))}
-                    businessName="Atelier Maëlys"
-                  />
-                </PaymentSettingsContext>
-              ) : current === "today" ? (
-                <Today
-                  {...sampleToday}
-                  money={<TodayMoney {...money.book()} />}
-                />
-              ) : style === "classique" ? (
-                <ClassiquePreview key={date} date={date} onDetail={setDetail} />
-              ) : (
-                <Agenda
-                  key={date + (rdv ?? "")}
-                  {...previewAgenda}
-                  initialVisitId={rdv ?? undefined}
-                />
-              )}
-            </AppShell>
-          </NavigationSession>
-        </BookingNotifications>
-        <PreviewAddClient
-          open={adding}
-          onClose={() => setAdding(false)}
-          onAdd={(item: DirectoryClientDto) =>
-            setClients((items) => [item, ...items])
-          }
-        />
-        <Sheet
-          open={detail !== null}
-          onClose={() => setDetail(null)}
-          title="Aperçu"
-        >
-          <p className="wrap-anywhere">{detail}</p>
-        </Sheet>
-      </div>
-    </DashboardPreviewActions>
+                ) : (
+                  <FormsActionsContext value={forms.actions}>
+                    <VisitActionsContext value={visitActions}>
+                      <Agenda
+                        key={date + (rdv ?? "")}
+                        {...previewAgenda}
+                        initialVisitId={rdv ?? undefined}
+                      />
+                    </VisitActionsContext>
+                  </FormsActionsContext>
+                )}
+              </AppShell>
+            </NavigationSession>
+          </BookingNotifications>
+          <PreviewAddClient
+            open={adding}
+            onClose={() => setAdding(false)}
+            onAdd={(item: DirectoryClientDto) =>
+              setClients((items) => [item, ...items])
+            }
+          />
+          <Sheet
+            open={detail !== null}
+            onClose={() => setDetail(null)}
+            title="Aperçu"
+          >
+            <p className="wrap-anywhere">{detail}</p>
+          </Sheet>
+        </div>
+      </DashboardPreviewActions>
+    </ClientTermProvider>
   );
 }
 

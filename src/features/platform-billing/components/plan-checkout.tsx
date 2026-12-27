@@ -17,6 +17,7 @@ import {
   longDate,
   monthsOffered,
   offerFor,
+  pageStop,
   type Cadence,
   type Command,
   type Offer,
@@ -54,18 +55,22 @@ export function PlanCheckout({
   startPayment,
   interrupted,
   footer,
+  askQuote = quotePlanChangeAction,
 }: {
+  /** The preview answers its own. */
+  askQuote?: typeof quotePlanChangeAction;
   offers: Offer[];
   summary: Summary;
   paidBefore: boolean;
-  /** Absent until Stripe is wired on this branch: the change then waits. */
+  /** Absent until Stripe is connected: the offers are shown, not sold. */
   startPayment?: StartPayment;
   /** Back from Stripe without paying (`?paiement=annule`). */
   interrupted: boolean;
-  /** Shown under the offers only (her invoices and payment). */
+  /** Under the offers or a scheduled change: invoices, payment, stopping. */
   footer?: ReactNode;
 }) {
   const calm = useReducedMotion();
+  const open = Boolean(startPayment);
   const { clients } = useClientWords();
   const [cadence, setCadence] = useState<Cadence>(summary.cadence);
   const [step, setStep] = useState<Step>(() =>
@@ -76,10 +81,15 @@ export function PlanCheckout({
           plan: summary.pending.target.plan,
         }
       : summary.pending
-        ? { name: "waiting", pending: summary.pending }
+        ? startPayment
+          ? { name: "waiting", pending: summary.pending }
+          : { name: "unavailable", commandId: summary.pending.commandId }
         : { name: "choose" },
   );
   const revision = summary.revision;
+  const [now] = useState(() => Date.now());
+  const stop = pageStop(summary, now);
+  const trial = summary.trial;
   const [quote, setQuote] = useState<Quote | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -98,7 +108,7 @@ export function PlanCheckout({
   useEffect(() => {
     if (!recapPlan) return;
     let live = true;
-    quotePlanChangeAction({
+    askQuote({
       targetPlan: recapPlan,
       targetCadence: cadence,
       expectedSubscriptionRevision: revision,
@@ -114,7 +124,7 @@ export function PlanCheckout({
       setQuote(null);
       setError(null);
     };
-  }, [recapPlan, cadence, revision]);
+  }, [recapPlan, cadence, revision, askQuote]);
 
   async function pay(commandId: string, plan: PlanCode, amountMinor: number) {
     if (!startPayment) {
@@ -214,10 +224,28 @@ export function PlanCheckout({
               id="choose-title"
               className="text-[30px] leading-[1.05] font-semibold tracking-[-0.02em] text-[#141414]"
             >
-              {paidBefore ? "Change d’offre" : "Choisis ton offre"}
+              {!open
+                ? "Les deux formules"
+                : stop?.urgency === "closed"
+                  ? "Rouvre ta page"
+                  : stop?.daysLeft
+                    ? "Continue avec Higani"
+                    : paidBefore
+                      ? "Change d’offre"
+                      : "Choisis ton offre"}
             </h1>
             <p className="mt-2 text-[15px] text-black/60">
-              Tu peux changer quand tu veux. Tes réglages restent gardés.
+              {!open
+                ? "Les abonnements ouvrent bientôt. Tu n’as rien à choisir ni à payer pour l’instant : tu peux déjà comparer."
+                : stop?.urgency === "closed"
+                  ? "Choisis ta formule : tes réservations reprennent dès que ton paiement est confirmé. Rien n’a été supprimé."
+                  : stop?.daysLeft && trial?.endsAt
+                    ? trial.chargesImmediately
+                      ? `Ton essai se termine le ${longDate(trial.endsAt)}. Si tu choisis maintenant, tu paies aujourd’hui et ta période commence tout de suite.`
+                      : `${stop.title}. Si tu choisis maintenant, rien n’est prélevé avant le ${longDate(trial.endsAt)}.`
+                    : trial?.state === "not_started" && !paidBefore
+                      ? "Rien ne presse : tes 14 jours offerts n’ont pas encore commencé."
+                      : "Tu peux changer quand tu veux. Tes réglages restent gardés."}
             </p>
 
             <CadenceSwitch
@@ -233,6 +261,7 @@ export function PlanCheckout({
                   price={price("core")}
                   per={cadenceWord[cadence]}
                   current={current("core")}
+                  open={open}
                   lines={[
                     "Ton site dans l’univers de ton choix",
                     "Tes photos, ton nom, tes couleurs",
@@ -248,6 +277,7 @@ export function PlanCheckout({
                   price={price("signature")}
                   per={cadenceWord[cadence]}
                   current={current("signature")}
+                  open={open}
                   lines={signatureLines}
                   lead="Tout Core, et ton propre studio :"
                   onChoose={() => setStep({ name: "recap", plan: "signature" })}
@@ -362,6 +392,16 @@ export function PlanCheckout({
                 {longDate(quote.effective.at)}, à la fin de ta période.
               </p>
             ) : null}
+            {quote?.effective.mode === "after_verified_payment" &&
+            trial?.state !== "not_started" &&
+            trial?.state !== "ended" &&
+            trial ? (
+              <p className="mt-3 text-[14px] leading-relaxed text-black/60">
+                {quote.dueNowMinor > 0
+                  ? "Ton essai se termine bientôt : tu paies aujourd’hui, et ta période commence tout de suite."
+                  : "Tu donnes ta carte maintenant. Rien n’est prélevé avant la fin de tes jours offerts, et tu peux arrêter avant."}
+              </p>
+            ) : null}
             <button
               type="button"
               disabled={!quote || busy}
@@ -374,7 +414,9 @@ export function PlanCheckout({
                   ? "Calcul du montant…"
                   : quote.dueNowMinor > 0
                     ? `Payer ${formatPrice(quote.dueNowMinor, quote.currency)}`
-                    : "Confirmer le changement"}
+                    : quote.effective.mode === "after_verified_payment"
+                      ? "Enregistrer ma carte"
+                      : "Confirmer le changement"}
             </button>
             <p className="mt-3 text-center text-[12.5px] text-black/45">
               Prix TTC · Paiement sécurisé par Stripe · Résiliable quand tu veux
@@ -467,6 +509,7 @@ export function PlanCheckout({
                 Retour au tableau de bord
               </Link>
             )}
+            {footer}
           </motion.section>
         )}
       </AnimatePresence>
@@ -548,6 +591,7 @@ function PlanCard({
   lead,
   dark = false,
   current,
+  open,
   onChoose,
 }: {
   name: string;
@@ -557,12 +601,13 @@ function PlanCard({
   lead?: string;
   dark?: boolean;
   current: boolean;
+  open: boolean;
   onChoose: () => void;
 }) {
   return (
     <button
       type="button"
-      disabled={current}
+      disabled={current || !open}
       onClick={onChoose}
       className={`group flex w-full flex-col rounded-[26px] p-5 text-left transition-transform active:scale-[0.985] disabled:active:scale-100 ${
         dark
@@ -606,7 +651,7 @@ function PlanCard({
       </span>
       <span
         className={`mt-5 flex h-11 w-full items-center justify-center rounded-full text-[15px] font-semibold ${
-          current
+          current || !open
             ? dark
               ? "bg-white/10 text-white/70"
               : "bg-black/[0.05] text-black/55"
@@ -615,7 +660,7 @@ function PlanCard({
               : "bg-[#141414] text-white"
         }`}
       >
-        {current ? "Ton offre actuelle" : `Choisir ${name}`}
+        {current ? "Ton offre actuelle" : open ? `Choisir ${name}` : "Bientôt"}
       </span>
     </button>
   );

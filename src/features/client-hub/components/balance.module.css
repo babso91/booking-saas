@@ -1,0 +1,224 @@
+/* A receipt torn in two: what is known above, what is left below, only
+   sketched. Once settled, the paper comes down over it: one whole receipt. */
+.section {
+  display: grid;
+  gap: 12px;
+  animation: var(--animate-rise);
+}
+.ticket {
+  position: relative;
+  isolation: isolate;
+  font-variant-numeric: tabular-nums;
+}
+.known {
+  display: grid;
+  gap: 8px;
+  padding: 20px 22px 22px;
+  border: 1px solid var(--line);
+  border-bottom: 0;
+  border-radius: 28px 28px 0 0;
+  background: var(--paper-raised);
+  font-size: 15px;
+  color: var(--ink-soft);
+}
+.known > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+}
+.known dd {
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--ink);
+}
+
+.tear {
+  position: absolute;
+  z-index: 1;
+  right: 18px;
+  left: 18px;
+  height: 0;
+  border-top: 2px dotted var(--line-strong);
+  transform: translateY(-1px);
+  transition: opacity 500ms ease 500ms;
+}
+/* The two notches show the page behind. */
+.tear::before,
+.tear::after {
+  content: "";
+  position: absolute;
+  top: -10px;
+  width: 18px;
+  height: 18px;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--paper);
+}
+.tear::before {
+  left: -28px;
+  clip-path: inset(-1px -1px -1px 9px);
+}
+.tear::after {
+  right: -28px;
+  clip-path: inset(-1px 9px -1px -1px);
+}
+[data-settled] > .tear {
+  border-color: var(--line);
+}
+
+.rest {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  /* Under the page's own header when it comes up to be filled. */
+  scroll-margin-top: 76px;
+  padding: 24px 22px 22px;
+  border: 1.5px dashed var(--line-strong);
+  border-top: 0;
+  border-radius: 0 0 28px 28px;
+}
+[data-settled] > .rest {
+  border-color: transparent;
+}
+.rest > :not(.fill) {
+  max-width: 460px;
+}
+.fill {
+  position: absolute;
+  z-index: -1;
+  inset: 0 -1.5px -1.5px;
+  border: 1px solid var(--line);
+  border-top: 0;
+  border-radius: 0 0 28px 28px;
+  background: var(--paper-raised);
+  clip-path: inset(0 0 100% 0);
+}
+[data-settled] .fill {
+  clip-path: inset(0);
+}
+
+.title {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  column-gap: 8px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--ink);
+  outline: none;
+}
+.title svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: var(--success);
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.title path {
+  stroke-dasharray: 1;
+}
+.sum {
+  grid-column: 1 / -1;
+  margin-top: 6px;
+  font-family: var(--font-display);
+  font-size: clamp(52px, 17vw, 76px);
+  font-weight: 400;
+  line-height: 0.95;
+  letter-spacing: -0.025em;
+  white-space: nowrap;
+}
+.note {
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--ink-soft);
+}
+
+/* On its way back, it is only sketched; given back, it is there. */
+.back {
+  display: grid;
+  gap: 12px;
+  padding: 22px;
+  border: 1.5px dashed var(--line-strong);
+  border-radius: 28px;
+}
+.back[data-done] {
+  border: 1px solid var(--line);
+  background: var(--paper-raised);
+}
+
+.fold {
+  display: grid;
+  grid-template-rows: 0fr;
+  margin-top: -16px;
+  transition: grid-template-rows 420ms cubic-bezier(0.22, 0.77, 0.18, 1);
+}
+.fold[data-open] {
+  grid-template-rows: 1fr;
+}
+/* The form and what replaces it share one place: nothing jumps. */
+.fold > div {
+  display: grid;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  /* Room for the fields' focus rings. */
+  margin: 0 -6px;
+  padding: 0 6px;
+}
+.fold[data-open] > div {
+  padding-top: 16px;
+  padding-bottom: 4px;
+}
+.fold > div > * {
+  grid-area: 1 / 1;
+  min-width: 0;
+}
+.card {
+  transition: opacity 260ms ease;
+}
+.card[data-sent] {
+  opacity: 0;
+}
+.wait {
+  display: flex;
+  align-self: center;
+  align-items: center;
+  gap: 16px;
+  padding: 8px 0;
+  font-size: 14.5px;
+  line-height: 1.4;
+  color: var(--ink-soft);
+  animation: var(--animate-fade);
+}
+.wait b {
+  display: block;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+/* Only when it is answered while she watches: found settled, it is still. */
+@media (prefers-reduced-motion: no-preference) {
+  .fill[data-now] {
+    animation: come-down 900ms cubic-bezier(0.22, 0.77, 0.18, 1) both;
+  }
+  .title path[data-now] {
+    animation: tick 420ms cubic-bezier(0.65, 0, 0.35, 1) 620ms both;
+  }
+}
+@keyframes come-down {
+  from {
+    clip-path: inset(0 0 100% 0);
+  }
+}
+@keyframes tick {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}

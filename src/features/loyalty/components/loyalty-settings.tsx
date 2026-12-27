@@ -3,17 +3,15 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 
+import { useClientWords } from "@/features/experience/studio/wording";
 import { callAction, type UiError } from "@/features/auth/client/call-action";
-import { getBookingSettingsAction } from "@/features/availability/actions/schedule";
 import { CrmError } from "@/features/crm/components/crm-error";
-import {
-  getLoyaltyProgramAction,
-  listRewardsAction,
-} from "@/features/loyalty/actions/loyalty";
 import type { ServiceView } from "@/features/services/client/service-form";
-import { listServicesAction } from "@/features/services/actions/services";
 
+import { CardSection } from "../card/card-section";
+import { useLoyaltyActions } from "../client/loyalty-actions";
 import type { LoyaltyProgramDto, RewardDto } from "../types";
+import { GrowthSection } from "./growth-section";
 import { ProgramSection } from "./program-section";
 import { RewardsSection } from "./rewards-section";
 import { ServiceRules } from "./service-rules";
@@ -36,8 +34,19 @@ type Load =
  * applies only if it is the latest. The page mounts one instance per
  * identity (signed-in user and business).
  */
-export function LoyaltySettings() {
+export function LoyaltySettings({
+  business,
+}: {
+  business: { id: string; name: string };
+}) {
+  const {
+    getLoyaltyProgramAction,
+    listRewardsAction,
+    listServicesAction,
+    getBookingSettingsAction,
+  } = useLoyaltyActions();
   const [load, setLoad] = useState<Load>({ status: "loading" });
+  const { clients } = useClientWords();
   const [run, setRun] = useState(0);
   const reads = useRef(0);
 
@@ -69,7 +78,13 @@ export function LoyaltySettings() {
     return () => {
       reads.current += 1;
     };
-  }, [run]);
+  }, [
+    run,
+    getLoyaltyProgramAction,
+    listRewardsAction,
+    listServicesAction,
+    getBookingSettingsAction,
+  ]);
 
   return (
     <div className="min-h-0 flex-1 overflow-y-auto">
@@ -79,14 +94,14 @@ export function LoyaltySettings() {
             Fidélité
           </h1>
           <p className="max-w-2xl text-[14.5px] text-ink-soft">
-            Récompense tes clientes fidèles : elles gagnent des points à chaque
-            rendez-vous terminé et les échangent contre des récompenses. Les
-            soldes et les attributions se gèrent depuis{" "}
+            Chaque rendez-vous terminé rapporte des points à tes {clients}, à
+            échanger contre des récompenses. Les soldes et les attributions se
+            gèrent depuis{" "}
             <Link
               href="/app/clients"
               className="font-medium text-ink underline decoration-line-strong underline-offset-4"
             >
-              chaque fiche cliente
+              chaque fiche
             </Link>
             .
           </p>
@@ -114,6 +129,9 @@ export function LoyaltySettings() {
           </CrmError>
         ) : (
           <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+            <div className="min-w-0 lg:col-span-2">
+              <CardSection business={business} rewards={load.rewards} />
+            </div>
             <div className="flex min-w-0 flex-col gap-5">
               <ProgramSection
                 key={run}
@@ -154,6 +172,9 @@ export function LoyaltySettings() {
                   )
                 }
               />
+            </div>
+            <div className="flex min-w-0 flex-col gap-5 lg:col-span-2">
+              <GrowthSection programActive={load.program.active} />
               <Rules />
             </div>
           </div>
@@ -187,8 +208,7 @@ function Rules() {
           lors de la visite, rien n’est déduit automatiquement du prix.
         </li>
         <li>
-          Les points n’expirent pas. Aucun email n’est envoyé à tes clientes
-          pour la fidélité.
+          Les points n’expirent pas. Aucun email n’est envoyé pour la fidélité.
         </li>
       </ul>
     </section>

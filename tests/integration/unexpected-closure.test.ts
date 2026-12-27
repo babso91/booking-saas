@@ -6,7 +6,7 @@ import type {
   ClosureDone,
   ClosurePreview,
 } from "@/features/availability/data/closure";
-import { claimedEmailSchema } from "@/features/notifications/schemas/claimed-email";
+import { visitEmailSchema } from "@/features/notifications/schemas/claimed-email";
 import { renderEmail } from "@/features/notifications/templates/render";
 import type { AppSupabaseClient } from "@/lib/supabase/types";
 
@@ -339,7 +339,7 @@ describe("closure_commit", () => {
       [s.business.id],
     );
     const items = claimed.rows[0]!.items.map((item) =>
-      claimedEmailSchema.parse(item),
+      visitEmailSchema.parse(item),
     );
     const cancelled = items.find((i) => i.appointment.id === lea)!;
     expect(cancelled.notice).toEqual({ kind: "closure", message });

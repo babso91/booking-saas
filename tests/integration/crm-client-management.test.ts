@@ -1941,7 +1941,8 @@ describe("deleted notes and replayed creations", () => {
     );
     expect(ledger).toEqual([{ note_id: null }]);
     const { rows: content } = await db.query(
-      "select 1 from public.client_notes where content like 'Texte privé%'",
+      "select 1 from public.client_notes where client_id = $1 and content like 'Texte privé%'",
+      [record.id],
     );
     expect(content).toEqual([]);
     const { rows: privileges } = await db.query(

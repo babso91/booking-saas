@@ -13,8 +13,8 @@ import type { UniverseId } from "@/features/sites/universes";
 export const metadata = { title: "Paiement · Aperçu" };
 
 // Paying to book, on a fictional site: nothing is sent, no card is read.
-// ?regle=acompte|arrhes|empreinte, ?univers=mila|alma|nail-lab (none: the
-// plain booking page), ?vivant=nuee (a living universe over it).
+// ?regle=acompte|arrhes|total|empreinte, ?univers=mila|alma|nail-lab (none: the
+// plain booking page), ?vivant=nuee (a living universe over it), ?pause=1.
 const revision = "50000000-0000-4000-8000-000000000001";
 const RULES: Record<string, PaymentPolicy> = {
   acompte: {
@@ -22,6 +22,9 @@ const RULES: Record<string, PaymentPolicy> = {
     label: "acompte",
     unit: "percent",
     value: 30,
+    keepOnTime: 50,
+    keepLate: 100,
+    cancelLeadMinutes: 1440,
     revision,
   },
   arrhes: {
@@ -29,6 +32,20 @@ const RULES: Record<string, PaymentPolicy> = {
     label: "arrhes",
     unit: "cents",
     value: 2000,
+    keepOnTime: 100,
+    keepLate: 100,
+    cancelLeadMinutes: 1440,
+    revision,
+  },
+  total: {
+    mode: "deposit",
+    label: "total",
+    unit: "percent",
+    value: 100,
+    balanceOnline: false,
+    keepOnTime: 0,
+    keepLate: 30,
+    cancelLeadMinutes: 2880,
     revision,
   },
   empreinte: {
@@ -46,7 +63,7 @@ const UNIVERSES: UniverseId[] = ["mila", "alma", "nail-lab"];
 export default async function PaymentPreviewPage({
   searchParams,
 }: PageProps<"/apercu/paiement">) {
-  const { regle, univers, vivant } = await searchParams;
+  const { regle, univers, vivant, pause } = await searchParams;
   const universe = UNIVERSES.find((id) => id === univers);
   const world = livingWorldIds.find((id) => id === vivant);
   const config = universe
@@ -89,10 +106,12 @@ export default async function PaymentPreviewPage({
         maximumBookingAdvanceDays: 30,
         waitlistEnabled: false,
         clientTerm: "client",
+        requireClientPhone: false,
       }}
       catalog={sampleCatalog}
       config={config}
       fontClasses={siteFontClasses}
+      paused={pause === "1"}
     />
   );
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { useClientWords } from "@/features/experience/studio/wording";
 import { Crystal } from "@/features/appearance/optics/crystal";
 import { DashboardLogo } from "@/features/appearance/components/dashboard-media-provider";
 import { NotificationBell } from "../components/booking-notifications";
@@ -53,7 +54,7 @@ const rooms: {
 }[] = [
   { section: "today", label: "Aujourd’hui", icon: DialIcon },
   { section: "agenda", label: "Agenda", icon: CalendarIcon },
-  { section: "clients", label: "Clientes", icon: UsersIcon },
+  { section: "clients", label: "Clients", icon: UsersIcon },
   { section: "services", label: "Prestations", icon: SparkIcon, wide: true },
   { section: "loyalty", label: "Fidélité", icon: GiftIcon, wide: true },
 ];
@@ -68,6 +69,7 @@ export function EcrinShell({
   children: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
+  const { Clients } = useClientWords();
   const inBar = rooms.find((item) => item.section === current);
   const inMore = !inBar;
   const MoreIcon = menuRoomIcons[current];
@@ -122,7 +124,7 @@ export function EcrinShell({
               <span className="md:hidden">
                 <room.icon size={21} />
               </span>
-              {room.label}
+              {room.section === "clients" ? Clients : room.label}
             </RoomLink>
           ))}
           <button

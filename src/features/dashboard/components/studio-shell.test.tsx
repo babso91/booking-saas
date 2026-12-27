@@ -55,7 +55,7 @@ describe("the frame follows her style", () => {
       dock.getByRole("link", { name: "Agenda" }).getAttribute("href"),
     ).toBe("/app");
     expect(
-      dock.getByRole("link", { name: "Clientes" }).getAttribute("aria-current"),
+      dock.getByRole("link", { name: "Clients" }).getAttribute("aria-current"),
     ).toBeNull();
     expect(screen.getByText("contenu")).toBeTruthy();
   });
@@ -124,6 +124,7 @@ describe("every room is reachable, on a phone as on a computer", () => {
         "/app/forms",
         "/app/loyalty",
         "/app/money",
+        "/app/offers",
         "/app/services",
         "/app/site",
         "/app/settings/appearance",

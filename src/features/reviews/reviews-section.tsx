@@ -22,7 +22,7 @@ const onHash = (changed: () => void) => {
  */
 export function ReviewsSection({
   slug,
-  title = "Avis des clientes",
+  title = "Avis",
   readOnly = false,
   folded = false,
   initial,
@@ -149,7 +149,7 @@ export function ReviewsSection({
               className={title ? "text-4xl tracking-tight" : "sr-only"}
               style={{ fontFamily: "var(--t-display, inherit)" }}
             >
-              {title || "Avis des clientes"}
+              {title || "Avis"}
             </h2>
             {list && (
               <p className="mt-3">

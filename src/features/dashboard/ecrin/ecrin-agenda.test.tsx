@@ -240,7 +240,7 @@ describe("Écrin agenda — computer", () => {
     fireEvent.change(form.getByLabelText("Heure"), {
       target: { value: "14:30" },
     });
-    await user.type(form.getByLabelText("Rechercher une cliente"), "cam");
+    await user.type(form.getByLabelText("Rechercher un client"), "cam");
     await user.click(await form.findByRole("button", { name: /Camille Roux/ }));
     await user.click(
       form.getByRole("button", { name: "Créer le rendez-vous" }),
@@ -286,7 +286,7 @@ describe("Écrin agenda — computer", () => {
     fireEvent.change(form.getByLabelText("Heure"), {
       target: { value: "14:30" },
     });
-    await user.type(form.getByLabelText("Rechercher une cliente"), "cam");
+    await user.type(form.getByLabelText("Rechercher un client"), "cam");
     await user.click(await form.findByRole("button", { name: /Camille Roux/ }));
     await user.click(
       form.getByRole("button", { name: "Créer le rendez-vous" }),

@@ -71,6 +71,12 @@ vi.mock("@/features/loyalty/client/operation-store", async (importOriginal) => {
     >();
   return { ...real, listOperations: vi.fn(real.listOperations) };
 });
+vi.mock("@/features/loyalty/growth/actions", () => ({
+  getTierProgressAction: async () => ({
+    ok: true,
+    data: { tiers: [], tierId: null, currentValue: 0, windowDays: 365 },
+  }),
+}));
 vi.mock("@/features/loyalty/actions/loyalty", () => ({
   getClientLoyaltyAction: (...args: unknown[]) =>
     actions.getClientLoyaltyAction(...args),
@@ -898,7 +904,7 @@ describe("timeline", () => {
     ).toBeTruthy();
     expect(history().queryByText(/annulé le/i)).toBeNull();
 
-    expect(within(items[2]!).getByText("Absente")).toBeTruthy();
+    expect(within(items[2]!).getByText("Absence")).toBeTruthy();
     expect(within(items[2]!).queryByText(/€/)).toBeNull();
     expect(
       within(items[2]!).getByText(
@@ -1077,7 +1083,7 @@ describe("errors", () => {
     ).toBeTruthy();
     expect(
       screen
-        .getByRole("link", { name: "Retour aux clientes" })
+        .getByRole("link", { name: "Retour aux fiches" })
         .getAttribute("href"),
     ).toBe("/app/clients?q=Emma");
   });
@@ -1105,7 +1111,7 @@ describe("errors", () => {
     );
     await renderProfile();
     expect(
-      screen.getByRole("link", { name: "Clientes" }).getAttribute("href"),
+      screen.getByRole("link", { name: "Clients" }).getAttribute("href"),
     ).toBe("/app/clients?filter=upcoming");
   });
 
@@ -1116,7 +1122,7 @@ describe("errors", () => {
     );
     await renderProfile();
     expect(
-      screen.getByRole("link", { name: "Clientes" }).getAttribute("href"),
+      screen.getByRole("link", { name: "Clients" }).getAttribute("href"),
     ).toBe("/app/clients");
   });
 });

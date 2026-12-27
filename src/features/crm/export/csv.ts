@@ -14,7 +14,7 @@ const statusLabels: Record<string, string> = {
   past: "Passé",
   completed: "Terminé",
   cancelled: "Annulé",
-  no_show: "Absente",
+  no_show: "Absence",
 };
 
 /** One cell: neutralized, then quoted when it needs to be. */
@@ -34,20 +34,36 @@ const line = (cells: (string | number | null | undefined)[]) =>
 const amount = (cents: number | null) =>
   cents === null ? null : (cents / 100).toFixed(2).replace(".", ",");
 
+/** The first line of the file; the export sheet shows it before she takes it. */
+export const exportColumns: Record<ExportRows["scope"], string[]> = {
+  contacts: [
+    "Prénom",
+    "Nom",
+    "E-mail",
+    "Téléphone",
+    "Fiche créée le",
+    "Visites passées",
+    "Dernière visite",
+    "Prochain rendez-vous",
+  ],
+  contacts_and_visits: [
+    "Prénom",
+    "Nom",
+    "E-mail",
+    "Téléphone",
+    "Rendez-vous",
+    "Prestation",
+    "Durée (min)",
+    "Prix",
+    "Statut",
+  ],
+};
+
 export function exportCsv(file: ExportRows) {
   const lines =
     file.scope === "contacts"
       ? [
-          line([
-            "Prénom",
-            "Nom",
-            "E-mail",
-            "Téléphone",
-            "Fiche créée le",
-            "Visites passées",
-            "Dernière visite",
-            "Prochain rendez-vous",
-          ]),
+          line(exportColumns.contacts),
           ...file.rows.map((row) =>
             line([
               row.firstName,
@@ -62,17 +78,11 @@ export function exportCsv(file: ExportRows) {
           ),
         ]
       : [
-          line([
-            "Prénom",
-            "Nom",
-            "E-mail",
-            "Téléphone",
-            "Rendez-vous",
-            "Prestation",
-            "Durée (min)",
-            `Prix (${file.currency})`,
-            "Statut",
-          ]),
+          line(
+            exportColumns.contacts_and_visits.map((name) =>
+              name === "Prix" ? `Prix (${file.currency})` : name,
+            ),
+          ),
           ...file.rows.map((row) =>
             line([
               row.firstName,
@@ -90,12 +100,12 @@ export function exportCsv(file: ExportRows) {
   return `${BOM}${lines.join("\r\n")}\r\n`;
 }
 
-/** "clientes-atelier-nora-2026-11-23.csv". */
+/** "clients-atelier-nora-2026-11-23.csv". */
 export function exportFileName(
   scope: ExportRows["scope"],
   slug: string,
   date: string,
 ) {
-  const what = scope === "contacts" ? "clientes" : "clientes-et-visites";
+  const what = scope === "contacts" ? "clients" : "clients-et-visites";
   return `${what}-${slug}-${date}.csv`;
 }

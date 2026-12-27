@@ -251,13 +251,13 @@ isOneToOne: true
                   ]
                 },"business_settings": {
                   Row: {
-                    "automatic_reactivation_enabled": boolean,"buffer_minutes": number,"business_id": string,"cancellation_lead_minutes": number | null,"client_term": string,"created_at": string,"currency": string,"email_reminders_enabled": boolean,"maximum_booking_advance_days": number,"minimum_booking_notice_minutes": number,"reactivation_after_days": number,"reschedule_lead_minutes": number | null,"slot_interval_minutes": number,"sms_reminders_enabled": boolean,"updated_at": string,"waitlist_enabled": boolean
+                    "automatic_reactivation_enabled": boolean,"buffer_minutes": number,"business_id": string,"cancellation_lead_minutes": number | null,"client_term": string,"client_term_feminine": boolean,"client_term_plural": string,"created_at": string,"currency": string,"email_reminders_enabled": boolean,"maximum_booking_advance_days": number,"minimum_booking_notice_minutes": number,"reactivation_after_days": number,"require_client_phone": boolean,"reschedule_lead_minutes": number | null,"slot_interval_minutes": number,"sms_reminders_enabled": boolean,"updated_at": string,"waitlist_enabled": boolean
                   }
                   Insert: {
-                    "automatic_reactivation_enabled"?: boolean,"buffer_minutes"?: number,"business_id": string,"cancellation_lead_minutes"?: number | null,"client_term"?: string,"created_at"?: string,"currency"?: string,"email_reminders_enabled"?: boolean,"maximum_booking_advance_days"?: number,"minimum_booking_notice_minutes"?: number,"reactivation_after_days"?: number,"reschedule_lead_minutes"?: number | null,"slot_interval_minutes"?: number,"sms_reminders_enabled"?: boolean,"updated_at"?: string,"waitlist_enabled"?: boolean
+                    "automatic_reactivation_enabled"?: boolean,"buffer_minutes"?: number,"business_id": string,"cancellation_lead_minutes"?: number | null,"client_term"?: string,"client_term_feminine"?: boolean,"client_term_plural"?: string,"created_at"?: string,"currency"?: string,"email_reminders_enabled"?: boolean,"maximum_booking_advance_days"?: number,"minimum_booking_notice_minutes"?: number,"reactivation_after_days"?: number,"require_client_phone"?: boolean,"reschedule_lead_minutes"?: number | null,"slot_interval_minutes"?: number,"sms_reminders_enabled"?: boolean,"updated_at"?: string,"waitlist_enabled"?: boolean
                   }
                   Update: {
-                    "automatic_reactivation_enabled"?: boolean,"buffer_minutes"?: number,"business_id"?: string,"cancellation_lead_minutes"?: number | null,"client_term"?: string,"created_at"?: string,"currency"?: string,"email_reminders_enabled"?: boolean,"maximum_booking_advance_days"?: number,"minimum_booking_notice_minutes"?: number,"reactivation_after_days"?: number,"reschedule_lead_minutes"?: number | null,"slot_interval_minutes"?: number,"sms_reminders_enabled"?: boolean,"updated_at"?: string,"waitlist_enabled"?: boolean
+                    "automatic_reactivation_enabled"?: boolean,"buffer_minutes"?: number,"business_id"?: string,"cancellation_lead_minutes"?: number | null,"client_term"?: string,"client_term_feminine"?: boolean,"client_term_plural"?: string,"created_at"?: string,"currency"?: string,"email_reminders_enabled"?: boolean,"maximum_booking_advance_days"?: number,"minimum_booking_notice_minutes"?: number,"reactivation_after_days"?: number,"require_client_phone"?: boolean,"reschedule_lead_minutes"?: number | null,"slot_interval_minutes"?: number,"sms_reminders_enabled"?: boolean,"updated_at"?: string,"waitlist_enabled"?: boolean
                   }
                   Relationships: [
                     {
@@ -683,13 +683,13 @@ isOneToOne: false
                   ]
                 },"gift_cards": {
                   Row: {
-                    "business_id": string,"buyer_name": string,"code": string,"created_at": string,"created_by": string | null,"currency": string,"expires_at": string,"id": string,"initial_amount_cents": number,"personal_message": string | null,"recipient_email": string | null,"recipient_name": string,"remaining_amount_cents": number,"status": string,"updated_at": string
+                    "business_id": string,"buyer_name": string,"code": string,"created_at": string,"created_by": string | null,"currency": string,"expires_at": string,"id": string,"initial_amount_cents": number,"personal_message": string | null,"recipient_email": string | null,"recipient_name": string,"remaining_amount_cents": number,"request_id": string | null,"status": string,"updated_at": string
                   }
                   Insert: {
-                    "business_id": string,"buyer_name": string,"code": string,"created_at"?: string,"created_by"?: string | null,"currency"?: string,"expires_at": string,"id"?: string,"initial_amount_cents": number,"personal_message"?: string | null,"recipient_email"?: string | null,"recipient_name": string,"remaining_amount_cents": number,"status"?: string,"updated_at"?: string
+                    "business_id": string,"buyer_name": string,"code": string,"created_at"?: string,"created_by"?: string | null,"currency"?: string,"expires_at": string,"id"?: string,"initial_amount_cents": number,"personal_message"?: string | null,"recipient_email"?: string | null,"recipient_name": string,"remaining_amount_cents": number,"request_id"?: string | null,"status"?: string,"updated_at"?: string
                   }
                   Update: {
-                    "business_id"?: string,"buyer_name"?: string,"code"?: string,"created_at"?: string,"created_by"?: string | null,"currency"?: string,"expires_at"?: string,"id"?: string,"initial_amount_cents"?: number,"personal_message"?: string | null,"recipient_email"?: string | null,"recipient_name"?: string,"remaining_amount_cents"?: number,"status"?: string,"updated_at"?: string
+                    "business_id"?: string,"buyer_name"?: string,"code"?: string,"created_at"?: string,"created_by"?: string | null,"currency"?: string,"expires_at"?: string,"id"?: string,"initial_amount_cents"?: number,"personal_message"?: string | null,"recipient_email"?: string | null,"recipient_name"?: string,"remaining_amount_cents"?: number,"request_id"?: string | null,"status"?: string,"updated_at"?: string
                   }
                   Relationships: [
                     {
@@ -1298,11 +1298,17 @@ isOneToOne: false
             "accept_beta_invitation":
 { Args: { "p_email": string,"p_proof_session"?: string,"p_token_hash": string,"p_user_id": string }; Returns: string
                            },
+"accept_group_quote":
+{ Args: { "p_client_ip": unknown,"p_token_hash": string }; Returns: Json
+                           },
 "accept_team_invitation":
 { Args: { "p_token_hash": string }; Returns: string
                            },
 "accept_team_invitation_for":
 { Args: { "p_email": string,"p_proof_session": string,"p_token_hash": string,"p_user_id": string }; Returns: string
+                           },
+"agenda_cancel_for_client":
+{ Args: { "p_appointment_id": string,"p_business_id": string,"p_expected_version": number,"p_reason"?: string }; Returns: string
                            },
 "agenda_create_appointment":
 { Args: { "p_business_id": string,"p_client_email"?: string,"p_client_first_name"?: string,"p_client_id"?: string,"p_client_last_name"?: string,"p_client_phone"?: string,"p_internal_notes"?: string,"p_option_choice_ids"?: (string)[],"p_request_id"?: string,"p_service_id": string,"p_starts_at": string }; Returns: {
@@ -1537,11 +1543,20 @@ isOneToOne: false
 "claim_site_photo_reconciliation":
 { Args: { "p_run": string }; Returns: string
                            },
+"client_balance_bind":
+{ Args: { "p_account": string,"p_id": string,"p_intent": string }; Returns: boolean
+                           },
+"client_balance_confirm":
+{ Args: { "p_account": string,"p_event": string,"p_id": string,"p_object": Json }; Returns: string
+                           },
 "client_checkout_bind":
 { Args: { "p_account": string,"p_customer"?: string,"p_id": string,"p_intent": string }; Returns: boolean
                            },
 "client_checkout_confirm":
 { Args: { "p_account": string,"p_event": string,"p_id": string,"p_object": Json }; Returns: string
+                           },
+"client_checkout_release":
+{ Args: { "p_cancelled"?: boolean,"p_id": string,"p_request_id": string }; Returns: Json
                            },
 "client_checkout_start":
 { Args: { "p_accepted_cents": number,"p_booking": Json,"p_ip": unknown,"p_revision": string }; Returns: Json
@@ -1564,6 +1579,12 @@ isOneToOne: false
 "client_hub_appointments":
 { Args: { "p_after_id"?: string,"p_after_starts_at"?: string,"p_business_id": string,"p_limit"?: number,"p_scope": string,"p_session_token": string }; Returns: Json
                            },
+"client_hub_balance":
+{ Args: { "p_appointment_id": string,"p_business_id": string,"p_session_token": string }; Returns: Json
+                           },
+"client_hub_balance_start":
+{ Args: { "p_accepted_cents": number,"p_appointment_id": string,"p_business_id": string,"p_session_token": string }; Returns: Json
+                           },
 "client_hub_business_review":
 { Args: { "p_comment"?: string,"p_session_token": string,"p_slug": string,"p_stars"?: number }; Returns: Json
                            },
@@ -1583,6 +1604,9 @@ isOneToOne: false
 { Args: { "p_business_id": string,"p_session_token": string }; Returns: Json
                            },
 "client_hub_loyalty":
+{ Args: { "p_business_id": string,"p_session_token": string }; Returns: Json
+                           },
+"client_hub_loyalty_card":
 { Args: { "p_business_id": string,"p_session_token": string }; Returns: Json
                            },
 "client_hub_loyalty_ledger":
@@ -1637,6 +1661,9 @@ isOneToOne: false
               "account_id": string,"email": string,"expires_at": string,"session_token": string,"status": string
             }[]
                            },
+"client_online_money":
+{ Args: { "p_appointment_id"?: string,"p_business_id": string }; Returns: Json
+                           },
 "client_payment_claim":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
@@ -1646,8 +1673,26 @@ isOneToOne: false
 "client_payment_rule":
 { Args: { "p_business_id": string,"p_rule"?: Json,"p_service_id": string }; Returns: Json
                            },
+"client_payment_rule_all":
+{ Args: { "p_business_id": string,"p_rule": Json }; Returns: Json
+                           },
 "client_payment_settle":
 { Args: { "p_id": string,"p_ref": string,"p_success": boolean }; Returns: boolean
+                           },
+"client_phone_resolve":
+{ Args: { "p_accept": boolean,"p_business_id": string,"p_client_id": string,"p_expected_version": number,"p_source_id": string }; Returns: undefined
+                           },
+"client_phone_suggestion":
+{ Args: { "p_business_id": string,"p_client_id": string }; Returns: Json
+                           },
+"client_refund_event":
+{ Args: { "p_account": string,"p_object": Json }; Returns: string
+                           },
+"client_refund_given":
+{ Args: { "p_business_id": string,"p_id": string,"p_method": string }; Returns: boolean
+                           },
+"client_refund_retry":
+{ Args: { "p_business_id": string,"p_id": string }; Returns: boolean
                            },
 "client_request_fee":
 { Args: { "p_appointment_id": string,"p_business_id": string }; Returns: boolean
@@ -1713,6 +1758,9 @@ isOneToOne: false
                            },
 "create_form_template":
 { Args: { "p_business_id": string,"p_draft": Json,"p_request_id": string }; Returns: Json
+                           },
+"create_group_quote":
+{ Args: { "p_business_id": string,"p_draft": Json,"p_request_id": string,"p_token_hash": string }; Returns: Json
                            },
 "create_public_booking":
 { Args: { "p_client_ip": unknown,"p_email": string,"p_expected_duration_minutes"?: number,"p_expected_price_cents"?: number,"p_first_name": string,"p_last_name"?: string,"p_option_choice_ids"?: (string)[],"p_phone"?: string,"p_quote_ref"?: string,"p_request_id": string,"p_service_id": string,"p_slug": string,"p_starts_at": string }; Returns: {
@@ -1864,6 +1912,9 @@ isOneToOne: false
 "email_outbox_release":
 { Args: { "p_claim_id": string,"p_id": string }; Returns: boolean
                            },
+"erase_group_quote_personal_data":
+{ Args: { "p_business_id": string,"p_quote_id": string }; Returns: Json
+                           },
 "expire_site_photo_conversions":
 { Args: { "p_limit": number }; Returns: number
                            },
@@ -1887,9 +1938,12 @@ isOneToOne: false
 "get_public_availability_calendar":
 { Args: { "p_from": string,"p_option_choice_ids"?: (string)[],"p_service_id": string,"p_slug": string,"p_to": string }; Returns: Json
                            },
+"get_public_booking_paused":
+{ Args: { "p_slug": string }; Returns: boolean
+                           },
 "get_public_business":
 { Args: { "p_slug": string }; Returns: {
-              "cancellation_policy": string,"client_term": string,"currency": string,"description": string,"location": string,"logo_path": string,"maximum_booking_advance_days": number,"minimum_booking_notice_minutes": number,"name": string,"slot_interval_minutes": number,"slug": string,"timezone": string,"today": string,"waitlist_enabled": boolean
+              "cancellation_policy": string,"client_term": string,"currency": string,"description": string,"location": string,"logo_path": string,"maximum_booking_advance_days": number,"minimum_booking_notice_minutes": number,"name": string,"require_client_phone": boolean,"slot_interval_minutes": number,"slug": string,"timezone": string,"today": string,"waitlist_enabled": boolean
             }[]
                            },
 "get_public_business_hours":
@@ -1902,6 +1956,12 @@ isOneToOne: false
                            },
 "get_public_catalog":
 { Args: { "p_slug": string }; Returns: Json
+                           },
+"get_public_clients_word":
+{ Args: { "p_slug": string }; Returns: string
+                           },
+"get_public_group_quote":
+{ Args: { "p_token_hash": string }; Returns: Json
                            },
 "get_public_next_slots":
 { Args: { "p_slug": string }; Returns: {
@@ -1928,6 +1988,17 @@ isOneToOne: false
                            },
 "get_team":
 { Args: { "p_business_id": string }; Returns: Json
+                           },
+"group_quote_claim_acceptance":
+{ Args: { "p_quote_id": string }; Returns: {
+              "business_name": string,"claimed_at": string,"client_name": string,"currency": string,"email": string,"quote_id": string,"title": string,"total_cents": number
+            }[]
+                           },
+"group_quote_settle_acceptance":
+{ Args: { "p_claimed_at": string,"p_quote_id": string,"p_sent": boolean }; Returns: boolean
+                           },
+"group_quotes_purge":
+{ Args: Record<PropertyKey, never>; Returns: number
                            },
 "growth_authorize":
 { Args: { "p_fence": number,"p_occurrence_id": string,"p_unsubscribe_token_hash": string }; Returns: Json
@@ -1964,7 +2035,7 @@ isOneToOne: false
 { Args: { "target_business_id": string }; Returns: boolean
                            },
 "issue_gift_card":
-{ Args: { "p_amount_cents": number,"p_business_id": string,"p_buyer_name": string,"p_code": string,"p_personal_message"?: string,"p_recipient_email"?: string,"p_recipient_name": string,"p_valid_months"?: number }; Returns: Json
+{ Args: { "p_amount_cents": number,"p_business_id": string,"p_buyer_name": string,"p_code": string,"p_personal_message"?: string,"p_recipient_email"?: string,"p_recipient_name": string,"p_request_id"?: string,"p_valid_months"?: number }; Returns: Json
                            },
 "issue_unsubscribe_link":
 { Args: { "p_business_id": string,"p_channel": string,"p_client_id": string,"p_token_hash": string }; Returns: string
@@ -1972,11 +2043,17 @@ isOneToOne: false
 "list_form_templates":
 { Args: { "p_business_id": string }; Returns: Json
                            },
+"list_group_quotes":
+{ Args: { "p_business_id": string }; Returns: Json
+                           },
 "loyalty_adjust_points":
 { Args: { "p_business_id": string,"p_client_id": string,"p_points_delta": number,"p_reason": string,"p_request_id": string }; Returns: string
                            },
 "loyalty_cancel_redemption":
 { Args: { "p_business_id": string,"p_reason"?: string,"p_redemption_id": string }; Returns: undefined
+                           },
+"loyalty_card_look":
+{ Args: { "p_business_id": string }; Returns: Json
                            },
 "loyalty_client_ledger":
 { Args: { "p_before_seq"?: number,"p_business_id": string,"p_client_id": string,"p_limit"?: number }; Returns: {
@@ -2006,6 +2083,9 @@ isOneToOne: false
                            },
 "loyalty_reverse_adjustment":
 { Args: { "p_business_id": string,"p_entry_id": string,"p_reason"?: string }; Returns: string
+                           },
+"loyalty_set_card_look":
+{ Args: { "p_business_id": string,"p_expected_version": number,"p_look": Json }; Returns: Json
                            },
 "loyalty_set_growth_rules":
 { Args: { "p_business_id": string,"p_expected_version": number,"p_referral_points": number,"p_tiers": Json,"p_window_days": number }; Returns: Json
@@ -2078,6 +2158,11 @@ isOneToOne: false
 "platform_checkout_target":
 { Args: { "p_business_id": string,"p_command_id": string }; Returns: Json
                            },
+"platform_claim_trial_emails":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "business_id": string,"email": string,"ends_at": string,"kind": string
+            }[]
+                           },
 "platform_claim_welcome":
 { Args: { "p_business_id": string }; Returns: {
               "business_id": string,"claimed_at": string,"email": string
@@ -2091,6 +2176,9 @@ isOneToOne: false
                            },
 "platform_forget_stripe_subscription":
 { Args: { "p_business_id": string,"p_subscription_id": string }; Returns: undefined
+                           },
+"platform_give_feedback":
+{ Args: { "p_answer": string,"p_business_id": string,"p_disliked": string,"p_kind": string,"p_liked": string,"p_note": string }; Returns: undefined
                            },
 "platform_ingest_event":
 { Args: { "p_event": Json }; Returns: string
@@ -2118,6 +2206,9 @@ isOneToOne: false
                            },
 "platform_set_flag":
 { Args: { "p_enabled": boolean,"p_key": string,"p_note": string }; Returns: Json
+                           },
+"platform_settle_trial_email":
+{ Args: { "p_business_id": string,"p_kind": string }; Returns: undefined
                            },
 "platform_settle_welcome":
 { Args: { "p_business_id": string,"p_claimed_at": string,"p_sent": boolean }; Returns: boolean
@@ -2271,6 +2362,9 @@ isOneToOne: false
                            },
 "revoke_business_ical_feed":
 { Args: { "p_business_id": string }; Returns: Json
+                           },
+"revoke_group_quote":
+{ Args: { "p_business_id": string,"p_quote_id": string }; Returns: Json
                            },
 "revoke_site_asset":
 { Args: { "p_actor": string,"p_asset_id": string,"p_business_id": string }; Returns: undefined
@@ -2453,7 +2547,7 @@ isOneToOne: false
                            }
           }
           Enums: {
-            "appointment_status": "confirmed"|"completed"|"cancelled"|"no_show","availability_exception_kind": "closed"|"blocked"|"open_override","business_member_role": "owner"|"admin"|"practitioner","email_event_status": "pending"|"processing"|"sent"|"failed"|"cancelled","email_event_type": "booking_confirmation"|"appointment_reminder"|"appointment_changed"|"appointment_cancelled"|"points_earned"|"reward_unlocked"|"reactivation","loyalty_accrual_mode": "appointment"|"spend","loyalty_event_type": "appointment_completed"|"manual_adjustment"|"reward_redeemed"|"correction"|"referral_reward","reward_redemption_status": "issued"|"fulfilled"|"cancelled","reward_type": "percentage_discount"|"fixed_discount"|"free_service"
+            "appointment_status": "confirmed"|"completed"|"cancelled"|"no_show","availability_exception_kind": "closed"|"blocked"|"open_override","business_member_role": "owner"|"admin"|"practitioner","email_event_status": "pending"|"processing"|"sent"|"failed"|"cancelled","email_event_type": "booking_confirmation"|"appointment_reminder"|"appointment_changed"|"appointment_cancelled"|"points_earned"|"reward_unlocked"|"reactivation"|"payment_refunded","loyalty_accrual_mode": "appointment"|"spend","loyalty_event_type": "appointment_completed"|"manual_adjustment"|"reward_redeemed"|"correction"|"referral_reward","reward_redemption_status": "issued"|"fulfilled"|"cancelled","reward_type": "percentage_discount"|"fixed_discount"|"free_service"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -2569,7 +2663,7 @@ export type CompositeTypes<
 export const Constants = {
   "public": {
           Enums: {
-            "appointment_status": ["confirmed", "completed", "cancelled", "no_show"],"availability_exception_kind": ["closed", "blocked", "open_override"],"business_member_role": ["owner", "admin", "practitioner"],"email_event_status": ["pending", "processing", "sent", "failed", "cancelled"],"email_event_type": ["booking_confirmation", "appointment_reminder", "appointment_changed", "appointment_cancelled", "points_earned", "reward_unlocked", "reactivation"],"loyalty_accrual_mode": ["appointment", "spend"],"loyalty_event_type": ["appointment_completed", "manual_adjustment", "reward_redeemed", "correction", "referral_reward"],"reward_redemption_status": ["issued", "fulfilled", "cancelled"],"reward_type": ["percentage_discount", "fixed_discount", "free_service"]
+            "appointment_status": ["confirmed", "completed", "cancelled", "no_show"],"availability_exception_kind": ["closed", "blocked", "open_override"],"business_member_role": ["owner", "admin", "practitioner"],"email_event_status": ["pending", "processing", "sent", "failed", "cancelled"],"email_event_type": ["booking_confirmation", "appointment_reminder", "appointment_changed", "appointment_cancelled", "points_earned", "reward_unlocked", "reactivation", "payment_refunded"],"loyalty_accrual_mode": ["appointment", "spend"],"loyalty_event_type": ["appointment_completed", "manual_adjustment", "reward_redeemed", "correction", "referral_reward"],"reward_redemption_status": ["issued", "fulfilled", "cancelled"],"reward_type": ["percentage_discount", "fixed_discount", "free_service"]
           }
         }
 } as const

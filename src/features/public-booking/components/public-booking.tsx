@@ -57,6 +57,7 @@ export function PublicBooking({
   catalog,
   travelConfig = null,
   cardKey = null,
+  paused = false,
   embedded = false,
   format = "classic",
   gallery,
@@ -83,6 +84,8 @@ export function PublicBooking({
   travelConfig?: PublicTravelConfigDto | null;
   /** Stripe's public key, for the services that ask her card. */
   cardKey?: string | null;
+  /** The page takes no booking for now: said before a slot is chosen. */
+  paused?: boolean;
   /**
    * Inside her mini-site's booking sheet: the steps only (the site already
    * says who she is), in a <div> rather than the page's <main>.
@@ -187,6 +190,7 @@ export function PublicBooking({
 
   useImperativeHandle(backRef, () => () => {
     if (flow.isSending) return true;
+    if (paused && flow.step !== "payment") return false;
     if (flow.gone || flow.step === "service" || flow.step === "done")
       return false;
     if (flow.step === "slot" && position.fromMonth) {
@@ -258,7 +262,12 @@ export function PublicBooking({
         </header>
       )}
 
-      {flow.gone ? (
+      {paused && flow.step !== "payment" && flow.step !== "done" ? (
+        <Notice tone="info" title="Réservations en pause">
+          Les réservations en ligne sont fermées pour le moment. Pour un
+          rendez-vous, contactez directement {business.name}.
+        </Notice>
+      ) : flow.gone ? (
         <Notice tone="warning" title="Réservation indisponible">
           Cette page de réservation n’est plus disponible. Contactez
           l’établissement directement.

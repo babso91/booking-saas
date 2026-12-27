@@ -14,6 +14,11 @@ import {
   getSetupProgress,
   setupComplete,
 } from "@/features/businesses/data/setup-progress";
+import { CONFLICT_HORIZON_MS } from "@/features/calendar/client/conflicts";
+import { ConflictBanner } from "@/features/calendar/components/conflict-banner";
+import { listConflicts } from "@/features/calendar/data/connection";
+import { PageStopBox } from "@/features/platform-billing/components/page-stop-box";
+import { readPageStop } from "@/features/platform-billing/page-stop";
 import { SetupChecklist } from "@/features/onboarding/components/setup-checklist";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { readBusinessTime } from "@/lib/time/business-time";
@@ -32,11 +37,21 @@ export default async function AgendaPage({ searchParams }: PageProps<"/app">) {
   if (focus === "jour") redirect("/app/today");
   // The business's date today, from the calendar authority (PostgreSQL).
   const client = await createServerSupabaseClient();
-  const [{ today }, progress, signature] = await Promise.all([
+  const now = new Date();
+  const [{ today }, progress, signature, conflicts, stop] = await Promise.all([
     readBusinessTime(client, business.id),
     // What is still to configure (services, hours), from real data.
     getSetupProgress(client, business.id),
     hasSignatureAgenda(client, business.id),
+    // Only a warning: the agenda opens without it.
+    listConflicts(
+      { client, userId: user.id, businessId: business.id },
+      {
+        from: now.toISOString(),
+        to: new Date(now.getTime() + CONFLICT_HORIZON_MS).toISOString(),
+      },
+    ).catch(() => []),
+    readPageStop(business.role),
   ]);
 
   return (
@@ -51,6 +66,13 @@ export default async function AgendaPage({ searchParams }: PageProps<"/app">) {
           <SetupChecklist progress={progress} compact />
         </div>
       )}
+      {/* Her agenda keeps its room: only when it is time to act. */}
+      {stop && stop.urgency !== "calm" ? <PageStopBox stop={stop} /> : null}
+      <ConflictBanner
+        appointmentIds={[
+          ...new Set(conflicts.map((item) => item.appointmentId)),
+        ]}
+      />
       <AgendaView
         key={business.membershipId}
         businessName={business.name}

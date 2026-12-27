@@ -14,7 +14,7 @@ import { linkAction, StepHeading, whatsLeft } from "./booking-parts";
 
 const ORDER: ContactField[] = ["firstName", "lastName", "email", "phone"];
 
-/** Step 3: only what the booking needs (first name and email required). */
+/** Step 3: only what the booking needs (first name, email, a phone if asked). */
 export function ContactStep({
   flow,
   headingRef,
@@ -25,7 +25,7 @@ export function ContactStep({
   const { contact, contactErrors: errors, slot, service } = flow;
   const formRef = useRef<HTMLFormElement>(null);
   // Higani point 66: her first name and email are enough. Her phone is asked
-  // in plain sight, never required. Her name stays one tap away, open by
+  // in plain sight, required only if the business says so. Her name stays one tap away, open by
   // itself once there is something in it (her own, a draft taken back, a
   // correction asked).
   const [more, setMore] = useState(false);
@@ -138,7 +138,7 @@ export function ContactStep({
         />
         <TextField
           label="Téléphone"
-          optional
+          optional={!flow.business.requireClientPhone}
           type="tel"
           inputMode="tel"
           autoComplete="tel"

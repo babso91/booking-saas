@@ -338,7 +338,7 @@ export function TravelSettingsEditor({
     {
       id: "local",
       title: "À mon local",
-      description: `Tes ${words.clients} viennent te retrouver au salon ou à ton espace.`,
+      description: `Tes ${words.clients} viennent te retrouver là où tu travailles.`,
     },
     {
       id: "mobile",
@@ -549,7 +549,7 @@ export function TravelSettingsEditor({
                     markDirty();
                     setEnRouteEtaMinutes(e.target.value);
                   }}
-                  hint={`Pré-rempli quand tu préviens ${words.client === "cliente" ? "ta cliente" : "ton client"} avant de partir.`}
+                  hint={`Pré-rempli quand tu préviens ${words.yourClient} avant de partir.`}
                 />
               </div>
 

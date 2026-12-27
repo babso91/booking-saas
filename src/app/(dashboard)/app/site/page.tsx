@@ -10,7 +10,6 @@ import {
 import { showcaseOf } from "@/features/experience/catalog/model";
 import { siteFontClasses } from "@/features/experience/fonts";
 import { SiteStudio } from "@/features/experience/studio/site-studio";
-import { ClientTermProvider } from "@/features/experience/studio/wording";
 import { readPublicAddress } from "@/features/public-address/data";
 import { publicReviews } from "@/features/reviews/data";
 import { listSitePhotos } from "@/features/sites/data/photos";
@@ -61,49 +60,44 @@ export default async function SiteStudioPage({
     : null;
 
   return (
-    // shortcut: « clients » for all until her choice (#177, getWordingAction)
-    // reaches this branch; then read it here.
-    <ClientTermProvider term="client">
-      <SiteStudio
-        // One studio per identity: nothing typed or read for one business
-        // is ever shown, kept or saved under another.
-        key={areaIdentityKey(areaIdentityOf({ user, business }))}
-        site={site}
-        // A business without a site yet is on Core until told otherwise.
-        plan={site?.plan ?? "core"}
-        online={
-          online
-            ? {
-                config: online.config,
-                number: online.number,
-                publishedAt: online.publishedAt,
-              }
-            : null
-        }
-        catalog={catalog ? showcaseOf(catalog) : []}
-        businessName={business.name}
-        slug={business.slug}
-        businessId={business.id}
-        photos={photos.map((photo) => ({ id: photo.id, status: photo.status }))}
-        fontClasses={siteFontClasses}
-        hours={hours}
-        reviews={reviews}
-        // Her space links straight to « Partager » here; « naissance » shows
-        // her tree being born again, as at her first publication.
-        openShare={["partager", "naissance"].includes(
-          String((await searchParams).ouvrir),
-        )}
-        publicCode={publicCode}
-        bookingRules={
-          settings?.data
-            ? {
-                horizonDays: settings.data.maximum_booking_advance_days,
-                cancellationLeadMinutes:
-                  settings.data.cancellation_lead_minutes,
-              }
-            : null
-        }
-      />
-    </ClientTermProvider>
+    <SiteStudio
+      // One studio per identity: nothing typed or read for one business
+      // is ever shown, kept or saved under another.
+      key={areaIdentityKey(areaIdentityOf({ user, business }))}
+      site={site}
+      // A business without a site yet is on Core until told otherwise.
+      plan={site?.plan ?? "core"}
+      online={
+        online
+          ? {
+              config: online.config,
+              number: online.number,
+              publishedAt: online.publishedAt,
+            }
+          : null
+      }
+      catalog={catalog ? showcaseOf(catalog) : []}
+      businessName={business.name}
+      slug={business.slug}
+      businessId={business.id}
+      photos={photos.map((photo) => ({ id: photo.id, status: photo.status }))}
+      fontClasses={siteFontClasses}
+      hours={hours}
+      reviews={reviews}
+      // Her space links straight to « Partager » here; « naissance » shows
+      // her tree being born again, as at her first publication.
+      openShare={["partager", "naissance"].includes(
+        String((await searchParams).ouvrir),
+      )}
+      publicCode={publicCode}
+      bookingRules={
+        settings?.data
+          ? {
+              horizonDays: settings.data.maximum_booking_advance_days,
+              cancellationLeadMinutes: settings.data.cancellation_lead_minutes,
+            }
+          : null
+      }
+    />
   );
 }

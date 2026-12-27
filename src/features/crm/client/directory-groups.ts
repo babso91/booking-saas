@@ -27,7 +27,7 @@ const labelOf: Record<
   last_visit: ({ lastCompletedVisitAt }) =>
     lastCompletedVisitAt
       ? monthAndYear(lastCompletedVisitAt)
-      : "Pas encore venues",
+      : "Pas encore de visite",
   newest: ({ createdAt }) => monthAndYear(createdAt),
   most_visits: () => null,
 };

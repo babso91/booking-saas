@@ -88,7 +88,7 @@ const UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
 const BOOKING_MARKER = new RegExp(`booking-saas:(${UUID})(?::(${UUID}))?`);
 
 export function bookingCalendarDescription(marker: string, nonce: string) {
-  return `Rendez-vous copiés depuis Booking. Booking reste la référence : une modification faite ici n’est pas reprise. Identifiant technique : booking-saas:${marker}:${nonce}`;
+  return `Rendez-vous copiés depuis Higani. Higani reste la référence : une modification faite ici n’est pas reprise. Identifiant technique : booking-saas:${marker}:${nonce}`;
 }
 
 /** Google's custom event ids: base32hex (a-v, 0-9), 5 to 1024 characters. */

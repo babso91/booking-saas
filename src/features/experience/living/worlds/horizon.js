@@ -465,7 +465,11 @@ const horizon = {
             base2.v = base2.to;
           }
         }
-        for (const s of [hour, ...lean, rise, flash, room, base2]) {
+        // Her name stands up in the same time on every phone, however few images it draws.
+        for (let left = Math.min(f.real, 4); left > 0; left -= 0.02)
+          rise.step(Math.min(left, 0.02));
+        if (f.still) rise.v = rise.to;
+        for (const s of [hour, ...lean, flash, room, base2]) {
           if (f.still) {
             s.v = s.to;
             s.speed = 0;

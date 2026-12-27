@@ -162,6 +162,7 @@ export async function cancelAppointmentAction(input: unknown) {
           status: "cancelled",
           cancellationReason: data.reason,
         },
+        data.requestedByClient,
       );
       kickCalendarOutbound({ businessId });
       kickEmailOutbox({ businessId });

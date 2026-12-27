@@ -2,6 +2,7 @@
 
 import { useRef, useState } from "react";
 
+import { useClientWords } from "@/features/experience/studio/wording";
 import { Button } from "@/components/ui/button";
 import { ChoiceChips } from "@/components/ui/choice-chips";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -35,7 +36,7 @@ export function wallClockLabel(wallClock: string) {
 }
 
 const nameOf = (client: ClosureAppointment["client"]) =>
-  [client.firstName, client.lastName].filter(Boolean).join(" ") || "Cliente";
+  [client.firstName, client.lastName].filter(Boolean).join(" ") || "Sans nom";
 
 type Choice = { action: "cancel" | "move"; date: string; time: string };
 
@@ -61,6 +62,7 @@ export function ClosurePlanner({
   onBack: () => void;
 }) {
   const [preview, setPreview] = useState(initial);
+  const { clients } = useClientWords();
   const [choices, setChoices] = useState<Record<string, Choice>>({});
   const [message, setMessage] = useState("");
   const [confirming, setConfirming] = useState(false);
@@ -103,7 +105,7 @@ export function ClosurePlanner({
         .filter(Boolean)
         .join(", ") +
       (told
-        ? `. ${plural(told, "cliente sera prévenue", "clientes seront prévenues")} par e-mail.`
+        ? `. ${plural(told, "personne sera prévenue", "personnes seront prévenues")} par e-mail.`
         : ".")
     : "Aucun rendez-vous à venir sur ces dates.";
 
@@ -243,10 +245,10 @@ export function ClosurePlanner({
                 ) : null}
                 <p className="text-[13.5px] text-ink-muted">
                   {!appointment.client.email
-                    ? `Pas d’e-mail : préviens-la toi-même${appointment.client.phone ? ` au ${appointment.client.phone}` : ""}.`
+                    ? `Pas d’e-mail : à prévenir toi-même${appointment.client.phone ? ` au ${appointment.client.phone}` : ""}.`
                     : appointment.begun && choice.action === "cancel"
-                      ? "Déjà commencé : elle ne sera pas prévenue par e-mail."
-                      : "Elle sera prévenue par e-mail."}
+                      ? "Déjà commencé : aucun e-mail ne partira."
+                      : "Un e-mail partira."}
                 </p>
                 {rowError === appointment.id && errorMessage ? (
                   <p className="text-[13.5px] font-medium text-danger">
@@ -261,7 +263,7 @@ export function ClosurePlanner({
 
       {told ? (
         <TextAreaField
-          label="Un mot pour tes clientes"
+          label={`Un mot pour tes ${clients}`}
           optional
           hint="Il apparaît dans l’e-mail, après l’annonce de la fermeture. Sans lien : celui pour reprendre rendez-vous est ajouté."
           error={
@@ -281,8 +283,8 @@ export function ClosurePlanner({
       {untold.length ? (
         <Notice tone="info">
           {untold.length === 1
-            ? `${nameOf(untold[0]!.client)} n’a pas d’e-mail : pense à la prévenir.`
-            : `${untold.map((a) => nameOf(a.client)).join(", ")} n’ont pas d’e-mail : pense à les prévenir.`}
+            ? `${nameOf(untold[0]!.client)} n’a pas d’e-mail : à prévenir toi-même.`
+            : `${untold.map((a) => nameOf(a.client)).join(", ")} n’ont pas d’e-mail : à prévenir toi-même.`}
         </Notice>
       ) : null}
 
@@ -299,7 +301,7 @@ export function ClosurePlanner({
           disabled={pending || incomplete || linked}
           onClick={() => setConfirming(true)}
         >
-          {told ? "Fermer et prévenir mes clientes" : "Fermer ces dates"}
+          {told ? `Fermer et prévenir mes ${clients}` : "Fermer ces dates"}
         </Button>
         <Button size="md" variant="ghost" disabled={pending} onClick={onBack}>
           Retour
@@ -318,7 +320,7 @@ export function ClosurePlanner({
       >
         <p className="text-sm text-ink-muted">
           C’est fait d’un coup : les annulations et les reports, la fermeture et
-          les e-mails. Les clientes ne pourront plus réserver sur ces dates.
+          les e-mails. Plus personne ne pourra réserver sur ces dates.
         </p>
       </ConfirmDialog>
     </section>

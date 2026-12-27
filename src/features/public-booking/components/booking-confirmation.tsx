@@ -109,8 +109,8 @@ export function BookingConfirmation({
 
       {simulated ? (
         <Notice tone="info" title="Simulation : rien n’a été réservé">
-          Aucun rendez-vous, créneau bloqué, fiche cliente ni e-mail. Voici ce
-          que verra ta cliente après avoir confirmé.
+          Aucun rendez-vous, créneau bloqué, fiche ni e-mail. Voici ce qui
+          s’affiche après une vraie confirmation.
         </Notice>
       ) : confirmed ? (
         <Notice tone="success" title={`${booking.businessName} vous attend.`}>
@@ -260,12 +260,15 @@ function paidRows(
   if (!paid) return [];
   if (paid.policy.mode === "card_hold")
     return [["Carte", "Enregistrée, rien n’a été débité"]];
+  const left = priceCents - paid.amountCents;
   return [
     [
-      `${depositWords[paid.policy.label].title} payé${paid.policy.label === "arrhes" ? "es" : ""}`,
+      `${depositWords[paid.policy.label].title} payé${{ acompte: "", arrhes: "es", total: "e" }[paid.policy.label]}`,
       formatPrice(paid.amountCents, currency),
     ],
-    ["Reste à régler", formatPrice(priceCents - paid.amountCents, currency)],
+    ...(left > 0
+      ? [["Reste à régler", formatPrice(left, currency)] as [string, ReactNode]]
+      : []),
   ];
 }
 

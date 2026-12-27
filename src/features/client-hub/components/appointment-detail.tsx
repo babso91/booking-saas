@@ -14,9 +14,10 @@ import {
 import { formatPrice } from "@/features/agenda/client/money";
 import { serviceLinkPath } from "@/features/catalog/service-link";
 import { directionsHref } from "@/features/experience/practical";
+import { Notice } from "@/components/ui/notice";
 import { AddToCalendar } from "@/features/public-booking/components/booking-confirmation";
 
-import { fetchAppointment } from "../client/api";
+import { fetchAppointment, fetchBalance } from "../client/api";
 import {
   appointmentStatus,
   duration,
@@ -29,13 +30,19 @@ import type { ClientHubPracticalDto } from "../types";
 import { DateTile, HubErrorNotice, Loading, Pill, Skeleton } from "./hub-parts";
 import { HubPage, bookingHref, hubHref } from "./hub-shell";
 import { AppointmentCancellation } from "./appointment-cancel";
+import { AppointmentMove } from "./appointment-move";
+import { AppointmentBalance } from "./balance";
+import { VisitForms } from "./visit-forms";
 
 export function HubAppointmentDetail({
   businessId,
   appointmentId,
+  cardKey = null,
 }: {
   businessId: string;
   appointmentId: string;
+  /** Stripe's public key; none: nothing is paid online here. */
+  cardKey?: string | null;
 }) {
   return (
     // Standalone: reached from its email, the appointment may belong to a
@@ -46,6 +53,7 @@ export function HubAppointmentDetail({
           businessId={businessId}
           listed={business !== null}
           appointmentId={appointmentId}
+          cardKey={cardKey}
         />
       )}
     </HubPage>
@@ -56,15 +64,24 @@ function Detail({
   businessId: id,
   listed,
   appointmentId,
+  cardKey,
 }: {
   businessId: string;
   /** Her space lists the business (else: reached from the email only). */
   listed: boolean;
   appointmentId: string;
+  cardKey: string | null;
 }) {
   const [openedAt] = useState(() => Date.now());
+  const [moved, setMoved] = useState(false);
   const read = useHubRead(`${id}:${appointmentId}`, (signal) =>
     fetchAppointment(id, appointmentId, signal),
+  );
+  // What was paid online: the rest once it has begun, and what comes back if
+  // it is cancelled.
+  const balance = useHubRead(
+    cardKey ? `${id}:${appointmentId}:balance` : null,
+    (signal) => fetchBalance(id, appointmentId, signal),
   );
   const back = (
     <Link
@@ -136,6 +153,13 @@ function Detail({
         className="flex flex-col gap-5"
         aria-labelledby="appointment-title"
       >
+        {moved && upcoming ? (
+          <Notice tone="success" title="Rendez-vous déplacé">
+            C’est maintenant {longDay(appointment.startsAt, zone)} à{" "}
+            {timeOf(appointment.startsAt, zone)}. Si vous aviez ajouté l’ancien
+            à votre agenda, pensez à le remplacer.
+          </Notice>
+        ) : null}
         <div className="grain relative isolate flex animate-rise flex-col gap-6 overflow-hidden rounded-[32px] border border-line bg-[linear-gradient(150deg,#fffcf8_0%,#f6ebe1_100%)] p-5 sm:p-8">
           <div
             aria-hidden="true"
@@ -191,6 +215,25 @@ function Detail({
           ) : null}
         </div>
 
+        {/* Never due before the visit has begun: until then, a failed read
+            is said where it matters, before cancelling. */}
+        {cardKey &&
+        (balance.status === "ready" ||
+          Date.parse(appointment.startsAt) <= openedAt ||
+          appointment.status !== "confirmed") ? (
+          <AppointmentBalance
+            businessId={id}
+            appointment={appointment}
+            cardKey={cardKey}
+            read={balance}
+          />
+        ) : null}
+
+        {/* Only a business that opened her space can ask her something. */}
+        {listed && upcoming ? (
+          <VisitForms businessId={id} appointmentId={appointment.id} />
+        ) : null}
+
         {practical ? (
           <BeforeComing practical={practical} onRetry={read.reload} />
         ) : null}
@@ -213,11 +256,32 @@ function Detail({
               </p>
             ) : null}
           </div>
+          <AppointmentMove
+            key={`move:${appointment.id}:${appointment.actions?.version ?? "none"}`}
+            businessId={id}
+            appointment={appointment}
+            paidOnline={
+              balance.status === "ready" && balance.data.ifCancelled !== null
+            }
+            cardKept={
+              balance.status === "ready" && balance.data.feeIfCancelled !== null
+            }
+            onMoved={() => {
+              setMoved(true);
+              read.reload();
+              balance.reload();
+            }}
+            onStale={read.reload}
+          />
           <AppointmentCancellation
             key={`${appointment.id}:${appointment.actions?.version ?? "none"}`}
             businessId={id}
             appointment={appointment}
-            onChanged={read.reload}
+            money={cardKey ? balance : null}
+            onChanged={() => {
+              read.reload();
+              balance.reload();
+            }}
           />
           <p className="flex items-start gap-2 rounded-2xl bg-sand/60 px-4 py-3 text-[14px] leading-relaxed text-ink-soft">
             <InfoIcon size={17} className="mt-0.5 shrink-0" />

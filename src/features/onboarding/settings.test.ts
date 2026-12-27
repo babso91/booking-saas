@@ -62,7 +62,7 @@ describe("human formatting", () => {
         bufferMinutes: 0,
       }),
     ).toBe(
-      "Tes clientes pourront réserver 3 mois à l’avance, jusqu’à 2 h avant, sans pause entre deux rendez-vous.",
+      "Ta clientèle pourra réserver 3 mois à l’avance, jusqu’à 2 h avant, sans pause entre deux rendez-vous.",
     );
   });
 });

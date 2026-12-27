@@ -362,7 +362,7 @@ describe("a day written down — phone", () => {
       ],
     );
     expect(await screen.findByText("Terminé")).toBeTruthy();
-    expect(screen.getByText("Absente")).toBeTruthy();
+    expect(screen.getByText("Absence")).toBeTruthy();
     expect(
       screen.getByRole("button", { name: /Déjeuner, jusqu’à 13:00/ }),
     ).toBeTruthy();

@@ -97,7 +97,7 @@ export function contactFieldErrors(
       const field = key as ContactField;
       errors[field] =
         error.code === "client_email_conflict" && field === "email"
-          ? "Cet email est déjà celui d’une autre cliente."
+          ? "Cet email est déjà celui d’une autre fiche."
           : serverFieldCopy[field];
     }
   }

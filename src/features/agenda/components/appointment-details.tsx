@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -13,20 +13,28 @@ import {
   NoteIcon,
   UserIcon,
 } from "@/components/ui/icons";
-import {
-  cancelAppointmentAction,
-  setAppointmentStatusAction,
-} from "@/features/agenda/actions/agenda";
 import type { AgendaAppointmentDto } from "@/features/agenda/data/agenda";
 import { callAction, type UiError } from "@/features/auth/client/call-action";
+import { AppointmentForms } from "@/features/client-forms/components/appointment-forms";
 
 import { formatDuration, formatFullDate, timeOf } from "../client/dates";
 import { formatPrice } from "../client/money";
 import { timeWithOccurrence } from "../client/occurrence";
+import { useVisitActions } from "../client/visit-actions";
 import type { Zone } from "../client/zone";
 import { AgendaError, TextAction } from "./agenda-error";
 import { AppointmentHistory } from "./appointment-history";
+import { RepeatAppointment } from "./repeat-appointment";
 import { StatusBadge } from "./status-badge";
+import {
+  CardKept,
+  IfAbsent,
+  mattersWhoCancels,
+  PaidOnline,
+  useVisitMoney,
+  WhoCancels,
+  type Canceller,
+} from "./visit-money";
 import { FieldQuickActions } from "@/features/travel-zones/components/field-quick-actions";
 
 type Transition = "completed" | "no_show" | "confirmed" | "cancelled";
@@ -41,9 +49,9 @@ const confirmCopy: Record<
     label: "Marquer terminé",
   },
   no_show: {
-    title: "Marquer comme absente ?",
-    description: "La cliente ne s’est pas présentée. Le créneau reste occupé.",
-    label: "Marquer absente",
+    title: "Marquer une absence ?",
+    description: "La personne ne s’est pas présentée. Le créneau reste occupé.",
+    label: "Marquer une absence",
   },
   confirmed: {
     title: "Remettre en confirmé ?",
@@ -72,10 +80,10 @@ export function AppointmentDetails({
   onEdit,
   onUpdated,
   onRefresh,
-  preview = false,
+  onRepeated,
+  frozenNow,
 }: {
   appointment: AgendaAppointmentDto;
-  preview?: boolean;
   /** The business zone sent by the server, or null (labels without offsets). */
   zone: Zone | null;
   /** Optional business display name used in 1-tap WhatsApp/SMS templates. */
@@ -85,14 +93,23 @@ export function AppointmentDetails({
   onEdit: () => void;
   onUpdated: (appointment: AgendaAppointmentDto) => void;
   onRefresh: () => Promise<UiError | null>;
+  /** New dates were added to the agenda. */
+  onRepeated: () => void;
+  /** A preview's own time, on its invented day. */
+  frozenNow?: number;
 }) {
   const [pending, setPending] = useState<Transition | null>(null);
   const [confirming, setConfirming] = useState<Transition | null>(null);
   const [reason, setReason] = useState("");
+  const [who, setWho] = useState<Canceller | null>(null);
+  const [unsaid, setUnsaid] = useState(false);
+  const whoField = useRef<HTMLInputElement>(null);
+  const actions = useVisitActions();
+  const money = useVisitMoney(appointment);
   const [error, setError] = useState<UiError | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   // Read once per opening: only used to explain why an action is unavailable.
-  const [openedAt] = useState(() => Date.now());
+  const [openedAt] = useState(() => frozenNow ?? Date.now());
 
   const date = appointment.localStartsAt.slice(0, 10);
   const start = timeWithOccurrence(
@@ -104,18 +121,35 @@ export function AppointmentDetails({
   const started = openedAt >= Date.parse(appointment.startsAt);
   const status = appointment.status;
 
+  const asksWho = mattersWhoCancels(money);
+  const card = money.items.find((item) => item.state === "card");
+  const paid = money.items.filter((item) => item !== card);
+
+  function ask(transition: Transition) {
+    setWho(null);
+    setUnsaid(false);
+    setConfirming(transition);
+    if (transition === "cancelled" || transition === "no_show") money.read();
+  }
+
   async function apply(transition: Transition) {
-    if (preview || pending) return;
+    if (pending) return;
+    if (transition === "cancelled" && asksWho && !who) {
+      setUnsaid(true);
+      whoField.current?.focus();
+      return;
+    }
     setPending(transition);
     setError(null);
     const result = await callAction(() =>
       transition === "cancelled"
-        ? cancelAppointmentAction({
+        ? actions.cancelAppointmentAction({
             appointmentId: appointment.id,
             expectedVersion: appointment.version,
             reason: reason.trim() || undefined,
+            requestedByClient: who === "client",
           })
-        : setAppointmentStatusAction({
+        : actions.setAppointmentStatusAction({
             appointmentId: appointment.id,
             expectedVersion: appointment.version,
             status: transition,
@@ -147,15 +181,13 @@ export function AppointmentDetails({
         <p className="font-display text-[30px] leading-tight text-ink">
           {appointment.client.displayName}
         </p>
-        {!preview && (
-          <Link
-            href={`/app/clients/${appointment.client.id}`}
-            className="w-fit text-[14px] font-medium text-ink-soft underline decoration-line-strong underline-offset-4 hover:text-ink"
-          >
-            Voir sa fiche cliente
-            <span className="sr-only"> ({appointment.client.displayName})</span>
-          </Link>
-        )}
+        <Link
+          href={`/app/clients/${appointment.client.id}`}
+          className="w-fit text-[14px] font-medium text-ink-soft underline decoration-line-strong underline-offset-4 hover:text-ink"
+        >
+          Voir sa fiche
+          <span className="sr-only"> ({appointment.client.displayName})</span>
+        </Link>
         <p className="text-[16px] text-ink-soft">{appointment.service.name}</p>
       </div>
 
@@ -204,6 +236,16 @@ export function AppointmentDetails({
             · prix convenu à la réservation
           </span>
         </Detail>
+        {paid.length ? (
+          <Detail icon={<CoinsIcon size={17} />} label="Payé en ligne">
+            <PaidOnline items={paid} currency={appointment.currency} />
+          </Detail>
+        ) : null}
+        {card ? (
+          <Detail icon={<CoinsIcon size={17} />} label="Carte enregistrée">
+            <CardKept item={card} currency={appointment.currency} />
+          </Detail>
+        ) : null}
         <Detail icon={<UserIcon size={17} />} label="Origine">
           {appointment.source === "public"
             ? "Réservé en ligne"
@@ -239,76 +281,88 @@ export function AppointmentDetails({
           enRouteNotifiedAt={appointment.travel?.enRouteNotifiedAt}
           status={status}
           travelEnabled={travelEnabled}
-          lazyLoad={!preview && travelEnabled && appointment.travel !== null}
+          lazyLoad={travelEnabled && appointment.travel !== null}
         />
       ) : null}
+
+      <AppointmentForms
+        appointment={appointment}
+        timeZone={zone?.timeZone}
+        businessName={businessName?.trim()}
+        ahead={status === "confirmed" && !started}
+      />
 
       <div className="flex flex-col gap-2.5">
         <Button variant="secondary" size="md" fullWidth onClick={onEdit}>
           {status === "confirmed" ? "Modifier" : "Modifier la note"}
         </Button>
-        {!preview && (
-          <>
-            {status === "confirmed" || status === "no_show" ? (
-              <Button
-                size="md"
-                fullWidth
-                disabled={!started}
-                onClick={() => setConfirming("completed")}
-              >
-                Marquer terminé
-              </Button>
-            ) : null}
-            {status === "confirmed" ? (
-              <Button
-                variant="secondary"
-                size="md"
-                fullWidth
-                disabled={!started}
-                onClick={() => setConfirming("no_show")}
-              >
-                Marquer absente
-              </Button>
-            ) : null}
-            {!started && status === "confirmed" ? (
-              <p className="text-[13px] text-ink-muted">
-                Terminé et absente sont disponibles une fois le rendez-vous
-                commencé.
-              </p>
-            ) : null}
-            {status === "completed" ? (
-              <Link
-                href={{
-                  pathname: "/app/money",
-                  query: { visit: appointment.id },
-                }}
-                className="flex h-11 items-center justify-center gap-2 rounded-xl bg-ink px-4 text-[15px] font-medium text-paper-raised"
-              >
-                <CoinsIcon size={18} /> Noter le paiement
-              </Link>
-            ) : null}
-            {status === "completed" || status === "no_show" ? (
-              <Button
-                variant="ghost"
-                size="md"
-                fullWidth
-                onClick={() => setConfirming("confirmed")}
-              >
-                Remettre en confirmé
-              </Button>
-            ) : null}
-            {status === "confirmed" ? (
-              <Button
-                variant="ghost"
-                size="md"
-                fullWidth
-                onClick={() => setConfirming("cancelled")}
-              >
-                <span className="text-danger">Annuler le rendez-vous</span>
-              </Button>
-            ) : null}
-          </>
-        )}
+        {status === "confirmed" || status === "no_show" ? (
+          <Button
+            size="md"
+            fullWidth
+            disabled={!started}
+            onClick={() => ask("completed")}
+          >
+            Marquer terminé
+          </Button>
+        ) : null}
+        {status === "confirmed" ? (
+          <Button
+            variant="secondary"
+            size="md"
+            fullWidth
+            disabled={!started}
+            onClick={() => ask("no_show")}
+          >
+            Marquer une absence
+          </Button>
+        ) : null}
+        {!started && status === "confirmed" ? (
+          <p className="text-[13px] text-ink-muted">
+            Terminé et absence sont disponibles une fois le rendez-vous
+            commencé.
+          </p>
+        ) : null}
+        {status === "completed" ? (
+          <Link
+            href={{
+              pathname: "/app/money",
+              query: { visit: appointment.id },
+            }}
+            className="flex h-11 items-center justify-center gap-2 rounded-xl bg-ink px-4 text-[15px] font-medium text-paper-raised"
+          >
+            <CoinsIcon size={18} /> Noter le paiement
+          </Link>
+        ) : null}
+        {/* A home visit needs its address each time: noted one by one. */}
+        {(status === "confirmed" || status === "completed") &&
+        !appointment.travel ? (
+          <RepeatAppointment
+            appointment={appointment}
+            zone={zone}
+            onRepeated={onRepeated}
+          />
+        ) : null}
+        {status === "completed" || status === "no_show" ? (
+          <Button
+            variant="ghost"
+            size="md"
+            fullWidth
+            onClick={() => ask("confirmed")}
+          >
+            Remettre en confirmé
+          </Button>
+        ) : null}
+        {status === "confirmed" ? (
+          <Button
+            variant="ghost"
+            size="md"
+            fullWidth
+            onClick={() => ask("cancelled")}
+          >
+            <span className="text-danger">Annuler le rendez-vous</span>
+          </Button>
+        ) : null}
       </div>
 
       <AppointmentHistory
@@ -324,18 +378,38 @@ export function AppointmentDetails({
         tone={copy?.danger ? "danger" : "default"}
         state={pending ? "loading" : "idle"}
         onCancel={() => setConfirming(null)}
+        confirmDisabled={
+          money.state === "reading" &&
+          (confirming === "cancelled" || confirming === "no_show")
+        }
         onConfirm={() => confirming && apply(confirming)}
       >
         {confirming === "cancelled" ? (
-          <TextAreaField
-            label="Motif"
-            optional
-            rows={2}
-            value={reason}
-            maxLength={500}
-            onChange={(event) => setReason(event.target.value)}
-            placeholder="Empêchement de la cliente…"
-          />
+          <div className="flex flex-col gap-5">
+            <WhoCancels
+              money={money}
+              clientName={appointment.client.displayName}
+              currency={appointment.currency}
+              value={who}
+              onChange={(value) => {
+                setWho(value);
+                setUnsaid(false);
+              }}
+              missing={unsaid}
+              firstRef={whoField}
+            />
+            <TextAreaField
+              label="Motif"
+              optional
+              rows={2}
+              value={reason}
+              maxLength={500}
+              onChange={(event) => setReason(event.target.value)}
+              placeholder="Empêchement, maladie…"
+            />
+          </div>
+        ) : confirming === "no_show" ? (
+          <IfAbsent money={money} currency={appointment.currency} />
         ) : null}
       </ConfirmDialog>
     </div>

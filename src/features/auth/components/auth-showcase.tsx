@@ -15,8 +15,7 @@ export function AuthShowcase() {
       <div className="pointer-events-none absolute -bottom-48 -left-24 size-[480px] animate-drift rounded-full bg-[radial-gradient(circle_at_center,rgba(255,252,248,0.9),transparent_60%)] [animation-delay:-8s]" />
 
       <p className="relative max-w-sm text-[13px] font-medium tracking-[0.16em] text-ink-soft uppercase">
-        Pour les techniciennes cils, prothésistes ongulaires, brow artists et
-        coiffeuses indépendantes
+        Pour tous les métiers qui travaillent sur rendez-vous
       </p>
 
       <div className="relative my-10 flex flex-1 items-center justify-center">
@@ -27,7 +26,7 @@ export function AuthShowcase() {
               Jeudi 14 · 10:30
             </div>
             <p className="mt-3 font-display text-[26px] leading-tight text-ink">
-              Rehaussement de cils
+              Premier rendez-vous
             </p>
             <p className="mt-1 text-[13px] text-ink-soft">
               Camille R. · 1 h 15
@@ -64,8 +63,8 @@ export function AuthShowcase() {
 
       <figure className="relative max-w-md">
         <blockquote className="font-display text-[34px] leading-[1.1] tracking-[-0.01em] text-ink xl:text-[40px]">
-          Tes clientes réservent.{" "}
-          <em className="text-accent">Toi, tu te concentres sur ton art.</em>
+          Ta clientèle réserve.{" "}
+          <em className="text-accent">Toi, tu te concentres sur ton métier.</em>
         </blockquote>
       </figure>
     </div>

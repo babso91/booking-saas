@@ -27,6 +27,8 @@ import {
   type UiResult,
 } from "@/features/auth/client/call-action";
 import { describeError } from "@/features/auth/client/error-copy";
+import { civilDate } from "@/features/client-hub/client/format";
+import type { OnlineMoney } from "@/features/client-payments/contracts";
 import { monthOf } from "@/features/dashboard/carnet/folio";
 import { canMove } from "@/features/dashboard/route-continuity";
 import {
@@ -39,6 +41,7 @@ import {
   byDay,
   counts,
   euros,
+  givenBy,
   lineDetail,
   lineTitle,
   methodLabels,
@@ -58,13 +61,20 @@ import styles from "./money.module.css";
 // its line and lands in the total: that is the whole gesture.
 
 type Said = { text: string; undo?: string };
+/** A refund Stripe gave up, handed over instead. */
+type Given = { item: OnlineMoney; method: "cash" | "transfer" };
 type Method = (typeof receivedMethods)[number] | "offered" | "gift_card";
 
 export function MoneyRoom({
   initial,
+  refunds: firstRefunds,
+  timezone,
   visitId,
 }: {
   initial: MoneyBook;
+  /** Money paid online on its way back, or stuck; null: unread. */
+  refunds: OnlineMoney[] | null;
+  timezone: string;
   /** The visit whose payment she came to note. */
   visitId?: string;
 }) {
@@ -72,6 +82,7 @@ export function MoneyRoom({
   const actions = useMoneyActions();
   const [hidden, toggleHidden] = useHiddenMoney();
   const [book, setBook] = useState(initial);
+  const [refunds, setRefunds] = useState(firstRefunds);
   const [opened, setOpened] = useState(visitId ?? null);
   const [gone, setGone] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -86,6 +97,7 @@ export function MoneyRoom({
   const [adding, setAdding] = useState(false);
   const [removing, setRemoving] = useState<MoneyLine | null>(null);
   const [charging, setCharging] = useState<FeeVisit | null>(null);
+  const [giving, setGiving] = useState<Given | null>(null);
   const layer = useRef<HTMLDivElement>(null);
   const total = useRef<HTMLParagraphElement>(null);
   const reads = useRef(0);
@@ -109,9 +121,17 @@ export function MoneyRoom({
     else setError(result.error);
   }
 
+  async function readRefunds() {
+    const result = await callAction(() => actions.getOnlineMoneyAction({}));
+    // What was known stays on screen when it cannot be read again.
+    if (result.ok) setRefunds(result.data);
+  }
+
   // Left open overnight, "today" would still be yesterday.
   const wake = useEffectEvent(() => {
-    if (document.visibilityState === "visible" && !busy) void read();
+    if (document.visibilityState !== "visible" || busy) return;
+    void read();
+    void readRefunds();
   });
   useEffect(() => {
     const onWake = () => wake();
@@ -199,6 +219,33 @@ export function MoneyRoom({
     setBusy(null);
     setSaid({
       text: "Demandé à Stripe. La somme rejoindra ton total une fois prélevée.",
+    });
+  }
+
+  async function markGiven({ item, method }: Given) {
+    const result = await send(item.id, () =>
+      callAction(() => actions.markRefundGivenAction({ id: item.id, method })),
+    );
+    // Stripe may have sent it meanwhile: the list says so either way.
+    await readRefunds();
+    if (!result) return;
+    await read();
+    setOpened(null);
+    setBusy(null);
+    setSaid({
+      text: `Noté : ${euros(item.refundCents ?? item.amount, book.currency)} rendus ${givenBy(method)}. La somme est retirée de ton total.`,
+    });
+  }
+
+  async function retryRefund(item: OnlineMoney) {
+    const result = await send(item.id, () =>
+      callAction(() => actions.retryRefundAction({ id: item.id })),
+    );
+    await readRefunds();
+    if (!result) return;
+    setBusy(null);
+    setSaid({
+      text: "Remboursement relancé. Stripe réessaie dans quelques minutes.",
     });
   }
 
@@ -301,6 +348,48 @@ export function MoneyRoom({
               </Notice>
             ) : null}
 
+            {refunds === null ? (
+              <Notice
+                tone="warning"
+                title="Les remboursements n’ont pas pu être lus"
+                action={
+                  <TextAction onClick={() => void readRefunds()}>
+                    Réessayer
+                  </TextAction>
+                }
+              >
+                Le reste de la page est à jour.
+              </Notice>
+            ) : refunds.length ? (
+              <section aria-labelledby="money-refunds" className={styles.list}>
+                <h2 id="money-refunds">Remboursements</h2>
+                <ul>
+                  {[...refunds]
+                    // What waits for her comes first.
+                    .sort(
+                      (a, b) =>
+                        Number(b.state === "review") -
+                        Number(a.state === "review"),
+                    )
+                    .map((item) => (
+                      <Refund
+                        key={item.id}
+                        item={item}
+                        day={civilDate(item.startsAt, timezone)}
+                        currency={book.currency}
+                        open={opened === item.id}
+                        onToggle={() =>
+                          setOpened(opened === item.id ? null : item.id)
+                        }
+                        busy={busy !== null}
+                        onRetry={() => void retryRefund(item)}
+                        onGiven={(method) => setGiving({ item, method })}
+                      />
+                    ))}
+                </ul>
+              </section>
+            ) : null}
+
             <section aria-labelledby="money-due" className={styles.list}>
               <h2 id="money-due">
                 À confirmer
@@ -346,7 +435,7 @@ export function MoneyRoom({
 
             {book.fees.length ? (
               <section aria-labelledby="money-fees" className={styles.list}>
-                <h2 id="money-fees">Frais d’absence</h2>
+                <h2 id="money-fees">Frais d’absence ou d’annulation</h2>
                 <ul>
                   {book.fees.map((visit) => (
                     <Fee
@@ -388,7 +477,7 @@ export function MoneyRoom({
                     <ul>
                       {lines.map((line) => (
                         <Line
-                          key={`${line.id}${line.day}`}
+                          key={`${line.id}${line.day}${line.kind}`}
                           line={line}
                           currency={book.currency}
                           busy={busy !== null}
@@ -453,6 +542,21 @@ export function MoneyRoom({
         onCancel={() => setCharging(null)}
         onConfirm={() =>
           charging && void charge(charging).then(() => setCharging(null))
+        }
+      />
+      <ConfirmDialog
+        open={giving !== null}
+        title={
+          giving
+            ? `Tu as rendu ${euros(giving.item.refundCents ?? giving.item.amount, book.currency)} ${givenBy(giving.method)} ?`
+            : ""
+        }
+        description="Regarde d’abord dans ton espace Stripe que la somme n’est pas déjà partie : la personne serait remboursée deux fois, et Higani ne le verrait pas. Une fois noté, tu ne pourras pas revenir en arrière."
+        confirmLabel="Oui, c’est réglé"
+        state={busy ? "loading" : "idle"}
+        onCancel={() => setGiving(null)}
+        onConfirm={() =>
+          giving && void markGiven(giving).then(() => setGiving(null))
         }
       />
     </div>
@@ -754,8 +858,14 @@ function Line({
       >
         <div>
           <p className={styles.act}>
-            {line.source === "online" ? (
-              "Payé en ligne : cette ligne vient de Stripe et ne se modifie pas ici. Si tu rembourses depuis Stripe, elle reste comptée dans ton total."
+            {line.kind === "returned" ? (
+              line.method === "online" ? (
+                "Rendu en ligne : Stripe a remis cette somme sur sa carte. Elle est retirée de ton total ce jour-là."
+              ) : (
+                `Rendu par toi, ${givenBy(line.method)}. Cette somme est retirée de ton total ce jour-là.`
+              )
+            ) : line.source === "online" ? (
+              "Payé en ligne : cette ligne vient de Stripe et ne se modifie pas ici. Si tu rembourses toi-même depuis Stripe, elle reste comptée dans ton total."
             ) : line.corrected ? (
               "Cette ligne a été annulée. Elle reste visible, sans compter."
             ) : line.source === "spent" ? (
@@ -775,6 +885,143 @@ function Line({
               </TextAction>
             )}
           </p>
+        </div>
+      </div>
+    </li>
+  );
+}
+
+/** Paid online for a visit that did not take place: on its way back. */
+function Refund({
+  item,
+  day,
+  currency,
+  open,
+  busy,
+  onToggle,
+  onRetry,
+  onGiven,
+}: {
+  item: OnlineMoney;
+  /** The visit's own day. */
+  day: string;
+  currency: string;
+  open: boolean;
+  busy: boolean;
+  onToggle: () => void;
+  /** Stuck only: Stripe is asked once more. */
+  onRetry: () => void;
+  /** Stuck only: she handed the sum over instead. */
+  onGiven: (method: Given["method"]) => void;
+}) {
+  const how = `refund-${item.id}`;
+  const stuck = item.state === "review";
+  /** Paid while the slot was going to someone else: there is no visit. */
+  const unbooked = item.appointmentId === null;
+  const amount = item.refundCents ?? item.amount;
+  return (
+    <li className={styles.due} data-open={open ? "" : undefined}>
+      <button
+        type="button"
+        className={styles.dueRow}
+        aria-expanded={open}
+        aria-controls={how}
+        onClick={onToggle}
+      >
+        <span className={styles.when}>
+          <b>{formatDayMonth(day).replace(".", "")}</b>
+        </span>
+        <span className={styles.who}>
+          <b>{item.client ?? item.contact ?? "Sans nom"}</b>
+          <span data-stuck={stuck || undefined}>
+            {stuck
+              ? "Bloqué, à toi de voir"
+              : item.waiting
+                ? "Attend ton solde Stripe"
+                : "Part tout seul"}
+            {item.live ? "" : " · test"}
+          </span>
+        </span>
+        <span className={styles.soonChip} data-stuck={stuck || undefined}>
+          −<Amount value={amount} currency={currency} />
+        </span>
+      </button>
+      <div
+        id={how}
+        className={styles.fold}
+        data-fold={open ? undefined : ""}
+        inert={!open}
+      >
+        <div>
+          <div className={styles.how}>
+            {unbooked ? (
+              <p>
+                Le créneau du {formatDayMonth(day)} venait d’être pris : cette
+                personne a payé, mais n’a pas de rendez-vous.{" "}
+                {item.contact ? (
+                  <>
+                    Pour lui en proposer un autre :{" "}
+                    <a
+                      href={
+                        item.contact.includes("@")
+                          ? `mailto:${item.contact}`
+                          : `tel:${item.contact}`
+                      }
+                    >
+                      {item.contact}
+                    </a>
+                  </>
+                ) : null}
+              </p>
+            ) : null}
+            <p>
+              {stuck
+                ? "Stripe n’a pas pu rendre cette somme. Relance d’abord. Si ça bloque encore, la carte n’est peut-être plus valable : rends la somme autrement, puis dis-le ici."
+                : item.waiting
+                  ? "Ton solde Stripe est trop bas pour l’instant. Stripe enverra la somme tout seul dès qu’il suffira. Ne la rends surtout pas à la main en attendant : la personne serait remboursée deux fois."
+                  : unbooked
+                    ? "Tu n’as rien à faire : la somme revient sur sa carte en quelques jours."
+                    : "Tu n’as rien à faire : la somme revient sur sa carte en quelques jours. Après une absence, l’argent part au bout de 24 h. Si c’était une erreur, remets le rendez-vous en confirmé avant."}
+            </p>
+            {stuck ? (
+              <div className={styles.methods}>
+                <button type="button" disabled={busy} onClick={onRetry}>
+                  Relancer
+                </button>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => onGiven("cash")}
+                >
+                  Rendu en espèces
+                </button>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => onGiven("transfer")}
+                >
+                  Rendu par virement
+                </button>
+              </div>
+            ) : null}
+            <div className={styles.others}>
+              {stuck || item.waiting ? (
+                <Link href="/app/settings/payments">
+                  Mes paiements en ligne
+                </Link>
+              ) : null}
+              {unbooked ? null : (
+                <Link
+                  href={{
+                    pathname: "/app",
+                    query: { date: day, rdv: item.appointmentId },
+                  }}
+                >
+                  Voir le rendez-vous
+                </Link>
+              )}
+            </div>
+          </div>
         </div>
       </div>
     </li>

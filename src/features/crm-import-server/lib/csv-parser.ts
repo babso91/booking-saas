@@ -228,3 +228,12 @@ export function buildUnimportedReportCsv(
   );
   return `\uFEFF${[header, ...lines].join("\r\n")}`;
 }
+
+/** French Excel saves its CSV in Windows-1252: read as UTF-8, « Zoé » would be saved broken. */
+export function decodeCsv(bytes: ArrayBuffer) {
+  try {
+    return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  } catch {
+    return new TextDecoder("windows-1252").decode(bytes);
+  }
+}

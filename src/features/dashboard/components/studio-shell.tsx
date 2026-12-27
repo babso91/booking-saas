@@ -1,5 +1,6 @@
 "use client";
 
+import { useClientWords } from "@/features/experience/studio/wording";
 import { Crystal } from "@/features/appearance/optics/crystal";
 import { DashboardLogo } from "@/features/appearance/components/dashboard-media-provider";
 import { NotificationBell } from "./booking-notifications";
@@ -25,7 +26,7 @@ type Business = { name: string; slug: string };
 const dock: { section: DashboardSection; label: string; wide?: boolean }[] = [
   { section: "today", label: "Aujourd’hui" },
   { section: "agenda", label: "Agenda" },
-  { section: "clients", label: "Clientes" },
+  { section: "clients", label: "Clients" },
   { section: "services", label: "Prestations", wide: true },
   { section: "loyalty", label: "Fidélité", wide: true },
 ];
@@ -40,6 +41,7 @@ export function StudioShell({
   children: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
+  const { Clients } = useClientWords();
   // Her living day fills every room (see AppearanceFrame).
   const day = useDayTones();
   // On her colour, the other rooms need all their ink.
@@ -102,7 +104,7 @@ export function StudioShell({
               current === item.section ? "text-paper" : away,
             )}
           >
-            {item.label}
+            {item.section === "clients" ? Clients : item.label}
           </RoomLink>
         ))}
         <button

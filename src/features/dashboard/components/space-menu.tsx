@@ -17,6 +17,7 @@ import {
   PinIcon,
   SparkIcon,
   StarIcon,
+  TagIcon,
 } from "@/components/ui/icons";
 import { Sheet } from "@/components/ui/sheet";
 import { Crystal } from "@/features/appearance/optics/crystal";
@@ -53,7 +54,7 @@ const groups: { title: string; rooms: Room[] }[] = [
     title: "Ta clientèle",
     rooms: [
       { section: "loyalty", label: "Fidélité", Icon: GiftIcon },
-      { section: "forms", label: "Fiches pré-RDV", Icon: NoteIcon },
+      { section: "forms", label: "Questionnaires", Icon: NoteIcon },
       { section: "autofill", label: "Remplissage", Icon: BellIcon },
     ],
   },
@@ -62,6 +63,7 @@ const groups: { title: string; rooms: Room[] }[] = [
     rooms: [
       { section: "money", label: "Argent reçu", Icon: CoinsIcon },
       { section: "payments", label: "Paiement en ligne", Icon: CardIcon },
+      { section: "offers", label: "Offres et codes", Icon: TagIcon },
     ],
   },
   {

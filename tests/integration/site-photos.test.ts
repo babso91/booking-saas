@@ -164,6 +164,15 @@ beforeAll(async () => {
     createBusiness(alice.userId),
     createBusiness(bruno.userId),
   ]);
+  // What earlier test runs left to clean up is served the oldest first: done
+  // now, or it would fill the tests' own cleanups.
+  for (let left = 1; left > 0;) {
+    const { abandoned, conversions, done } = await runSitePhotoMaintenance(
+      bookingClient(),
+      { limit: 500, now: new Date(Date.now() + 120_000) },
+    );
+    left = abandoned + conversions + done;
+  }
 });
 
 const writerFor = (business: TestBusiness, account: Account): SiteWriter => ({
@@ -1090,11 +1099,14 @@ describe("site photos: failed and interrupted file deletions", () => {
     expect(await purgesOf(upload.assetId)).toHaveLength(1);
 
     // Removals still in flight are left alone (requested after `before`).
-    const early = await processSitePhotoPurges(bookingClient(), {
+    // Only this photo's: earlier runs' purges may come due at any time.
+    await processSitePhotoPurges(bookingClient(), {
       before: new Date(Date.now() - 60 * 60 * 1000),
       limit: 100,
     });
-    expect(early).toEqual({ done: 0, failed: 0 });
+    expect(await purgesOf(upload.assetId)).toEqual([
+      { scope: "original", attempts: 1 },
+    ]);
     expect(await storedFiles(business.id, upload.assetId)).toContain(
       "original",
     );
@@ -1946,23 +1958,28 @@ describe("site photos: the bucket reconciled with the database", () => {
     ).sort();
     for (const name of orphans) await put(name);
     await fullPass(); // the pass in progress, if any, ends
-    // One page of two per run: no run sees the whole bucket.
+    // One small page per run: no run sees the whole bucket (at most twenty
+    // runs, however many files earlier test runs left).
+    const { rows } = await db.query<{ count: number }>(
+      "select count(*)::int as count from storage.objects where bucket_id = 'site-photos'",
+    );
+    const pageSize = Math.max(2, Math.ceil(rows[0]!.count / 20));
     const first = await reconcileSitePhotoBucket(bookingClient(), {
-      pageSize: 2,
+      pageSize,
       maxPages: 1,
     });
     expect(first).toMatchObject({
       skipped: false,
-      scanned: 2,
+      scanned: pageSize,
       complete: false,
     });
-    const paged = await fullPass(bookingClient(), { pageSize: 2, maxPages: 1 });
+    const paged = await fullPass(bookingClient(), { pageSize, maxPages: 1 });
     expect(paged.runs).toBeGreaterThan(2);
     expect((await suspectsOf(business.id)).map((row) => row.name)).toEqual(
       orphans,
     );
     await orphansAged(business.id);
-    await fullPass(bookingClient(), { pageSize: 2, maxPages: 1 });
+    await fullPass(bookingClient(), { pageSize, maxPages: 1 });
     expect(await present(orphans)).toEqual([]);
     expect(await present([`${business.id}/${legit}/w480.webp`])).toHaveLength(
       1,
@@ -2166,11 +2183,16 @@ describe("site photos: the bucket reconciled with the database", () => {
     }
     expect(due).toContain(orphan);
 
-    // Its lease expires; B takes over, Storage refuses B's deletion.
+    // Its lease expires; B takes over, Storage refuses B's deletion. In a
+    // bucket of several pages, B first ends A's pass, already past the
+    // orphan, then finds it in the next one.
     await leaseExpires();
     removal.fails = true;
     try {
-      await fullPass(serviceWithFlakyRemoval());
+      for (let pass = 0; pass < 2; pass += 1) {
+        await fullPass(serviceWithFlakyRemoval());
+        if ((await suspectRow(orphan)).attempts > 0) break;
+      }
     } finally {
       removal.fails = false;
     }

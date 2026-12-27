@@ -100,8 +100,8 @@ export function OnboardingSuccess({
         Ton espace est prêt.
       </h1>
       <p className="mt-4 max-w-[38ch] animate-rise text-[16px] leading-relaxed text-ink-soft [animation-delay:420ms]">
-        Ajoute tes prestations et tes horaires : tes clientes pourront réserver
-        en ligne, et chaque rendez-vous arrivera dans ton agenda.
+        Ajoute tes prestations et tes horaires : ta clientèle pourra réserver en
+        ligne, et chaque rendez-vous arrivera dans ton agenda.
       </p>
 
       <div className="mt-8 w-full max-w-[460px] animate-rise [animation-delay:480ms]">

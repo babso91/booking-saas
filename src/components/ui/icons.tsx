@@ -180,6 +180,18 @@ export const PlusIcon = (props: IconProps) => (
   </Icon>
 );
 
+export const MinusIcon = (props: IconProps) => (
+  <Icon {...props}>
+    <path d="M5 12h14" />
+  </Icon>
+);
+
+export const RepeatIcon = (props: IconProps) => (
+  <Icon {...props}>
+    <path d="M4 11V9.5A3.5 3.5 0 0 1 7.5 6H20M17 3l3 3-3 3M20 13v1.5a3.5 3.5 0 0 1-3.5 3.5H4M7 21l-3-3 3-3" />
+  </Icon>
+);
+
 export const ChevronLeftIcon = (props: IconProps) => (
   <Icon {...props}>
     <path d="M15 5l-7 7 7 7" />
@@ -293,6 +305,13 @@ export const CoinsIcon = (props: IconProps) => (
     <path d="M3.5 6.5v4.7c0 1.5 2.5 2.7 5.5 2.7s5.5-1.2 5.5-2.7V6.5" />
     <path d="M9.5 16.3v1.2c0 1.5 2.5 2.7 5.5 2.7s5.5-1.2 5.5-2.7v-4.7c0-1.3-1.7-2.3-4-2.6" />
     <path d="M14.8 15.5c3.1 0 5.7-1.2 5.7-2.7" />
+  </Icon>
+);
+
+export const TagIcon = (props: IconProps) => (
+  <Icon {...props}>
+    <path d="M4 5.5A1.5 1.5 0 0 1 5.5 4h6.1a2 2 0 0 1 1.4.6l6.4 6.4a2 2 0 0 1 0 2.8l-5.6 5.6a2 2 0 0 1-2.8 0L4.6 13a2 2 0 0 1-.6-1.4z" />
+    <path d="M8.5 8.5h.01" />
   </Icon>
 );
 

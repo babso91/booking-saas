@@ -8,13 +8,15 @@ const client = { kind: "client" as const, name: null, isYou: false };
 
 describe("appointment history wording", () => {
   it("names who changed it", () => {
-    expect(actorLabel(you)).toBe("Toi");
-    expect(actorLabel(lea)).toBe("Léa");
-    expect(actorLabel({ ...lea, name: null })).toBe("Un membre de l’équipe");
-    expect(actorLabel(client)).toBe("La cliente");
-    expect(actorLabel({ kind: "system", name: null, isYou: false })).toBe(
-      "Higani",
+    expect(actorLabel(you, "L’élève")).toBe("Toi");
+    expect(actorLabel(lea, "L’élève")).toBe("Léa");
+    expect(actorLabel({ ...lea, name: null }, "L’élève")).toBe(
+      "Un membre de l’équipe",
     );
+    expect(actorLabel(client, "L’élève")).toBe("L’élève");
+    expect(
+      actorLabel({ kind: "system", name: null, isYou: false }, "L’élève"),
+    ).toBe("Higani");
     expect(changedAtLabel({ localAt: "2026-11-22T14:05" })).toBe(
       "22 nov. 2026, 14:05",
     );
@@ -91,13 +93,13 @@ describe("appointment history wording", () => {
     ).toBe("Prix : 40,00 € → 70,00 €");
     expect(
       describeChange({ type: "client", fromName: "Inès", toName: null }, you),
-    ).toBe("Cliente : Inès → une autre cliente");
+    ).toBe("Pour : Inès → une autre personne");
     expect(
       describeChange({ type: "staff", fromName: null, toName: "Léa" }, you),
     ).toBe("Avec : personne en particulier → Léa");
     expect(
       describeChange({ type: "status", from: "confirmed", to: "no_show" }, lea),
-    ).toBe("Statut : Confirmé → Absente");
+    ).toBe("Statut : Confirmé → Absence");
     expect(describeChange({ type: "notes" }, you)).toBe(
       "Note interne modifiée",
     );

@@ -15,6 +15,7 @@ const domainMessages: Record<string, AppErrorCode> = {
   business_not_found: "business_not_found",
   service_not_found: "service_not_found",
   payment_required: "payment_required",
+  booking_paused: "booking_paused",
   checkout_closed: "slot_unavailable",
   connect_unavailable: "booking_unavailable",
   slot_unavailable: "slot_unavailable",
@@ -22,6 +23,7 @@ const domainMessages: Record<string, AppErrorCode> = {
   appointment_not_found: "appointment_not_found",
   client_not_found: "client_not_found",
   stale_client: "stale_client",
+  phone_suggestion_stale: "phone_suggestion_stale",
   client_has_upcoming_appointments: "client_has_upcoming_appointments",
   client_erasure_busy: "client_erasure_busy",
   client_erased: "client_erased",
@@ -75,6 +77,7 @@ const domainMessages: Record<string, AppErrorCode> = {
   invalid_last_name: "validation_error",
   invalid_email: "validation_error",
   invalid_phone: "validation_error",
+  phone_required: "validation_error",
   invalid_starts_at: "validation_error",
   // Modules the owner chose per service (20261226100000_module_choices).
   approval_required: "validation_error",
@@ -208,7 +211,13 @@ export function databaseException(
   // Our SQL functions name the offending input field in HINT.
   const fieldErrors =
     error.hint && code !== "internal" && /^[a-zA-Z]+$/.test(error.hint)
-      ? { [error.hint]: [appErrorMessages[code]] }
+      ? {
+          [error.hint]: [
+            error.message === "phone_required"
+              ? "Indiquez votre numéro de téléphone."
+              : appErrorMessages[code],
+          ],
+        }
       : undefined;
 
   return new AppException(code, { cause: error, fieldErrors });

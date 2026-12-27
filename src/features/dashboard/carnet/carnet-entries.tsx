@@ -35,7 +35,7 @@ import styles from "./carnet.module.css";
 /** Her statuses, stamped. A confirmed visit carries none: nothing happened. */
 const stampOf: Partial<Record<VisitLookId, string>> = {
   completed: "Terminé",
-  noShow: "Absente",
+  noShow: "Absence",
   cancelled: "Annulé",
 };
 

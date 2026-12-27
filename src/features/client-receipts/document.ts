@@ -24,7 +24,7 @@ export const snapshot = z.object({
   currency: z.string().regex(/^[A-Z]{3}$/),
   advance: z.int().nonnegative(),
   paidAt: z.iso.datetime({ offset: true }).nullable(),
-  advanceLabel: z.enum(["acompte", "arrhes"]).nullable(),
+  advanceLabel: z.enum(["acompte", "arrhes", "total"]).nullable(),
   live: z.boolean().nullable(),
   package: z.boolean(),
 });
@@ -56,7 +56,9 @@ export function describeDocument(s: Snapshot) {
       timeZone: s.timezone,
       dateStyle: "long",
     }).format(new Date(v));
-  const advance = s.advanceLabel === "arrhes" ? "Arrhes" : "Acompte";
+  const advance = { acompte: "Acompte", arrhes: "Arrhes", total: "Paiement" }[
+    s.advanceLabel ?? "acompte"
+  ];
   const title = deposit
     ? simulated
       ? "Simulation de versement"
@@ -102,7 +104,7 @@ export function describeDocument(s: Snapshot) {
     notes.push(
       "Échéance le " +
         date(s.issued) +
-        ". Les paiements effectués sur place ne sont pas déduits ici.",
+        ". Les autres paiements ne sont pas déduits ici.",
     );
   } else {
     rows.push(["Prix de la prestation", currency(s.total)]);

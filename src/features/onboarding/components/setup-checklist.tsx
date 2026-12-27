@@ -47,7 +47,7 @@ export function SetupChecklist({
       done: sitePublished,
       title: "Ton site",
       detail: sitePublished
-        ? "En ligne : tes clientes réservent depuis ton site"
+        ? "En ligne : ta clientèle réserve depuis ton site"
         : "Choisis ton univers et publie-le, quand tu veux",
       href: "/app/site" as const,
       action: sitePublished ? "Modifier" : "Créer",
@@ -88,7 +88,7 @@ export function SetupChecklist({
           ))}
         </ul>
         <p className="hidden text-[13px] text-ink-muted md:block">
-          Ensuite, tes clientes réservent en ligne sur ta page.
+          Ensuite, ta clientèle réserve en ligne sur ta page.
         </p>
       </section>
     );

@@ -101,15 +101,18 @@ export const publishTemplate = (
     p_request_id: input.requestId,
   });
 
-export const readVisitForms = (
+export const readVisitForms = async (
   client: AppSupabaseClient,
   businessId: string,
   appointmentId: string,
-) =>
-  call<VisitFormsDto>(client, "read_visit_forms", {
-    p_business_id: businessId,
-    p_appointment_id: appointmentId,
-  });
+): Promise<VisitFormsDto> => ({
+  ...(await call<Omit<VisitFormsDto, "businessId">>(
+    client,
+    "read_visit_forms",
+    { p_business_id: businessId, p_appointment_id: appointmentId },
+  )),
+  businessId,
+});
 
 export const assignForm = (
   client: AppSupabaseClient,

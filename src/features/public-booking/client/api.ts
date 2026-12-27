@@ -7,6 +7,7 @@ import type {
 import type { PublicQuote } from "@/features/catalog/data/catalog";
 import type { PublicCatalog } from "@/features/catalog/model";
 import type { CheckoutDto } from "@/features/client-payments/contracts";
+import type { OfferQuoteDto } from "@/features/offers-server/data";
 import type {
   PublicTravelConfigDto,
   ServiceAddressInput,
@@ -62,6 +63,10 @@ export type BookingCommand = {
   /** What she was shown: if the server comes to another, nothing is booked. */
   expectedPriceCents?: number;
   expectedDurationMinutes?: number;
+  /** An offer or a code: the price is this quote's total (use-offer.ts). */
+  quoteRef?: string;
+  /** From a referral link: attributes the visit, never changes nor fails it. */
+  referralCode?: string;
   /** Client home address when booking a mobile/at-home service. */
   travel?: ServiceAddressInput;
 };
@@ -180,6 +185,29 @@ export function fetchAvailabilityCalendar(
   );
 }
 
+export type OfferQuote = OfferQuoteDto;
+
+/** The price of one slot with a code, or the best offer: books nothing. */
+export function postOfferQuote(
+  slug: string,
+  input: {
+    serviceId: string;
+    optionChoiceIds: string[];
+    startsAt: string;
+    coupon?: string;
+  },
+) {
+  return request<OfferQuote>(
+    `${businessUrl(slug)}/offer-quote`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(input),
+    },
+    READ_TIMEOUT_MS,
+  );
+}
+
 /** One booking: idempotent by `requestId` (same id + same body = replay). */
 export function postBooking(command: BookingCommand, requestId: string) {
   return request<{ booking: Booking }>(
@@ -203,7 +231,16 @@ export type PaymentPolicy = {
   /** The version of the rule: accepted as read, refused once it changed. */
   revision: string;
 } & (
-  | { mode: "deposit"; label: "acompte" | "arrhes" }
+  | {
+      mode: "deposit";
+      label: "acompte" | "arrhes" | "total";
+      balanceOnline?: boolean;
+      /** % kept if the customer cancels in time; too late, or is absent. */
+      keepOnTime?: number;
+      keepLate?: number;
+      /** In time: until this many minutes before the start. */
+      cancelLeadMinutes?: number;
+    }
   | { mode: "card_hold"; label: "fee"; delayDays: number; automatic: boolean }
 );
 
@@ -255,10 +292,23 @@ export function postCheckout(
 }
 
 /** Where a checkout stands: only `confirmed` is an appointment. */
-export function postCheckoutStatus(checkoutId: string, requestId: string) {
+export function postCheckoutStatus(
+  checkoutId: string,
+  requestId: string,
+  referralCode?: string,
+) {
   return request<{ state: CheckoutState; appointmentId: string | null }>(
     "/api/client-payments/status",
-    post({ checkoutId, requestId }),
+    post({ checkoutId, requestId, referralCode }),
     READ_TIMEOUT_MS,
+  );
+}
+
+/** She gives it up: `released` tells whether its slot is free again. */
+export function postCheckoutRelease(checkoutId: string, requestId: string) {
+  return request<{ released: boolean }>(
+    "/api/client-payments/release",
+    post({ checkoutId, requestId }),
+    BOOKING_TIMEOUT_MS,
   );
 }

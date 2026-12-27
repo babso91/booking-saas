@@ -2,6 +2,7 @@
 
 import { useRef, useState } from "react";
 
+import { useClientWords } from "@/features/experience/studio/wording";
 import { Button } from "@/components/ui/button";
 import { Notice } from "@/components/ui/notice";
 import { callAction, type UiError } from "@/features/auth/client/call-action";
@@ -26,6 +27,7 @@ export function BookingHorizonEditor({
   initialDays: number;
 }) {
   const [saved, setSaved] = useState(initialDays);
+  const { clients } = useClientWords();
   const [choice, setChoice] = useState(() => choiceFor(initialDays));
   const [customDays, setCustomDays] = useState(String(initialDays));
   const [pending, setPending] = useState(false);
@@ -66,7 +68,7 @@ export function BookingHorizonEditor({
         Réservations à l’avance
       </h2>
       <p className="text-sm text-ink-muted">
-        Choisis jusqu’à quelle date tes clientes peuvent réserver en ligne.
+        Choisis jusqu’à quelle date tes {clients} peuvent réserver en ligne.
       </p>
       <form
         className="flex flex-col items-start gap-3"

@@ -374,6 +374,11 @@ it.each([
   async (plan, amount, limit) => {
     const { id } = await arrange();
     const args = { p_business_id: id };
+    // Paid now, not at the end of a free trial (free-trial.test.ts).
+    await db.query(
+      "update private.platform_trials set settled_at = now() where business_id = $1",
+      [id],
+    );
     const summary = await owner.client
       .rpc("platform_billing_summary", args)
       .throwOnError();

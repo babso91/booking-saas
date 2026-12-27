@@ -808,7 +808,7 @@ export const livingWorlds = {
   },
   expressif: {
     label: "Expressif animé",
-    tag: "Ton nom gonflé en gel, du vernis qui coule",
+    tag: "Ton nom gonflé en gel, la couleur qui coule",
     options: { lettres: lettersFrom("haut") },
     tints: () => [
       ["Cobalt", "#2b3bff"],

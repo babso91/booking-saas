@@ -39,6 +39,6 @@ it("cuts by the day or the month the sort is about, and says when there is none"
       ],
       "last_visit",
     ).map((group) => group.label),
-  ).toEqual(["octobre 2026", "Pas encore venues"]);
+  ).toEqual(["octobre 2026", "Pas encore de visite"]);
   expect(groupsOf([named("A"), named("B")], "most_visits")).toHaveLength(1);
 });

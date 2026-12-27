@@ -33,6 +33,7 @@ import {
   retryCalendarOutboundAction,
   startGoogleCalendarConnectAction,
   startGoogleCalendarWriteAuthorizationAction,
+  syncGoogleCalendarNowAction,
   updateBlockingCalendarsAction,
 } from "@/features/calendar/actions/calendar";
 import type {
@@ -59,6 +60,7 @@ import {
   type OutboundCta,
   type OutboundView,
 } from "../client/settings-copy";
+import { CalendarConflicts } from "./calendar-conflicts";
 
 /** Gentle re-reads while something settles server-side: no polling loop. */
 const SETTLE_DELAYS = [3_000, 8_000, 20_000, 45_000, 90_000];
@@ -75,6 +77,7 @@ type Busy =
   | "disable"
   | "disconnect"
   | "refresh"
+  | "sync"
   | `calendar:${string}`;
 
 type Failure = {
@@ -84,15 +87,18 @@ type Failure = {
 
 /**
  * Google Calendar settings. Two separate functions under one connection:
- * calendars that block Booking availability (Google → Booking) and Booking
- * appointments copied to a calendar Booking creates (Booking → Google).
+ * calendars that block Higani availability (Google → Higani) and Higani
+ * appointments copied to a calendar Higani creates (Higani → Google).
  * Their states are never merged into one badge. The server is the
  * authority: no optimistic transition, every action re-reads its answer.
  */
 export function CalendarSettings({
   callbackResult,
+  timeZone,
 }: {
   callbackResult: string | null;
+  /** The business's zone: overlaps are told in its hours. */
+  timeZone: string;
 }) {
   const [inbound, setInbound] = useState<CalendarIntegrationStatusDto | null>(
     null,
@@ -106,6 +112,7 @@ export function CalendarSettings({
   const [confirm, setConfirm] = useState<"disable" | "disconnect" | null>(null);
   const [notice, setNotice] = useState(() => callbackNotice(callbackResult));
   const [settleStep, setSettleStep] = useState(0);
+  const [synced, setSynced] = useState(false);
 
   const alive = useRef(true);
   const busyRef = useRef<Busy | null>(null);
@@ -322,6 +329,18 @@ export function CalendarSettings({
       },
     );
 
+  const syncNow = () =>
+    run(
+      "sync",
+      "availability",
+      () => syncGoogleCalendarNowAction(),
+      ({ outcomes, calendars }) => {
+        setInbound((value) => (value ? { ...value, calendars } : value));
+        setSynced(Object.values(outcomes).every((item) => item === "synced"));
+        settleAgain();
+      },
+    );
+
   const disable = () =>
     run(
       "disable",
@@ -446,7 +465,7 @@ export function CalendarSettings({
             </h2>
             <p className="text-[15px] text-ink-soft">
               Connecte Google Calendar pour éviter les doubles réservations et
-              retrouver tes rendez-vous Booking dans ton agenda Google.
+              retrouver tes rendez-vous Higani dans ton agenda Google.
             </p>
             {errorFor("connection")}
             <div className="flex flex-col gap-2 pt-1 sm:flex-row sm:items-center sm:gap-4">
@@ -480,8 +499,18 @@ export function CalendarSettings({
               busy={busy}
               onToggle={(calendar, on) => void toggleCalendar(calendar, on)}
               onRefresh={() => void refreshList()}
+              onSync={() => void syncNow()}
+              synced={synced}
               error={errorFor("availability")}
             />
+
+            {inbound.calendars.some((calendar) => calendar.blocking) ? (
+              <CalendarConflicts
+                calendars={inbound.calendars}
+                timeZone={timeZone}
+                synced={synced}
+              />
+            ) : null}
 
             <AppointmentsSection
               status={outbound}
@@ -498,7 +527,7 @@ export function CalendarSettings({
             >
               {state && nothingToDo(state, outbound) ? (
                 <p className="text-[13.5px] text-ink-muted">
-                  Booking n’a besoin d’aucune autre action de ta part : tout se
+                  Higani n’a besoin d’aucune autre action de ta part : tout se
                   met à jour automatiquement.
                 </p>
               ) : (
@@ -520,7 +549,7 @@ export function CalendarSettings({
       <ConfirmDialog
         open={confirm === "disable"}
         title="Désactiver l’ajout des rendez-vous ?"
-        description="Tes rendez-vous resteront dans Booking. Les événements déjà présents dans Google Calendar peuvent rester visibles."
+        description="Tes rendez-vous resteront dans Higani. Les événements déjà présents dans Google Calendar peuvent rester visibles."
         confirmLabel="Désactiver"
         state={busy === "disable" ? "loading" : "idle"}
         onConfirm={() => void disable()}
@@ -542,8 +571,8 @@ export function CalendarSettings({
       >
         <ul className="flex list-disc flex-col gap-1.5 pl-5 text-[14.5px] text-ink-soft marker:text-ink-muted">
           <li>Tes calendriers Google ne bloqueront plus tes disponibilités.</li>
-          <li>Booking n’enverra plus tes nouveaux changements vers Google.</li>
-          <li>Tes rendez-vous Booking restent intacts.</li>
+          <li>Higani n’enverra plus tes nouveaux changements vers Google.</li>
+          <li>Tes rendez-vous Higani restent intacts.</li>
           <li>
             Des événements déjà ajoutés à Google Calendar peuvent rester
             visibles.
@@ -676,7 +705,7 @@ function ConnectionCard({
           <p className="text-[14.5px] text-ink-soft">
             Google demande de renouveler la connexion. En attendant, les
             événements déjà connus continuent de bloquer tes créneaux et tes
-            rendez-vous restent enregistrés dans Booking.
+            rendez-vous restent enregistrés dans Higani.
           </p>
           <Button
             size="md"
@@ -709,6 +738,8 @@ function AvailabilitySection({
   busy,
   onToggle,
   onRefresh,
+  onSync,
+  synced,
   error,
 }: {
   calendars: ConnectedCalendarDto[];
@@ -716,8 +747,12 @@ function AvailabilitySection({
   busy: Busy | null;
   onToggle: (calendar: ConnectedCalendarDto, on: boolean) => void;
   onRefresh: () => void;
+  onSync: () => void;
+  synced: boolean;
   error: ReactNode;
 }) {
+  const linkClass =
+    "flex min-h-11 w-fit cursor-pointer items-center gap-2 text-[14px] font-medium text-ink-soft underline decoration-line-strong underline-offset-4 hover:text-ink disabled:cursor-not-allowed disabled:opacity-50";
   return (
     <Card aria-labelledby="calendar-availability">
       <SectionHeading
@@ -726,7 +761,7 @@ function AvailabilitySection({
         title="Éviter les doubles réservations"
       >
         Choisis les calendriers Google dont les événements doivent bloquer tes
-        créneaux Booking.
+        créneaux Higani.
       </SectionHeading>
 
       {calendars.length === 0 ? (
@@ -798,15 +833,31 @@ function AvailabilitySection({
           Reconnecte Google pour modifier cette sélection.
         </p>
       ) : (
-        <button
-          type="button"
-          onClick={onRefresh}
-          disabled={busy !== null}
-          className="flex w-fit cursor-pointer items-center gap-2 text-[14px] font-medium text-ink-soft underline decoration-line-strong underline-offset-4 hover:text-ink disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          {busy === "refresh" ? <Spinner size={14} /> : null}
-          Actualiser la liste
-        </button>
+        <div className="-my-2 flex flex-wrap items-center gap-x-6">
+          {calendars.some((calendar) => calendar.blocking) ? (
+            <button
+              type="button"
+              onClick={onSync}
+              disabled={busy !== null}
+              className={linkClass}
+            >
+              {busy === "sync" ? <Spinner size={14} /> : null}
+              Synchroniser maintenant
+            </button>
+          ) : null}
+          <button
+            type="button"
+            onClick={onRefresh}
+            disabled={busy !== null}
+            className={linkClass}
+          >
+            {busy === "refresh" ? <Spinner size={14} /> : null}
+            Actualiser la liste
+          </button>
+          <span role="status" className="text-[14px] text-success">
+            {synced && busy === null ? "À jour à l’instant." : ""}
+          </span>
+        </div>
       )}
       {error}
     </Card>
@@ -855,7 +906,7 @@ function AppointmentsSection({
         title="Ajouter mes rendez-vous à Google Calendar"
       >
         <p>
-          Booking crée automatiquement un calendrier dédié pour y ajouter tes
+          Higani crée automatiquement un calendrier dédié pour y ajouter tes
           rendez-vous.
         </p>
         <p className="mt-1 text-[14px] text-ink-muted">
@@ -877,7 +928,7 @@ function AppointmentsSection({
           }
         >
           L’état de la synchronisation n’a pas pu être chargé. Tes rendez-vous
-          Booking ne sont pas affectés.
+          Higani ne sont pas affectés.
         </Notice>
       ) : (
         <div
@@ -906,7 +957,7 @@ function AppointmentsSection({
                 {BOOKING_CALENDAR_LABEL}
               </span>
               <span className="shrink-0 rounded-full bg-sand px-2 py-0.5 text-[11.5px] font-medium text-ink-soft">
-                Géré par Booking
+                Géré par Higani
               </span>
             </div>
           ) : null}
@@ -967,7 +1018,7 @@ function ActionError({
   onDismiss,
 }: {
   error: UiError;
-  /** Remind that Booking appointments are not affected. */
+  /** Remind that Higani appointments are not affected. */
   reassure: boolean;
   retry?: () => void;
   onDismiss?: () => void;
@@ -997,7 +1048,7 @@ function ActionError({
     >
       {copy.message}
       {reassure && error.code !== "unauthenticated"
-        ? " Tes rendez-vous Booking ne sont pas affectés."
+        ? " Tes rendez-vous Higani ne sont pas affectés."
         : null}
     </Notice>
   );

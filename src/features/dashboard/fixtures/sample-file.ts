@@ -1,4 +1,5 @@
 import type { ClientActions } from "@/features/crm/client/client-actions";
+import type { PhoneSuggestionDto } from "@/features/crm/schemas/phone-suggestion";
 import type {
   AppointmentSummaryDto,
   AppointmentTimelineEvent,
@@ -9,6 +10,7 @@ import type {
   DirectoryClientDto,
 } from "@/features/crm/types";
 
+import { sampleTiers } from "./sample-loyalty";
 import { SAMPLE_TODAY, sampleInstant, sampleWeek } from "./sample-week";
 
 // An invented customer's file, kept in memory: the preview writes notes and
@@ -168,6 +170,17 @@ export function sampleFileActions(client: DirectoryClientDto): ClientActions {
         ),
       )
     : [];
+  // One file in three was given a number online that it does not have yet.
+  let given: PhoneSuggestionDto | null =
+    seed % 3 === 0
+      ? {
+          phone: "06 39 98 07 21",
+          givenAt: sampleInstant(daysBefore(SAMPLE_TODAY, 9), "21:12"),
+          source: "appointment",
+          sourceId: "7c0f4a10-0000-4000-8000-000000000001",
+          startsAt: sampleInstant(SAMPLE_TODAY, "16:15"),
+        }
+      : null;
   let record: ClientRecordDto = {
     id: client.id,
     displayName: client.displayName,
@@ -282,6 +295,16 @@ export function sampleFileActions(client: DirectoryClientDto): ClientActions {
       return ok({ noteId, deleted: true });
     },
     getClientRecordAction: async () => ok(record),
+    getClientPhoneSuggestionAction: async () => ok(given),
+    acceptClientPhoneSuggestionAction: async () => {
+      record = { ...record, phone: given!.phone, version: record.version + 1 };
+      given = null;
+      return ok(record);
+    },
+    dismissClientPhoneSuggestionAction: async () => {
+      given = null;
+      return ok({ dismissed: true });
+    },
     updateClientAction: async (input) => {
       const next = input as Record<
         "firstName" | "lastName" | "email" | "phone",
@@ -322,6 +345,22 @@ export function sampleFileActions(client: DirectoryClientDto): ClientActions {
         issuedRedemptions: 0,
         rewards: [],
       }),
+    getTierProgressAction: async () => {
+      const visits = client.completedCount;
+      return ok({
+        tiers: sampleTiers,
+        tierId:
+          sampleTiers.findLast(({ threshold }) => threshold <= visits)?.id ??
+          null,
+        currentValue: visits,
+        nextThreshold:
+          sampleTiers.find(({ threshold }) => threshold > visits)?.threshold ??
+          null,
+        windowDays: 365,
+        windowEnd: null,
+        ruleVersion: 1,
+      });
+    },
     listRewardsAction: async () => ok([]),
     listClientRedemptionsAction: async () => ok([]),
     exportClientDataAction: async () => refused,

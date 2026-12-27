@@ -545,6 +545,7 @@ export function AgendaView({
           onEdit={() => openEdit(shown.appointment)}
           onUpdated={showAppointment}
           onRefresh={() => refreshAppointment(shown.appointment, false)}
+          onRepeated={reload}
         />
       ) : null}
       {shown?.kind === "createAppointment" ||
@@ -872,8 +873,8 @@ export function AgendaView({
                   : "Ta journée est encore libre."}
               </p>
               <p className="text-[14.5px] text-ink-soft">
-                Ajoute tes rendez-vous ici. Ceux que tes clientes réservent en
-                ligne y arrivent aussi.
+                Ajoute tes rendez-vous ici. Ceux réservés en ligne y arrivent
+                aussi.
               </p>
               <Button
                 size="md"

@@ -27,6 +27,7 @@ import {
   type BookingPlace,
   whatsLeft,
 } from "./booking-parts";
+import { OfferCode, ReducedPrice } from "./offer-code";
 import { PaymentTerms } from "./payment-terms";
 
 /** Step 4: everything that will be booked, then the confirmation. */
@@ -107,6 +108,13 @@ export function ReviewStep({
         </Notice>
       ) : null}
 
+      {notice === "promotion_exhausted" ? (
+        <Notice tone="warning" title="Cette offre est épuisée">
+          La dernière place à ce prix vient de partir : rien n’a été réservé.
+          Voici votre prix à jour ; confirmez à nouveau s’il vous convient.
+        </Notice>
+      ) : null}
+
       {notice === "payment_required" ? (
         <Notice tone="warning" title="Une étape de plus pour réserver">
           L’établissement vient de modifier ses conditions : rien n’a été
@@ -139,7 +147,26 @@ export function ReviewStep({
           ["Heure", `${timeText} (heure de ${zoneCity(business.timezone)})`],
           // The server's quote: what is booked, and sent as expected.
           ["Durée", durationLabel(quote.durationMinutes)],
-          ["Prix", formatPrice(quote.priceCents, quote.currency)],
+          [
+            "Prix",
+            flow.offer.reduced ? (
+              <ReducedPrice
+                key="price"
+                offer={flow.offer}
+                currency={quote.currency}
+              />
+            ) : (
+              formatPrice(quote.priceCents, quote.currency)
+            ),
+          ],
+          ...(flow.offer.reduced
+            ? [
+                [
+                  "Offre",
+                  `${flow.offer.reduced.discountLabel} : ${formatPrice(flow.offer.reduced.discountCents, quote.currency)} de moins`,
+                ] as [string, string],
+              ]
+            : []),
           ...(travelFeeCents > 0
             ? [
                 [
@@ -199,6 +226,8 @@ export function ReviewStep({
         </button>
       </div>
 
+      {preview ? null : <OfferCode flow={flow} />}
+
       {conditions.length ? (
         <section
           aria-labelledby="booking-conditions"
@@ -256,7 +285,9 @@ export function ReviewStep({
         fullWidth
         state={isSending ? "loading" : "idle"}
         loadingLabel={asked ? "Un instant…" : "Réservation en cours…"}
-        disabled={flow.blockedByPending}
+        disabled={
+          flow.blockedByPending || flow.offer.reading || flow.offer.applying
+        }
         onClick={confirm}
       >
         {preview

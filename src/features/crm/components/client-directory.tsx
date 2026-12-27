@@ -1,12 +1,13 @@
 "use client";
 
+import { useClientWords } from "@/features/experience/studio/wording";
 import { Crystal } from "@/features/appearance/optics/crystal";
 import { ClientNameTransition } from "@/features/dashboard/route-continuity";
 
 import Link from "next/link";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import {
   CloseIcon,
   MailIcon,
@@ -24,6 +25,8 @@ import {
   type ClientSort,
   type DirectoryClientDto,
 } from "@/features/crm/types";
+import { ClientWord } from "@/features/wording/client-word";
+import type { ClientWords } from "@/features/wording/model";
 import { cn } from "@/lib/cn";
 
 import { filterLabels, sortLabels } from "../client/copy";
@@ -36,6 +39,7 @@ import {
 } from "../client/directory-state";
 import { groupsOf } from "../client/directory-groups";
 import { dateWithYear, dayAndTime, timeLabel } from "../client/format";
+import { ClientFileExport } from "./client-file-export";
 import { CreateClientSheet } from "./create-client";
 import { DuplicateHint } from "./duplicate-hint";
 import { CrmError } from "./crm-error";
@@ -80,11 +84,17 @@ type Request = { state: DirectoryQuery; seq: number };
  */
 export function ClientDirectory({
   canManageInvoices = false,
+  canRename = false,
+  canExport = false,
   initial,
   scope,
   sample,
 }: {
   canManageInvoices?: boolean;
+  /** Owner or admin: may choose the word used for the people who book. */
+  canRename?: boolean;
+  /** The owner only: may take the whole file with her. */
+  canExport?: boolean;
   initial: DirectoryQuery;
   /** The signed-in identity, from the server session (the way back). */
   scope: DraftScope;
@@ -92,6 +102,7 @@ export function ClientDirectory({
   sample?: { read: typeof listClientsAction; onCreate: () => void };
 }) {
   const read = sample?.read ?? listClientsAction;
+  const words = useClientWords();
   const [text, setText] = useState(initial.query);
   const [request, setRequest] = useState<Request>({ state: initial, seq: 0 });
   /** Last rows read successfully (for `listing.key`). */
@@ -247,8 +258,13 @@ export function ClientDirectory({
       <div className="mx-auto flex w-full max-w-5xl flex-col gap-5 px-4 pt-6 pb-16 sm:px-6 lg:px-8 lg:pt-10">
         <header className="flex items-start justify-between gap-4">
           <div className="flex min-w-0 flex-col gap-1.5">
-            <h1 className="font-display text-[40px] leading-none text-ink sm:text-[52px]">
-              Clientes
+            <h1
+              className={cn(
+                "font-display leading-none wrap-anywhere text-ink sm:text-[52px]",
+                words.Clients.length > 11 ? "text-[30px]" : "text-[40px]",
+              )}
+            >
+              {words.Clients}
               {current && !narrowed ? (
                 <span aria-hidden="true" className="ml-2.5 text-accent">
                   {current.totalCount}
@@ -263,35 +279,54 @@ export function ClientDirectory({
               aria-live="polite"
             >
               {current
-                ? countLabel(current.totalCount, narrowed)
+                ? countLabel(current.totalCount, narrowed, words)
                 : failure
                   ? null
-                  : "Chargement des clientes…"}
+                  : `Chargement des ${words.clients}…`}
             </p>
             {sample ? null : <DuplicateHint />}
-            {canManageInvoices && (
+            <div className="flex flex-wrap items-center gap-x-5">
+              {canRename ? <ClientWord /> : null}
+              {canManageInvoices ? (
+                <Link
+                  href="/app/clients/factures"
+                  className="inline-flex min-h-11 w-fit items-center text-[14px] font-medium text-ink-soft underline decoration-line-strong underline-offset-4 hover:text-ink"
+                >
+                  Factures
+                </Link>
+              ) : null}
               <Link
-                href="/app/clients/factures"
-                className="inline-flex min-h-11 w-fit items-center text-sm font-medium text-ink underline underline-offset-4"
+                href="/app/clients/import"
+                className="inline-flex min-h-11 w-fit items-center text-[14px] font-medium text-ink-soft underline decoration-line-strong underline-offset-4 hover:text-ink sm:hidden"
               >
-                Factures clients
+                Importer
               </Link>
-            )}
+              {canExport ? <ClientFileExport sample={Boolean(sample)} /> : null}
+            </div>
           </div>
+          <Link
+            href="/app/clients/import"
+            className={cn(
+              buttonVariants.secondary,
+              "ml-auto hidden h-11 shrink-0 items-center rounded-xl px-4 text-[15px] font-medium transition-colors sm:inline-flex",
+            )}
+          >
+            Importer
+          </Link>
           <Button
             size="md"
             onClick={create}
             icon={<PlusIcon size={20} />}
-            aria-label="Ajouter une cliente"
+            aria-label={`Ajouter ${words.aClient}`}
             className="max-sm:size-12 max-sm:gap-0 max-sm:rounded-full max-sm:px-0"
           >
-            <span className="max-sm:sr-only">Ajouter une cliente</span>
+            <span className="max-sm:sr-only">Ajouter {words.aClient}</span>
           </Button>
         </header>
 
         {/* Always at hand, however far down the list she is. */}
         <label className="sticky top-2 z-20 flex min-w-0">
-          <span className="sr-only">Rechercher une cliente</span>
+          <span className="sr-only">Rechercher {words.aClient}</span>
           <SearchIcon
             size={19}
             className="pointer-events-none absolute top-1/2 left-4 z-10 -translate-y-1/2 text-ink-muted"
@@ -354,7 +389,7 @@ export function ClientDirectory({
           <CrmError error={failure} onRetry={reload}>
             {failure.code === "unauthenticated"
               ? undefined
-              : "La liste n’a pas pu être actualisée. Les clientes affichées viennent du dernier chargement réussi et peuvent ne plus être à jour."}
+              : "La liste n’a pas pu être actualisée. Les fiches affichées viennent du dernier chargement réussi et peuvent ne plus être à jour."}
           </CrmError>
         ) : current && refreshing ? (
           <p role="status" className="text-[13.5px] text-ink-muted">
@@ -366,7 +401,7 @@ export function ClientDirectory({
           <CrmError error={failure} onRetry={reload}>
             {failure.code === "unauthenticated"
               ? undefined
-              : "La liste des clientes n’a pas pu être chargée."}
+              : "La liste n’a pas pu être chargée."}
           </CrmError>
         ) : !current ? (
           <ListSkeleton />
@@ -387,7 +422,7 @@ export function ClientDirectory({
           )
         ) : (
           <section
-            aria-label="Liste des clientes"
+            aria-label={`Liste des ${words.clients}`}
             aria-busy={refreshing}
             className={cn(
               "flex flex-col gap-3 transition-opacity",
@@ -424,7 +459,7 @@ export function ClientDirectory({
                   loadingLabel="Chargement…"
                   onClick={() => void loadMore()}
                 >
-                  Voir plus de clientes
+                  Voir la suite
                 </Button>
               ) : null}
             </div>
@@ -433,7 +468,7 @@ export function ClientDirectory({
                 <CrmError error={more} onRetry={() => void loadMore()}>
                   {more.code === "unauthenticated"
                     ? undefined
-                    : "La suite de la liste n’a pas pu être chargée. Les clientes déjà affichées restent visibles."}
+                    : "La suite de la liste n’a pas pu être chargée. Les fiches déjà affichées restent visibles."}
                 </CrmError>
               </div>
             ) : null}
@@ -445,8 +480,12 @@ export function ClientDirectory({
   );
 }
 
-function countLabel(total: number, narrowed: boolean) {
-  const noun = total > 1 ? "clientes" : "cliente";
+function countLabel(
+  total: number,
+  narrowed: boolean,
+  { client, clients }: ClientWords,
+) {
+  const noun = total > 1 ? clients : client;
   if (narrowed)
     return `${total} ${noun} ${total > 1 ? "correspondent" : "correspond"}`;
   return `${total} ${noun}`;
@@ -485,7 +524,7 @@ function FilterChip({
 }
 
 function visitsLabel(count: number) {
-  if (count === 0) return "Pas encore venue";
+  if (count === 0) return "Pas encore de visite";
   return `${count} visite${count > 1 ? "s" : ""}`;
 }
 
@@ -590,7 +629,8 @@ function ClientRow({
                 next ? "font-medium text-accent-strong" : "text-ink-muted",
               )}
             >
-              {next ?? (last ? `Dernière visite ${last}` : "Pas encore venue")}
+              {next ??
+                (last ? `Dernière visite ${last}` : "Pas encore de visite")}
             </span>
             <span className="hidden truncate text-[13.5px] text-ink-muted md:block">
               {contact ?? "Aucun contact"}
@@ -667,7 +707,7 @@ function ListSkeleton() {
       aria-busy="true"
     >
       <span className="sr-only" role="status">
-        Chargement des clientes…
+        Chargement de la liste…
       </span>
       {Array.from({ length: 6 }, (_, index) => (
         <div
@@ -692,33 +732,36 @@ function EmptyResult({
   query: string;
   onClear: () => void;
 }) {
+  const { NoClient } = useClientWords();
   return (
     <div className="flex flex-col items-start gap-3 rounded-3xl border border-line bg-paper-raised px-5 py-6">
       <p className="max-w-full font-display text-[24px] leading-tight wrap-anywhere text-ink">
         {query
-          ? `Aucune cliente ne correspond à « ${query} »`
-          : "Aucune cliente dans cette sélection"}
+          ? `${NoClient} ne correspond à « ${query} »`
+          : `${NoClient} dans cette sélection`}
       </p>
       <p className="text-[14.5px] text-ink-soft">
         La recherche porte sur le nom, l’email et le téléphone. Les accents
         comptent.
       </p>
       <Button variant="secondary" size="md" onClick={onClear}>
-        {query ? "Effacer la recherche" : "Voir toutes les clientes"}
+        {query ? "Effacer la recherche" : "Voir tout le monde"}
       </Button>
     </div>
   );
 }
 
 function NoClientsYet({ onCreate }: { onCreate: () => void }) {
+  const { aClient, clients } = useClientWords();
   return (
     <div className="flex flex-col items-start gap-3 rounded-3xl border border-line bg-paper-raised px-5 py-7">
       <p className="font-display text-[26px] leading-tight text-ink">
-        Tes clientes apparaîtront ici
+        Tes {clients} apparaîtront ici
       </p>
       <p className="max-w-prose text-[14.5px] text-ink-soft">
-        Chaque rendez-vous ajouté dans l’agenda crée ou complète la fiche de la
-        cliente. Tu peux aussi en ajouter une toi-même.
+        Chaque rendez-vous ajouté dans l’agenda crée ou complète une fiche. Tu
+        peux aussi en ajouter une toi-même, ou importer celles que tu as déjà
+        ailleurs.
       </p>
       <div className="flex flex-wrap items-center gap-4 pt-1">
         <button
@@ -726,8 +769,14 @@ function NoClientsYet({ onCreate }: { onCreate: () => void }) {
           onClick={onCreate}
           className="cursor-pointer text-[14.5px] font-semibold text-ink underline decoration-line-strong underline-offset-4"
         >
-          Ajouter ma première cliente
+          Ajouter {aClient}
         </button>
+        <Link
+          href="/app/clients/import"
+          className="text-[14.5px] font-semibold text-ink underline decoration-line-strong underline-offset-4"
+        >
+          Importer un fichier
+        </Link>
         <Link
           href="/app"
           className="text-[14.5px] font-semibold text-ink underline decoration-line-strong underline-offset-4"

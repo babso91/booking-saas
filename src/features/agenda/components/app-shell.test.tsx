@@ -30,7 +30,7 @@ describe("AppShell", () => {
       expect(link.getAttribute("href")).toBe("/app");
       expect(link.getAttribute("aria-current")).toBe("page");
     });
-    screen.getAllByRole("link", { name: /Clientes/ }).forEach((link) => {
+    screen.getAllByRole("link", { name: /Clients/ }).forEach((link) => {
       expect(link.getAttribute("href")).toBe("/app/clients");
       expect(link.getAttribute("aria-current")).toBeNull();
     });
@@ -101,7 +101,7 @@ describe("AppShell", () => {
     ).toBe("/app/settings/calendar");
   });
 
-  it("marks Clientes as the current page in the customer screens", () => {
+  it("marks Clients as the current page in the customer screens", () => {
     render(
       <AppShell
         identity={SAMPLE_IDENTITY}
@@ -111,7 +111,7 @@ describe("AppShell", () => {
         <p>contenu</p>
       </AppShell>,
     );
-    const links = screen.getAllByRole("link", { name: /Clientes/ });
+    const links = screen.getAllByRole("link", { name: /Clients/ });
     expect(links).toHaveLength(2); // sidebar and phone tab bar
     links.forEach((link) =>
       expect(link.getAttribute("aria-current")).toBe("page"),

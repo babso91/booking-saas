@@ -899,7 +899,7 @@ function stateLabel(visit: TodayVisit) {
   // A started slot is not a service known to have started: only her own
   // statuses (completed, no-show) say what happened.
   if (visit.state === "now") return "Créneau en cours";
-  if (visit.appointment.status === "no_show") return "Absente";
+  if (visit.appointment.status === "no_show") return "Absence";
   if (visit.appointment.status === "completed") return "Terminé";
   if (visit.state === "done") return "Passé";
   return visit.appointment.source === "public" ? "En ligne" : "";

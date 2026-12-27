@@ -17,6 +17,7 @@ import {
   startHubServer,
 } from "./hub-ingress";
 import { E2E_PROXY_SECRET } from "./ingress";
+import { stripeEnv } from "./stripe";
 
 // End-to-end tests run against the production build served by `next start`
 // on the canonical local origin, http://localhost:3000, and the local
@@ -96,6 +97,7 @@ export default async function setup(project: TestProject) {
     );
   });
 
+  const stripe = stripeEnv();
   server = spawn("npx", ["next", "start", "--port", "3000"], {
     cwd: ROOT,
     detached: true,
@@ -110,6 +112,7 @@ export default async function setup(project: TestProject) {
       // service (her site's draft, publishing, her photos) need it.
       SUPABASE_SERVICE_ROLE_KEY: env.serviceRoleKey,
       BOOKING_PROXY_SECRET: E2E_PROXY_SECRET,
+      ...stripe,
     },
   });
 
@@ -120,6 +123,7 @@ export default async function setup(project: TestProject) {
       NEXT_PUBLIC_SUPABASE_URL: env.apiUrl,
       NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: env.anonKey,
       SUPABASE_SERVICE_ROLE_KEY: env.serviceRoleKey,
+      ...stripe,
     },
     mailpitUrl: MAILPIT_URL,
   });

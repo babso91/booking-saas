@@ -97,10 +97,10 @@ describe("exportCsv", () => {
 
   it("names the file after what it holds", () => {
     expect(exportFileName("contacts", "atelier-nora", "2026-11-23")).toBe(
-      "clientes-atelier-nora-2026-11-23.csv",
+      "clients-atelier-nora-2026-11-23.csv",
     );
     expect(
       exportFileName("contacts_and_visits", "atelier-nora", "2026-11-23"),
-    ).toBe("clientes-et-visites-atelier-nora-2026-11-23.csv");
+    ).toBe("clients-et-visites-atelier-nora-2026-11-23.csv");
   });
 });

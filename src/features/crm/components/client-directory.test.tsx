@@ -88,7 +88,7 @@ async function renderDirectory(initial: Partial<DirectoryQuery> = {}) {
 }
 
 const rows = () =>
-  within(screen.getByRole("region", { name: "Liste des clientes" }))
+  within(screen.getByRole("region", { name: "Liste des clients" }))
     .getAllByRole("link")
     .filter((link) => link.dataset.client)
     .map((link) => link.textContent);
@@ -130,7 +130,7 @@ describe("list", () => {
       sort: "name",
       limit: 25,
     });
-    expect(screen.getByText("132 clientes")).toBeTruthy();
+    expect(screen.getByText("132 clients")).toBeTruthy();
     const [emma, ines, zoeRow] = rows();
     for (const said of [
       "Emma Laurent",
@@ -146,13 +146,13 @@ describe("list", () => {
       "Prochain rendez-vous : lun. 12 oct. · 10:00",
     ])
       expect(ines).toContain(said);
-    expect(zoeRow).toContain("Pas encore venue");
+    expect(zoeRow).toContain("Pas encore de visite");
     expect(zoeRow).toContain("Prochain rendez-vous : Aucun");
-    const zoe = screen.getByRole("link", { name: /Zoé.*Pas encore venue/ });
+    const zoe = screen.getByRole("link", { name: /Zoé.*Pas encore de visite/ });
     expect(zoe.getAttribute("href")).toBe(`/app/clients/${ZOE.id}`);
-    expect(within(zoe).getAllByText("Pas encore venue").length).toBeGreaterThan(
-      0,
-    );
+    expect(
+      within(zoe).getAllByText("Pas encore de visite").length,
+    ).toBeGreaterThan(0);
     expect(within(zoe).getByText("Aucun contact")).toBeTruthy();
     // No fabricated figure: no zero visit, no "0 €", no fake photo.
     expect(document.body.textContent).not.toMatch(/0 visite|€|undefined|null/);
@@ -162,7 +162,7 @@ describe("list", () => {
     listClientsAction.mockResolvedValue(ok(directoryPage([EMMA])));
     await renderDirectory();
     const search = screen.getByRole("searchbox", {
-      name: "Rechercher une cliente",
+      name: "Rechercher un client",
     });
 
     fireEvent.change(search, { target: { value: "06 1" } });
@@ -232,7 +232,7 @@ describe("list", () => {
     );
     listClientsAction.mockResolvedValueOnce(ok(directoryPage([INES])));
     await renderDirectory();
-    fireEvent.click(screen.getByRole("radio", { name: "Déjà venues" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Au moins une visite" }));
     await flush();
     expect(rows()).toHaveLength(1);
 
@@ -255,9 +255,7 @@ describe("pagination", () => {
     listClientsAction.mockResolvedValueOnce(
       ok(directoryPage([INES, ZOE], { totalCount: 3, nextCursor: null })),
     );
-    fireEvent.click(
-      screen.getByRole("button", { name: "Voir plus de clientes" }),
-    );
+    fireEvent.click(screen.getByRole("button", { name: "Voir la suite" }));
     await flush();
 
     expect(lastInput()).toEqual({
@@ -269,9 +267,7 @@ describe("pagination", () => {
     });
     expect(rows()).toHaveLength(3);
     expect(screen.getByText("3 sur 3")).toBeTruthy();
-    expect(
-      screen.queryByRole("button", { name: "Voir plus de clientes" }),
-    ).toBeNull();
+    expect(screen.queryByRole("button", { name: "Voir la suite" })).toBeNull();
     expect(document.activeElement?.getAttribute("href")).toBe(
       `/app/clients/${ZOE.id}`,
     );
@@ -283,14 +279,12 @@ describe("pagination", () => {
     );
     await renderDirectory();
     listClientsAction.mockResolvedValueOnce(fail("internal"));
-    fireEvent.click(
-      screen.getByRole("button", { name: "Voir plus de clientes" }),
-    );
+    fireEvent.click(screen.getByRole("button", { name: "Voir la suite" }));
     await flush();
 
     expect(rows()).toHaveLength(1);
     expect(screen.getByRole("alert").textContent).toMatch(
-      /Les clientes déjà affichées restent visibles/,
+      /Les fiches déjà affichées restent visibles/,
     );
     listClientsAction.mockResolvedValueOnce(
       ok(directoryPage([ZOE], { totalCount: 2, nextCursor: null })),
@@ -312,9 +306,7 @@ describe("pagination", () => {
     listClientsAction.mockResolvedValueOnce(
       ok(directoryPage([EMMA, ZOE], { totalCount: 2, asOf: AS_OF })),
     );
-    fireEvent.click(
-      screen.getByRole("button", { name: "Voir plus de clientes" }),
-    );
+    fireEvent.click(screen.getByRole("button", { name: "Voir la suite" }));
     await flush();
     await flush();
     expect(lastInput().cursor).toBeUndefined();
@@ -327,7 +319,7 @@ describe("empty, loading and errors", () => {
   it("no customer yet: says where they come from, with real links", async () => {
     listClientsAction.mockResolvedValue(ok(directoryPage([])));
     await renderDirectory();
-    expect(screen.getByText("Tes clientes apparaîtront ici")).toBeTruthy();
+    expect(screen.getByText("Tes clients apparaîtront ici")).toBeTruthy();
     expect(
       screen
         .getByRole("link", { name: "Ouvrir l’agenda" })
@@ -344,7 +336,7 @@ describe("empty, loading and errors", () => {
     listClientsAction.mockResolvedValue(ok(directoryPage([])));
     await renderDirectory({ query: "Léa" });
     expect(
-      screen.getByText("Aucune cliente ne correspond à « Léa »"),
+      screen.getByText("Aucun client ne correspond à « Léa »"),
     ).toBeTruthy();
     listClientsAction.mockResolvedValue(ok(directoryPage([EMMA])));
     fireEvent.click(
@@ -362,12 +354,12 @@ describe("empty, loading and errors", () => {
     );
     render(<ClientDirectory scope={SCOPE} initial={DEFAULT_QUERY} />);
     expect(
-      screen.getAllByText("Chargement des clientes…").length,
+      screen.getAllByText("Chargement des clients…").length,
     ).toBeGreaterThan(0);
     answer(fail("internal"));
     await flush();
     expect(screen.getByRole("alert").textContent).toMatch(
-      /La liste des clientes n’a pas pu être chargée/,
+      /La liste n’a pas pu être chargée/,
     );
     listClientsAction.mockResolvedValueOnce(ok(directoryPage([EMMA])));
     fireEvent.click(screen.getByRole("button", { name: "Réessayer" }));
@@ -386,26 +378,26 @@ describe("empty, loading and errors", () => {
 
 describe("a failed refresh is never shown as a successful one", () => {
   const region = () =>
-    screen.queryByRole("region", { name: "Liste des clientes" });
+    screen.queryByRole("region", { name: "Liste des clients" });
 
   it("rows of the criteria on screen stay, marked out of date, when their refresh fails", async () => {
-    // The audit's sequence: "Toutes" loads, "Déjà venues" fails, back to
-    // "Toutes" fails as well.
+    // The audit's sequence: "Tout le monde" loads, "Au moins une visite" fails, back to
+    // "Tout le monde" fails as well.
     listClientsAction.mockResolvedValueOnce(ok(directoryPage([EMMA, ZOE])));
     await renderDirectory();
     expect(rows()).toHaveLength(2);
 
     listClientsAction.mockResolvedValueOnce(fail("network"));
-    fireEvent.click(screen.getByRole("radio", { name: "Déjà venues" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Au moins une visite" }));
     await flush();
-    // Nothing from "Toutes" is presented as "Déjà venues".
+    // Nothing from "Tout le monde" is presented as "Au moins une visite".
     expect(region()).toBeNull();
     expect(screen.getByRole("alert").textContent).toMatch(
-      /La liste des clientes n’a pas pu être chargée/,
+      /La liste n’a pas pu être chargée/,
     );
 
     listClientsAction.mockResolvedValueOnce(fail("network"));
-    fireEvent.click(screen.getByRole("radio", { name: "Toutes" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Tout le monde" }));
     await flush();
     expect(lastInput()).toMatchObject({ filter: "all" });
     expect(rows()).toHaveLength(2);
@@ -413,9 +405,7 @@ describe("a failed refresh is never shown as a successful one", () => {
       /n’a pas pu être actualisée.*peuvent ne plus être à jour/,
     );
     // A stale cursor is not offered either.
-    expect(
-      screen.queryByRole("button", { name: "Voir plus de clientes" }),
-    ).toBeNull();
+    expect(screen.queryByRole("button", { name: "Voir la suite" })).toBeNull();
     // No automatic retry loop.
     const calls = listClientsAction.mock.calls.length;
     await flush();
@@ -435,14 +425,14 @@ describe("a failed refresh is never shown as a successful one", () => {
     listClientsAction.mockResolvedValueOnce(ok(directoryPage([EMMA])));
     await renderDirectory();
     listClientsAction.mockResolvedValueOnce(fail("internal"));
-    fireEvent.click(screen.getByRole("radio", { name: "Déjà venues" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Au moins une visite" }));
     await flush();
 
     let answer!: (value: unknown) => void;
     listClientsAction.mockReturnValueOnce(
       new Promise((resolve) => (answer = resolve)),
     );
-    fireEvent.click(screen.getByRole("radio", { name: "Toutes" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Tout le monde" }));
     await flush();
     expect(screen.getByRole("status").textContent).toBe(
       "Actualisation de la liste…",
@@ -466,7 +456,7 @@ describe("a failed refresh is never shown as a successful one", () => {
     await flush();
     expect(region()).toBeNull();
     expect(
-      screen.getAllByText("Chargement des clientes…").length,
+      screen.getAllByText("Chargement des clients…").length,
     ).toBeGreaterThan(0);
   });
 
@@ -477,14 +467,14 @@ describe("a failed refresh is never shown as a successful one", () => {
     listClientsAction.mockReturnValueOnce(
       new Promise((resolve) => (late = resolve)),
     );
-    fireEvent.click(screen.getByRole("radio", { name: "Déjà venues" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Au moins une visite" }));
     await flush();
     listClientsAction.mockResolvedValueOnce(fail("internal"));
     fireEvent.change(screen.getByRole("combobox", { name: "Trier par" }), {
       target: { value: "most_visits" },
     });
     await flush();
-    late(ok(directoryPage([INES]))); // "Déjà venues" by name, too late
+    late(ok(directoryPage([INES]))); // "Au moins une visite" by name, too late
     await flush();
     expect(region()).toBeNull();
     expect(screen.getByRole("alert").textContent).toMatch(
@@ -509,9 +499,7 @@ describe("a failed refresh is never shown as a successful one", () => {
       fail("validation_error", { cursor: ["invalid"] }),
     );
     listClientsAction.mockResolvedValueOnce(fail("network"));
-    fireEvent.click(
-      screen.getByRole("button", { name: "Voir plus de clientes" }),
-    );
+    fireEvent.click(screen.getByRole("button", { name: "Voir la suite" }));
     await flush();
     await flush();
     expect(lastInput().cursor).toBeUndefined();
@@ -519,9 +507,7 @@ describe("a failed refresh is never shown as a successful one", () => {
     expect(screen.getByRole("alert").textContent).toMatch(
       /n’a pas pu être actualisée/,
     );
-    expect(
-      screen.queryByRole("button", { name: "Voir plus de clientes" }),
-    ).toBeNull();
+    expect(screen.queryByRole("button", { name: "Voir la suite" })).toBeNull();
 
     listClientsAction.mockResolvedValueOnce(
       ok(directoryPage([EMMA, ZOE], { totalCount: 2 })),
@@ -536,10 +522,10 @@ describe("a failed refresh is never shown as a successful one", () => {
     listClientsAction.mockResolvedValueOnce(ok(directoryPage([EMMA])));
     await renderDirectory();
     listClientsAction.mockResolvedValueOnce(fail("internal"));
-    fireEvent.click(screen.getByRole("radio", { name: "Déjà venues" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Au moins une visite" }));
     await flush();
     listClientsAction.mockResolvedValueOnce(fail("unauthenticated"));
-    fireEvent.click(screen.getByRole("radio", { name: "Toutes" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Tout le monde" }));
     await flush();
     expect(rows()).toHaveLength(1);
     expect(
@@ -596,12 +582,10 @@ describe("adding a customer by hand", () => {
   async function openForm() {
     listClientsAction.mockResolvedValue(ok(directoryPage([EMMA])));
     await renderDirectory();
-    fireEvent.click(
-      screen.getByRole("button", { name: "Ajouter une cliente" }),
-    );
+    fireEvent.click(screen.getByRole("button", { name: "Ajouter un client" }));
     await flush();
     expect(
-      screen.getByRole("dialog", { name: "Ajouter une cliente" }),
+      screen.getByRole("dialog", { name: "Ajouter un client" }),
     ).toBeTruthy();
   }
 
@@ -679,7 +663,7 @@ describe("adding a customer by hand", () => {
         .getAttribute("href"),
     ).toBe(`/app/clients/${EMMA.id}`);
     expect(
-      screen.getByText("Cet email est déjà celui d’une autre cliente."),
+      screen.getByText("Cet email est déjà celui d’une autre fiche."),
     ).toBeTruthy();
     expect((field(/^Prénom/) as HTMLInputElement).value).toBe("Emma");
     expect(router.push).not.toHaveBeenCalled();
@@ -750,9 +734,7 @@ describe("adding a customer by hand", () => {
     fireEvent.click(screen.getByRole("button", { name: "Annuler" }));
     await flush();
     expect(screen.queryByRole("dialog")).toBeNull();
-    fireEvent.click(
-      screen.getByRole("button", { name: "Ajouter une cliente" }),
-    );
+    fireEvent.click(screen.getByRole("button", { name: "Ajouter un client" }));
     await flush();
     expect((field(/^Prénom/) as HTMLInputElement).value).toBe("Léa");
   });
@@ -761,11 +743,11 @@ describe("adding a customer by hand", () => {
     listClientsAction.mockResolvedValue(ok(directoryPage([])));
     await renderDirectory();
     fireEvent.click(
-      screen.getByRole("button", { name: "Ajouter ma première cliente" }),
+      screen.getAllByRole("button", { name: "Ajouter un client" })[1]!,
     );
     await flush();
     expect(
-      screen.getByRole("dialog", { name: "Ajouter une cliente" }),
+      screen.getByRole("dialog", { name: "Ajouter un client" }),
     ).toBeTruthy();
   });
 });
@@ -795,9 +777,7 @@ describe("adding a customer: what is being sent cannot change or be lost", () =>
   async function sendPending() {
     listClientsAction.mockResolvedValue(ok(directoryPage([EMMA])));
     const view = await renderDirectory();
-    fireEvent.click(
-      screen.getByRole("button", { name: "Ajouter une cliente" }),
-    );
+    fireEvent.click(screen.getByRole("button", { name: "Ajouter un client" }));
     await flush();
     let answer!: (value: unknown) => void;
     createClientAction.mockReturnValueOnce(

@@ -41,6 +41,20 @@ vi.mock("@/features/loyalty/actions/loyalty", () => ({
   updateRewardAction: (...args: unknown[]) =>
     actions.updateRewardAction(...args),
 }));
+// Tried on its own (card/card-section.test.tsx).
+vi.mock("../card/card-section", () => ({ CardSection: () => null }));
+vi.mock("@/features/loyalty/card/actions", () => ({
+  getLoyaltyCardAction: vi.fn(),
+  setLoyaltyCardAction: vi.fn(),
+}));
+// Tried on its own (growth-section.test.tsx).
+vi.mock("@/features/loyalty/growth/actions", () => ({
+  getLoyaltyGrowthRulesAction: async () => ({
+    ok: true,
+    data: { tiers: [], windowDays: 365, referralPoints: null, version: 0 },
+  }),
+  setLoyaltyGrowthRulesAction: vi.fn(),
+}));
 vi.mock("@/features/services/actions/services", () => ({
   listServicesAction: (...args: unknown[]) =>
     actions.listServicesAction(...args),
@@ -65,6 +79,7 @@ const deferred = <T,>() => {
   return { promise, resolve };
 };
 
+const BUSINESS = { id: "b1", name: "Atelier Maëlys" };
 const SERVICE_ID = "30000000-0000-4000-8000-000000000001";
 const program = (
   overrides: Partial<LoyaltyProgramDto> = {},
@@ -111,7 +126,7 @@ async function renderScreen({
   actions.listRewardsAction.mockResolvedValue(ok(rewards));
   actions.listServicesAction.mockResolvedValue(ok(services));
   actions.getBookingSettingsAction.mockResolvedValue(ok({ currency: "EUR" }));
-  const view = render(<LoyaltySettings />);
+  const view = render(<LoyaltySettings business={BUSINESS} />);
   await flush();
   return view;
 }
@@ -135,7 +150,7 @@ describe("loading", () => {
     actions.listRewardsAction.mockResolvedValue(ok([]));
     actions.listServicesAction.mockResolvedValue(ok(services));
     actions.getBookingSettingsAction.mockResolvedValue(ok({ currency: "EUR" }));
-    render(<LoyaltySettings />);
+    render(<LoyaltySettings business={BUSINESS} />);
     expect(screen.getByRole("status").textContent).toMatch(/Chargement/);
     await flush();
     expect(
@@ -153,7 +168,7 @@ describe("loading", () => {
     actions.listRewardsAction.mockResolvedValue(ok([]));
     actions.listServicesAction.mockResolvedValue(ok([]));
     actions.getBookingSettingsAction.mockResolvedValue(ok({ currency: "EUR" }));
-    render(<LoyaltySettings />);
+    render(<LoyaltySettings business={BUSINESS} />);
     await flush();
     expect(
       screen.getByRole("link", { name: "Me reconnecter" }).getAttribute("href"),
@@ -408,7 +423,7 @@ describe("award ceiling", () => {
       ok([{ ...services[0]!, priceCents: 2_000_000 }]),
     );
     actions.getBookingSettingsAction.mockResolvedValue(ok({ currency: "EUR" }));
-    render(<LoyaltySettings />);
+    render(<LoyaltySettings business={BUSINESS} />);
     await flush();
     const rules = section(/Règles par prestation/);
     expect(

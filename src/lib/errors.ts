@@ -4,7 +4,7 @@ import type { ZodError } from "zod";
 // the contract with the frontend; the message is a French default for display.
 export const appErrorMessages = {
   validation_error: "Certaines informations sont invalides.",
-  unauthenticated: "Vous devez être connectée pour effectuer cette action.",
+  unauthenticated: "Connectez-vous pour effectuer cette action.",
   no_business: "Aucune activité n’est associée à ce compte.",
   forbidden: "Vous n’avez pas accès à cette ressource.",
   not_found: "Élément introuvable.",
@@ -12,22 +12,23 @@ export const appErrorMessages = {
   service_not_found: "Cette prestation n’est pas disponible.",
   payment_required:
     "Terminez le paiement ou la validation de la carte pour réserver.",
+  booking_paused: "Les réservations en ligne sont fermées pour le moment.",
   slot_unavailable:
     "Ce créneau n’est plus disponible. Merci d’en choisir un autre.",
   schedule_conflict:
     "Ce créneau chevauche un rendez-vous ou une période bloquée. Choisissez un autre horaire ou libérez d’abord la période.",
   appointment_not_found: "Ce rendez-vous est introuvable.",
   block_not_found: "Cette période bloquée est introuvable.",
-  client_not_found: "Cette cliente est introuvable.",
-  client_email_conflict:
-    "Une autre fiche cliente utilise déjà cette adresse email.",
+  client_not_found: "Cette fiche est introuvable.",
+  client_email_conflict: "Une autre fiche utilise déjà cette adresse email.",
+  phone_suggestion_stale: "Ce numéro n’est plus proposé. Rechargez la fiche.",
   stale_client:
-    "Cette fiche cliente a été modifiée entre-temps. Rechargez-la avant de réessayer.",
+    "Cette fiche a été modifiée entre-temps. Rechargez-la avant de réessayer.",
   client_has_upcoming_appointments:
-    "Cette cliente a encore un rendez-vous à venir : annulez-le avant d’effacer ses données.",
+    "Cette personne a encore un rendez-vous à venir : annulez-le avant d’effacer ses données.",
   client_erasure_busy:
-    "Un e-mail est en cours d’envoi à cette cliente. Réessayez dans un instant.",
-  client_erased: "Les données de cette cliente ont été effacées.",
+    "Un e-mail est en cours d’envoi à cette personne. Réessayez dans un instant.",
+  client_erased: "Les données de cette personne ont été effacées.",
   note_not_found: "Cette note est introuvable.",
   note_deleted:
     "Cette note a déjà été enregistrée, puis supprimée. Elle n’a pas été recréée.",
@@ -128,7 +129,7 @@ export const appErrorMessages = {
   calendar_scope_missing:
     "L’accès à vos calendriers n’a pas été accordé. Reconnectez-vous en autorisant l’accès demandé.",
   calendar_write_authorization_required:
-    "Booking n’a pas encore l’autorisation d’écrire dans Google Agenda. Autorisez l’accès pour activer la copie de vos rendez-vous.",
+    "Higani n’a pas encore l’autorisation d’écrire dans Google Agenda. Autorisez l’accès pour activer la copie de vos rendez-vous.",
   calendar_account_mismatch:
     "Ce compte Google n’est pas celui qui est connecté. Autorisez l’accès avec le même compte Google.",
   oauth_state_invalid:
@@ -155,11 +156,11 @@ export const appErrorMessages = {
     "L’espace client est momentanément indisponible. Merci de réessayer plus tard.",
   client_hub_not_found: "Élément introuvable dans votre espace client.",
   client_hub_email_required:
-    "Cette fiche cliente n’a pas d’adresse email : ajoutez-la avant d’ouvrir l’espace client.",
+    "Cette fiche n’a pas d’adresse email : ajoutez-la avant d’ouvrir l’espace client.",
   context_changed:
     "Votre session a changé (autre compte ou autre activité). Rechargez la page.",
   auth_unavailable:
-    "La connexion ne peut pas être vérifiée pour le moment. Vous êtes toujours connectée : réessayez dans un instant.",
+    "La connexion ne peut pas être vérifiée pour le moment. Votre session reste ouverte : réessayez dans un instant.",
   atelier_access_expired: "Ce projet Atelier n’est pas accessible.",
   atelier_quote_changed: "Le devis de ce projet a changé : relisez-le.",
   atelier_out_of_scope:
@@ -182,7 +183,7 @@ export const appErrorMessages = {
   version_conflict:
     "Ces informations ont changé entre-temps. Rechargez puis réessayez.",
   last_owner:
-    "C’est la seule propriétaire : son accès ne peut pas être retiré.",
+    "C’est le seul compte propriétaire : son accès ne peut pas être retiré.",
   upcoming_appointments:
     "Cette personne a des rendez-vous à venir : déplacez-les ou annulez-les avant de la retirer de la réservation.",
   permission_denied: "Votre rôle ne permet pas cette action.",
@@ -222,7 +223,7 @@ export const appErrorMessages = {
   unsubscribe_link_invalid: "Ce lien de désinscription n’est pas valide.",
   consent_link_invalid: "Ce lien de confirmation n’est pas valide ou a expiré.",
   consent_direct_only:
-    "Seule la cliente peut donner son accord, par exemple en réservant. Vous pouvez enregistrer un retrait.",
+    "Seule la personne concernée peut donner son accord, par exemple en réservant. Vous pouvez enregistrer un retrait.",
   consent_text_conflict:
     "Cette version de texte existe déjà avec un autre contenu.",
   consent_text_not_draft: "Seul un texte en brouillon peut être activé.",
@@ -316,6 +317,7 @@ export const httpStatusByErrorCode: Record<AppErrorCode, number> = {
   business_not_found: 404,
   service_not_found: 404,
   payment_required: 409,
+  booking_paused: 409,
   slot_unavailable: 409,
   schedule_conflict: 409,
   appointment_not_found: 404,
@@ -323,6 +325,7 @@ export const httpStatusByErrorCode: Record<AppErrorCode, number> = {
   client_not_found: 404,
   client_email_conflict: 409,
   stale_client: 409,
+  phone_suggestion_stale: 409,
   client_has_upcoming_appointments: 409,
   client_erasure_busy: 409,
   client_erased: 410,

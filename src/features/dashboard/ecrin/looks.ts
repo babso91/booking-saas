@@ -20,6 +20,6 @@ export const ecrinLookLabel: Record<VisitLookId, string> = {
   now: "Créneau en cours",
   completed: "Terminé",
   past: "Passé",
-  noShow: "Absente",
+  noShow: "Absence",
   cancelled: "Annulé",
 };

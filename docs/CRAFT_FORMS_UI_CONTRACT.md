@@ -1,5 +1,10 @@
 # Fiches métier pré-RDV & décharge signée au doigt (`/app/forms`)
 
+> **Remplacé (25/12/2026)** : `/app/forms` affiche désormais `components/forms-room.tsx`
+> (« Questionnaires »). La signature au doigt n'est enregistrée nulle part par le backend et
+> trois modèles demandaient des informations de santé, exclues par `CLIENT_FORMS_CONTRACT.md` :
+> `forms-studio.tsx`, `signature-pad.tsx` et `craft-presets.ts` ne sont plus affichés.
+
 ## Raccordement natif au backend existant (0 migration SQL)
 
 Branche directement l'interface pro sur le contrat servi `docs/CLIENT_FORMS_CONTRACT.md` (`src/features/client-forms/actions/forms.ts`) :

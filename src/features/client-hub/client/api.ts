@@ -1,3 +1,4 @@
+import type { LoyaltyCardLook } from "@/features/loyalty/card/schemas";
 import type {
   ClientHubAppointmentDetailDto,
   ClientHubAppointmentsPageDto,
@@ -5,6 +6,21 @@ import type {
   ClientHubLoyaltyDto,
   ClientHubProfileDto,
 } from "@/features/client-hub/types";
+import type { ClientHubRescheduleSlots } from "@/features/client-hub/data/appointment-actions";
+import type {
+  BalanceCheckoutDto,
+  BalanceDto,
+} from "@/features/client-payments/contracts";
+import type {
+  ClientFormDto,
+  FormReceiptDto,
+} from "@/features/client-forms/types";
+import type { SubmissionInput } from "@/features/client-forms/schemas";
+import type {
+  ReferralLinkDto,
+  ReferralStateDto,
+  TierProgressDto,
+} from "@/features/loyalty/growth/data";
 import type { AppErrorCode } from "@/lib/errors";
 
 // The Client Hub routes (docs/CLIENT_HUB_CONTRACT.md), called from the
@@ -173,9 +189,134 @@ export function cancelHubAppointment(
   );
 }
 
+export function rescheduleHubAppointment(
+  businessId: string,
+  appointmentId: string,
+  input: { requestId: string; expectedVersion: number; startsAt: string },
+  signal?: AbortSignal,
+) {
+  return request<ClientHubAppointmentDetailDto>(
+    `${business(businessId)}/appointments/${encodeURIComponent(appointmentId)}/reschedule`,
+    { ...json("POST", input), signal },
+  );
+}
+
+/** The times she could move it to, on these days of the business. */
+export async function fetchRescheduleSlots(
+  businessId: string,
+  appointmentId: string,
+  days: string[],
+  signal?: AbortSignal,
+): Promise<HubResult<ClientHubRescheduleSlots[]>> {
+  const answers = await Promise.all(
+    days.map((date) =>
+      request<ClientHubRescheduleSlots>(
+        `${business(businessId)}/appointments/${encodeURIComponent(appointmentId)}/reschedule-slots?date=${date}`,
+        { method: "GET", signal },
+      ),
+    ),
+  );
+  // One session, one account: a day that says otherwise speaks for all.
+  const account = answers[0]?.account ?? null;
+  const odd = answers.find(
+    (answer) => !answer.ok || answer.account !== account,
+  );
+  if (odd && !odd.ok) return odd;
+  return {
+    ok: true,
+    data: answers.flatMap((answer) => (answer.ok ? [answer.data] : [])),
+    account: odd ? odd.account : account,
+  };
+}
+
+const balance = (businessId: string, appointmentId: string) =>
+  `${business(businessId)}/appointments/${encodeURIComponent(appointmentId)}/balance`;
+
+/** What is left to pay online for a visit, as Stripe's signed answers say. */
+export function fetchBalance(
+  businessId: string,
+  appointmentId: string,
+  signal?: AbortSignal,
+) {
+  return request<BalanceDto>(balance(businessId, appointmentId), {
+    method: "GET",
+    signal,
+  });
+}
+
+/** Opens the payment of what she was shown; nothing is taken yet. */
+export function openBalance(
+  businessId: string,
+  appointmentId: string,
+  acceptedCents: number,
+  signal?: AbortSignal,
+) {
+  return request<BalanceCheckoutDto>(balance(businessId, appointmentId), {
+    ...json("POST", { acceptedCents }),
+    signal,
+  });
+}
+
+/** The forms asked of her in this business, each naming its visit. */
+export function fetchForms(businessId: string, signal?: AbortSignal) {
+  return request<ClientFormDto[]>(`${business(businessId)}/forms`, {
+    method: "GET",
+    signal,
+  });
+}
+
+export function submitForm(
+  businessId: string,
+  assignmentId: string,
+  input: SubmissionInput,
+  signal?: AbortSignal,
+) {
+  return request<FormReceiptDto>(
+    `${business(businessId)}/forms/${encodeURIComponent(assignmentId)}/submission`,
+    { ...json("POST", input), signal },
+  );
+}
+
 export function fetchLoyalty(businessId: string, signal?: AbortSignal) {
   return request<ClientHubLoyaltyDto>(`${business(businessId)}/loyalty`, {
     method: "GET",
+    signal,
+  });
+}
+
+/** null: the simple card (docs/LOYALTY_CARD_CONTRACT.md). */
+export function fetchLoyaltyCard(businessId: string, signal?: AbortSignal) {
+  return request<{ look: LoyaltyCardLook | null }>(
+    `${business(businessId)}/loyalty/card`,
+    { method: "GET", signal },
+  );
+}
+export const loyaltyCardLogoUrl = (businessId: string) =>
+  `${business(businessId)}/loyalty/card/logo`;
+
+/** Her level (docs/LOYALTY_TIERS_CONTRACT.md); no `tiers`: none offered. */
+export function fetchTierProgress(businessId: string, signal?: AbortSignal) {
+  return request<TierProgressDto>(`${business(businessId)}/tier-progress`, {
+    method: "GET",
+    signal,
+  });
+}
+
+export function fetchReferral(businessId: string, signal?: AbortSignal) {
+  return request<ReferralStateDto>(`${business(businessId)}/referral`, {
+    method: "GET",
+    signal,
+  });
+}
+
+/** A new link; the previous one stops working. */
+export function createReferral(
+  businessId: string,
+  requestId: string,
+  signal?: AbortSignal,
+) {
+  return request<ReferralLinkDto>(`${business(businessId)}/referral`, {
+    ...json("POST", { requestId }),
     signal,
   });
 }

@@ -28,6 +28,7 @@ type Stripe = {
   elements(options: object): Elements;
   confirmPayment(options: object): Promise<Outcome>;
   confirmSetup(options: object): Promise<Outcome>;
+  retrievePaymentIntent(clientSecret: string): Promise<Outcome>;
 };
 type StripeFactory = (key: string, options: object) => Stripe;
 
@@ -139,6 +140,33 @@ function lookOf(node: HTMLElement) {
   };
 }
 
+const stripeOf = async (cardKey: string, account: string) =>
+  (await loadStripe())(cardKey, { stripeAccount: account, locale: "fr" });
+
+/**
+ * Whether a payment opened earlier already went through: its card is then
+ * not asked again. A doubt says no: Stripe never takes the same one twice.
+ */
+export async function alreadyPaid({
+  cardKey,
+  account,
+  clientSecret,
+}: {
+  cardKey: string;
+  account: string;
+  clientSecret: string;
+}) {
+  try {
+    const stripe = await stripeOf(cardKey, account);
+    return (
+      answerOf(await stripe.retrievePaymentIntent(clientSecret)).status ===
+      "accepted"
+    );
+  } catch {
+    return false;
+  }
+}
+
 export async function openCardFields({
   node,
   cardKey,
@@ -156,10 +184,7 @@ export async function openCardFields({
   onReady: () => void;
   onFail: () => void;
 }): Promise<CardFields> {
-  const stripe = (await loadStripe())(cardKey, {
-    stripeAccount: account,
-    locale: "fr",
-  });
+  const stripe = await stripeOf(cardKey, account);
   const elements = stripe.elements({ clientSecret, appearance: lookOf(node) });
   const element = elements.create("payment", {
     layout: "tabs",

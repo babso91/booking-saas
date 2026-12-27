@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
+import { useClientWords } from "@/features/experience/studio/wording";
 import { Button, type ButtonState } from "@/components/ui/button";
 import { Notice } from "@/components/ui/notice";
 import { Sheet } from "@/components/ui/sheet";
@@ -108,12 +109,13 @@ export function CreateClientSheet({
   }
 
   const busy = state !== "idle";
+  const { aClient } = useClientWords();
 
   return (
     <Sheet
       open={open}
       onClose={() => (busy ? undefined : onClose())}
-      title="Ajouter une cliente"
+      title={`Ajouter ${aClient}`}
       description="Seul le prénom est obligatoire. Tu pourras compléter la fiche plus tard."
       footer={
         <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
@@ -184,7 +186,7 @@ function CreateFailure({
       return (
         <Notice
           tone="warning"
-          title="Cet email est déjà celui d’une cliente"
+          title="Cet email est déjà celui d’une fiche"
           action={
             error.conflict ? (
               <Link
@@ -197,8 +199,8 @@ function CreateFailure({
           }
         >
           {error.conflict
-            ? `Il appartient à la fiche de ${error.conflict.displayName}. Rien n’a été créé : ouvre sa fiche, ou change l’email pour créer une autre cliente.`
-            : "Rien n’a été créé : change l’email pour créer une autre cliente."}
+            ? `Il appartient à la fiche de ${error.conflict.displayName}. Rien n’a été créé : ouvre sa fiche, ou change l’email pour créer une autre fiche.`
+            : "Rien n’a été créé : change l’email pour créer une autre fiche."}
         </Notice>
       );
     case "network":

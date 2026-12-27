@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { localDateSchema } from "@/features/availability/schemas/availability";
 import { businessSlugSchema } from "@/features/businesses/schemas/slug";
 import { optionChoiceIdsSchema } from "@/features/catalog/schemas";
 
@@ -55,6 +56,11 @@ export const promotionInputSchema = z
       "Un code est obligatoire pour une promotion à code, et seulement pour elle.",
   });
 
+/** Her form: a civil last day, never an instant from her browser. */
+export const offerInputSchema = promotionInputSchema.and(
+  z.object({ lastDay: localDateSchema.optional() }),
+);
+
 export const promotionStateSchema = z.object({
   promotionId: z.uuid(),
   state: z.enum(["active", "paused"]),
@@ -62,4 +68,5 @@ export const promotionStateSchema = z.object({
 });
 
 export type OfferQuoteInput = z.output<typeof offerQuoteSchema>;
+export type OfferInput = z.output<typeof offerInputSchema>;
 export type PromotionInput = z.output<typeof promotionInputSchema>;

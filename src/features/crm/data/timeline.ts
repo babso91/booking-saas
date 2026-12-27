@@ -74,6 +74,7 @@ const emailData = z.object({
     "appointment_reminder",
     "appointment_changed",
     "appointment_cancelled",
+    "payment_refunded",
     "points_earned",
     "reward_unlocked",
     "reactivation",

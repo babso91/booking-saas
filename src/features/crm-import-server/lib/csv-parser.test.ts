@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   applyImportMapping,
   buildUnimportedReportCsv,
+  decodeCsv,
   detectCsvDelimiter,
   guessImportMapping,
   neutralizeCsvFormulaCell,
@@ -107,5 +108,13 @@ describe("neutralizeCsvFormulaCell & buildUnimportedReportCsv", () => {
     expect(report).not.toContain("Camille");
     expect(report).toContain("3;'=Evil;À examiner;");
     expect(report).toContain("4;Bad Mail;Ignorée;e-mail invalide");
+  });
+});
+
+describe("decodeCsv", () => {
+  it("keeps accents, from UTF-8 or from French Excel", () => {
+    const excel = new Uint8Array([0x5a, 0x6f, 0xe9]); // « Zoé » in Windows-1252
+    expect(decodeCsv(excel.buffer)).toBe("Zoé");
+    expect(decodeCsv(new TextEncoder().encode("Zoé").buffer)).toBe("Zoé");
   });
 });

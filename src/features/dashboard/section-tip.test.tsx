@@ -24,7 +24,7 @@ describe("one tip per room, once", () => {
     );
     await waitFor(() => expect(screen.queryByText("Ton agenda")).toBeNull());
     rerender(<SectionTip section="clients" />);
-    expect(await screen.findByText("Tes clients")).toBeTruthy();
+    expect(await screen.findByText("Ta clientèle")).toBeTruthy();
     expect(screen.getByText(/Retrouve tes clients/)).toBeTruthy();
     rerender(<SectionTip section="agenda" />);
     await waitFor(() => expect(screen.queryByText("Ton agenda")).toBeNull());

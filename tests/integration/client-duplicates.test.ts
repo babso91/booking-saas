@@ -119,7 +119,7 @@ beforeAll(async () => {
   // An erased record is never proposed.
   const erased = await client(
     business.id,
-    "Cliente effacée",
+    "Personne effacée",
     null,
     "0711111111",
   );

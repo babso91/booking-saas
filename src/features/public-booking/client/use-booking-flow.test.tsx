@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, renderHook } from "@testing-library/react";
+import { act, renderHook, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { PublicBusiness, PublicService } from "./api";
@@ -85,6 +85,7 @@ async function reviewed() {
     hook.result.current.actions.submitContact();
   });
   expect(hook.result.current.step).toBe("review");
+  await waitFor(() => expect(hook.result.current.offer.reading).toBe(false));
   return hook;
 }
 

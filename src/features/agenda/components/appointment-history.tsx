@@ -2,6 +2,7 @@
 
 import { useRef, useState } from "react";
 
+import { useClientWords } from "@/features/experience/studio/wording";
 import type { AppointmentHistory as History } from "@/features/agenda/data/history";
 import { callAction, type UiError } from "@/features/auth/client/call-action";
 
@@ -24,6 +25,7 @@ export function AppointmentHistory({
   appointmentId: string;
 }) {
   const [open, setOpen] = useState(false);
+  const { TheClient } = useClientWords();
   const [history, setHistory] = useState<History | null>(null);
   const [error, setError] = useState<UiError | null>(null);
   const [loading, setLoading] = useState(false);
@@ -89,7 +91,7 @@ export function AppointmentHistory({
                   <li key={entry.id} className="flex flex-col gap-1">
                     <p className="text-[13px] text-ink-muted">
                       <span className="font-medium text-ink">
-                        {actorLabel(entry.actor)}
+                        {actorLabel(entry.actor, TheClient)}
                       </span>{" "}
                       · {changedAtLabel(entry)}
                     </p>

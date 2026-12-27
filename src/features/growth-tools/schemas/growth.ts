@@ -38,6 +38,8 @@ export const issueGiftCardSchema = z.object({
   ),
   personalMessage: optionalTrimmed(500),
   validMonths: z.number().int().min(1).max(36).default(12),
+  /** The same for a retry: never two cards for one request. */
+  requestId: z.uuid(),
 });
 
 export type IssueGiftCardInput = z.output<typeof issueGiftCardSchema>;
@@ -72,7 +74,7 @@ export const reviewSettingsSchema = z
         .max(500)
         .refine(
           (val) => /^https:\/\/[a-z0-9.-]+\.[a-z]{2,}/i.test(val),
-          "Indiquez une URL HTTPS valide (ex. https://g.page/r/…).",
+          "Indique une adresse en https valide (ex. https://g.page/r/…).",
         )
         .optional(),
     ),
@@ -85,7 +87,7 @@ export const reviewSettingsSchema = z
         code: "custom",
         path: ["googleReviewUrl"],
         message:
-          "Ajoutez votre lien d’avis Google avant d’activer la relance automatique.",
+          "Ajoute ton lien d’avis Google avant d’activer la relance automatique.",
       });
     }
   });

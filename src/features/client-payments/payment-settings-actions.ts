@@ -4,7 +4,7 @@ import { createContext, useContext } from "react";
 
 import type { UiErrorCode, UiResult } from "@/features/auth/client/call-action";
 
-import { savePaymentRuleAction } from "./actions";
+import { savePaymentRuleAction, savePaymentRuleForAllAction } from "./actions";
 
 async function post<T>(path: string): Promise<UiResult<T>> {
   try {
@@ -30,6 +30,7 @@ const live = {
   openStripe: () => post<{ url: string }>("dashboard"),
   leaveFor: (url: string) => window.location.assign(url),
   savePaymentRuleAction,
+  savePaymentRuleForAllAction,
 };
 export type PaymentSettingsActions = typeof live;
 

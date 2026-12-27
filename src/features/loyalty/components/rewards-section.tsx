@@ -2,17 +2,15 @@
 
 import { useRef, useState } from "react";
 
+import { useClientWords } from "@/features/experience/studio/wording";
 import { Button } from "@/components/ui/button";
 import { PlusIcon } from "@/components/ui/icons";
 import { Notice } from "@/components/ui/notice";
 import type { RequestKey } from "@/features/agenda/client/request-id";
 import { callAction, type UiError } from "@/features/auth/client/call-action";
-import {
-  listRewardsAction,
-  updateRewardAction,
-} from "@/features/loyalty/actions/loyalty";
 import type { ServiceView } from "@/features/services/client/service-form";
 
+import { useLoyaltyActions } from "../client/loyalty-actions";
 import { points, rewardValueLabel } from "../client/format";
 import { toggleCommand } from "../client/reward-form";
 import type { RewardDto } from "../types";
@@ -51,7 +49,9 @@ export function RewardsSection({
   programActive: boolean;
   onRewards: (update: (rewards: RewardDto[]) => RewardDto[]) => void;
 }) {
+  const { listRewardsAction, updateRewardAction } = useLoyaltyActions();
   const [sheet, setSheet] = useState<RewardSheetTarget | null>(null);
+  const { clients } = useClientWords();
   const [sheetRun, setSheetRun] = useState(0);
   const [row, setRow] = useState<RowState | null>(null);
   const [announcement, setAnnouncement] = useState("");
@@ -113,7 +113,7 @@ export function RewardsSection({
   return (
     <Card
       title="Récompenses"
-      description="Ce que tes clientes obtiennent avec leurs points. Tu les attribues depuis la fiche cliente."
+      description={`Ce que tes ${clients} obtiennent avec leurs points. Tu les attribues depuis leur fiche.`}
       action={
         <Button
           size="md"
@@ -138,8 +138,8 @@ export function RewardsSection({
             Aucune récompense pour l’instant
           </p>
           <p className="text-[14px] text-ink-muted">
-            Par exemple : 5 € de remise pour 50 points, ou un remplissage offert
-            pour 100 points.
+            Par exemple : 5 € de remise pour 50 points, ou une prestation
+            offerte pour 100 points.
           </p>
         </div>
       ) : (

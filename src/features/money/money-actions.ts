@@ -3,6 +3,12 @@
 import { createContext, useContext } from "react";
 
 import {
+  getOnlineMoneyAction,
+  markRefundGivenAction,
+  retryRefundAction,
+} from "@/features/client-payments/actions";
+
+import {
   chargeFeeAction,
   correctMoneyAction,
   endExpenseAction,
@@ -18,6 +24,9 @@ const live = {
   chargeFeeAction,
   spendMoneyAction,
   endExpenseAction,
+  getOnlineMoneyAction,
+  markRefundGivenAction,
+  retryRefundAction,
 };
 export type MoneyActions = typeof live;
 

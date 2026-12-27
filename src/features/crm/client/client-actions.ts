@@ -13,6 +13,7 @@ import {
   listClientRedemptionsAction,
   listRewardsAction,
 } from "@/features/loyalty/actions/loyalty";
+import { getTierProgressAction } from "@/features/loyalty/growth/actions";
 
 import {
   eraseClientDataAction,
@@ -22,6 +23,11 @@ import {
   getClientRecordAction,
   updateClientAction,
 } from "../actions/client-management";
+import {
+  acceptClientPhoneSuggestionAction,
+  dismissClientPhoneSuggestionAction,
+  getClientPhoneSuggestionAction,
+} from "../actions/phone-suggestion";
 import {
   createClientNoteAction,
   deleteClientNoteAction,
@@ -42,6 +48,9 @@ const live = {
   deleteClientNoteAction,
   getClientRecordAction,
   updateClientAction,
+  getClientPhoneSuggestionAction,
+  acceptClientPhoneSuggestionAction,
+  dismissClientPhoneSuggestionAction,
   exportClientDataAction,
   eraseClientDataAction,
   getClientHubAccessAction,
@@ -51,6 +60,7 @@ const live = {
   listClientRedemptionsAction,
   fulfilRedemptionAction,
   cancelRedemptionAction,
+  getTierProgressAction,
 };
 export type ClientActions = typeof live;
 

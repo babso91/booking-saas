@@ -378,6 +378,31 @@ describe("offers", () => {
     expect((await ok<Offer>(readOffer(offer!))).state).toBe("unavailable");
   });
 
+  it("can be claimed where a phone number is required: the offer never asked for one", async () => {
+    const date = dateInDays(day);
+    const appointment = await occupy(`${date}T16:00:00.000Z`);
+    const email = await joined(date, 960, 1020);
+    await db.query(
+      "update public.appointments set status = 'cancelled' where id = $1",
+      [appointment],
+    );
+    const [offer] = mine((await match()).offers, email);
+    const read = await ok<Offer>(readOffer(offer!));
+    const require = (on: boolean) =>
+      db.query(
+        "update public.business_settings set require_client_phone = $1 where business_id = $2",
+        [on, business.id],
+      );
+    await require(true);
+    try {
+      expect(await ok<{ offer: Offer }>(claim(offer!, read))).toMatchObject({
+        offer: { state: "booked" },
+      });
+    } finally {
+      await require(false);
+    }
+  });
+
   it("refuses an expired offer and a changed price", async () => {
     day += 1;
     const date = dateInDays(day);

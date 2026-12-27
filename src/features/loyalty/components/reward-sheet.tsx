@@ -14,13 +14,9 @@ import {
   type RequestKey,
 } from "@/features/agenda/client/request-id";
 import { callAction, type UiError } from "@/features/auth/client/call-action";
-import {
-  createRewardAction,
-  listRewardsAction,
-  updateRewardAction,
-} from "@/features/loyalty/actions/loyalty";
 import type { ServiceView } from "@/features/services/client/service-form";
 
+import { useLoyaltyActions } from "../client/loyalty-actions";
 import { rewardValueLabel } from "../client/format";
 import {
   EMPTY_REWARD,
@@ -87,6 +83,8 @@ export function RewardSheet({
   onClose: () => void;
   onSaved: (reward: RewardDto, created: boolean) => void;
 }) {
+  const { createRewardAction, listRewardsAction, updateRewardAction } =
+    useLoyaltyActions();
   const [base, setBase] = useState<RewardDto | null>(
     target?.mode === "edit" ? target.reward : null,
   );
@@ -233,7 +231,7 @@ export function RewardSheet({
       description={
         editing
           ? "Les récompenses déjà attribuées gardent leurs conditions d’origine."
-          : "Ce que ta cliente peut obtenir avec ses points."
+          : "Ce qu’on peut obtenir avec ses points."
       }
       footer={
         <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
@@ -274,7 +272,7 @@ export function RewardSheet({
             onChange={(event) => change({ name: event.target.value })}
             error={errors.name}
             counterMax={REWARD_NAME_MAX}
-            placeholder="Ex. Remplissage offert"
+            placeholder="Ex. Une prestation offerte"
             data-autofocus=""
           />
           <TextAreaField
@@ -294,7 +292,7 @@ export function RewardSheet({
             value={draft.points}
             onChange={(event) => change({ points: event.target.value })}
             error={errors.points}
-            hint="Les points débités du solde de ta cliente quand tu lui attribues cette récompense."
+            hint="Les points débités de son solde quand tu attribues cette récompense."
           />
 
           {editing ? (

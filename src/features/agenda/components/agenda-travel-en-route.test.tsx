@@ -122,7 +122,7 @@ describe("AgendaView -> AppointmentDetails -> FieldQuickActions", () => {
       />,
     );
 
-    await screen.findByText("Voir sa fiche cliente");
+    await screen.findByText("Voir sa fiche");
     await waitFor(() => expect(getTravelDetailsMock).not.toHaveBeenCalled());
     expect(screen.queryByText(/En route/i)).toBeNull();
   });

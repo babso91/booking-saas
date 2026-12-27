@@ -92,6 +92,8 @@ export type ProFormAssignmentDto = {
 };
 
 export type VisitFormsDto = {
+  /** With the visit: the address of this visit in the client's space. */
+  businessId: string;
   appointmentId: string;
   clientName: string;
   assignments: ProFormAssignmentDto[];

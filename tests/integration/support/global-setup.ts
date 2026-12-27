@@ -100,6 +100,9 @@ export default async function setup(project: TestProject) {
         `Migrations not applied: ${missing.join(", ")}. Run \`npm run db:reset\`.`,
       );
     }
+
+    // As once subscriptions can be paid (docs/FREE_TRIAL_CONTRACT.md).
+    await client.query("select private.open_trials()");
   } finally {
     await client.end();
   }
