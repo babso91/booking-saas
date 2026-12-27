@@ -2440,6 +2440,12 @@ isOneToOne: false
 "set_waitlist_enabled":
 { Args: { "p_business_id": string,"p_enabled": boolean }; Returns: boolean
                            },
+"sign_in_begin":
+{ Args: { "p_client_ip": unknown,"p_email": string }; Returns: number
+                           },
+"sign_in_settle":
+{ Args: { "p_client_ip": unknown,"p_email": string,"p_proven": boolean }; Returns: undefined
+                           },
 "site_domain_begin_check":
 { Args: { "p_business_id": string,"p_domain_id": string,"p_expected_generation": number,"p_fallback": string,"p_target": string }; Returns: Json
                            },

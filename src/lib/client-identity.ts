@@ -57,6 +57,8 @@ function proxySecret(): string | null {
   return secret && secret.length >= 32 ? secret : null;
 }
 
+type WithHeaders = { headers: Pick<Headers, "get"> };
+
 type Ingress = "proxy" | "vercel";
 
 /** The configured ingress; null for an unknown value (refuse everything). */
@@ -72,7 +74,7 @@ function ingress(): Ingress | null {
  * form; an IPv4-mapped IPv6 address is its IPv4). Throws
  * `booking_unavailable` when it cannot be established.
  */
-export function trustedClientIp(request: Request): string {
+export function trustedClientIp(request: WithHeaders): string {
   const mode = ingress();
   if (mode === null) {
     console.error(
@@ -83,7 +85,7 @@ export function trustedClientIp(request: Request): string {
   return mode === "vercel" ? vercelClientIp(request) : proxyClientIp(request);
 }
 
-function vercelClientIp(request: Request): string {
+function vercelClientIp(request: WithHeaders): string {
   if (process.env.VERCEL !== "1") {
     console.error(
       "Public booking refused: BOOKING_TRUSTED_INGRESS=vercel outside Vercel.",
@@ -103,7 +105,7 @@ function vercelClientIp(request: Request): string {
   return forwarded;
 }
 
-function proxyClientIp(request: Request): string {
+function proxyClientIp(request: WithHeaders): string {
   const secret = proxySecret();
   if (!secret) {
     console.error(
