@@ -1,8 +1,9 @@
 "use client";
 
+import { animate } from "motion/react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useRef, useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent, type PointerEvent } from "react";
 
 import { Button, type ButtonState } from "@/components/ui/button";
 import { TextField } from "@/components/ui/field";
@@ -17,18 +18,35 @@ import {
   type FieldErrors,
 } from "@/features/auth/schemas";
 
+import { useDoor } from "@/features/auth/door/door";
+import doorStyles from "@/features/auth/door/door.module.css";
+
 import { AuthHeading } from "./auth-heading";
 import { ErrorNotice } from "./error-notice";
 
 type Field = "email" | "password";
 
+/** Filled by hand or by a password manager, which some browsers hide until a tap. */
+function filled(input: HTMLInputElement | null) {
+  if (!input) return false;
+  if (input.value.trim()) return true;
+  try {
+    return input.matches(":autofill");
+  } catch {
+    return false;
+  }
+}
+
 export function LoginForm({
   callbackFailed = false,
   invitationToken,
+  signIn = signInAction,
 }: {
   callbackFailed?: boolean;
   /** From her invitation link: accepted once her password is proven. */
   invitationToken?: string;
+  /** The preview answers its own. */
+  signIn?: typeof signInAction;
 }) {
   const router = useRouter();
   const [values, setValues] = useState({ email: "", password: "" });
@@ -40,13 +58,51 @@ export function LoginForm({
   const [showForgot, setShowForgot] = useState(false);
   const emailRef = useRef<HTMLInputElement>(null);
   const passwordRef = useRef<HTMLInputElement>(null);
+  const door = useDoor();
+  const shyRef = useRef<HTMLDivElement>(null);
+  const dodges = useRef({ count: 0, right: false });
+  const complete = Boolean(values.email.trim() && values.password);
 
-  const update = (field: Field) => (event: { target: { value: string } }) => {
-    setValues((current) => ({ ...current, [field]: event.target.value }));
+  /** Steps aside, to the other end of its line. */
+  function dodge() {
+    const button = shyRef.current;
+    if (!button || !door) return;
+    door.say("Pas si vite.");
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    dodges.current.right = !dodges.current.right;
+    const room = button.parentElement!.clientWidth - button.offsetWidth;
+    animate(
+      button,
+      { x: dodges.current.right ? room : 0 },
+      { type: "spring", bounce: 0.35, duration: 0.5 },
+    );
+  }
+
+  // Under a mouse it goes before the click, three times at most: a game, never
+  // a wall. A finger or the keyboard always reaches it.
+  function handleApproach(event: PointerEvent) {
+    if (event.pointerType !== "mouse" || state !== "idle") return;
+    if (filled(emailRef.current) && filled(passwordRef.current)) return;
+    if (dodges.current.count >= 3) return;
+    dodges.current.count += 1;
+    dodge();
+  }
+
+  function update(field: Field, value: string) {
+    const next = { ...values, [field]: value };
+    setValues(next);
+    if (formError?.code === "invalid_credentials") door?.settle();
+    else door?.knock();
+    if (next.email.trim() && next.password) {
+      dodges.current = { count: 0, right: false };
+      door?.say("Prêt ?");
+      if (shyRef.current && !complete)
+        animate(shyRef.current, { x: 0 }, { duration: 0.4, ease: "easeOut" });
+    } else door?.say("Toc toc ?");
     if (fieldErrors[field]) {
       setFieldErrors((current) => ({ ...current, [field]: undefined }));
     }
-  };
+  }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -57,6 +113,7 @@ export function LoginForm({
       const errors = firstFieldErrors<Field>(parsed.error);
       setFieldErrors(errors);
       setShakeKey((key) => key + 1);
+      if (!complete) dodge();
       (errors.email ? emailRef : passwordRef).current?.focus();
       return;
     }
@@ -64,9 +121,10 @@ export function LoginForm({
     setFormError(null);
     setShowCallbackError(false);
     setState("loading");
+    door?.say("Je regarde…");
 
     const result = await callAction(() =>
-      signInAction({ ...parsed.data, invitationToken }),
+      signIn({ ...parsed.data, invitationToken }),
     );
 
     if (!result.ok) {
@@ -74,8 +132,9 @@ export function LoginForm({
       setFormError(result.error);
       if (result.error.code === "invalid_credentials") {
         setShakeKey((key) => key + 1);
+        door?.refuse();
         passwordRef.current?.select();
-      }
+      } else door?.say("Un souci, réessaie.");
       return;
     }
 
@@ -83,13 +142,18 @@ export function LoginForm({
     // the route guards confirm it on arrival.
     setState("success");
     const destination = result.data.next;
-    window.setTimeout(() => router.replace(destination), 450);
+    if (door) {
+      router.prefetch(destination);
+      door.open(() => router.replace(destination));
+    } else window.setTimeout(() => router.replace(destination), 450);
   }
 
   return (
-    <div className="flex flex-col gap-9">
+    <div className="flex flex-col gap-6 lg:gap-9">
       <AuthHeading eyebrow="Espace pro" title="Bon retour.">
-        Connecte-toi pour retrouver ton agenda et ta clientèle.
+        <span className="max-lg:sr-only">
+          Connecte-toi pour retrouver ton agenda et ta clientèle.
+        </span>
       </AuthHeading>
 
       <form
@@ -136,7 +200,7 @@ export function LoginForm({
           placeholder="toi@exemple.fr"
           leadingIcon={<MailIcon size={19} />}
           value={values.email}
-          onChange={update("email")}
+          onChange={(event) => update("email", event.target.value)}
           error={fieldErrors.email}
           shakeKey={shakeKey}
           disabled={state === "success"}
@@ -150,7 +214,7 @@ export function LoginForm({
             autoComplete="current-password"
             enterKeyHint="go"
             value={values.password}
-            onChange={update("password")}
+            onChange={(event) => update("password", event.target.value)}
             error={fieldErrors.password}
             shakeKey={shakeKey}
             disabled={state === "success"}
@@ -176,17 +240,24 @@ export function LoginForm({
           </div>
         </div>
 
-        <Button
-          type="submit"
-          fullWidth
-          state={state}
-          loadingLabel="Connexion…"
-          successLabel="Bienvenue"
-          icon={<ArrowRightIcon size={18} />}
-          className="mt-1"
+        <div
+          ref={shyRef}
+          className={doorStyles.shy}
+          data-shy={(door && !complete && state === "idle") || undefined}
+          onPointerEnter={handleApproach}
         >
-          Se connecter
-        </Button>
+          <Button
+            type="submit"
+            fullWidth
+            state={state}
+            loadingLabel="Connexion…"
+            successLabel="Bienvenue"
+            icon={<ArrowRightIcon size={18} />}
+            className={door && state === "success" ? "mt-1 !bg-ink" : "mt-1"}
+          >
+            Se connecter
+          </Button>
+        </div>
 
         <p className="sr-only" role="status" aria-live="polite">
           {state === "loading"

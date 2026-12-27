@@ -1,0 +1,303 @@
+.stage {
+  --red: #cf1329;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 100dvh;
+  overflow-x: clip;
+}
+.room {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  width: 100%;
+  max-width: 440px;
+  margin: 0 auto;
+  padding: 0.75rem 1.25rem max(env(safe-area-inset-bottom), 1.75rem);
+}
+
+.wall {
+  --drop: 38;
+  --w: 138px;
+  position: relative;
+  flex: none;
+  height: 222px;
+  perspective: 900px;
+  user-select: none;
+  background: linear-gradient(180deg, #e2cdb9, #efe2d4 58%, var(--paper));
+}
+/* The sun through a window, across the wall. */
+.sun {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  mask-image: linear-gradient(#000 55%, transparent);
+}
+.sun::before {
+  position: absolute;
+  inset: -30% -10%;
+  content: "";
+  background:
+    linear-gradient(
+      90deg,
+      transparent 47%,
+      rgb(150 96 62 / 0.16) 47% 53%,
+      transparent 53%
+    ),
+    linear-gradient(
+      transparent 47%,
+      rgb(150 96 62 / 0.16) 47% 52%,
+      transparent 52%
+    ),
+    linear-gradient(90deg, #fff6e6, #ffe9cd);
+  clip-path: polygon(22% 0, 74% 0, 92% 100%, 40% 100%);
+  filter: blur(7px);
+  opacity: 0.85;
+  transform-origin: 50% 0;
+  animation: day 26s ease-in-out infinite alternate;
+}
+@keyframes day {
+  from {
+    transform: translateX(-9%) skewX(-5deg);
+  }
+  to {
+    transform: translateX(8%) skewX(7deg);
+  }
+}
+
+.cords {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+.cords path {
+  fill: none;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.cord {
+  stroke: #3a2a22;
+  stroke-width: 2.4;
+}
+.cordShade {
+  stroke: rgb(92 52 30 / 0.22);
+  stroke-width: 4;
+  transform: translate(11px, 15px);
+}
+.nail {
+  position: absolute;
+  top: -7px;
+  left: 50%;
+  width: 14px;
+  height: 14px;
+  margin-left: -7px;
+  background: radial-gradient(circle at 35% 30%, #fff, #b99b7c 45%, #5d4433);
+  border-radius: 50%;
+}
+
+.plate,
+.shade {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: var(--w);
+  height: calc(var(--w) * 1.14);
+  border-radius: calc(var(--w) * 0.13);
+  /* Where it hangs until it can move. */
+  transform: translate(calc(50vw - 50%), calc(var(--drop) * 1px));
+}
+.shade {
+  background: rgb(92 48 26 / 0.34);
+  filter: blur(16px);
+}
+.plate {
+  cursor: grab;
+  transform-style: preserve-3d;
+  touch-action: pan-y;
+}
+.plate:active {
+  cursor: grabbing;
+}
+.wall:not([data-ready]) :is(.plate, .shade, .cords) {
+  visibility: hidden;
+}
+.front,
+.back {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  overflow: hidden;
+  font-family: var(--font-studio), sans-serif;
+  font-stretch: 125%;
+  color: #fff;
+  border-radius: inherit;
+}
+.plate[data-side="back"] .front,
+.plate:not([data-side="back"]) .back {
+  visibility: hidden;
+}
+.front {
+  background:
+    linear-gradient(
+      105deg,
+      transparent calc(var(--sheen, 50%) - 34%),
+      rgb(255 255 255 / 0.13) var(--sheen, 50%),
+      transparent calc(var(--sheen, 50%) + 20%)
+    ),
+    radial-gradient(120% 90% at 50% 20%, #2b1a1d, #100a0c 70%);
+  box-shadow:
+    inset 0 0 0 1px rgb(255 255 255 / 0.12),
+    inset 0 1.5px 0 rgb(255 255 255 / 0.3);
+}
+.front::before,
+.front::after {
+  position: absolute;
+  top: 5%;
+  width: 6%;
+  aspect-ratio: 1;
+  content: "";
+  background: #d9b48f;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 calc(var(--w) * 0.014) #7c5a40;
+}
+.front::before {
+  left: 5%;
+}
+.front::after {
+  right: 5%;
+}
+.front img {
+  width: 66%;
+  margin-top: 9%;
+  pointer-events: none;
+  filter: drop-shadow(0 0 calc(var(--w) * 0.08) rgb(255 40 60 / 0.5));
+}
+.front b {
+  margin-top: 1%;
+  font-size: calc(var(--w) * 0.112);
+  font-weight: 650;
+  line-height: 1.1;
+  letter-spacing: 0.01em;
+}
+.front span {
+  margin-top: 2.5%;
+  font-family: var(--font-body), sans-serif;
+  font-size: max(11px, calc(var(--w) * 0.068));
+  font-stretch: normal;
+  color: rgb(255 255 255 / 0.78);
+  animation: fresh 260ms var(--ease-out-soft);
+}
+@keyframes fresh {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+}
+.back {
+  justify-content: center;
+  font-size: calc(var(--w) * 0.19);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  background: var(--red);
+  transform: rotateY(180deg);
+}
+
+/* On the body, over everything, for the time of the way in. */
+.shutter {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483000;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  background: #cf1329;
+  will-change: transform, clip-path;
+}
+.shutterWord {
+  font-family: var(--font-studio), sans-serif;
+  font-size: clamp(56px, 17vw, 210px);
+  font-weight: 700;
+  font-stretch: 125%;
+  line-height: 1;
+  letter-spacing: -0.02em;
+}
+/* Its slats, and the bar the hand lifts it by. */
+.shutter::before {
+  position: absolute;
+  inset: 0;
+  content: "";
+  background: repeating-linear-gradient(
+    transparent 0 calc(5dvh - 3px),
+    rgb(80 0 12 / 0.38) calc(5dvh - 3px) calc(5dvh - 1px),
+    rgb(255 255 255 / 0.2) calc(5dvh - 1px) 5dvh
+  );
+  opacity: 0;
+  transition: opacity 180ms;
+}
+.shutter[data-lifting]::before {
+  opacity: 1;
+}
+.shutter::after {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 18px;
+  content: "";
+  background: linear-gradient(#8f0a1a, #5e0510);
+  box-shadow: 0 14px 40px rgb(40 0 6 / 0.45);
+}
+
+/* The button: shy until both fields are filled. */
+.shy {
+  width: 100%;
+  transition: width 420ms var(--ease-out-soft);
+}
+.shy[data-shy] {
+  width: 58%;
+}
+
+@media (min-width: 1024px) {
+  .stage {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+    gap: 1rem;
+    padding: 1rem;
+  }
+  .room {
+    justify-content: center;
+    order: -1;
+    padding: 2rem 1.25rem;
+  }
+  .wall {
+    --drop: 150;
+    --w: 320px;
+    height: auto;
+    overflow: hidden;
+    background: linear-gradient(200deg, #dfc7b0, #ecdccb);
+    border-radius: 28px;
+  }
+  .sun {
+    mask-image: none;
+  }
+  .sun::before {
+    filter: blur(12px);
+  }
+  .nail {
+    top: -4px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sun::before,
+  .front span {
+    animation: none;
+  }
+  .shy {
+    transition: none;
+  }
+}
