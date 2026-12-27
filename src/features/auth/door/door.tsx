@@ -13,7 +13,7 @@ import {
 import { brand } from "@/lib/brand";
 
 import styles from "./door.module.css";
-import { openDark } from "./passage";
+import { leavePassage } from "./passage";
 import type { DoorScene } from "./scene";
 
 type Door = Pick<
@@ -78,8 +78,7 @@ export function DoorStage({ children }: { children: ReactNode }) {
       scene.current = null;
       canvas.remove();
       delete box.dataset.ready;
-      // The next page is there: the dark, if it closed, may open.
-      openDark();
+      leavePassage();
     };
   }, []);
 

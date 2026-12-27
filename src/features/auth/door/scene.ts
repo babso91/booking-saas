@@ -1,4 +1,4 @@
-import { closeDark } from "./passage";
+import { readyPassage } from "./passage";
 import { createNuee, type Rift, type Shape, type SkyLook } from "./sky";
 
 const clamp = (value: number, low = 0, high = 1) =>
@@ -134,7 +134,7 @@ export function createScene(
       k = 0;
     }
     if (still) k = 1;
-    k = Math.min(1, k + dt / (force ? (to === "seed" ? 0.34 : 0.8) : 0.95));
+    k = Math.min(1, k + dt / (to === "seed" ? 0.34 : force ? 0.8 : 0.95));
 
     born = near(born, 1, 3.4, dt);
     // Everything falls to a point; space breaks; the word comes out of it.
@@ -169,7 +169,7 @@ export function createScene(
       ];
     }
 
-    const dive = mood === "enter" ? clamp((since - 0.12) / 0.95) : 0;
+    const dive = mood === "enter" ? clamp((since - 0.26) / 1.05) : 0;
     const pull = dive ** 3;
     const { w, h, x, y, r } = place;
     const look: SkyLook = {
@@ -212,15 +212,17 @@ export function createScene(
       scale: 1,
       scale2: 1,
       dim: 1,
-      swirl: force ? 0.12 : undefined,
+      swirl: force || mood === "enter" ? 0.12 : undefined,
       rift,
       sky: look,
     });
-    if (dive >= 1 && enter) {
-      const go = enter;
-      enter = null;
-      closeDark();
-      go();
+    if (enter) {
+      readyPassage()?.follow({ x: look.x, y: look.y, r: look.r, dive });
+      if (dive >= 1) {
+        const go = enter;
+        enter = null;
+        go();
+      }
     }
   }
 
@@ -286,6 +288,7 @@ export function createScene(
     },
     wait() {
       feel("wait");
+      if (!still) readyPassage();
       show("disc");
     },
     /** `strength`, 0–1: each time space tears a little wider. */
@@ -309,9 +312,12 @@ export function createScene(
       show(rest());
     },
     open(next: () => void) {
-      if (still) return next();
+      if (still || !readyPassage()) return next();
       feel("enter");
       force = 0;
+      // Everything falls to a point: the galaxy we go to is born there.
+      show("seed");
+      k = 1;
       enter = next;
     },
     free() {

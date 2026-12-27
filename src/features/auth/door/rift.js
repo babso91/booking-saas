@@ -2,19 +2,13 @@
 // behind it, then its shards come back together. Drawn at the full sharpness of
 // the screen, over the sky and under the grains; the hole itself never moves.
 
-/** Fragment shader; the lake gives it back too. */
-export const RIFT = `in vec2 uv; out vec4 o; uniform vec2 res,center,lean; uniform float t,radius,horizon,open,grow,spark,gather,force,seed;
-float hash(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
+const SPACE = `float hash(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 vec2 hash2(vec2 p){float h=hash(p);return vec2(h,hash(p+h+7.3));}
 float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);}
 float fbm(vec2 p){float s=0.,a=.55;mat2 r=mat2(.8,.6,-.6,.8);for(int i=0;i<4;i++){s+=a*noise(p);p=r*p*1.9+vec2(1.7,9.2);a*=.5;}return s;}
 mat2 rot(float a){float c=cos(a),s=sin(a);return mat2(c,s,-s,c);}
-/** Straight pieces between random heights: how a thing cracks. */
-float crack(float u,float k){float i=floor(u);return mix(hash(vec2(i,k)),hash(vec2(i+1.,k)),u-i)-.5;}
-float seam(float y){return crack(y*2.6+7.,seed)*.5+crack(y*7.+3.,seed+1.)*.2+crack(y*19.,seed+2.)*.07+crack(y*47.,seed+3.)*.022;}
-/** How far a place is from the crack, its two tips included. */
-float away(vec2 q){float tip=(.5+.42*force)*grow;return abs(q.x-seam(q.y)*(1.-.5*smoothstep(.3,1.,abs(q.y))))+max(abs(q.y)-tip,0.)*1.5;}
-float stars(vec2 p,float dense){vec2 i=floor(p),h=hash2(i);float d=length(fract(p)-.2-.6*h);return smoothstep(.11,0.,d)*step(dense,hash(i+3.1))*(.35+.65*hash(i+5.7))*(.75+.25*sin(t*3.+h.x*40.));}
+`;
+const OTHER = `float stars(vec2 p,float dense){vec2 i=floor(p),h=hash2(i);float d=length(fract(p)-.2-.6*h);return smoothstep(.11,0.,d)*step(dense,hash(i+3.1))*(.35+.65*hash(i+5.7))*(.75+.25*sin(t*3.+h.x*40.));}
 /** The other side: a galaxy turning, deeper than the glass in front of it. */
 vec3 beyond(vec2 q){
   vec2 p=rot(.5)*(q+lean*.16)*vec2(1.,1.); p.y*=1.9; float r=length(p)+.015, turn=log(r)*3.1-t*.55; vec2 s=rot(turn)*p;
@@ -26,7 +20,18 @@ vec3 beyond(vec2 q){
   c+=vec3(.92,.95,1.)*(stars(q*17.+lean*3.,.62)+stars(q*34.+lean*2.,.7)*.7+stars(s*26.,.45)*body*1.4);
   return c;
 }
-void main(){
+`;
+/** The other side, for whoever draws it (`t`, `lean`): `beyond(place)`. */
+export const BEYOND = SPACE + OTHER;
+
+/** Fragment shader; the lake gives it back too. */
+export const RIFT = `in vec2 uv; out vec4 o; uniform vec2 res,center,lean; uniform float t,radius,horizon,open,grow,spark,gather,force,seed;
+${SPACE}/** Straight pieces between random heights: how a thing cracks. */
+float crack(float u,float k){float i=floor(u);return mix(hash(vec2(i,k)),hash(vec2(i+1.,k)),u-i)-.5;}
+float seam(float y){return crack(y*2.6+7.,seed)*.5+crack(y*7.+3.,seed+1.)*.2+crack(y*19.,seed+2.)*.07+crack(y*47.,seed+3.)*.022;}
+/** How far a place is from the crack, its two tips included. */
+float away(vec2 q){float tip=(.5+.42*force)*grow;return abs(q.x-seam(q.y)*(1.-.5*smoothstep(.3,1.,abs(q.y))))+max(abs(q.y)-tip,0.)*1.5;}
+${OTHER}void main(){
   vec2 px=vec2(uv.x,1.-uv.y)*res; float below=px.y-horizon, seen=1.;
   if(below>0.){ float z=.06/(below/res.y+.012), w=noise(vec2((px.x-center.x)/res.y*z*5.,z*2.4-t*.35))-.5; px=vec2(px.x+w*radius*.12*(1.+below/radius),horizon-below*(1.+w*.16)); seen=.34*exp(-below/radius*1.1); }
   vec2 q=(px-center)/radius; float x=length(q); if(x>1.){o=vec4(0.);return;} q=rot(-.38)*q;
