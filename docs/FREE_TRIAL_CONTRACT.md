@@ -13,7 +13,7 @@ Migration `20270111100000_free_trial.sql`, à poser avec le reste des paiements.
 
 Aucun essai ne démarre tant que les abonnements ne peuvent pas être payés : sinon une
 page s'arrêterait sans moyen de la rouvrir. Le jour où Stripe est branché et vérifié,
-une seule fois, dans le SQL Editor : `select private.open_trials();`. Les pages déjà
+tout de suite après, une seule fois, dans le SQL Editor : `select private.open_trials();`. Les pages déjà
 ouvertes reçoivent alors 14 jours à partir de ce jour-là, les suivantes à leur ouverture.
 
 ## Règles
