@@ -51,5 +51,47 @@ export function DayBrief({
   );
 }
 
-export const greetingOf = ({ nowTime }: TodayModel) =>
-  nowTime && nowTime < "18:00" && nowTime >= "05:00" ? "Bonjour" : "Bonsoir";
+/**
+ * A name follows them, and they fit any trade and any gender. No list has
+ * seven lines, or each day of the week would always get the same one.
+ */
+const greetings = {
+  morning: (day: string) => [
+    "Bonjour",
+    "Belle matinée",
+    "Salut",
+    `Bon ${day}`,
+    "Coucou",
+    "Bien le bonjour",
+    "Hello",
+    "Belle journée",
+  ],
+  afternoon: (day: string) => [
+    "Bon après-midi",
+    "Salut",
+    "Bonjour",
+    "Hello",
+    `Bon ${day}`,
+    "Coucou",
+  ],
+  evening: () => ["Bonsoir", "Belle soirée", "Coucou", "Douce soirée", "Salut"],
+  night: () => ["Bonsoir", "Douce nuit"],
+};
+
+/** Another one each day and each part of the day, the same all along it. */
+export function greetingOf({ date, nowTime }: TodayModel) {
+  if (!nowTime) return "Bonsoir";
+  const part =
+    nowTime < "05:00" || nowTime >= "23:00"
+      ? "night"
+      : nowTime < "12:00"
+        ? "morning"
+        : nowTime < "18:00"
+          ? "afternoon"
+          : "evening";
+  const at = new Date(`${date}T00:00:00Z`);
+  const list = greetings[part](
+    at.toLocaleDateString("fr-FR", { weekday: "long", timeZone: "UTC" }),
+  );
+  return list[(at.getTime() / 86_400_000) % list.length]!;
+}
