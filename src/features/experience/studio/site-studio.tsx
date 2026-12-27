@@ -487,7 +487,9 @@ export function SiteStudio({
             // Another universe: all of her content follows (her name,
             // texts, photos, infos, links…: universe-switch.ts); her
             // catalogue is not part of the design at all.
-            history.set(inUniverse(draft, universes[next].config));
+            history.set(
+              inUniverse(draft, universes[next].config, universe.config),
+            );
             setReplay((value) => value + 1);
           }}
           published={online}

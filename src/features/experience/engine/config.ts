@@ -178,7 +178,14 @@ export type SiteConfig = {
   foldQuestions?: boolean;
   /** Her living universe, worn over all this (sites/living.ts); absent: her site. */
   living?: Living;
+  /** The look she gave each universe she left (studio/universe-switch.ts). */
+  looks?: Partial<Record<string, Look>>;
 };
+
+export type Look = Pick<
+  SiteConfig,
+  "tokens" | "sections" | "booking" | "quickBook"
+>;
 
 /** One of her informative sections: « Avant votre rendez-vous »… */
 export type InfoSection = {
