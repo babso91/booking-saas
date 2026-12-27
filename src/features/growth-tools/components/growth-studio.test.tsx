@@ -1,5 +1,11 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { GiftCardDto } from "../schemas/growth";
@@ -33,6 +39,8 @@ const redeemSpy = vi.fn().mockResolvedValue({
   },
 });
 
+const voidSpy = vi.fn();
+
 const saveReviewsSpy = vi.fn().mockResolvedValue({
   ok: true,
   data: {
@@ -46,7 +54,7 @@ const saveReviewsSpy = vi.fn().mockResolvedValue({
 vi.mock("../actions/growth", () => ({
   issueGiftCardAction: (...args: unknown[]) => issueSpy(...args),
   redeemGiftCardAction: (...args: unknown[]) => redeemSpy(...args),
-  voidGiftCardAction: vi.fn(),
+  voidGiftCardAction: (...args: unknown[]) => voidSpy(...args),
   saveReviewSettingsAction: (...args: unknown[]) => saveReviewsSpy(...args),
 }));
 
@@ -54,6 +62,7 @@ afterEach(() => {
   cleanup();
   issueSpy.mockClear();
   redeemSpy.mockClear();
+  voidSpy.mockClear();
   saveReviewsSpy.mockClear();
 });
 
@@ -94,7 +103,68 @@ describe("GrowthStudio", () => {
       screen.getByRole("button", { name: /Encaisser \/ débiter/i }),
     );
 
+    expect(redeemSpy).not.toHaveBeenCalled(); // asked first
+    fireEvent.click(await screen.findByRole("button", { name: "Débiter" }));
+
     expect(await screen.findByText(/Solde restant : 20/i)).toBeTruthy();
+  });
+
+  const card: GiftCardDto = {
+    id: "11111111-1111-4111-8111-111111111111",
+    code: "HIG-ABCD-2345",
+    initialAmountCents: 8000,
+    remainingAmountCents: 8000,
+    currency: "EUR",
+    buyerName: "Claire",
+    recipientName: "Julie",
+    recipientEmail: null,
+    personalMessage: null,
+    status: "active",
+    expiresAt: "2099-12-13T00:00:00.000Z",
+    createdAt: "2026-12-13T00:00:00.000Z",
+  };
+  const withCard = () =>
+    render(
+      <GrowthStudio
+        businessName="Maison Alma"
+        initialCards={[card]}
+        initialReviewSettings={{
+          enabled: false,
+          googleReviewUrl: null,
+          delayHours: 24,
+          customMessage: null,
+        }}
+      />,
+    );
+
+  it("tries a debit again under the same id after a cut", async () => {
+    redeemSpy.mockRejectedValueOnce(new Error("offline"));
+    withCard();
+    for (let i = 0; i < 2; i++) {
+      fireEvent.click(
+        screen.getByRole("button", { name: /Encaisser \/ débiter/i }),
+      );
+      fireEvent.click(await screen.findByRole("button", { name: "Débiter" }));
+      await waitFor(() => expect(redeemSpy).toHaveBeenCalledTimes(i + 1));
+      await waitFor(() =>
+        expect(screen.queryByRole("button", { name: "Débiter" })).toBeNull(),
+      );
+    }
+    const [first, second] = redeemSpy.mock.calls.map(
+      ([input]) => (input as { requestId: string }).requestId,
+    );
+    expect(first).toBe(second);
+  });
+
+  it("cancels a card only once confirmed", async () => {
+    voidSpy.mockResolvedValueOnce({ ok: true, data: {} });
+    withCard();
+    fireEvent.click(screen.getByRole("button", { name: "Annuler" }));
+    expect(voidSpy).not.toHaveBeenCalled();
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Annuler la carte" }),
+    );
+    expect(await screen.findByText(/HIG-ABCD-2345 annulée/i)).toBeTruthy();
   });
 
   it("saves Google Review J+1 settings", async () => {

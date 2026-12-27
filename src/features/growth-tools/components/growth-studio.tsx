@@ -1,14 +1,16 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { TextAreaField, TextField } from "@/components/ui/field";
 import { Notice } from "@/components/ui/notice";
 import { SelectField } from "@/components/ui/select-field";
 import { Switch } from "@/components/ui/switch";
 import { formatPrice } from "@/features/agenda/client/money";
 import { callAction, type UiError } from "@/features/auth/client/call-action";
+import { describeError } from "@/features/auth/client/error-copy";
 
 import {
   issueGiftCardAction,
@@ -41,6 +43,13 @@ export function GrowthStudio({
   const [personalMessage, setPersonalMessage] = useState("");
   const [validMonths, setValidMonths] = useState("12");
   const [debitInputs, setDebitInputs] = useState<Record<string, string>>({});
+  const [asking, setAsking] = useState<
+    | { what: "debit"; card: GiftCardDto; cents: number }
+    | { what: "void"; card: GiftCardDto }
+    | null
+  >(null);
+  // Kept until an answer comes: trying again after a cut never debits twice.
+  const debit = useRef<{ key: string; id: string } | null>(null);
 
   // Google reviews settings state
   const [reviewEnabled, setReviewEnabled] = useState(
@@ -93,12 +102,17 @@ export function GrowthStudio({
       setRecipientEmail("");
       setPersonalMessage("");
       setFeedback(`Carte cadeau créée : ${res.data.code}.`);
+    } else if (res.error.code === "network") {
+      // shortcut: creating has no request id in the database, add one if the page opens to pros
+      setLocalError(
+        "La connexion a coupé. La carte a peut-être été créée : recharge la page avant de recommencer.",
+      );
     } else {
       setServerError(res.error);
     }
   }
 
-  async function handleRedeem(card: GiftCardDto) {
+  function askDebit(card: GiftCardDto) {
     setLocalError(null);
     setServerError(null);
     setFeedback(null);
@@ -117,18 +131,29 @@ export function GrowthStudio({
       return;
     }
 
-    const debitCents = Math.round(parsed * 100);
+    setAsking({ what: "debit", card, cents: Math.round(parsed * 100) });
+  }
+
+  async function handleRedeem(card: GiftCardDto, debitCents: number) {
+    setServerError(null);
+    const key = `${card.id}:${debitCents}`;
+    if (debit.current?.key !== key)
+      debit.current = { key, id: crypto.randomUUID() };
+    const requestId = debit.current.id;
     setBusy(true);
     const res = await callAction(() =>
       redeemGiftCardAction({
         giftCardId: card.id,
         amountCents: debitCents,
-        requestId: crypto.randomUUID(),
+        requestId,
       }),
     );
     setBusy(false);
+    setAsking(null);
 
     if (res.ok) {
+      debit.current = null;
+      setDebitInputs({});
       setCards((prev) =>
         prev.map((c) =>
           c.id === card.id
@@ -158,6 +183,7 @@ export function GrowthStudio({
       voidGiftCardAction({ giftCardId: card.id }),
     );
     setBusy(false);
+    setAsking(null);
 
     if (res.ok) {
       setCards((prev) =>
@@ -251,7 +277,7 @@ export function GrowthStudio({
             ? Object.values(serverError.fieldErrors ?? {})
                 .flat()
                 .join(" ") || "Vérifie ce que tu as écrit."
-            : "Une erreur est survenue."}
+            : describeError(serverError).message}
         </Notice>
       ) : null}
       {feedback ? <Notice tone="success">{feedback}</Notice> : null}
@@ -390,7 +416,7 @@ export function GrowthStudio({
                           variant="secondary"
                           size="md"
                           disabled={busy}
-                          onClick={() => void handleRedeem(card)}
+                          onClick={() => askDebit(card)}
                         >
                           Encaisser / débiter
                         </Button>
@@ -398,7 +424,7 @@ export function GrowthStudio({
                           variant="ghost"
                           size="md"
                           disabled={busy}
-                          onClick={() => void handleVoid(card)}
+                          onClick={() => setAsking({ what: "void", card })}
                         >
                           <span className="text-danger">Annuler</span>
                         </Button>
@@ -480,6 +506,31 @@ export function GrowthStudio({
           </div>
         </form>
       )}
+
+      <ConfirmDialog
+        open={asking !== null}
+        title={
+          asking?.what === "debit"
+            ? `Débiter ${formatPrice(asking.cents, asking.card.currency)} ?`
+            : "Annuler cette carte cadeau ?"
+        }
+        description={
+          asking?.what === "debit"
+            ? `Carte de ${asking.card.recipientName}. Il restera ${formatPrice(asking.card.remainingAmountCents - asking.cents, asking.card.currency)} dessus.`
+            : asking
+              ? `${asking.card.recipientName} ne pourra plus utiliser les ${formatPrice(asking.card.remainingAmountCents, asking.card.currency)} restants. Tu ne pourras pas revenir en arrière.`
+              : undefined
+        }
+        confirmLabel={asking?.what === "debit" ? "Débiter" : "Annuler la carte"}
+        tone={asking?.what === "void" ? "danger" : "default"}
+        state={busy ? "loading" : "idle"}
+        onCancel={() => setAsking(null)}
+        onConfirm={() =>
+          asking?.what === "debit"
+            ? void handleRedeem(asking.card, asking.cents)
+            : asking && void handleVoid(asking.card)
+        }
+      />
     </div>
   );
 }
