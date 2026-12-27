@@ -11,7 +11,7 @@ vi.mock("next/navigation", () => ({
 
 it("stays open, the tapped room lit, until that room is there", () => {
   const onClose = vi.fn();
-  const menu = (current: "money" | "offers") => (
+  const menu = (current: "money" | "payments") => (
     <div onClickCapture={(event) => event.preventDefault()}>
       <SpaceMenu
         open
@@ -22,14 +22,14 @@ it("stays open, the tapped room lit, until that room is there", () => {
     </div>
   );
   const { rerender } = render(menu("money"));
-  const offers = screen.getByRole("link", { name: "Offres et codes" });
-  fireEvent.click(offers);
+  const payments = screen.getByRole("link", { name: "Paiement en ligne" });
+  fireEvent.click(payments);
   expect(onClose).not.toHaveBeenCalled();
-  expect(offers.dataset.going).toBe("");
-  rerender(menu("offers"));
+  expect(payments.dataset.going).toBe("");
+  rerender(menu("payments"));
   expect(onClose).toHaveBeenCalledOnce();
-  expect(offers.dataset.going).toBeUndefined();
+  expect(payments.dataset.going).toBeUndefined();
   // The room she is already in: nothing to wait for.
-  fireEvent.click(offers);
+  fireEvent.click(payments);
   expect(onClose).toHaveBeenCalledTimes(2);
 });
