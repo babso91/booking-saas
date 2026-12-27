@@ -86,6 +86,33 @@ describe("LoginForm", () => {
     expect(router.replace).not.toHaveBeenCalled();
   });
 
+  it("closes the page for a while after five wrong passwords, then opens it", async () => {
+    signInAction.mockResolvedValue({
+      ok: false,
+      error: { code: "invalid_credentials", message: "x" },
+    });
+    render(<LoginForm />);
+    await submit();
+    const button = () => screen.getByRole("button", { name: /se connecter/i });
+    for (let tries = 2; tries <= 5; tries += 1) {
+      expect(screen.queryByText(/fais une pause/)).toBeNull();
+      await userEvent.click(button());
+      await waitFor(() => expect(signInAction).toHaveBeenCalledTimes(tries));
+    }
+    expect(await screen.findByText(/fais une pause/)).toBeTruthy();
+
+    const later = Date.now() + 31_000;
+    const clock = vi.spyOn(Date, "now").mockReturnValue(later);
+    await waitFor(() =>
+      expect(screen.queryByText(/fais une pause/)).toBeNull(),
+    );
+    clock.mockRestore();
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.getByLabelText<HTMLInputElement>("Email").value).toBe(
+      "Mila@Studio.fr",
+    );
+  });
+
   it.each([
     ["email_not_confirmed", "Email à confirmer"],
     ["rate_limited", "Un instant"],

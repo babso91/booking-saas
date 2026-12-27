@@ -1,0 +1,20 @@
+"use client";
+
+import { AuthShell } from "@/features/auth/components/auth-shell";
+import { LoginForm } from "@/features/auth/components/login-form";
+
+/** Password « faux »: refused. Anything else opens the preview's dashboard. */
+const signIn = (async ({ password }: { password: string }) => {
+  await new Promise((done) => setTimeout(done, 700));
+  return password === "faux"
+    ? { ok: false, error: { code: "invalid_credentials", message: "" } }
+    : { ok: true, data: { next: "/apercu/dashboard" } };
+}) as never;
+
+export function LoginPreview() {
+  return (
+    <AuthShell>
+      <LoginForm signIn={signIn} />
+    </AuthShell>
+  );
+}

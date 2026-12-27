@@ -15,7 +15,6 @@ export function BetaNotice({ reason }: { reason: "signup" | "onboarding" }) {
     return (
       <div className="flex flex-col gap-9">
         <AuthHeading
-          eyebrow="Bêta privée"
           title={
             <>
               Sur <em className="text-accent">invitation</em>, pour l’instant.
@@ -41,7 +40,6 @@ export function BetaNotice({ reason }: { reason: "signup" | "onboarding" }) {
   return (
     <div className="flex flex-col gap-9">
       <AuthHeading
-        eyebrow="Bêta privée"
         title={
           <>
             Ton compte attend son <em className="text-accent">invitation</em>.

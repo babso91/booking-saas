@@ -1,8 +1,10 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 
 import { AuthShell } from "@/features/auth/components/auth-shell";
 import { SignupForm } from "@/features/auth/components/signup-form";
 import { BetaNotice } from "@/features/beta/components/beta-notice";
+
+export const viewport: Viewport = { themeColor: "#090b11" };
 
 export const metadata: Metadata = {
   title: "Créer mon espace",

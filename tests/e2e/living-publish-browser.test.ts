@@ -117,6 +117,7 @@ describe.each(livingWorldIds.map((id, index) => ({ id, index })))(
       );
       expect(booked).toEqual([{ status: "confirmed" }]);
       await visitor.close();
-    });
+      // Horizon alone takes 43 s on a good CI run: no graphics card there.
+    }, 120_000);
   },
 );

@@ -1,7 +1,9 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 
 import { AuthShell } from "@/features/auth/components/auth-shell";
 import { LoginForm } from "@/features/auth/components/login-form";
+
+export const viewport: Viewport = { themeColor: "#090b11" };
 
 export const metadata: Metadata = {
   title: "Connexion",
