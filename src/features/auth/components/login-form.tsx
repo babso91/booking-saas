@@ -67,7 +67,7 @@ export function LoginForm({
   function dodge() {
     const button = shyRef.current;
     if (!button || !door) return;
-    door.say("Pas si vite.");
+    door.missing();
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     dodges.current.right = !dodges.current.right;
     const room = button.parentElement!.clientWidth - button.offsetWidth;
@@ -91,14 +91,12 @@ export function LoginForm({
   function update(field: Field, value: string) {
     const next = { ...values, [field]: value };
     setValues(next);
-    if (formError?.code === "invalid_credentials") door?.settle();
-    else door?.knock();
+    door?.typed(next.email, next.password);
     if (next.email.trim() && next.password) {
       dodges.current = { count: 0, right: false };
-      door?.say("Prêt ?");
       if (shyRef.current && !complete)
         animate(shyRef.current, { x: 0 }, { duration: 0.4, ease: "easeOut" });
-    } else door?.say("Toc toc ?");
+    }
     if (fieldErrors[field]) {
       setFieldErrors((current) => ({ ...current, [field]: undefined }));
     }
@@ -121,7 +119,7 @@ export function LoginForm({
     setFormError(null);
     setShowCallbackError(false);
     setState("loading");
-    door?.say("Je regarde…");
+    door?.wait();
 
     const result = await callAction(() =>
       signIn({ ...parsed.data, invitationToken }),
@@ -134,7 +132,7 @@ export function LoginForm({
         setShakeKey((key) => key + 1);
         door?.refuse();
         passwordRef.current?.select();
-      } else door?.say("Un souci, réessaie.");
+      } else door?.calm();
       return;
     }
 
@@ -150,11 +148,13 @@ export function LoginForm({
 
   return (
     <div className="flex flex-col gap-6 lg:gap-9">
-      <AuthHeading eyebrow="Espace pro" title="Bon retour.">
-        <span className="max-lg:sr-only">
-          Connecte-toi pour retrouver ton agenda et ta clientèle.
-        </span>
-      </AuthHeading>
+      <AuthHeading
+        title={
+          <>
+            Bon retour. <em className="block">Tu es chez toi.</em>
+          </>
+        }
+      />
 
       <form
         noValidate
@@ -253,7 +253,7 @@ export function LoginForm({
             loadingLabel="Connexion…"
             successLabel="Bienvenue"
             icon={<ArrowRightIcon size={18} />}
-            className={door && state === "success" ? "mt-1 !bg-ink" : "mt-1"}
+            className="mt-1"
           >
             Se connecter
           </Button>

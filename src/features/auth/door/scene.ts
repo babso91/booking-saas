@@ -1,0 +1,243 @@
+import { closeDark } from "./passage";
+import { createNuee, type Shape, type SkyLook } from "./sky";
+
+const clamp = (value: number, low = 0, high = 1) =>
+  Math.min(high, Math.max(low, value));
+const mix = (a: number, b: number, t: number) => a + (b - a) * t;
+const ease = (t: number) => t * t * (3 - 2 * t);
+/** Towards a value, the same whatever the rate of images. */
+const near = (a: number, b: number, speed: number, dt: number) =>
+  mix(a, b, 1 - Math.exp(-dt * speed));
+
+/**
+ * What the sky may write of an address: its first word, as a name. Read from
+ * what is typed only; it says nothing of an account.
+ */
+export function nameOf(email: string) {
+  const word = /^\p{L}{2,12}/u.exec(email.trim())?.[0];
+  return word
+    ? word[0]!.toLocaleUpperCase("fr") + word.slice(1).toLocaleLowerCase("fr")
+    : "";
+}
+
+export type DoorScene = NonNullable<ReturnType<typeof createScene>>;
+
+/** The door: the landing page's black hole, which the form drives. */
+export function createScene(
+  canvas: HTMLCanvasElement,
+  flower: HTMLImageElement,
+  still: boolean,
+) {
+  const sky = createNuee(canvas, { still });
+  if (!sky) return null;
+
+  const shapes = new Map<string, Shape>();
+  let place = lay();
+  let from = "flower";
+  let to = "flower";
+  let want = "flower";
+  let k = 1;
+  let name = "";
+  let ready = 0;
+  let mood: "calm" | "wait" | "refused" | "enter" = "calm";
+  let since = 0;
+  let squash = still ? 1 : 0.02;
+  let speed = 0;
+  let glow = still ? 1 : 0;
+  let seg: [number, number] = [0, 0];
+  let pulse = 0;
+  let frame = 0;
+  let last = 0;
+  let enter: (() => void) | null = null;
+
+  // The stylesheet places the hole, for the fallback and for the sky at once:
+  // the flower's own box is its middle.
+  function lay() {
+    const [w, h] = sky!.size;
+    const { offsetLeft: x, offsetTop: y, offsetWidth } = flower;
+    const r = offsetWidth / 1.18;
+    const wide = w >= 1024;
+    return {
+      w,
+      h,
+      x,
+      y,
+      r,
+      horizon: y + r * (wide ? 0.89 : 0.94),
+      word: wide ? r * 2 : Math.min(w - 56, r * 2.7),
+    };
+  }
+
+  function shape(key: string) {
+    let made = shapes.get(key);
+    if (made) return made;
+    if (key === "flower") made = sky!.shapes.cutout(flower, place.r * 1.18);
+    else if (key === "disc") made = sky!.shapes.disc(place.r);
+    else
+      made = sky!.shapes.word(key.slice(1), place.word, place.r * 0.8, {
+        red: key[0] === "!" ? 1 : 0.07,
+        one: true,
+      });
+    // The last few only: every name on its way to the right one is a drawing.
+    for (const [old, drawn] of shapes)
+      if (shapes.size > 5 && ![from, to, want].includes(old)) {
+        drawn.drop();
+        shapes.delete(old);
+      }
+    shapes.set(key, made);
+    return made;
+  }
+
+  const rest = () => (name ? `:${name}` : "flower");
+
+  function draw(dt: number) {
+    since += dt;
+    if (k >= 1 && want !== to) {
+      from = to;
+      to = want;
+      k = 0;
+    }
+    if (still) k = 1;
+    k = Math.min(1, k + dt / 0.95);
+
+    // The door itself: a spring, slammed when it refuses.
+    const open = mood === "refused" ? (since < 0.34 ? 0.03 : 0.52) : 1;
+    const stiff = mood === "refused" && since < 0.34 ? 900 : 90;
+    for (let i = 0; i < 4; i += 1) {
+      speed += ((open - squash) * stiff - speed * 11) * (dt / 4);
+      squash = clamp(squash + speed * (dt / 4), 0.02, 1.3);
+    }
+    if (still) squash = open;
+
+    glow = near(glow, 1, 1.6, dt);
+    pulse = near(pulse, 0, 6, dt);
+    if (mood === "wait") {
+      const turn = (since * 0.85) % 1;
+      seg = [ease(clamp(turn * 1.7 - 0.7)), ease(clamp(turn * 1.7))];
+    } else {
+      const goal =
+        mood === "refused"
+          ? since < 1.1
+            ? 1
+            : 0
+          : mood === "enter"
+            ? 1
+            : ready;
+      seg = [
+        near(seg[0], 0, 9, dt),
+        near(seg[1], goal, mood === "refused" ? 14 : 7, dt),
+      ];
+    }
+
+    const dive = mood === "enter" ? clamp((since - 0.12) / 0.95) : 0;
+    const pull = dive ** 3;
+    const { w, h, x, y, r } = place;
+    const look: SkyLook = {
+      x: mix(x, w / 2, ease(dive)),
+      y: mix(y, h * 0.42, ease(dive)),
+      r: mix(r, Math.hypot(w, h) * 1.05, pull) * (1 + pulse * 0.035),
+      horizon: mix(place.horizon, h * 2.4, pull),
+      lum: glow * (0.86 + pulse * 0.3) + dive * 0.25,
+      squash,
+      // Past both ends when it is whole: no seam at the top.
+      seg: seg[1] > 0.97 && seg[0] < 0.03 ? [-0.02, 1.02] : seg,
+      refl: 0.55,
+      dawn: 0,
+    };
+    // Its grains come at us: past them, the dark, then the day.
+    const at: [number, number, number] = [look.x, look.y, pull * 900];
+    sky!.frame(dt, {
+      A: shape(from),
+      B: shape(to),
+      k,
+      at,
+      to: at,
+      spin: 0.5,
+      spin2: 0.5,
+      scale: 1,
+      scale2: 1,
+      dim: 1,
+      sky: look,
+    });
+    if (dive >= 1 && enter) {
+      const go = enter;
+      enter = null;
+      closeDark();
+      go();
+    }
+  }
+
+  function tick(now: number) {
+    frame = requestAnimationFrame(tick);
+    const dt = Math.min(0.05, (now - last) / 1000);
+    last = now;
+    draw(dt);
+  }
+  function play() {
+    if (still) return draw(0.03);
+    cancelAnimationFrame(frame);
+    last = performance.now();
+    frame = requestAnimationFrame(tick);
+  }
+  const show = (key: string) => {
+    want = key;
+    if (still) draw(0.03);
+  };
+  const feel = (next: typeof mood) => {
+    mood = next;
+    since = 0;
+  };
+
+  play();
+  return {
+    play,
+    pause: () => cancelAnimationFrame(frame),
+    resize() {
+      const [w, h] = sky.size;
+      // The bars of a phone's browser come and go: the drawing stays.
+      if (canvas.clientWidth === w && Math.abs(canvas.clientHeight - h) < 1)
+        return;
+      sky.resize();
+      place = lay();
+      for (const drawn of shapes.values()) drawn.drop();
+      shapes.clear();
+      if (still) draw(0.03);
+    },
+    point: sky.point,
+    /** Each key falls in: the ring answers. */
+    typed(email: string, password: string) {
+      pulse = 1;
+      name = nameOf(email);
+      ready = (/.@.+\../.test(email) ? 0.5 : 0) + (password ? 0.5 : 0);
+      if (mood === "refused") feel("calm");
+      show(rest());
+    },
+    missing() {
+      pulse = 1.6;
+      sky.burst(0.3);
+    },
+    wait() {
+      feel("wait");
+      show("disc");
+    },
+    refuse() {
+      feel("refused");
+      sky.burst(0.8);
+      show("!Oups.");
+    },
+    calm() {
+      feel("calm");
+      show(rest());
+    },
+    open(next: () => void) {
+      if (still) return next();
+      feel("enter");
+      enter = next;
+    },
+    free() {
+      cancelAnimationFrame(frame);
+      for (const drawn of shapes.values()) drawn.drop();
+      sky.free();
+    },
+  };
+}

@@ -141,7 +141,6 @@ export function SignupForm({
   return (
     <div className="flex flex-col gap-9">
       <AuthHeading
-        eyebrow="Créer mon espace"
         title={
           <>
             Ton activité, <em className="text-accent">joliment</em> organisée.
