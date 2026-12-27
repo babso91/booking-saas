@@ -103,7 +103,7 @@ Pendant la bêta, `signUpAction` exige `invitationToken` (le lien d'invitation) 
 | `invalid_credentials` | 401  | email ou mot de passe incorrect (message identique si le compte n'existe pas)                                                  |
 | `email_not_confirmed` | 403  | connexion avant confirmation de l'email                                                                                        |
 | `email_taken`         | 409  | inscription avec un email déjà confirmé (ou déjà utilisé sans confirmation email)                                              |
-| `rate_limited`        | 429  | limite Supabase Auth atteinte                                                                                                  |
+| `rate_limited`        | 429  | limite Supabase Auth atteinte, ou pause après des mots de passe refusés (`retryAfterSeconds`, voir plus bas)                   |
 | `already_onboarded`   | 409  | l'onboarding a déjà été réalisé : aller sur `/app`                                                                             |
 | `slug_taken`          | 409  | slug déjà utilisé (`fieldErrors.slug`)                                                                                         |
 | `slug_reserved`       | 409  | slug réservé (`fieldErrors.slug`)                                                                                              |
@@ -177,3 +177,14 @@ Dans les deux cas l'accès est refusé : une panne ne laisse jamais rien passer 
 Les écritures qui posent une session (refresh réussi) ne sont jamais retenues. Seule la déconnexion volontaire utilise le motif `"sign_out"`, qui applique toutes les suppressions (voir Déconnexion).
 
 Les pages `/signup` et `/login` appartiennent à la branche UI. Une page d'inscription devra appeler `redirectAuthenticatedUser()` (`src/features/auth/data/guards.ts`) dans son layout, comme `/login`.
+
+## Pause après des mots de passe refusés
+
+- Un compte depuis un même réseau : cinq essais, puis 30 s, 1, 2, 5 et 15 minutes au
+  plus. Une connexion réussie, ou une heure sans essai, remet à zéro.
+- Un même réseau, tous comptes confondus : trente essais refusés, puis une minute entre
+  deux. Les connexions réussies ne comptent pas.
+- `signInAction` répond `rate_limited` avec `retryAfterSeconds`, que le compte existe ou
+  non. Sans ce champ, la limite est celle de Supabase : inviter à réessayer dans
+  quelques minutes. « Mot de passe oublié » n'est jamais concerné.
+- Rien n'est gardé en clair : des empreintes à clé, supprimées après un jour.
