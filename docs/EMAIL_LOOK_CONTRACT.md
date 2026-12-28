@@ -1,6 +1,6 @@
 # Apparence des e-mails d'un établissement : contrat proposé
 
-État : proposition. Rien n'est écrit côté serveur, aucune migration n'existe.
+État : proposition, relue par l'interface. Rien n'est écrit côté serveur, aucune migration n'existe.
 
 Un réglage par établissement ; `null` : le modèle par défaut. Modifiable par la personne
 propriétaire et les accès complets, comme la carte de fidélité.
@@ -10,12 +10,17 @@ propriétaire et les accès complets, comme la carte de fidélité.
 ```ts
 type EmailLook = {
   v: 1;
-  /** Même forme que la carte de fidélité, listes étendues. */
-  card: LoyaltyCardLook;
+  /** Même forme que la carte de fidélité, sauf `layout` (ci-dessous). */
+  card: EmailCardLook;
+  /** #rrggbb, le fond derrière la carte. */
+  background: string;
+  patternedBackground: boolean;
+  /** Petite ligne sous le nom, 34 caractères. */
+  line: string | null;
   style: "billet" | "affiche" | "lettre";
   /** La carte en haut de l'e-mail. */
   showCard: boolean;
-  /** Prénom ou nom court, 40 caractères. null : le nom de l'établissement. */
+  /** Prénom ou nom court, 24 caractères. null : le nom de l'établissement. */
   signature: string | null;
   /** null : la phrase de base. */
   phrases: {
@@ -33,16 +38,20 @@ type EmailLook = {
     still: string | null;
     frieze: string | null;
     motif: string | null;
+    /** Le motif répété derrière l'e-mail. */
+    background: string | null;
   };
 };
 ```
 
-- `card` reprend `src/features/loyalty/card/schemas.ts`. UI fournit les valeurs à ajouter aux
-  listes fermées. Le logo reste `card.logo` : une de ses photos prêtes, comme aujourd'hui.
+- `card` reprend `src/features/loyalty/card/schemas.ts`. Seule la liste `layout` diffère, dans
+  le schéma des e-mails uniquement : `partout` et `geante` en plus, `discret` refusé (l'écran le
+  convertit en `centre` quand il reprend la carte de fidélité). Le logo reste `card.logo` : une
+  de ses photos prêtes, comme aujourd'hui.
 - La carte de fidélité garde son propre réglage pour l'instant. Même forme : l'écran peut
   proposer « reprendre ma carte de fidélité », et les réunir plus tard ne demandera pas de
   changer les données.
-- Phrases et signature : texte simple, une ligne, espaces de bord retirés, 200 caractères au
+- Phrases, signature, `line` et `card.name` : texte simple, une ligne, espaces de bord retirés, 200 caractères au
   plus par phrase. Vide devient `null`. Une adresse web est refusée (`validation_error`) : ces
   e-mails partent de l'adresse de Higani.
 - Une fermeture imprévue garde ses propres mots : la phrase « annulation » ne les remplace pas.
@@ -67,21 +76,25 @@ toujours. `look: null` revient au modèle par défaut.
 
 ## Images
 
-`POST /api/email-look/images/:kind` (`cardGif`, `cardWebp`, `still`, `frieze`, `motif`), une
+`POST /api/email-look/images/:kind` (`cardGif`, `cardWebp`, `still`, `frieze`, `motif`,
+`background`), une
 image par requête, le fichier dans le corps. Réponse : `{ id, src }`.
 
-| Image      | Format      | Poids max | Largeur max |
-| ---------- | ----------- | --------- | ----------- |
-| `cardGif`  | GIF animé   | 1 Mo      | 600 px      |
-| `cardWebp` | WebP animé  | 600 Ko    | 1 200 px    |
-| `still`    | PNG ou JPEG | 300 Ko    | 1 200 px    |
-| `frieze`   | PNG ou JPEG | 200 Ko    | 1 200 px    |
-| `motif`    | PNG         | 100 Ko    | 600 px      |
+| Image        | Format      | Poids max | Largeur max |
+| ------------ | ----------- | --------- | ----------- |
+| `cardGif`    | GIF animé   | 1 Mo      | 600 px      |
+| `cardWebp`   | WebP animé  | 900 Ko    | 1 200 px    |
+| `still`      | PNG ou JPEG | 300 Ko    | 1 200 px    |
+| `frieze`     | PNG ou JPEG | 200 Ko    | 1 200 px    |
+| `motif`      | PNG         | 100 Ko    | 600 px      |
+| `background` | PNG         | 100 Ko    | 600 px      |
 
 - Le serveur vérifie le vrai format, les dimensions et le nombre d'images animées (90 au plus).
 - Refus : 403 sans les droits, 413 trop lourd, 422 illisible ou mauvais format, 429 au-delà de
   50 envois par jour.
-- Ordre : envoyer les images, puis enregistrer le réglage avec leurs identifiants.
+- Ordre : envoyer les images, puis enregistrer le réglage avec leurs identifiants. Les mêmes
+  identifiants peuvent resservir : changer une phrase ne demande aucune nouvelle image.
+- `cardWebp` est facultatif : le GIF suffit.
 - `GET /api/email-images/:id`, sans connexion : identifiant tiré au hasard, rien de personnel
   dans l'adresse, réponse gardée un an en cache. Une image ne change jamais : un nouvel
   enregistrement donne de nouvelles adresses, un e-mail déjà envoyé garde les siennes.
@@ -102,7 +115,7 @@ image par requête, le fichier dans le corps. Réponse : `{ id, src }`.
 
 ## À décider
 
-1. **Durée de garde des images remplacées** : douze mois proposés. Elles occupent le stockage
-   gratuit, environ 2 Mo par enregistrement avec les poids ci-dessus.
+1. **Durée de garde des images remplacées** : douze mois proposés, l'interface est d'accord. Elles occupent le stockage
+   gratuit, 2,6 Mo au plus par changement d'apparence, rien pour une phrase.
 2. **Migration** : une table, un espace de stockage privé et leurs fonctions. Elle n'est écrite
    qu'avec l'accord de Babso, puis posée séparément.
