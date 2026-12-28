@@ -89,8 +89,15 @@ function indexer(palette: number[][], width: number) {
   };
 }
 
-/** GIF's own compression (LZW), in blocks of 255 bytes. */
-export function lzw(points: Uint8Array, bits: number): number[] {
+/**
+ * GIF's own compression (LZW), in blocks of 255 bytes. A colour of `near` is
+ * taken for a point, and written in `points`, where it makes a longer run.
+ */
+export function lzw(
+  points: Uint8Array,
+  bits: number,
+  near: number[][] = [],
+): number[] {
   const out: number[] = [bits];
   let block: number[] = [];
   let [held, count] = [0, 0];
@@ -116,7 +123,12 @@ export function lzw(points: Uint8Array, bits: number): number[] {
   for (let i = 1; i < points.length; i++) {
     const point = points[i]!;
     const key = (prefix << 8) | point;
-    const code = known.get(key);
+    let code = known.get(key);
+    for (const other of near[point] ?? []) {
+      if (code !== undefined) break;
+      code = known.get((prefix << 8) | other);
+      if (code !== undefined) points[i] = other;
+    }
     if (code !== undefined) {
       prefix = code;
       continue;
@@ -170,6 +182,14 @@ export async function encodeGif(
   );
   const palette = paletteOf(some, CLEAR);
   const index = indexer(palette, width);
+  /** For each colour, those the eye takes for it while the light passes. */
+  const near = palette.map((a) =>
+    palette
+      .map((b, k) => ({ k, far: Math.hypot(...a.map((v, i) => v - b[i]!)) }))
+      .filter(({ far }) => far > 0 && far <= 16)
+      .sort((x, y) => x.far - y.far)
+      .map(({ k }) => k),
+  );
   const bytes: number[][] = [
     [...ascii("GIF89a"), ...word(width), ...word(height), 0x80 | (BITS - 1)],
     [0, 0],
@@ -178,12 +198,15 @@ export async function encodeGif(
   ];
   const first = pictures[0]!;
   const shown = new Uint8ClampedArray(first);
+  /** The colours really on screen, close ones included. */
+  const held = new Uint8Array(width * height);
   const far = (a: Picture, b: Picture, i: number) =>
     Math.abs(a[i]! - b[i]!) > threshold ||
     Math.abs(a[i + 1]! - b[i + 1]!) > threshold ||
     Math.abs(a[i + 2]! - b[i + 2]!) > threshold;
   for (const [n, picture] of pictures.entries()) {
     await rest();
+    const last = n === pictures.length - 1;
     const points = new Uint8Array(width * height).fill(CLEAR);
     let [left, right, top, bottom] = [width, -1, height, -1];
     for (let i = 0, at = 0; i < points.length; i++, at += 4) {
@@ -195,6 +218,7 @@ export async function encodeGif(
             : shown
           : first;
         if (
+          !last &&
           to[at] === shown[at] &&
           to[at + 1] === shown[at + 1] &&
           to[at + 2] === shown[at + 2]
@@ -202,7 +226,10 @@ export async function encodeGif(
           continue;
         for (let k = 0; k < 3; k++) shown[at + k] = to[at + k]!;
       }
-      points[i] = index(shown, at);
+      const point = index(shown, at);
+      // The last one puts every colour back: the loop starts without a jump.
+      if (n && last && point === held[i]) continue;
+      points[i] = point;
       const [x, y] = [i % width, (i / width) | 0];
       left = Math.min(left, x);
       right = Math.max(right, x);
@@ -219,8 +246,11 @@ export async function encodeGif(
     bytes.push(
       [0x21, 0xf9, 4, (1 << 2) | 1, ...word(delays[n]!), CLEAR, 0],
       [0x2c, ...word(left), ...word(top), ...word(w), ...word(h), 0],
-      lzw(cut, BITS),
+      lzw(cut, BITS, n && !last ? near : []),
     );
+    for (let i = 0; i < cut.length; i++)
+      if (cut[i] !== CLEAR)
+        held[(top + ((i / w) | 0)) * width + left + (i % w)] = cut[i]!;
   }
   bytes.push([0x3b]);
   const whole = new Uint8Array(bytes.reduce((sum, b) => sum + b.length, 0));

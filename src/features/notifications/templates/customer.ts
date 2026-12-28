@@ -213,7 +213,7 @@ export function renderCustomerEmail(
   const alt = `display:block;width:100%;max-width:600px;height:auto;border:0;color:${onTop};${big(34)}text-align:center;${corners}`;
   const opening =
     L.showCard && picture
-      ? `<tr><td bgcolor="${top}" style="background-color:${top};${corners}">${!still && images.cardWebp ? `<picture><source type="image/webp" srcset="${e(images.cardWebp)}">` : ""}<img src="${e(picture)}" width="600" alt="${e(mail.business)}" style="${alt}">${!still && images.cardWebp ? "</picture>" : ""}</td></tr>`
+      ? `<tr><td bgcolor="${top}" style="background-color:${top};${corners}">${!still && images.cardWebp ? `<picture><source type="image/webp" srcset="${e(images.cardWebp)}">` : ""}<img src="${e(picture)}" width="600" height="430" alt="${e(mail.business)}" style="${alt}">${!still && images.cardWebp ? "</picture>" : ""}</td></tr>`
       : `<tr><td class="p" ${centred}bgcolor="${top}" style="background-color:${top};${corners}padding:28px 24px 14px;"><table ${table}><tr>${motif(52)}<td style="${images.motif ? "padding-left:14px;" : ""}${big(26)}color:${onTop};">${e(mail.business)}</td></tr></table></td></tr>`;
   const head = `<tr><td class="p" ${centred}bgcolor="${top}" style="background-color:${top};padding:8px 24px 32px;"><h1 class="big" style="margin:0;${big(card.font === "shoulders" ? 50 : 42)}color:${onTop};">${e(mail.title)}</h1><p style="margin:14px 0 0;${plain}font-size:17px;line-height:26px;color:${onTop};">${mail.intro.map(e).join("<br>")}</p></td></tr>`;
 
