@@ -1,11 +1,6 @@
 "use client";
 
-import {
-  useEffect,
-  useRef,
-  useState,
-  type ReactNode,
-} from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { callAction } from "@/features/auth/client/call-action";
 import { describeError } from "@/features/auth/client/error-copy";
