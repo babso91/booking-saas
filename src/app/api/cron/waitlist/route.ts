@@ -1,7 +1,9 @@
+import { readEmailLook } from "@/features/notifications/look/data";
 import { getEmailTransport } from "@/features/notifications/transport";
 import { matchReleases } from "@/features/waitlist-server/data";
 import { sendOfferEmail } from "@/features/waitlist-server/emails";
 import { isAuthorizedCronRequest } from "@/lib/cron-auth";
+import { getPublicEnv } from "@/lib/env/public";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import type { AppSupabaseClient } from "@/lib/supabase/types";
 
@@ -20,13 +22,18 @@ async function handle(request: Request) {
     return Response.json({ data: { skipped: "not_configured" } });
   }
   try {
-    const result = await matchReleases(
-      createAdminSupabaseClient() as AppSupabaseClient,
-    );
+    const admin = createAdminSupabaseClient() as AppSupabaseClient;
+    const result = await matchReleases(admin);
     let sent = 0;
     for (const offer of result.offers) {
       try {
-        await sendOfferEmail(configured, offer);
+        // Without it, the default model: a look never holds an email back.
+        const look = await readEmailLook(
+          admin,
+          { offerId: offer.offerId },
+          getPublicEnv().NEXT_PUBLIC_APP_URL,
+        ).catch(() => null);
+        await sendOfferEmail(configured, offer, look);
         sent += 1;
       } catch {
         console.error("Waitlist offer email failed", offer.offerId);

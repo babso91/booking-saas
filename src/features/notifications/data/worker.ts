@@ -8,6 +8,7 @@ import {
   type ClaimedEmail,
 } from "../schemas/claimed-email";
 import { calendarAttachment } from "../templates/calendar-attachment";
+import { readEmailLook, type EmailLookToSend } from "../look/data";
 import type { EmailPractical } from "../templates/practical";
 import { renderEmail, renderRefund } from "../templates/render";
 import {
@@ -57,6 +58,8 @@ export type EmailWorkerDeps = {
   render?: typeof renderEmail;
   /** Her published "Infos pratiques" (tests replace it to simulate a failure). */
   practical?: typeof readEmailPractical;
+  /** Her emails' look (tests replace it to simulate a failure). */
+  look?: typeof readEmailLook;
 };
 
 export type EmailWorkerOptions = {
@@ -117,6 +120,8 @@ export async function runEmailOutbox(
   result.claimed = items.length;
   // Her published "Infos pratiques", read once per business and run.
   const practicals = new Map<string, Promise<EmailPractical | null>>();
+  // The look of her emails, read the same way.
+  const looks: Looks = new Map();
 
   for (const raw of items) {
     const identity = claimIdentitySchema.safeParse(raw);
@@ -126,7 +131,7 @@ export async function runEmailOutbox(
       continue;
     }
     try {
-      await deliver(deps, raw, identity.data, result, practicals, {
+      await deliver(deps, raw, identity.data, result, practicals, looks, {
         startedAt,
         budgetMs,
         sendTimeoutMs,
@@ -151,6 +156,7 @@ async function deliver(
   claim: { id: string; claimId: string },
   result: EmailWorkerResult,
   practicals: Map<string, Promise<EmailPractical | null>>,
+  looks: Looks,
   timing: { startedAt: number; budgetMs: number; sendTimeoutMs: number },
 ) {
   const { startedAt, budgetMs, sendTimeoutMs } = timing;
@@ -184,13 +190,15 @@ async function deliver(
       email.type === "payment_refunded"
         ? null
         : await practicalFor(deps, practicals, email, fields);
+    const look = await lookFor(deps, looks, email.businessId, fields);
     try {
       const rendered =
         email.type === "payment_refunded"
-          ? renderRefund(email)
+          ? renderRefund(email, { look })
           : (deps.render ?? renderEmail)(email, {
               appUrl: deps.appUrl,
               practical,
+              look,
             });
       const attachment =
         email.type === "payment_refunded" ? null : calendarAttachment(email);
@@ -306,6 +314,31 @@ async function giveUp(
  * add to the email and never hold it back: an unreadable site sends the
  * email without them (a stable code logged, nothing about her customer).
  */
+type Looks = Map<string, Promise<EmailLookToSend | null>>;
+
+/** Without it, the default model: a look never holds an email back. */
+async function lookFor(
+  deps: EmailWorkerDeps,
+  looks: Looks,
+  businessId: string,
+  fields: Parameters<typeof logEmail>[1],
+) {
+  if (!looks.has(businessId)) {
+    looks.set(
+      businessId,
+      (deps.look ?? readEmailLook)(
+        deps.admin,
+        { businessId },
+        deps.appUrl,
+      ).catch(() => {
+        logEmail("look_unavailable", fields, "warn");
+        return null;
+      }),
+    );
+  }
+  return looks.get(businessId)!;
+}
+
 async function practicalFor(
   deps: EmailWorkerDeps,
   practicals: Map<string, Promise<EmailPractical | null>>,

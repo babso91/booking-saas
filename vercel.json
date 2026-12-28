@@ -1,6 +1,7 @@
 {
   "git": {
     "deploymentEnabled": {
+      "claude-cloud/email-look": false,
       "claude-cloud/upkeep": false,
       "claude-cloud/sign-in-and-reset": false,
       "claude-cloud/password-reset": false,

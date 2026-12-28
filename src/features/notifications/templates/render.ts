@@ -1,6 +1,7 @@
 import { formatPrice } from "@/features/agenda/client/money";
 import { hubAppointmentPath, hubSignInHref } from "@/features/client-hub/links";
 
+import type { EmailLookToSend } from "../look/data";
 import type {
   ClaimedEmail,
   EmailType,
@@ -9,7 +10,6 @@ import type {
 import {
   renderCustomerEmail,
   type CustomerEmail,
-  type CustomerLook,
   type Phrase,
 } from "./customer";
 import type { EmailPractical } from "./practical";
@@ -94,8 +94,8 @@ export function renderEmail(
     appUrl: string;
     /** Her published "Infos pratiques" (point 153), never in a cancellation. */
     practical?: EmailPractical | null;
-    /** The professional's look; null: the standard one. */
-    look?: CustomerLook | null;
+    /** The look they chose; null: the default model. */
+    look?: EmailLookToSend | null;
   },
 ): RenderedEmail {
   const business = singleLine(email.business.name);
@@ -276,7 +276,7 @@ function agendaUrl(email: ClaimedEmail, title: string, place: string | null) {
 /** Money returned to her card (docs/CLIENT_PAYMENTS_CONNECT.md). */
 export function renderRefund(
   email: RefundEmail,
-  look: CustomerLook | null = null,
+  options: { look?: EmailLookToSend | null } = {},
 ): RenderedEmail {
   const business = singleLine(email.business.name);
   const { cents, paidCents, service, firstName, localStartsAt } = email.refund;
@@ -330,7 +330,7 @@ export function renderRefund(
         notes: [...(kept ? [kept] : []), delay, question],
         footer: {},
       },
-      look,
+      options.look,
     ),
   };
 }

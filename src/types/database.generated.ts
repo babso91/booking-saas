@@ -1897,6 +1897,21 @@ isOneToOne: false
               "service_id": string,"status": string
             }[]
                            },
+"email_image_add":
+{ Args: { "p_business_id": string,"p_kind": string }; Returns: string
+                           },
+"email_images_purged":
+{ Args: { "p_ids": (string)[] }; Returns: undefined
+                           },
+"email_images_to_purge":
+{ Args: { "p_limit": number }; Returns: string[]
+                           },
+"email_look":
+{ Args: { "p_business_id": string }; Returns: Json
+                           },
+"email_look_to_send":
+{ Args: { "p_business_id"?: string,"p_offer_id"?: string }; Returns: Json
+                           },
 "email_outbox_claim":
 { Args: { "p_business_id"?: string,"p_limit"?: number,"p_per_business"?: number }; Returns: Json
                            },
@@ -1911,6 +1926,9 @@ isOneToOne: false
                            },
 "email_outbox_release":
 { Args: { "p_claim_id": string,"p_id": string }; Returns: boolean
+                           },
+"email_set_look":
+{ Args: { "p_business_id": string,"p_expected_version": number,"p_look": Json }; Returns: Json
                            },
 "erase_group_quote_personal_data":
 { Args: { "p_business_id": string,"p_quote_id": string }; Returns: Json

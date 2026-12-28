@@ -37,7 +37,11 @@ export async function readDashboardMedia(business: OnboardedBusiness) {
   return { wallpaper, logo };
 }
 
-export async function readDashboardImage(request: Request) {
+/** The body, or null when it is empty or larger than `maxBytes`. */
+export async function readDashboardImage(
+  request: Request,
+  maxBytes = dashboardImageMaxBytes,
+) {
   if (!request.body) return null;
   const reader = request.body.getReader();
   const parts: Uint8Array[] = [];
@@ -47,7 +51,7 @@ export async function readDashboardImage(request: Request) {
       const { done, value } = await reader.read();
       if (done) break;
       size += value.byteLength;
-      if (size > dashboardImageMaxBytes) {
+      if (size > maxBytes) {
         await reader.cancel();
         return null;
       }

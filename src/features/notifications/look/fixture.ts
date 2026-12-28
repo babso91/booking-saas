@@ -1,0 +1,46 @@
+import type { EmailLook } from "./schemas";
+
+/** A complete look, for tests and previews. */
+export const EMAIL_LOOK: EmailLook = {
+  v: 1,
+  card: {
+    v: 1,
+    name: "Atelier Nord",
+    letter: "AN",
+    matter: "nacre",
+    layout: "partout",
+    font: "bodoni",
+    base: "#102030",
+    one: "#aabbcc",
+    two: "#ddeeff",
+    edge: "#000000",
+    metal: "or",
+    gild: true,
+    motif: "fleur",
+    pattern: "aucun",
+    size: 1,
+    logo: null,
+  },
+  background: "#f3f1ec",
+  patternedBackground: false,
+  line: "Sur rendez-vous",
+  style: "billet",
+  showCard: true,
+  signature: "Nour",
+  phrases: {
+    confirmation: "Hâte de vous voir. À très vite !",
+    reminder: null,
+    changed: null,
+    cancelled: null,
+    slotFreed: null,
+    refunded: null,
+  },
+  images: {
+    cardGif: null,
+    cardWebp: null,
+    still: null,
+    frieze: null,
+    motif: null,
+    background: null,
+  },
+};
