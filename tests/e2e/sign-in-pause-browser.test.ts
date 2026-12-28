@@ -94,7 +94,7 @@ it("answers the same for an unknown account; a long wait leaves the way to a for
   expect(await secondsLeft(page)).toBeGreaterThan(30);
   await page.getByRole("button", { name: "Revenir au formulaire" }).click();
   await page.getByRole("button", { name: "Mot de passe oublié ?" }).click();
-  await page.getByText(/réinitialisation en ligne/).waitFor();
+  await page.getByRole("button", { name: "M’envoyer le lien" }).waitFor();
   expect(errors).toEqual([]);
   await page.close();
 }, 120_000);
