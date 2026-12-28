@@ -24,6 +24,7 @@ import {
   CoinsIcon,
   GiftIcon,
   GlobeIcon,
+  MailIcon,
   NoteIcon,
   PaletteIcon,
   PinIcon,
@@ -57,6 +58,7 @@ const HOURS = "/app/settings/hours";
 const TRAVEL = "/app/settings/travel";
 const LOYALTY = "/app/loyalty";
 const FORMS = "/app/forms";
+const EMAILS = "/app/settings/emails";
 const AUTOFILL = "/app/autofill";
 const SITE = "/app/site";
 const APPEARANCE = "/app/settings/appearance";
@@ -129,6 +131,7 @@ function AreaFrame({ business, current = "agenda", children }: ShellProps) {
   const inAccount =
     current === "calendar" ||
     current === "forms" ||
+    current === "emails" ||
     current === "hours" ||
     current === "travel" ||
     current === "loyalty" ||
@@ -264,6 +267,15 @@ function AreaFrame({ business, current = "agenda", children }: ShellProps) {
             className={item("forms")}
           >
             <NoteIcon size={18} /> Questionnaires
+          </RoomLink>
+          <RoomLink
+            section="emails"
+            current={current}
+            lane="classique-rail"
+            href={EMAILS}
+            className={item("emails")}
+          >
+            <MailIcon size={18} /> E-mails
           </RoomLink>
           <RoomLink
             section="autofill"

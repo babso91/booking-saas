@@ -46,6 +46,8 @@ import { TodayMoney } from "@/features/money/components/today-money";
 import { VisitActionsContext } from "@/features/agenda/client/visit-actions";
 import { LoyaltyActionsContext } from "@/features/loyalty/client/loyalty-actions";
 import { LoyaltySettings } from "@/features/loyalty/components/loyalty-settings";
+import { EmailsRoom } from "@/features/notifications/look/studio/emails-room";
+import { EmailLookActionsContext } from "@/features/notifications/look/studio/look-actions";
 import { FormsRoom } from "@/features/client-forms/components/forms-room";
 import { FormsActionsContext } from "@/features/client-forms/forms-actions";
 import { MoneyActionsContext } from "@/features/money/money-actions";
@@ -61,6 +63,7 @@ import { sampleForms } from "./sample-forms";
 import { PageStopBox } from "@/features/platform-billing/components/page-stop-box";
 import { pageStop, type Summary } from "@/features/platform-billing/model";
 import { allowHttp } from "./allow-http";
+import { sampleEmails } from "./sample-emails";
 import { sampleOffers } from "./sample-offers";
 import { sampleVisitActions } from "./sample-visit-actions";
 import { sampleImport } from "./sample-import";
@@ -100,8 +103,14 @@ const rooms = {
   offers: "offres",
   forms: "questionnaires",
   loyalty: "fidelite",
+  emails: "emails",
 } as const;
 type Room = keyof typeof rooms;
+const SAMPLE_BUSINESS = {
+  id: "apercu",
+  name: "Atelier Maëlys",
+  slug: "atelier-maelys",
+};
 
 const sampleTrial = (endsAtMs: number): Summary => {
   const endsAt = new Date(endsAtMs).toISOString();
@@ -173,6 +182,7 @@ export function DashboardPreview() {
   const [loyalty] = useState(() =>
     sampleLoyaltyActions(query.get("fidelite") !== "aucune"),
   );
+  const [emails] = useState(sampleEmails);
   const [visitActions] = useState(sampleVisitActions);
   const [detail, setDetail] = useState<string | null>(null);
   const current =
@@ -358,6 +368,15 @@ export function DashboardPreview() {
                     <LoyaltySettings
                       business={{ id: "apercu", name: "Atelier Maëlys" }}
                     />
+                  </LoyaltyActionsContext>
+                ) : current === "emails" ? (
+                  <LoyaltyActionsContext value={loyalty}>
+                    <EmailLookActionsContext value={emails}>
+                      <EmailsRoom
+                        business={SAMPLE_BUSINESS}
+                        today={SAMPLE_TODAY}
+                      />
+                    </EmailLookActionsContext>
                   </LoyaltyActionsContext>
                 ) : current === "today" ? (
                   <>

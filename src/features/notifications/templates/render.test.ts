@@ -115,9 +115,7 @@ describe("renderEmail", () => {
     (type) => {
       const message = email({ type });
       const { text, html } = renderEmail(message, { appUrl: APP_URL });
-      const match = html.match(
-        /href="([^"]+)"[^>]*>Gérer ou annuler<\/a>/,
-      );
+      const match = html.match(/href="([^"]+)"[^>]*>Gérer ou annuler<\/a>/);
       expect(match).not.toBeNull();
       const url = new URL(match![1]!);
       expect(url.origin).toBe(APP_URL);

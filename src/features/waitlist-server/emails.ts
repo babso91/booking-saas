@@ -2,6 +2,7 @@ import "server-only";
 
 import type { EmailLookToSend } from "@/features/notifications/look/data";
 import { renderCustomerEmail } from "@/features/notifications/templates/customer";
+import { renderOffer } from "@/features/notifications/templates/offer";
 import type { ConfiguredTransport } from "@/features/notifications/transport";
 import type { MatchedOffer } from "@/features/waitlist-server/data";
 import { getPublicEnv } from "@/lib/env/public";
@@ -66,59 +67,11 @@ export async function sendOfferEmail(
   look: EmailLookToSend | null = null,
 ) {
   const link = `${getPublicEnv().NEXT_PUBLIC_APP_URL}/liste-attente/offre/${offer.offerId}#t=${offer.token}`;
-  const when = new Intl.DateTimeFormat("fr-FR", {
-    dateStyle: "full",
-    timeStyle: "short",
-    timeZone: offer.timezone,
-  }).format(new Date(offer.startsAt));
-  const until = new Intl.DateTimeFormat("fr-FR", {
-    timeStyle: "short",
-    timeZone: offer.timezone,
-  }).format(new Date(offer.expiresAt));
-  // The establishment's wall clock: "YYYY-MM-DDTHH:MM".
-  const at = new Intl.DateTimeFormat("sv-SE", {
-    dateStyle: "short",
-    timeStyle: "short",
-    timeZone: offer.timezone,
-  })
-    .format(new Date(offer.startsAt))
-    .replace(" ", "T");
-  const subject = `Un créneau s’est libéré chez ${offer.businessName}`;
   await configured.transport.send(
     {
       to: offer.email,
       from: configured.from,
-      subject,
-      text: [
-        `Bonjour ${offer.firstName},`,
-        "",
-        `${offer.serviceName} : un créneau s’est libéré le ${when}.`,
-        `Il revient à la première personne qui le réserve. Offre valable jusqu’à ${until} :`,
-        link,
-      ].join("\n"),
-      html: renderCustomerEmail(
-        {
-          subject,
-          preheader: `${when} · ${offer.serviceName}`,
-          business: offer.businessName,
-          title: "Une place pour vous.",
-          intro: [
-            `Bonjour ${offer.firstName},`,
-            `Un créneau s’est libéré. Il revient à la première personne qui le réserve, jusqu’à ${until.replace(":", " h ")}.`,
-          ],
-          moment: { at, service: offer.serviceName },
-          details: [{ label: "Prestation", lines: [offer.serviceName] }],
-          phrase: "slotFreed",
-          button: { label: "Réserver ce créneau", url: link },
-          notes: [
-            "Vous recevez cet e-mail parce que vous êtes sur la liste d’attente.",
-          ],
-          footer: {
-            note: `Heures indiquées à l’heure de l’établissement (${offer.timezone}).`,
-          },
-        },
-        look,
-      ),
+      ...renderOffer(offer, link, look),
       idempotencyKey: `waitlist-offer-${offer.offerId}`,
     },
     AbortSignal.timeout(TIMEOUT_MS),
