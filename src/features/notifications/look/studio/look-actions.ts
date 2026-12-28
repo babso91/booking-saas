@@ -8,6 +8,9 @@ import type { AppErrorCode } from "@/lib/errors";
 import { getEmailLookAction, setEmailLookAction } from "../actions";
 import type { EmailImageKind } from "../schemas";
 
+/** The pictures just sent, shown from here: online, they take a moment. */
+const sent = new Map<string, string>();
+
 const live = {
   getEmailLookAction,
   setEmailLookAction,
@@ -25,14 +28,15 @@ const live = {
         data?: { id: string };
         error?: { code: AppErrorCode };
       };
-      return data
-        ? { ok: true, data }
-        : { ok: false, error: { code: error?.code ?? "internal" } };
+      if (!data)
+        return { ok: false, error: { code: error?.code ?? "internal" } };
+      sent.set(data.id, URL.createObjectURL(file));
+      return { ok: true, data };
     } catch {
       return { ok: false, error: { code: "network" } };
     }
   },
-  emailImageUrl: (id: string) => `/api/email-images/${id}`,
+  emailImageUrl: (id: string) => sent.get(id) ?? `/api/email-images/${id}`,
 };
 export type EmailLookActions = typeof live;
 

@@ -37,8 +37,8 @@ import {
 
 /**
  * The booking as the backend answered it (authoritative): nothing here is
- * taken from the form. No email is promised: none is sent yet, this screen
- * is the confirmation.
+ * taken from the form. No email is promised, one may not arrive: this screen
+ * is the confirmation. Only the email's own link opens the appointment.
  *
  * Date and time are the wall clock of the booked slot as the availability
  * gave it (`local`), never a conversion of `startsAt` in the browser. When
@@ -209,7 +209,8 @@ export function BookingConfirmation({
 
       <p className="text-[14px] leading-snug text-ink-soft">
         Cet écran est votre confirmation : notez la date et l’heure. Pour
-        modifier ou annuler, contactez directement {booking.businessName}.
+        modifier ou annuler, passez par votre e-mail de confirmation, si vous
+        l’avez reçu, ou contactez directement {booking.businessName}.
       </p>
       {cancellationPolicy ? (
         <div className="flex flex-col gap-1 text-[14px] text-ink-soft">

@@ -1069,6 +1069,10 @@ describe("where, and how to reach her", () => {
     );
     fireEvent.click(confirmButton());
     await screen.findByRole("heading", { name: "Rendez-vous confirmé" });
+    // The same way to change it as in her email.
+    expect(
+      screen.getByText(/passez par votre e-mail de confirmation/),
+    ).toBeTruthy();
     expect(screen.getByText("12 rue Mercière, 69002 Lyon")).toBeTruthy();
     const directions = screen.getByRole("link", { name: /Itinéraire/ });
     expect(directions.getAttribute("href")).toMatch(

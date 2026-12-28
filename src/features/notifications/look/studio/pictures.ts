@@ -13,12 +13,13 @@ import { encodeGif } from "./gif";
 // The pictures of her emails, made in her own browser once she saves.
 
 const [WIDTH, HEIGHT] = [600, 430];
+const MOST = EMAIL_IMAGES.cardGif.maxBytes;
 /** Glittering matters weigh more: they are drawn again more sparingly. */
 const TRIES = [
-  { frames: 36, threshold: 6 },
-  { frames: 36, threshold: 14 },
-  { frames: 24, threshold: 20 },
-  { frames: 1, threshold: 0 },
+  { frames: 36, threshold: 6, most: 700 * 1024 },
+  { frames: 36, threshold: 14, most: MOST },
+  { frames: 24, threshold: 20, most: MOST },
+  { frames: 1, threshold: 0, most: MOST },
 ];
 
 export type Pictures = Partial<Record<EmailImageKind, Blob>>;
@@ -48,7 +49,7 @@ async function lightPassing(stage: CartonStage): Promise<Blob> {
   const x = canvas.getContext("2d", { willReadFrequently: true })!;
   x.imageSmoothingQuality = "high";
   let gif = new Uint8Array(new ArrayBuffer(0));
-  for (const { frames, threshold } of TRIES) {
+  for (const { frames, threshold, most } of TRIES) {
     const pictures = [];
     for (let i = 0; i < frames; i++) {
       stage.draw(large, frames > 1 ? i / (frames - 1) : 0, true);
@@ -64,7 +65,7 @@ async function lightPassing(stage: CartonStage): Promise<Blob> {
       threshold,
       rest: breath,
     });
-    if (gif.length <= EMAIL_IMAGES.cardGif.maxBytes) break;
+    if (gif.length <= most) break;
   }
   return new Blob([gif], { type: "image/gif" });
 }
