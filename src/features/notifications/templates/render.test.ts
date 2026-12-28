@@ -116,7 +116,7 @@ describe("renderEmail", () => {
       const message = email({ type });
       const { text, html } = renderEmail(message, { appUrl: APP_URL });
       const match = html.match(
-        /href="([^"]+)"[^>]*>Gérer ou annuler mon rendez-vous<\/a>/,
+        /href="([^"]+)"[^>]*>Gérer ou annuler<\/a>/,
       );
       expect(match).not.toBeNull();
       const url = new URL(match![1]!);
@@ -149,7 +149,7 @@ describe("renderEmail", () => {
     expect(html).toContain("Volume mixte");
     expect(html).toContain(`href="${APP_URL}/b/studio-mila"`);
     expect(text).toContain("Gérer ou annuler mon rendez-vous");
-    expect(html).toContain("Gérer ou annuler mon rendez-vous</a>");
+    expect(html).toContain(">Gérer ou annuler</a>");
   });
 
   it("each type has its own subject and lead", () => {
