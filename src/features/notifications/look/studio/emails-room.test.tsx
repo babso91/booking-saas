@@ -47,6 +47,10 @@ HTMLDialogElement.prototype.close = function () {
 window.matchMedia ??= () =>
   ({ matches: true, addEventListener() {}, removeEventListener() {} }) as never;
 HTMLCanvasElement.prototype.getContext = () => null;
+// Nor faces: they never come, so the workshop never starts to draw.
+Object.defineProperty(document, "fonts", {
+  value: { load: () => new Promise(() => {}) },
+});
 
 const show = () =>
   render(
