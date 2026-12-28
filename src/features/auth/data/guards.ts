@@ -1,5 +1,6 @@
 import "server-only";
 
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { cache } from "react";
 
@@ -63,6 +64,9 @@ export async function requirePendingOnboarding() {
 
 /** For /login and sign-up pages: signed-in users are sent onwards. */
 export async function redirectAuthenticatedUser() {
+  // Signing in sets a cookie, and Next renders this page again in the same
+  // answer: a redirect here would take her away before the form's own passage.
+  if ((await headers()).has("next-action")) return;
   const state = await guardedSessionState();
 
   if (state.status !== "unauthenticated") {
