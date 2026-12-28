@@ -63,7 +63,8 @@ export function ResetPassword({
         </AuthHeading>
         <Link
           href={ANOTHER}
-          className="inline-flex h-14 w-full items-center justify-center rounded-2xl bg-ink text-base font-medium text-paper-raised transition-transform active:scale-[0.985]"
+          data-main=""
+          className="inline-flex h-14 w-full items-center justify-center text-base transition-transform active:scale-[0.985]"
         >
           Recevoir un nouveau lien
         </Link>

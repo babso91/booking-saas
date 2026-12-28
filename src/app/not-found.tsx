@@ -20,7 +20,8 @@ export default function NotFound() {
           Cette page n’existe pas : le lien est peut-être incomplet.
         </AuthHeading>
         <Link
-          className="inline-flex h-14 w-full items-center justify-center rounded-2xl bg-ink text-base font-medium text-paper-raised transition-transform active:scale-[0.985]"
+          data-main=""
+          className="inline-flex h-14 w-full items-center justify-center text-base transition-transform active:scale-[0.985]"
           href="/"
         >
           Revenir à l’accueil

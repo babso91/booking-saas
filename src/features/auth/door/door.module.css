@@ -144,7 +144,8 @@
   caret-color: #e9edf5;
   transition: background-color 99999s;
 }
-.room button[type="submit"][data-state] {
+.room button[type="submit"][data-state],
+.room a[data-main] {
   font-weight: 700;
   font-stretch: 104%;
   color: #fff;
@@ -155,7 +156,8 @@
     0 16px 34px -16px rgb(239 40 80 / 0.9);
 }
 @media (hover: hover) {
-  .room button[type="submit"][data-state]:hover {
+  .room button[type="submit"][data-state]:hover,
+  .room a[data-main]:hover {
     filter: brightness(1.12);
   }
 }

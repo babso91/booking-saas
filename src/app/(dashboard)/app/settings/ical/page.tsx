@@ -4,10 +4,7 @@ import { AppShell } from "@/features/agenda/components/app-shell";
 import { requireReadyBusiness } from "@/features/auth/data/guards";
 import { areaIdentityOf } from "@/features/dashboard/area-identity";
 import { IcalFeedPanel } from "@/features/ical-feed/components/ical-feed-panel";
-import {
-  getBusinessIcalFeedStatus,
-  type IcalFeedStatusDto,
-} from "@/features/ical-feed/data/ical";
+import { getBusinessIcalFeedStatus } from "@/features/ical-feed/data/ical";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = {
