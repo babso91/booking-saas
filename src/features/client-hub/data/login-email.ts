@@ -1,6 +1,8 @@
 import "server-only";
 
+import { renderHiganiEmail } from "@/features/notifications/templates/higani";
 import type { ConfiguredTransport } from "@/features/notifications/transport";
+import { getPublicEnv } from "@/lib/env/public";
 
 // The login code email. Sent directly through the configured transport
 // (the same abstraction as the outbox worker), not through the outbox: the
@@ -24,13 +26,24 @@ export async function sendLoginCode(
     "Il est valable 10 minutes et ne sert qu’une fois.",
     "Si vous n’avez rien demandé, ignorez cet email : personne ne peut accéder à votre espace sans ce code.",
   ].join("\n");
-  const html = `<p>Bonjour,</p><p>Votre code de connexion à votre espace client&nbsp;: <strong style="font-size:20px;letter-spacing:4px">${input.code}</strong></p><p>Il est valable 10 minutes et ne sert qu’une fois.</p><p>Si vous n’avez rien demandé, ignorez cet email&nbsp;: personne ne peut accéder à votre espace sans ce code.</p>`;
+  const subject = `${input.code} est votre code de connexion`;
+  const html = renderHiganiEmail(
+    {
+      subject,
+      preheader: "Valable 10 minutes.",
+      title: "Votre code.",
+      lines: ["Saisissez-le pour ouvrir votre espace client."],
+      code: input.code,
+      note: "Il est valable 10 minutes et ne sert qu’une fois. Si vous n’avez rien demandé, ignorez cet e-mail : personne ne peut accéder à votre espace sans ce code.",
+    },
+    getPublicEnv().NEXT_PUBLIC_APP_URL,
+  );
 
   await configured.transport.send(
     {
       to: input.to,
       from: configured.from,
-      subject: `${input.code} est votre code de connexion`,
+      subject,
       text,
       html,
       idempotencyKey: `client-hub-code-${input.challengeId}`,

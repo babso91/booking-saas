@@ -1,6 +1,7 @@
 import "server-only";
 
 import { welcomeEmail } from "@/features/platform-billing/welcome-email";
+import { accountSender } from "@/features/notifications/templates/higani";
 import { getEmailTransport } from "@/features/notifications/transport";
 import { EmailTransportError } from "@/features/notifications/transport/types";
 import { getPublicEnv } from "@/lib/env/public";
@@ -28,11 +29,7 @@ export async function sendWelcome(
   });
   if (claimed.error) throw new Error("welcome_claim_failed");
 
-  const appUrl = getPublicEnv().NEXT_PUBLIC_APP_URL;
-  const fill = (s: string) =>
-    s
-      .replaceAll("{{appUrl}}", appUrl)
-      .replaceAll("{{gifUrl}}", `${appUrl}/email/bienvenue-higani.gif`);
+  const mail = welcomeEmail(getPublicEnv().NEXT_PUBLIC_APP_URL);
   let sent = 0;
   for (const row of claimed.data as {
     business_id: string;
@@ -45,10 +42,8 @@ export async function sendWelcome(
         await email.transport.send(
           {
             to: row.email,
-            from: email.from,
-            subject: welcomeEmail.subject,
-            text: fill(welcomeEmail.text),
-            html: fill(welcomeEmail.html),
+            from: accountSender(email.from),
+            ...mail,
             idempotencyKey: `welcome:${row.business_id}`,
           },
           AbortSignal.timeout(10_000),
