@@ -114,4 +114,4 @@ APP_URL=https://<domaine de l'application> \
 - **Décalage d'horloge.** Une session ouverte dans la fenêtre de décalage autour de l'octroi pourrait être classée du mauvais côté. La session de la preuve, elle, est toujours désignée explicitement.
 - **Ancien jeton d'un compte invité.** Il ne donne plus accès à l'établissement. Jusqu'à son expiration (≤ 1 h), il lit encore son propre profil (`profiles`, fondé sur `auth.uid()` seul).
 - **Chemins des mini-sites (#40, #43), une fois intégrés.** Leurs actions résolvent l'établissement avec `getBusinessContext` : `getUser` côté Auth, puis `business_members` sous RLS (`is_business_member`), avant toute écriture par le service. Une session révoquée y est refusée (`unauthenticated`), une session gardée par Auth aussi (`no_business`). Testé sur la combinaison (`tests/integration/beta-minisite-session.test.ts`).
-- **Texte de l'email de récupération.** Il parle d'invitation ; le jour où le produit ajoutera une réinitialisation de mot de passe générale, il faudra le revoir.
+- **Texte de l'email de récupération.** Il sert à l'invitation et à « Mot de passe oublié » (docs/AUTH_ONBOARDING_CONTRACT.md).

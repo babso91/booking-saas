@@ -19,6 +19,7 @@ const ALLOWED_NEXT = new Set([
   "/login",
   "/invitation",
   "/equipe/invitation",
+  "/nouveau-mot-de-passe",
 ] as const);
 type AllowedNext = typeof ALLOWED_NEXT extends Set<infer T> ? T : never;
 

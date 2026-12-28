@@ -16,6 +16,10 @@ import {
   type SessionDestination,
   type SessionState,
 } from "@/features/auth/data/session";
+import {
+  openResetSession,
+  requestPasswordReset,
+} from "@/features/auth/data/password-reset";
 import { authCallbackUrl } from "@/features/auth/data/redirects";
 import {
   currentSessionId,
@@ -35,6 +39,8 @@ import {
 } from "@/features/beta/invitation-cookie";
 import {
   completeInvitationSchema,
+  passwordResetRequestSchema,
+  passwordResetSchema,
   signInSchema,
   signUpSchema,
 } from "@/features/auth/schemas/auth";
@@ -312,6 +318,57 @@ export async function completeInvitationAction(
 
     revalidatePath("/", "layout");
     return { next: "/onboarding" as const };
+  });
+}
+
+/**
+ * « Mot de passe oublié »: a link to choose a new password, good for an hour,
+ * once, on any device. The answer never says whether an account exists.
+ */
+export async function requestPasswordResetAction(
+  input: unknown,
+): Promise<ActionResult<{ status: "sent" }>> {
+  return run(async () => {
+    const parsed = passwordResetRequestSchema.safeParse(input);
+    if (!parsed.success) throw validationException(parsed.error);
+
+    await requestPasswordReset(
+      await createServerSupabaseClient(),
+      parsed.data.email,
+      authCallbackUrl(
+        getPublicEnv().NEXT_PUBLIC_APP_URL,
+        "/nouveau-mot-de-passe",
+      ),
+    );
+    return { status: "sent" as const };
+  });
+}
+
+/**
+ * Her new password, with the link's `tokenHash`, used up only here (a mail
+ * scanner opening the link spends nothing), or in the session the link
+ * opened less than an hour ago (`reset_link_invalid` otherwise). Every other session of the account is
+ * then ended; if that fails, `session_revocation_failed`: the password is
+ * already changed, and sending it again retries.
+ */
+export async function resetPasswordAction(
+  input: unknown,
+): Promise<ActionResult<{ next: SessionDestination }>> {
+  return run(async () => {
+    const parsed = passwordResetSchema.safeParse(input);
+    if (!parsed.success) throw validationException(parsed.error);
+
+    const client = await createServerSupabaseClient();
+    await openResetSession(client, parsed.data.tokenHash);
+    const { error } = await client.auth.updateUser({
+      password: parsed.data.password,
+    });
+    if (error && error.code !== "same_password") throw authException(error);
+    await endOtherSessions(client);
+
+    const state = await getSessionState(client);
+    revalidatePath("/", "layout");
+    return { next: destinationFor(state) };
   });
 }
 

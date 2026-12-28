@@ -46,5 +46,14 @@ export const completeInvitationSchema = z.object({
   password: passwordSchema,
 });
 
+export const passwordResetRequestSchema = z.object({ email: emailSchema });
+
+/** /nouveau-mot-de-passe: her new password, after her recovery link. */
+export const passwordResetSchema = z.object({
+  password: passwordSchema,
+  /** From the link (after its #); absent when /auth/callback opened it. */
+  tokenHash: z.string().min(1).max(200).optional(),
+});
+
 export type SignUpInput = z.output<typeof signUpSchema>;
 export type SignInInput = z.output<typeof signInSchema>;
