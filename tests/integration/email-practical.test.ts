@@ -135,7 +135,12 @@ describe("point 153: her Infos pratiques in her customers' emails", () => {
         "Paiement : Carte ou espèces.",
       ].join("\n"),
     );
-    expect(message!.html).toContain("<strong>Infos pratiques</strong>");
+    for (const shown of [
+      "Interphone « Mila », 2e étage.",
+      "Venez sans mascara.<br>Prévoyez 10 minutes de plus.",
+      "Carte ou espèces.",
+    ])
+      expect(message!.html).toContain(shown);
     expect(message!.text).not.toContain("BROUILLON");
     expect(message!.html).not.toContain("BROUILLON");
   });

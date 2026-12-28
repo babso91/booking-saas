@@ -1,5 +1,8 @@
 import "server-only";
 
+import type { EmailLookToSend } from "@/features/notifications/look/data";
+import { renderCustomerEmail } from "@/features/notifications/templates/customer";
+import { renderOffer } from "@/features/notifications/templates/offer";
 import type { ConfiguredTransport } from "@/features/notifications/transport";
 import type { MatchedOffer } from "@/features/waitlist-server/data";
 import { getPublicEnv } from "@/lib/env/public";
@@ -8,9 +11,6 @@ import { getPublicEnv } from "@/lib/env/public";
 // (after #): browsers never send it to a server nor put it in a referrer.
 
 const TIMEOUT_MS = 10_000;
-
-const escape = (value: string) =>
-  value.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
 export async function sendConfirmationEmail(
   configured: ConfiguredTransport,
@@ -23,11 +23,12 @@ export async function sendConfirmationEmail(
   },
 ) {
   const link = `${getPublicEnv().NEXT_PUBLIC_APP_URL}/liste-attente/confirmer#t=${input.token}`;
+  const subject = `Confirmez votre liste d’attente chez ${input.businessName}`;
   await configured.transport.send(
     {
       to: input.to,
       from: configured.from,
-      subject: `Confirmez votre liste d’attente chez ${input.businessName}`,
+      subject,
       text: [
         `Bonjour ${input.firstName},`,
         "",
@@ -37,7 +38,23 @@ export async function sendConfirmationEmail(
         "Rien n’est réservé pour vous : le premier qui réserve un créneau libéré l’obtient.",
         "Si vous n’avez rien demandé, ignorez cet email : vous ne recevrez rien d’autre.",
       ].join("\n"),
-      html: `<p>Bonjour ${escape(input.firstName)},</p><p>Pour recevoir un e-mail quand un créneau se libère chez ${escape(input.businessName)}, <a href="${link}">confirmez ici</a>.</p><p>Rien n’est réservé pour vous&nbsp;: le premier qui réserve un créneau libéré l’obtient.</p><p>Si vous n’avez rien demandé, ignorez cet email&nbsp;: vous ne recevrez rien d’autre.</p>`,
+      html: renderCustomerEmail({
+        subject,
+        preheader: "Un geste, et vous êtes sur la liste.",
+        business: input.businessName,
+        title: "Plus qu’un geste.",
+        intro: [
+          `Bonjour ${input.firstName},`,
+          `Pour recevoir un e-mail quand un créneau se libère chez ${input.businessName}, confirmez votre adresse.`,
+        ],
+        details: [],
+        button: { label: "Confirmer mon adresse", url: link },
+        notes: [
+          "Rien n’est réservé pour vous : le premier qui réserve un créneau libéré l’obtient.",
+          "Si vous n’avez rien demandé, ignorez cet e-mail : vous ne recevrez rien d’autre.",
+        ],
+        footer: {},
+      }),
       idempotencyKey: `waitlist-confirm-${input.requestId}`,
     },
     AbortSignal.timeout(TIMEOUT_MS),
@@ -47,30 +64,14 @@ export async function sendConfirmationEmail(
 export async function sendOfferEmail(
   configured: ConfiguredTransport,
   offer: MatchedOffer,
+  look: EmailLookToSend | null = null,
 ) {
   const link = `${getPublicEnv().NEXT_PUBLIC_APP_URL}/liste-attente/offre/${offer.offerId}#t=${offer.token}`;
-  const when = new Intl.DateTimeFormat("fr-FR", {
-    dateStyle: "full",
-    timeStyle: "short",
-    timeZone: offer.timezone,
-  }).format(new Date(offer.startsAt));
-  const until = new Intl.DateTimeFormat("fr-FR", {
-    timeStyle: "short",
-    timeZone: offer.timezone,
-  }).format(new Date(offer.expiresAt));
   await configured.transport.send(
     {
       to: offer.email,
       from: configured.from,
-      subject: `Un créneau s’est libéré chez ${offer.businessName}`,
-      text: [
-        `Bonjour ${offer.firstName},`,
-        "",
-        `${offer.serviceName} : un créneau s’est libéré le ${when}.`,
-        `Il revient à la première personne qui le réserve. Offre valable jusqu’à ${until} :`,
-        link,
-      ].join("\n"),
-      html: `<p>Bonjour ${escape(offer.firstName)},</p><p>${escape(offer.serviceName)}&nbsp;: un créneau s’est libéré le ${escape(when)}.</p><p>Il revient à la première personne qui le réserve. <a href="${link}">Le réserver</a> (offre valable jusqu’à ${escape(until)}).</p>`,
+      ...renderOffer(offer, link, look),
       idempotencyKey: `waitlist-offer-${offer.offerId}`,
     },
     AbortSignal.timeout(TIMEOUT_MS),

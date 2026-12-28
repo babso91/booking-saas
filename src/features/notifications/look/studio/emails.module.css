@@ -1,0 +1,183 @@
+/* The emails' workshop: the loyalty card's (card.module.css), with an email
+   where the card was. */
+.workshop[open] {
+  display: flex;
+  flex-direction: column;
+  background: var(--field);
+  transition: background-color 0.6s;
+}
+.top.top {
+  position: static;
+  flex: none;
+  padding: calc(8px + env(safe-area-inset-top)) 10px 0 6px;
+  color: var(--on-field);
+}
+.view {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+  padding: 4px 0 14px;
+  color: var(--on-field);
+}
+.kinds {
+  display: flex;
+  flex: none;
+  gap: 6px;
+  padding: 2px 14px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.kinds button {
+  flex: none;
+  min-height: 44px;
+  padding: 0 15px;
+  font-size: 15px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  border-radius: 999px;
+}
+.kinds button[aria-pressed="true"] {
+  color: var(--field);
+  background: var(--on-field);
+}
+.kinds .screen {
+  display: none;
+}
+.mail {
+  display: block;
+  flex: 1;
+  width: min(420px, 100% - 28px);
+  min-height: 0;
+  margin: 0 auto;
+  background: #fff;
+  border: 0;
+  border-radius: 26px;
+  box-shadow: 0 22px 48px -22px rgb(0 0 0 / 45%);
+}
+.panel.panel {
+  position: relative;
+  flex: none;
+}
+.panel.panel[data-away] {
+  position: absolute;
+}
+.row {
+  flex: none;
+}
+.row.tiles canvas {
+  width: 126px;
+  height: 90px;
+  border-radius: 12px;
+}
+.row.tiles button[aria-pressed="true"] canvas {
+  box-shadow: 0 0 0 2.5px var(--ink);
+}
+.words {
+  display: grid;
+  gap: 8px;
+  padding: 0 16px;
+}
+.words textarea,
+.words input {
+  width: 100%;
+  padding: 10px 14px;
+  font-size: 16px;
+  line-height: 1.4;
+  color: var(--ink);
+  background: var(--paper-raised);
+  border: 1.5px solid var(--ink-muted);
+  border-radius: 15px;
+}
+.words textarea {
+  display: block;
+  height: 72px;
+  resize: none;
+}
+.words input {
+  height: 46px;
+}
+.words > div {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.words label {
+  flex: 1;
+  min-width: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+.words .count {
+  flex: 1;
+  font-size: 14px;
+  color: var(--ink-soft);
+}
+.words .count + button {
+  min-height: 44px;
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+/* Her room: an email as it leaves today, and the way to make it hers. */
+.today {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 560px;
+  padding: 12px 0 0;
+  overflow: hidden;
+  color: var(--on-field);
+  background: var(--field);
+}
+.today .mail {
+  border-radius: 26px 26px 0 0;
+}
+
+@media (min-width: 900px) {
+  .workshop .view,
+  .workshop .top {
+    margin-right: var(--side);
+  }
+  .panel.panel {
+    position: absolute;
+  }
+  .panel.panel [role="tab"] {
+    padding: 0 7px;
+    font-size: 14.5px;
+  }
+  .workshop .kinds {
+    justify-content: center;
+  }
+  .kinds .screen {
+    display: block;
+  }
+  .workshop[data-screen="wide"] .mail {
+    width: min(760px, 100% - 56px);
+  }
+  .row.tiles canvas {
+    width: 126px;
+    height: 90px;
+  }
+  .words textarea {
+    height: 118px;
+  }
+}
+@media (max-height: 640px) and (max-width: 899px) {
+  .row.tiles canvas {
+    width: 101px;
+    height: 72px;
+  }
+  .words textarea {
+    height: 52px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .workshop[open] {
+    transition: none;
+  }
+}

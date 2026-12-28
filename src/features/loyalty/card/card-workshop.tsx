@@ -1,23 +1,9 @@
 "use client";
 
-import {
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-  type KeyboardEvent,
-  type ReactNode,
-} from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { callAction } from "@/features/auth/client/call-action";
 import { describeError } from "@/features/auth/client/error-copy";
-import {
-  FULL_INSET,
-  insetOf,
-  markReturn,
-  triggerOf,
-} from "@/features/experience/engine/origin";
-
 import { useLoyaltyActions } from "../client/loyalty-actions";
 import styles from "./card.module.css";
 import type { LoyaltyCardDto } from "./data";
@@ -25,25 +11,25 @@ import type { LiveCard as Card, Tile } from "./live";
 import { LiveCard } from "./live-card";
 import { logoFile, readLogo, type ReadLogo } from "./logo";
 import {
-  contrast,
-  drawMotif,
-  fonts,
-  harmonies,
-  initial,
   layouts,
   loadFaces,
   matters,
-  metals,
-  mix,
   models,
-  motifs,
-  patterns,
   printed,
   type Holder,
   type Logo,
   type PrintedLook,
-  type Trio,
 } from "./print";
+import {
+  Choice,
+  ColoursPage,
+  entries,
+  MotifPage,
+  NamePage,
+  Tabs,
+  useDraft,
+  useOpening,
+} from "./pages";
 import type { LoyaltyCardLook } from "./schemas";
 
 /** Her choices as she makes them; `art`: her logo as shown, sent at the end. */
@@ -59,27 +45,12 @@ const tabs = {
 } as const;
 type Tab = keyof typeof tabs;
 
-const foils = [
-  [null, "Sans dorure"],
-  ["or", "Or"],
-  ["argent", "Argent"],
-  ["cuivre", "Cuivre"],
-  ["rose", "Or rose"],
-] as const;
 const wells = [
   ["base", "Fond"],
   ["one", "Motif"],
   ["two", "Accent"],
   ["edge", "Tranche"],
 ] as const;
-const entries = <K extends string, V>(record: Record<K, V>) =>
-  Object.entries(record) as [K, V][];
-const graphemes = new Intl.Segmenter("fr", { granularity: "grapheme" });
-const atMost3 = (text: string) =>
-  [...graphemes.segment(text)]
-    .slice(0, 3)
-    .map(({ segment }) => segment)
-    .join("");
 
 /**
  * The workshop, on a screen of its own: every choice is seen at once on her
@@ -105,73 +76,35 @@ export function CardWorkshop({
 }) {
   const { getLoyaltyCardAction, setLoyaltyCardAction, sendLoyaltyLogo } =
     useLoyaltyActions();
-  const [draft, setDraft] = useState<Draft>(() => {
-    const { logo: _id, ...look } = start;
-    void _id;
-    return { ...look, art: logo };
-  });
-  const [past, setPast] = useState<Draft[]>([]);
-  const [how, setHow] = useState<"spin" | "swing">();
+  const [problem, setProblem] = useState("");
+  const { draft, past, how, put, undo } = useDraft<Draft>(
+    () => {
+      const { logo: _id, ...look } = start;
+      void _id;
+      return { ...look, art: logo };
+    },
+    () => setProblem(""),
+  );
   const [tab, setTab] = useState<Tab>("models");
   const [big, setBig] = useState(false);
   const [rewarded, setRewarded] = useState(false);
   const [said, setSaid] = useState("");
   const [leaving, setLeaving] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [problem, setProblem] = useState("");
   const [read, setRead] = useState<ReadLogo>();
   const version = useRef(saved.version);
   // The photos already sent: a logo is sent once, and only if she saves it.
   const [sent] = useState(
     () => new Map<Logo, string>(logo && start.logo ? [[logo, start.logo]] : []),
   );
-  const dialog = useRef<HTMLDialogElement>(null);
+  const dialog = useOpening();
   const panel = useRef<HTMLElement>(null);
   const card = useRef<Card>(null);
-  const change = useRef<{ key: string; end?: ReturnType<typeof setTimeout> }>({
-    key: "",
-  });
 
   const { art, ...rest } = draft;
   const look = printed({ ...rest, logo: null }, business.name, art);
   const untouched = past.length === 0 && saved.look !== null;
 
-  useLayoutEffect(() => {
-    const element = dialog.current!;
-    const opener = triggerOf(null);
-    const box = opener?.getBoundingClientRect();
-    element.showModal();
-    if (box && !matchMedia("(prefers-reduced-motion: reduce)").matches)
-      element.animate?.(
-        [{ clipPath: insetOf(box, 28) }, { clipPath: FULL_INSET }],
-        { duration: 460, easing: "cubic-bezier(0.32, 0.72, 0, 1)" },
-      );
-    return () => {
-      element.close();
-      markReturn(opener);
-    };
-  }, []);
-
-  /** One gesture is one step back: a colour being dragged is not forty. */
-  function put(patch: Partial<Draft>, move?: "spin" | "swing") {
-    const key = Object.keys(patch).join();
-    if (key !== change.current.key)
-      setPast((list) => [...list.slice(-39), draft]);
-    clearTimeout(change.current.end);
-    const end = setTimeout(() => (change.current.key = ""), 900);
-    change.current = { key, end };
-    setDraft({ ...draft, ...patch });
-    setHow(move);
-    setProblem("");
-  }
-  function undo() {
-    const before = past.at(-1);
-    if (!before) return;
-    change.current.key = "";
-    setPast(past.slice(0, -1));
-    setDraft(before);
-    setHow("spin");
-  }
   function leave() {
     if (saving) return;
     if (past.length && !leaving) {
@@ -289,13 +222,9 @@ export function CardWorkshop({
     if (canvas) tiles.current.set(id, canvas);
     else tiles.current.delete(id);
   };
-  const paint = ([base, one, two]: Trio) => put({ base, one, two, edge: two });
-  const wears = ([base, one, two]: Trio) =>
-    draft.base === base && draft.one === one && draft.two === two;
   const next = holder.rewards.find(({ cost }) => cost > holder.balance);
-  const arranged = draft.motif !== "aucun";
-  const lettered = draft.motif === "lettre" || draft.layout === "embleme";
 
+  const common = { draft, put, look, read };
   const pages: Record<Tab, () => ReactNode> = {
     models: () => (
       <div className={`${styles.row} ${styles.tiles}`}>
@@ -311,204 +240,15 @@ export function CardWorkshop({
         ))}
       </div>
     ),
-    name: () => (
-      <>
-        <div className={styles.pair}>
-          {art ? (
-            <>
-              {read?.cut ? (
-                <Choice
-                  on={art === read.cut}
-                  onClick={() =>
-                    put({ art: art === read.cut ? read.whole : read.cut! })
-                  }
-                >
-                  Retirer le fond
-                </Choice>
-              ) : null}
-              <button
-                type="button"
-                onClick={() =>
-                  put({
-                    art: undefined,
-                    motif: draft.motif === "logo" ? "aucun" : draft.motif,
-                  })
-                }
-              >
-                Enlever le logo
-              </button>
-            </>
-          ) : (
-            <label className={styles.field}>
-              <span className="sr-only">Nom sur la carte</span>
-              <input
-                value={draft.name ?? ""}
-                maxLength={28}
-                autoComplete="off"
-                placeholder={look.salon}
-                onChange={({ target }) => put({ name: target.value || null })}
-              />
-            </label>
-          )}
-          <label className={styles.file}>
-            {art ? "Changer" : "Mettre mon logo"}
-            <input
-              type="file"
-              accept="image/*"
-              onChange={({ target }) => {
-                const file = target.files?.[0];
-                void choose(file).then(() => (target.value = ""));
-              }}
-            />
-          </label>
-        </div>
-        <Group label="Lettrage" className={styles.faces}>
-          {entries(fonts).map(([id, [weight, family]]) => (
-            <Choice
-              key={id}
-              on={draft.font === id}
-              onClick={() => put({ font: id })}
-            >
-              <span style={{ fontFamily: family, fontWeight: weight }}>
-                {id === "shoulders" ? look.salon.toUpperCase() : look.salon}
-              </span>
-            </Choice>
-          ))}
-        </Group>
-        <Group label="Dorure">
-          {foils.map(([id, name]) => (
-            <Choice
-              key={name}
-              on={draft.metal === id}
-              onClick={() =>
-                put({ metal: id, gild: draft.gild && id !== null }, "swing")
-              }
-            >
-              {id ? (
-                <span className={styles.dot} style={{ background: foil(id) }} />
-              ) : null}
-              {name}
-            </Choice>
-          ))}
-        </Group>
-      </>
-    ),
+    name: () => <NamePage {...common} choose={choose} />,
     colours: () => (
-      <>
-        <Group label="Accords de couleurs">
-          {[
-            ...(read && art
-              ? read.colours.map(
-                  (trio, i) =>
-                    [i ? "Ton logo, foncé" : "Ton logo, clair", trio] as const,
-                )
-              : []),
-            ...entries<string, Trio>(harmonies),
-          ].map(([name, trio]) => (
-            <Choice key={name} on={wears(trio)} onClick={() => paint(trio)}>
-              <span className={styles.trio}>
-                {trio.map((colour) => (
-                  <i key={colour} style={{ background: colour }} />
-                ))}
-              </span>
-              {name}
-            </Choice>
-          ))}
-        </Group>
-        <div className={`${styles.row} ${styles.wells}`}>
-          {wells.map(([part, name]) => (
-            <label key={part}>
-              <input
-                type="color"
-                value={draft[part]}
-                onChange={({ target }) =>
-                  put({ [part]: target.value.toLowerCase() })
-                }
-              />
-              {name}
-            </label>
-          ))}
-        </div>
-      </>
+      <ColoursPage
+        {...common}
+        wells={wells}
+        paint={([base, one, two]) => put({ base, one, two, edge: two })}
+      />
     ),
-    motif: () => (
-      <>
-        <Group label="Motif" className={styles.motifs}>
-          {entries(motifs)
-            .filter(([id]) => id !== "logo" || art)
-            .map(([id, name]) => (
-              <Choice
-                key={id}
-                name={name}
-                on={draft.motif === id}
-                onClick={() =>
-                  put({
-                    motif: id,
-                    pattern:
-                      draft.pattern === "aucun" && draft.layout !== "affiche"
-                        ? "seme"
-                        : draft.pattern,
-                  })
-                }
-              >
-                {id === "aucun" ? "Aucun" : <MotifIcon look={look} id={id} />}
-              </Choice>
-            ))}
-        </Group>
-        {arranged ? (
-          <Group label="Disposition du motif">
-            {entries(patterns)
-              .filter(([id]) => id !== "aucun" || draft.layout === "affiche")
-              .map(([id, name]) => (
-                <Choice
-                  key={id}
-                  on={draft.pattern === id}
-                  onClick={() => put({ pattern: id })}
-                >
-                  {name}
-                </Choice>
-              ))}
-          </Group>
-        ) : null}
-        {arranged || lettered ? (
-          <Group label="Taille du motif">
-            {lettered ? (
-              <label className={`${styles.field} ${styles.letter}`}>
-                <span className="sr-only">Tes lettres, trois au plus</span>
-                <input
-                  value={draft.letter ?? ""}
-                  autoComplete="off"
-                  autoCapitalize="characters"
-                  placeholder={initial(look.salon)}
-                  onChange={({ target }) =>
-                    put({ letter: atMost3(target.value) || null })
-                  }
-                />
-              </label>
-            ) : null}
-            {arranged
-              ? (["Petit", "Moyen", "Grand"] as const).map((name, size) => (
-                  <Choice
-                    key={name}
-                    on={draft.size === size}
-                    onClick={() => put({ size: size as Draft["size"] })}
-                  >
-                    {name}
-                  </Choice>
-                ))
-              : null}
-            {arranged && draft.metal ? (
-              <Choice
-                on={draft.gild}
-                onClick={() => put({ gild: !draft.gild }, "swing")}
-              >
-                Doré aussi
-              </Choice>
-            ) : null}
-          </Group>
-        ) : null}
-      </>
-    ),
+    motif: () => <MotifPage {...common} />,
     matter: () => (
       <div className={`${styles.row} ${styles.tiles} ${styles.matters}`}>
         {entries(matters).map(([id, name]) => (
@@ -533,7 +273,9 @@ export function CardWorkshop({
               put({
                 layout: id,
                 pattern:
-                  draft.pattern === "aucun" && arranged && id !== "affiche"
+                  draft.pattern === "aucun" &&
+                  draft.motif !== "aucun" &&
+                  id !== "affiche"
                     ? "seme"
                     : draft.pattern,
               })
@@ -545,15 +287,6 @@ export function CardWorkshop({
         ))}
       </div>
     ),
-  };
-
-  const order = Object.keys(tabs) as Tab[];
-  const walk = (event: KeyboardEvent<HTMLButtonElement>) => {
-    const way = { ArrowRight: 1, ArrowLeft: -1 }[event.key];
-    if (!way) return;
-    const to = (order.indexOf(tab) + way + order.length) % order.length;
-    setTab(order[to]!);
-    (event.currentTarget.parentElement!.children[to] as HTMLElement).focus();
   };
 
   return (
@@ -664,29 +397,7 @@ export function CardWorkshop({
             <p>{problem}</p>
           </div>
         ) : null}
-        <div role="tablist" aria-label="Réglages" className={styles.tabs}>
-          {entries(tabs).map(([id, name]) => (
-            <button
-              key={id}
-              type="button"
-              role="tab"
-              id={`card-tab-${id}`}
-              aria-selected={tab === id}
-              aria-controls="card-page"
-              tabIndex={tab === id ? 0 : -1}
-              onKeyDown={walk}
-              onClick={({ currentTarget }) => {
-                setTab(id);
-                currentTarget.scrollIntoView?.({
-                  block: "nearest",
-                  inline: "center",
-                });
-              }}
-            >
-              {name}
-            </button>
-          ))}
-        </div>
+        <Tabs tabs={tabs} tab={tab} onTab={setTab} />
         <div
           key={tab}
           id="card-page"
@@ -700,9 +411,6 @@ export function CardWorkshop({
     </dialog>
   );
 }
-
-const foil = (id: NonNullable<LoyaltyCardLook["metal"]>) =>
-  `linear-gradient(135deg,#fff,${metals[id]} 42%,${mix(metals[id], "#000000", 0.35)} 60%,${metals[id]} 80%)`;
 
 function tilesOf(
   tab: Tab,
@@ -730,80 +438,4 @@ function tilesOf(
       same: i > 0,
     }));
   return [];
-}
-
-function Group({
-  label,
-  className,
-  children,
-}: {
-  label: string;
-  className?: string | undefined;
-  children: ReactNode;
-}) {
-  return (
-    <div
-      role="group"
-      aria-label={label}
-      className={`${styles.row} ${className ?? ""}`}
-    >
-      {children}
-    </div>
-  );
-}
-
-function Choice({
-  on,
-  name,
-  onClick,
-  children,
-}: {
-  on: boolean;
-  name?: string;
-  onClick: () => void;
-  children: ReactNode;
-}) {
-  const button = useRef<HTMLButtonElement>(null);
-  // Her present choice, in sight when its page opens.
-  useEffect(() => {
-    const element = button.current!;
-    if (element.getAttribute("aria-pressed") === "true")
-      element.scrollIntoView?.({ block: "nearest", inline: "center" });
-  }, []);
-  return (
-    <button
-      ref={button}
-      type="button"
-      aria-pressed={on}
-      aria-label={name}
-      onClick={onClick}
-    >
-      {children}
-    </button>
-  );
-}
-
-function MotifIcon({
-  look,
-  id,
-}: {
-  look: PrintedLook;
-  id: LoyaltyCardLook["motif"];
-}) {
-  const canvas = useRef<HTMLCanvasElement>(null);
-  const { base, one, two, font, letter, logo } = look;
-  const latest = useRef(look);
-  useEffect(() => {
-    latest.current = look;
-  });
-  useEffect(() => {
-    const tone = contrast(one, base) > 1.35 ? one : two;
-    const draw = () => {
-      if (canvas.current)
-        drawMotif(canvas.current, latest.current, id, tone, base);
-    };
-    if (id === "lettre") void loadFaces({ font }, letter).then(draw);
-    else draw();
-  }, [id, base, one, two, font, letter, logo]);
-  return <canvas ref={canvas} width={162} height={162} />;
 }

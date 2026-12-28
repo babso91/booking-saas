@@ -113,7 +113,7 @@ describe("renderEmail with her Infos pratiques", () => {
         "Prévoyez 10 minutes <de> plus.",
       ].join("\n"),
     );
-    expect(rendered.html).toContain("<strong>Infos pratiques</strong>");
+    expect(rendered.html).toContain(">Avant de venir</td>");
     expect(rendered.html).toContain(
       "Venez sans mascara.<br>Prévoyez 10 minutes &lt;de&gt; plus.",
     );

@@ -215,6 +215,19 @@ export const errorCopy: Record<
     title: "Photo indisponible",
     message: "Une photo n’est plus disponible. Choisis-en une autre.",
   },
+  email_image_unavailable: {
+    title: "Image indisponible",
+    message:
+      "Une image de tes e-mails n’est plus disponible. Enregistre de nouveau leur apparence.",
+  },
+  email_image_too_large: {
+    title: "Image trop lourde",
+    message: "Cette image est trop lourde pour un e-mail.",
+  },
+  email_image_invalid: {
+    title: "Image refusée",
+    message: "Cette image n’est pas au format attendu.",
+  },
   site_asset_in_use: {
     title: "Photo utilisée",
     message:

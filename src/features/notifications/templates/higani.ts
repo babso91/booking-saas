@@ -1,4 +1,4 @@
-import { escapeHtml } from "./render";
+import { escapeHtml } from "./render-text";
 
 // Higani's own emails: the night of the sign-in page, one title, one gesture.
 // Tables and inline styles; the small <style> only widens the title on a

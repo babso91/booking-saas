@@ -7,6 +7,9 @@ import type { LoyaltyCardLook } from "./schemas";
 export const W = 1024,
   H = 1536,
   BLEED = 1.2;
+/** The card upright; an email carries it lying down (H × W). */
+export type Size = readonly [w: number, h: number];
+const UPRIGHT: Size = [W, H];
 
 type Pick2<K extends keyof LoyaltyCardLook> = NonNullable<LoyaltyCardLook[K]>;
 type Shape = LoyaltyCardLook["motif"];
@@ -17,6 +20,8 @@ export type PrintedLook = Omit<LoyaltyCardLook, "name" | "letter" | "logo"> & {
   letter: string;
   logo?: Logo | undefined;
 };
+/** All but its layout: an email's card has layouts of its own. */
+export type Dressed = Omit<PrintedLook, "layout">;
 /** Whose card it is, and where they stand. */
 export type Holder = {
   client: string;
@@ -292,7 +297,7 @@ export function readable(colour: string, ground: string, ratio = 4.5) {
   return pole;
 }
 
-const FLAT = "rgb(0,128,0)",
+export const FLAT = "rgb(0,128,0)",
   FOIL = "rgb(255,70,0)",
   PRESSED = "rgb(0,78,0)",
   INK = "rgb(0,152,255)",
@@ -408,9 +413,9 @@ export const motifs: Record<Shape, string> = {
   perle: "Perle",
 };
 
-function glyph(
+export function glyph(
   ctx: Ctx,
-  look: PrintedLook,
+  look: Dressed,
   x: number,
   y: number,
   r: number,
@@ -464,7 +469,7 @@ function glyph(
 /** One motif alone: a button of the workshop, or a piece of the burst. */
 export function drawMotif(
   canvas: HTMLCanvasElement,
-  look: PrintedLook,
+  look: Dressed,
   id: Shape,
   colour: string,
   ground?: string,
@@ -494,14 +499,16 @@ type Piece = [
   second?: boolean,
   shape?: Shape,
 ];
-function scatter({ pattern, size, motif }: PrintedLook): Piece[] {
+function scatter({ pattern, size, motif }: Dressed, [W, H]: Size): Piece[] {
   const out: Piece[] = [],
     left = -0.12 * W,
     right = 1.12 * W,
     top = -0.12 * H,
     bottom = 1.12 * H;
   if (pattern === "geant")
-    return [[W * 0.64, H * 0.47, [380, 520, 700][size]!, -0.12]];
+    return W < H
+      ? [[W * 0.64, H * 0.47, [380, 520, 700][size]!, -0.12]]
+      : [[W * 0.7, H * 0.52, [300, 420, 560][size]!, -0.12]];
   if (pattern === "couronne") {
     const r = [40, 56, 78][size]!,
       w = W - 72,
@@ -581,9 +588,9 @@ type Setting = {
 };
 type Paint = (ctx: Ctx) => void;
 type Box = [x: number, y: number, w: number, h: number];
-type Ink = ReturnType<typeof inks>;
-type Sheet = ReturnType<typeof face>;
-function face(look: PrintedLook, k: number) {
+export type Ink = ReturnType<typeof inks>;
+export type Sheet = ReturnType<typeof face>;
+export function face(look: Dressed, k: number, [W, H]: Size = UPRIGHT) {
   const make = (w = W, h = H) => {
     const x = Object.assign(document.createElement("canvas"), {
       width: Math.round(w * k),
@@ -680,6 +687,20 @@ function face(look: PrintedLook, k: number) {
       ]);
       return { size, wide, up, down };
     },
+    wide: (string: string, size: number) => measure(string, size, true).wide,
+    /** Words centred on their own ink. */
+    middle(
+      string: string,
+      x: number,
+      y: number,
+      size: number,
+      ...rest: [string, string]
+    ) {
+      const { up, down } = measure(string, size, true);
+      s.text(string, x, y + (up - down) / 2, size, ...rest, {
+        align: "center",
+      });
+    },
     /** Words hung from their top edge; returns where they end. */
     hang(
       string: string,
@@ -727,7 +748,7 @@ function face(look: PrintedLook, k: number) {
         layer.translate(((BLEED - 1) / 2) * W, ((BLEED - 1) / 2) * H);
       }
       if (on)
-        for (const [x, y, r, turn, second, shape] of scatter(look)) {
+        for (const [x, y, r, turn, second, shape] of scatter(look, [W, H])) {
           // The motif flows around the words: a piece that would touch one is left out.
           if (
             !giant &&
@@ -760,7 +781,7 @@ function face(look: PrintedLook, k: number) {
   return s;
 }
 
-function inks(look: PrintedLook) {
+export function inks(look: Dressed) {
   const light = contrast("#ffffff", look.base) > contrast("#0b0b0b", look.base);
   const plain = readable(
     mix(
@@ -783,7 +804,7 @@ function inks(look: PrintedLook) {
     groove: mix(look.base, light ? "#ffffff" : "#000000", 0.18),
   };
 }
-const small = { big: false };
+export const small = { big: false };
 
 /** The bottom of the quieter cards: points, road to the next reward. */
 function footer(s: Sheet, ink: Ink, now: Standing, size: number, top = 1290) {

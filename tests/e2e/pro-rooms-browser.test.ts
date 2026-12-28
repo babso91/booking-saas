@@ -60,6 +60,7 @@ describe.each([
       "/app/growth",
       "/app/requests",
       "/app/settings/travel",
+      "/app/settings/emails",
       "/app/settings/appearance",
       "/app/settings/payments",
       "/app/abonnement",

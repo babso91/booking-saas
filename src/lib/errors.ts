@@ -46,6 +46,10 @@ export const appErrorMessages = {
     "Certains textes du site ne seraient pas lisibles. Corrigez les couleurs avant de publier.",
   site_asset_unavailable:
     "Une photo du site n’est pas (ou plus) disponible. Choisissez-en une autre.",
+  email_image_unavailable:
+    "Une image de l’e-mail n’est plus disponible. Enregistrez de nouveau l’apparence.",
+  email_image_too_large: "Cette image est trop lourde.",
+  email_image_invalid: "Cette image n’est pas au format attendu.",
   site_asset_in_use:
     "Cette photo est utilisée par le brouillon ou une version publiée. Retirez-la, ou révoquez-la.",
   site_photo_not_found: "Cette photo est introuvable.",
@@ -352,6 +356,9 @@ export const httpStatusByErrorCode: Record<AppErrorCode, number> = {
   site_version_not_found: 404,
   site_unreadable: 422,
   site_asset_unavailable: 409,
+  email_image_unavailable: 409,
+  email_image_too_large: 413,
+  email_image_invalid: 422,
   site_asset_in_use: 409,
   site_photo_not_found: 404,
   site_photo_revoked: 410,

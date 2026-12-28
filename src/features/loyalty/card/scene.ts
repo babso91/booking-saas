@@ -1,17 +1,8 @@
-import {
-  BLEED,
-  H,
-  matters as names,
-  metals,
-  W,
-  type PrintedLook,
-} from "./print";
+import { BLEED, H, matters as names, metals, W, type Dressed } from "./print";
 
 // The object: a thick rounded card lit by a studio, in plain WebGL 2.
 
-const HX = 0.5,
-  HY = 0.75,
-  HZ = 0.017,
+const HZ = 0.017,
   R = 0.075,
   CAM = 4.4;
 const matters = Object.keys(names); // the shader's numbers follow this order
@@ -22,7 +13,12 @@ uniform mat4 vp; uniform mat3 rot; uniform vec3 off;
 out vec3 wp; out vec3 lp; out vec3 ln; flat out float side;
 void main(){ lp=p; ln=n; side=part; wp=rot*p+off; gl_Position=vp*vec4(wp,1.); }`;
 
-const FS = `#version 300 es
+/** Half its width and height, for a card upright or lying down. */
+const half = (wide: boolean) =>
+  (wide ? [0.75, 0.5] : [0.5, 0.75]) as [number, number];
+const fragment = (wide: boolean) => {
+  const [HX, HY] = half(wide);
+  return `#version 300 es
 precision highp float;
 in vec3 wp; in vec3 lp; in vec3 ln; flat in float side; out vec4 o;
 uniform mat3 rot, sky; uniform sampler2D cF,mF,cB,mB,mo; uniform vec3 edge, foil; uniform int matter; uniform float cam, gild, ghost, sweep;
@@ -47,7 +43,7 @@ vec3 env(vec3 d,float r){
 vec3 hue(float t){ return .5+.5*cos(6.28318*(t+vec3(0.,.33,.67))); }
 vec3 lin(vec3 c){ return pow(c,vec3(2.2)); }
 // The motif layer: card coordinates to texture, colour in linear light.
-vec2 muv(vec2 p){ return vec2(p.x,-p.y/1.5)/float(${BLEED})+.5; }
+vec2 muv(vec2 p){ return vec2(p.x/float(${2 * HX}),-p.y/float(${2 * HY}))/float(${BLEED})+.5; }
 vec4 motif(vec2 p,float lod){ vec4 t=texture(mo,muv(p),lod); return vec4(lin(t.rgb/max(t.a,.004)),t.a); }
 // One layer of glitter: the light caught by flakes of a given size, each with its own tilt.
 vec3 flakes(vec2 q,float n,vec3 V,vec3 N,vec3 L,vec3 alb,float spread){
@@ -63,8 +59,8 @@ void main(){
     vec3 c=a*(.42+.75*max(dot(N,L),0.))+env(reflect(-V,N),.35)*(.12+.5*f)*mix(vec3(1),a,.5);
     c=c/(1.+.28*c); o=vec4(pow(c,vec3(1./2.2)),1.); return; }
   bool rear=side>.5;
-  vec2 q=vec2(rear?-lp.x:lp.x,lp.y), uv=vec2(q.x,-q.y/1.5)+.5;
-  vec4 m; vec3 alb; vec2 px=1.3/vec2(${W}.,${H}.); float hx,hy;
+  vec2 q=vec2(rear?-lp.x:lp.x,lp.y), uv=vec2(q.x/float(${2 * HX}),-q.y/float(${2 * HY}))+.5;
+  vec4 m; vec3 alb; vec2 px=1.3/vec2(${wide ? H : W}.,${wide ? W : H}.); float hx,hy;
   if(rear){ m=texture(mB,uv); alb=texture(cB,uv).rgb; hx=texture(mB,uv+vec2(px.x,0)).g-texture(mB,uv-vec2(px.x,0)).g; hy=texture(mB,uv+vec2(0,px.y)).g-texture(mB,uv-vec2(0,px.y)).g; }
   else { m=texture(mF,uv); alb=texture(cF,uv).rgb; hx=texture(mF,uv+vec2(px.x,0)).g-texture(mF,uv-vec2(px.x,0)).g; hy=texture(mF,uv+vec2(0,px.y)).g-texture(mF,uv-vec2(0,px.y)).g; }
   alb=lin(alb);
@@ -138,8 +134,9 @@ void main(){
   mt=mix(mt,vec3(dot(mt,vec3(.3,.59,.11))),smoothstep(.75,2.2,max(mt.r,mt.g))*.75); // bright metal goes white, not lemon
   c=mix(c,mt,fo);
   // The sweep of light when points come in.
-  float sl=q.x*.8+q.y*.55-sweep; c+=(exp(-sl*sl*60.)*.5+exp(-sl*sl*900.)*.6)*mix(vec3(1),lin(foil),.3)*step(-1.4,sweep);
+  float sl=q.x*.8+q.y*.55-sweep; c+=(${wide ? "exp(-sl*sl*26.)*.16+exp(-sl*sl*420.)*.3" : "exp(-sl*sl*60.)*.5+exp(-sl*sl*900.)*.6"})*mix(vec3(1),lin(foil),.3)*step(-1.4,sweep);
   c=c*1.08/(1.+.12*c*c); o=vec4(pow(clamp(c,0.,1.),vec3(1./2.2)),1.); }`;
+};
 
 // A piece of the burst: the motif cut out of foil, tumbling in the same light.
 const PVS = `#version 300 es
@@ -182,7 +179,7 @@ type Uniform =
   | "vp";
 type Uniforms = { [K in Uniform]: WebGLUniformLocation | null };
 type P4 = [number, number, number, number];
-function geometry() {
+function geometry([HX, HY]: [number, number]) {
   const ring: P4[] = [],
     v: number[] = [];
   for (const [cx, cy, a0] of [
@@ -308,7 +305,9 @@ export type Scrap = {
 export type Room = { x: number; y: number; width: number; height: number };
 export type CardScene = NonNullable<ReturnType<typeof createScene>>;
 
-export function createScene(canvas: HTMLCanvasElement) {
+/** `wide`: the card lying down, its shadow under it, for an email. */
+export function createScene(canvas: HTMLCanvasElement, wide = false) {
+  const [HX, HY] = half(wide);
   const context = canvas.getContext("webgl2", {
     alpha: true,
     antialias: true,
@@ -337,10 +336,10 @@ export function createScene(canvas: HTMLCanvasElement) {
       }),
     };
   };
-  const card = program(VS, FS),
+  const card = program(VS, fragment(wide)),
     shade = program(SVS, SFS),
     piece = program(PVS, PFS),
-    mesh = geometry();
+    mesh = geometry([HX, HY]);
   const vao = (
     data: Float32Array<ArrayBuffer>,
     attrs: [number, number][],
@@ -376,7 +375,7 @@ export function createScene(canvas: HTMLCanvasElement) {
   const worn = set(),
     tried = set(),
     scrap = gl.createTexture(); // the card in hand, the thumbnails, the burst
-  let look: PrintedLook | null = null,
+  let look: Dressed | null = null,
     vp: number[] = [],
     unit = 1,
     quality = Math.min(devicePixelRatio, 2.5);
@@ -439,7 +438,7 @@ export function createScene(canvas: HTMLCanvasElement) {
     ];
   }
   function paint(
-    it: PrintedLook,
+    it: Dressed,
     textures: WebGLTexture[],
     view: number[],
     { rx = 0, ry = 0, rz = 0, y = 0, z = 0, lx = 0, ly = 0, sweep = -9 }: Pose,
@@ -496,7 +495,7 @@ export function createScene(canvas: HTMLCanvasElement) {
     get unit() {
       return unit;
     },
-    dress(next: PrintedLook, sheets: HTMLCanvasElement[]) {
+    dress(next: Dressed, sheets: HTMLCanvasElement[]) {
       look = next;
       dressed(worn, sheets);
     },
@@ -555,7 +554,7 @@ export function createScene(canvas: HTMLCanvasElement) {
       dressed(tried, sheets);
     },
     snapshot(
-      it: PrintedLook,
+      it: Dressed,
       target: HTMLCanvasElement,
       pose: Pose,
       zoom = 0.8,
@@ -567,7 +566,7 @@ export function createScene(canvas: HTMLCanvasElement) {
       gl.viewport(0, 0, w, h);
       gl.clearColor(0, 0, 0, 0);
       gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-      paint(it, from, lens(w, h, w / 2, h / 2, w * zoom), pose, false);
+      paint(it, from, lens(w, h, w / 2, h / 2, w * zoom), pose, wide);
       const x = target.getContext("2d")!;
       x.clearRect(0, 0, w, h);
       x.drawImage(canvas, 0, canvas.height - h, w, h, 0, 0, w, h);

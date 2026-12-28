@@ -1,13 +1,32 @@
 import { formatPrice } from "@/features/agenda/client/money";
 import { hubAppointmentPath, hubSignInHref } from "@/features/client-hub/links";
-import { weekdayOfLocalDate } from "@/lib/time/local-date";
 
+import type { EmailLookToSend } from "../look/data";
 import type {
   ClaimedEmail,
   EmailType,
   RefundEmail,
 } from "../schemas/claimed-email";
+import {
+  renderCustomerEmail,
+  type CustomerEmail,
+  type Phrase,
+} from "./customer";
 import type { EmailPractical } from "./practical";
+import {
+  formatDuration,
+  formatLocalDate,
+  formatLocalTime,
+  singleLine,
+} from "./render-text";
+
+export {
+  escapeHtml,
+  formatDuration,
+  formatLocalDate,
+  formatLocalTime,
+  singleLine,
+} from "./render-text";
 
 // Customer emails, in French, addressed with "vous" like the booking page.
 // Every value comes from the claimed email (the business's own data and
@@ -19,68 +38,13 @@ import type { EmailPractical } from "./practical";
 
 export type RenderedEmail = { subject: string; text: string; html: string };
 
-const WEEKDAYS = [
-  "dimanche",
-  "lundi",
-  "mardi",
-  "mercredi",
-  "jeudi",
-  "vendredi",
-  "samedi",
-];
-const MONTHS = [
-  "janvier",
-  "février",
-  "mars",
-  "avril",
-  "mai",
-  "juin",
-  "juillet",
-  "août",
-  "septembre",
-  "octobre",
-  "novembre",
-  "décembre",
-];
-
-/** "samedi 24 octobre 2026", from a business wall clock "YYYY-MM-DDTHH:MM". */
-export function formatLocalDate(wallClock: string) {
-  const date = wallClock.slice(0, 10);
-  const [year, month, day] = date.split("-").map(Number);
-  return `${WEEKDAYS[weekdayOfLocalDate(date)]} ${day} ${MONTHS[month! - 1]} ${year}`;
-}
-
-/** "9 h 30", "14 h". */
-export function formatLocalTime(wallClock: string) {
-  const [hours, minutes] = wallClock.slice(11, 16).split(":");
-  const h = String(Number(hours));
-  return minutes === "00" ? `${h} h` : `${h} h ${minutes}`;
-}
-
-/** "45 min", "1 h", "1 h 30". */
-export function formatDuration(minutes: number) {
-  const h = Math.floor(minutes / 60);
-  const m = minutes % 60;
-  if (h === 0) return `${m} min`;
-  return m === 0 ? `${h} h` : `${h} h ${String(m).padStart(2, "0")}`;
-}
-
-/** One line of text: control characters (CR, LF…) become spaces. */
-export function singleLine(value: string) {
-  return value
-    .replace(/[\u0000-\u001f\u007f\u2028\u2029]+/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
-}
-
-export function escapeHtml(value: string) {
-  return value
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
-}
+/** The title and the phrase of each, in the professional's look. */
+const LOOKS: Record<EmailType, { title: string; phrase: Phrase }> = {
+  booking_confirmation: { title: "C’est confirmé.", phrase: "confirmation" },
+  appointment_reminder: { title: "C’est bientôt.", phrase: "reminder" },
+  appointment_changed: { title: "Du changement.", phrase: "changed" },
+  appointment_cancelled: { title: "C’est annulé.", phrase: "cancelled" },
+};
 
 const HEADLINES: Record<EmailType, { subject: string; lead: string }> = {
   booking_confirmation: {
@@ -130,6 +94,8 @@ export function renderEmail(
     appUrl: string;
     /** Her published "Infos pratiques" (point 153), never in a cancellation. */
     practical?: EmailPractical | null;
+    /** The look they chose; null: the default model. */
+    look?: EmailLookToSend | null;
   },
 ): RenderedEmail {
   const business = singleLine(email.business.name);
@@ -183,19 +149,6 @@ export function renderEmail(
         ),
       ]
     : [];
-  const practicalHtml = practical?.items.length
-    ? `<p style="margin-bottom:4px"><strong>Infos pratiques</strong></p>
-<table role="presentation" cellpadding="4" cellspacing="0">
-${practical.items
-  .map(
-    ({ label, lines }) =>
-      `<tr><td style="color:#666;vertical-align:top">${escapeHtml(label)}</td><td>${lines.map(escapeHtml).join("<br>")}</td></tr>`,
-  )
-  .join("\n")}
-</table>
-`
-    : "";
-
   const contact = [
     email.business.phone
       ? `par téléphone au ${singleLine(email.business.phone)}`
@@ -236,40 +189,95 @@ ${practical.items
     `— ${business}`,
   ].join("\n");
 
-  const html = `<!doctype html>
-<html lang="fr">
-<body style="font-family:Arial,Helvetica,sans-serif;color:#1f1f1f;line-height:1.5">
-<p>${escapeHtml(greeting)}</p>
-<p>${escapeHtml(headline.lead)}</p>
-${words.length ? `<p>${escapeHtml(`Message de ${business} :`)}<br>${words.map(escapeHtml).join("<br>")}</p>\n` : ""}<table role="presentation" cellpadding="4" cellspacing="0">
-${details
-  .map(
-    ([label, value]) =>
-      `<tr><td style="color:#666">${escapeHtml(label)}</td><td><strong>${escapeHtml(value)}</strong></td></tr>`,
-  )
-  .join("\n")}
-</table>
-${practicalHtml}<p style="color:#666;font-size:13px">${escapeHtml(timezoneNote)}</p>
-${cancelled ? "" : `<p><a href="${escapeHtml(managementUrl)}" style="display:inline-block;padding:12px 18px;background:#97493a;color:#ffffff;border-radius:8px;text-decoration:none;font-weight:bold">Gérer ou annuler mon rendez-vous</a></p><p style="color:#666;font-size:13px">Utilisez l’adresse e-mail de votre réservation. Un code pourra vous être demandé. L’annulation dépend des conditions du rendez-vous.</p>`}
-<p>${escapeHtml(cancelled ? "Pour reprendre rendez-vous :" : closing)}${
-    cancelled
-      ? ` <a href="${escapeHtml(publicUrl)}">${escapeHtml(publicUrl)}</a>`
-      : ""
-  }</p>
-${
-  cancelled
-    ? ""
-    : `<p><a href="${escapeHtml(publicUrl)}">Page de l’établissement</a></p>`
-}
-<p>— ${escapeHtml(business)}</p>
-</body>
-</html>`;
+  const { title, phrase } = LOOKS[email.type];
+  const place = address ? singleLine(address) : null;
+  const html = renderCustomerEmail(
+    {
+      subject,
+      preheader: cancelled ? headline.lead : `${when} · ${service}`,
+      business,
+      title,
+      intro: [greeting, headline.lead],
+      message: words,
+      moment: { at: email.appointment.localStartsAt, service },
+      cancelled,
+      gestures: cancelled
+        ? []
+        : [
+            ...(place
+              ? [
+                  {
+                    label: "Itinéraire",
+                    url: `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(place)}`,
+                  },
+                ]
+              : []),
+            {
+              label: "Mon agenda",
+              url: agendaUrl(email, `${service} · ${business}`, place),
+            },
+            { label: "Déplacer", url: managementUrl },
+          ],
+      details: [
+        { label: "Prestation", lines: [service] },
+        {
+          label: "Durée",
+          lines: [formatDuration(email.appointment.durationMinutes)],
+        },
+        ...(cancelled
+          ? []
+          : [
+              {
+                label: "Prix",
+                lines: [
+                  formatPrice(
+                    email.appointment.priceCents,
+                    email.appointment.currency,
+                  ),
+                ],
+              },
+              ...(place ? [{ label: "Adresse", lines: [place] }] : []),
+              ...(practical?.items ?? []),
+            ]),
+      ],
+      // An unexpected closure keeps its own words.
+      phrase: closure ? undefined : phrase,
+      button: cancelled
+        ? { label: "Reprendre rendez-vous", url: publicUrl }
+        : { label: "Gérer ou annuler", url: managementUrl },
+      notes: cancelled
+        ? ["Une question ? Répondez à cet e-mail."]
+        : [
+            "Un code pourra vous être demandé, à l’adresse e-mail de votre réservation. L’annulation dépend des conditions du rendez-vous.",
+            closing,
+          ],
+      footer: { note: timezoneNote, url: publicUrl },
+    } satisfies CustomerEmail,
+    options.look,
+  );
 
   return { subject, text, html };
 }
 
+/** Google's own « add to calendar » page, for a mailbox without the attachment. */
+function agendaUrl(email: ClaimedEmail, title: string, place: string | null) {
+  const utc = (instant: string) =>
+    new Date(instant).toISOString().replace(/[-:]|\.\d+/g, "");
+  const url = new URL("https://calendar.google.com/calendar/render");
+  url.search = new URLSearchParams({
+    action: "TEMPLATE",
+    text: title,
+    dates: `${utc(email.appointment.startsAt)}/${utc(email.appointment.endsAt)}`,
+    ...(place ? { location: place } : {}),
+  }).toString();
+  return url.toString();
+}
+
 /** Money returned to her card (docs/CLIENT_PAYMENTS_CONNECT.md). */
-export function renderRefund(email: RefundEmail): RenderedEmail {
+export function renderRefund(
+  email: RefundEmail,
+  options: { look?: EmailLookToSend | null } = {},
+): RenderedEmail {
   const business = singleLine(email.business.name);
   const { cents, paidCents, service, firstName, localStartsAt } = email.refund;
   const amount = formatPrice(cents, "EUR");
@@ -279,28 +287,50 @@ export function renderRefund(email: RefundEmail): RenderedEmail {
       ? `${formatLocalDate(localStartsAt)} à ${formatLocalTime(localStartsAt)}`
       : null,
   ].filter(Boolean);
-  const lines = [
-    firstName ? `Bonjour ${singleLine(firstName)},` : "Bonjour,",
+  const greeting = firstName ? `Bonjour ${singleLine(firstName)},` : "Bonjour,";
+  const intro = [
     `${business} vous rembourse ${amount}.`,
     email.appointment.id
       ? null
       : "Votre paiement est bien arrivé, mais le rendez-vous n’a pas pu être pris.",
-    visit.length ? `Rendez-vous concerné : ${visit.join(", ")}.` : null,
+  ].filter((line) => line !== null);
+  const kept =
     paidCents > cents
       ? `Vous aviez payé ${formatPrice(paidCents, "EUR")}. ${formatPrice(paidCents - cents, "EUR")} restent à ${business}, selon les conditions acceptées à la réservation.`
-      : null,
-    "La somme revient sur la carte utilisée pour payer. Selon votre banque, comptez en général 5 à 10 jours ouvrés.",
-    "Une question ? Répondez à cet email.",
-    `— ${business}`,
-  ].filter((line) => line !== null);
+      : null;
+  const delay =
+    "La somme revient sur la carte utilisée pour payer. Selon votre banque, comptez en général 5 à 10 jours ouvrés.";
+  const question = "Une question ? Répondez à cet email.";
+  const subject = singleLine(`Remboursement de ${amount} – ${business}`);
   return {
-    subject: singleLine(`Remboursement de ${amount} – ${business}`),
-    text: lines.join("\n\n"),
-    html: `<!doctype html>
-<html lang="fr">
-<body style="font-family:Arial,Helvetica,sans-serif;color:#1f1f1f;line-height:1.5">
-${lines.map((line) => `<p>${escapeHtml(line)}</p>`).join("\n")}
-</body>
-</html>`,
+    subject,
+    text: [
+      greeting,
+      ...intro,
+      visit.length ? `Rendez-vous concerné : ${visit.join(", ")}.` : null,
+      kept,
+      delay,
+      question,
+      `— ${business}`,
+    ]
+      .filter((line) => line !== null)
+      .join("\n\n"),
+    html: renderCustomerEmail(
+      {
+        subject,
+        preheader: intro[0]!,
+        business,
+        title: "C’est remboursé.",
+        intro: [greeting, ...intro],
+        moment: { amount },
+        details: visit.length
+          ? [{ label: "Rendez-vous concerné", lines: visit as string[] }]
+          : [],
+        phrase: "refunded",
+        notes: [...(kept ? [kept] : []), delay, question],
+        footer: {},
+      },
+      options.look,
+    ),
   };
 }

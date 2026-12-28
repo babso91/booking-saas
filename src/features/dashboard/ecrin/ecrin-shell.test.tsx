@@ -105,6 +105,7 @@ describe("the Écrin frame", () => {
           "/app/site",
           "/app/settings/appearance",
           "/app/settings/calendar",
+          "/app/settings/emails",
           "/app/settings/hours",
           "/app/settings/payments",
           "/app/settings/travel",

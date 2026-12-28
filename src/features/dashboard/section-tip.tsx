@@ -100,6 +100,11 @@ const tipCopy: Partial<Record<DashboardSection, Copy>> = {
     text: (clients) =>
       `Pose tes questions avant le rendez-vous. Tes ${clients} répondent en ligne, tu lis tout au même endroit.`,
   },
+  emails: {
+    title: "Tes e-mails",
+    text: (clients) =>
+      `Ce que reçoivent tes ${clients} à chaque rendez-vous, à ton nom. Mets-y ton logo, tes couleurs et tes mots.`,
+  },
   loyalty: {
     title: "Fidélité",
     text: (clients) =>
