@@ -59,9 +59,9 @@ export const errorCopy: Record<
       "Cette invitation est liée à une autre adresse. Utilise celle à laquelle tu l’as reçue.",
   },
   session_revocation_failed: {
-    title: "Pas encore activée",
+    title: "Presque fini",
     message:
-      "On n’a pas pu fermer les autres connexions à ce compte, donc ton invitation n’est pas encore activée. Réessaie dans un instant.",
+      "On n’a pas pu fermer les autres connexions à ce compte. Réessaie dans un instant pour terminer.",
   },
   already_onboarded: {
     title: "Ton espace existe déjà",
