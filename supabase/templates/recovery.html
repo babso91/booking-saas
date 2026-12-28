@@ -1,8 +1,13 @@
 <h2>Choisis ton mot de passe</h2>
 <p>Bonjour,</p>
-{{ if eq .RedirectTo (printf "%s/auth/callback?next=%%2Fnouveau-mot-de-passe" .SiteURL) }}
+{{ if eq .RedirectTo (printf "%s/auth/callback?next=%%2Fnouveau-mot-de-passe"
+.SiteURL) }}
 <p>Voici ton lien pour choisir un nouveau mot de passe :</p>
-<p><a href="{{ .SiteURL }}/nouveau-mot-de-passe#token_hash={{ .TokenHash }}">Choisir mon mot de passe</a></p>
+<p>
+  <a href="{{ .SiteURL }}/nouveau-mot-de-passe#token_hash={{ .TokenHash }}"
+    >Choisir mon mot de passe</a
+  >
+</p>
 {{ else }}
 <p>
   Voici ton lien pour choisir le mot de passe de ton espace. Ouvre-le dans le
