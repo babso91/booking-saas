@@ -137,6 +137,8 @@ export async function startIngress(secret: string) {
       delete headers["x-booking-client-ip"];
       headers["x-booking-proxy-secret"] = secret;
       headers["x-booking-client-ip"] = randomClientIp();
+      // A body to rewrite is read as text: Next.js must not compress it.
+      if (hold?.rewrite) delete headers["accept-encoding"];
       const upstream = http.request(
         {
           host: "127.0.0.1",
