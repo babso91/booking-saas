@@ -109,6 +109,8 @@ export const appErrorMessages = {
     "Cette invitation a déjà été utilisée. Connectez-vous avec votre compte.",
   invitation_email_mismatch:
     "Cette invitation est liée à une autre adresse email. Utilisez l’adresse à laquelle vous l’avez reçue.",
+  reset_link_invalid:
+    "Ce lien n’est plus valable. Demande un nouveau lien pour choisir ton mot de passe.",
   session_revocation_failed:
     "Les autres connexions à ce compte n’ont pas pu être fermées : l’invitation n’a pas été activée. Réessayez dans quelques instants.",
   slug_taken:
@@ -377,6 +379,7 @@ export const httpStatusByErrorCode: Record<AppErrorCode, number> = {
   invitation_expired: 410,
   invitation_used: 409,
   invitation_email_mismatch: 403,
+  reset_link_invalid: 400,
   session_revocation_failed: 503,
   slug_taken: 409,
   slug_reserved: 409,

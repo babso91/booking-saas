@@ -40,6 +40,11 @@ export const errorCopy: Record<
     message:
       "L’accès se fait avec le lien personnel reçu dans ton invitation. Ouvre-le pour créer ton espace.",
   },
+  reset_link_invalid: {
+    title: "Lien plus valable",
+    message:
+      "Ce lien a déjà servi ou date de plus d’une heure. Demandes-en un nouveau pour choisir ton mot de passe.",
+  },
   invitation_invalid: {
     title: "Lien non valide",
     message:
@@ -59,9 +64,9 @@ export const errorCopy: Record<
       "Cette invitation est liée à une autre adresse. Utilise celle à laquelle tu l’as reçue.",
   },
   session_revocation_failed: {
-    title: "Pas encore activée",
+    title: "Presque fini",
     message:
-      "On n’a pas pu fermer les autres connexions à ce compte, donc ton invitation n’est pas encore activée. Réessaie dans un instant.",
+      "On n’a pas pu fermer les autres connexions à ce compte. Réessaie dans un instant pour terminer.",
   },
   already_onboarded: {
     title: "Ton espace existe déjà",

@@ -10,7 +10,10 @@ import { TextField } from "@/components/ui/field";
 import { ArrowRightIcon, MailIcon } from "@/components/ui/icons";
 import { Notice } from "@/components/ui/notice";
 import { PasswordField } from "@/components/ui/password-field";
-import { signInAction } from "@/features/auth/actions/auth";
+import {
+  requestPasswordResetAction,
+  signInAction,
+} from "@/features/auth/actions/auth";
 import { callAction, type UiError } from "@/features/auth/client/call-action";
 import {
   firstFieldErrors,
@@ -24,6 +27,7 @@ import { Pause } from "@/features/auth/door/pause";
 
 import { AuthHeading } from "./auth-heading";
 import { ErrorNotice } from "./error-notice";
+import { ForgotPassword } from "./forgot-password";
 
 type Field = "email" | "password";
 
@@ -43,14 +47,19 @@ function filled(input: HTMLInputElement | null) {
 
 export function LoginForm({
   callbackFailed = false,
+  forgotten = false,
   invitationToken,
   signIn = signInAction,
+  requestReset = requestPasswordResetAction,
 }: {
   callbackFailed?: boolean;
+  /** Opens on the request for a new password. */
+  forgotten?: boolean;
   /** From her invitation link: accepted once her password is proven. */
   invitationToken?: string;
   /** The preview answers its own. */
   signIn?: typeof signInAction;
+  requestReset?: typeof requestPasswordResetAction;
 }) {
   const router = useRouter();
   const [values, setValues] = useState({ email: "", password: "" });
@@ -59,7 +68,7 @@ export function LoginForm({
   const [showCallbackError, setShowCallbackError] = useState(callbackFailed);
   const [state, setState] = useState<ButtonState>("idle");
   const [shakeKey, setShakeKey] = useState(0);
-  const [showForgot, setShowForgot] = useState(false);
+  const [forgot, setForgot] = useState(forgotten);
   const emailRef = useRef<HTMLInputElement>(null);
   const passwordRef = useRef<HTMLInputElement>(null);
   const door = useDoor();
@@ -167,6 +176,20 @@ export function LoginForm({
     passwordRef.current?.focus();
   }
 
+  if (forgot) {
+    return (
+      <ForgotPassword
+        email={values.email}
+        request={requestReset}
+        onBack={(email) => {
+          update("email", email);
+          setFormError(null);
+          setForgot(false);
+        }}
+      />
+    );
+  }
+
   return (
     <div className="flex flex-col gap-6 lg:gap-9">
       {paused ? <Pause onEnd={resume} /> : null}
@@ -244,21 +267,11 @@ export function LoginForm({
           <div className="flex justify-end">
             <button
               type="button"
-              onClick={() => setShowForgot((current) => !current)}
-              aria-expanded={showForgot}
-              aria-controls="forgot-password-note"
+              onClick={() => setForgot(true)}
               className="-mr-2 cursor-pointer rounded-lg px-2 py-1.5 text-[14px] text-ink-soft underline-offset-4 hover:text-ink hover:underline"
             >
               Mot de passe oublié ?
             </button>
-          </div>
-          <div id="forgot-password-note">
-            {showForgot ? (
-              <Notice tone="info">
-                La réinitialisation en ligne arrive très bientôt. En attendant,
-                contacte le support pour récupérer ton accès.
-              </Notice>
-            ) : null}
           </div>
         </div>
 

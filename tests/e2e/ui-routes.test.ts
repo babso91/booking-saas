@@ -240,9 +240,7 @@ describe("UI routes against the real backend", () => {
       }
       const unavailable = await browser.get("/indisponible");
       expect(unavailable.status).toBe(200);
-      expect(unavailable.html).toContain(
-        "Nous ne pouvons pas vérifier votre connexion.",
-      );
+      expect(unavailable.html).toContain("Ta session reste ouverte");
       expect(browser.header()).toBe(cookiesBefore);
     } finally {
       execFileSync("docker", ["start", auth], { stdio: "ignore" });

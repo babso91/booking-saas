@@ -1,5 +1,10 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import Link from "next/link";
+
+import { AuthHeading } from "@/features/auth/components/auth-heading";
+import { AuthShell } from "@/features/auth/components/auth-shell";
+
+export const viewport: Viewport = { themeColor: "#090b11" };
 
 export const metadata: Metadata = {
   title: "Connexion momentanément indisponible",
@@ -11,20 +16,26 @@ export const metadata: Metadata = {
 // Her session cookies are untouched; going back to /app checks again.
 export default function AuthUnavailable() {
   return (
-    <main className="mx-auto flex min-h-dvh max-w-xl flex-col justify-center px-6">
-      <p className="text-sm font-semibold text-rose-700">
-        Indisponible pour le moment
-      </p>
-      <h1 className="mt-3 text-3xl font-semibold text-stone-950">
-        Nous ne pouvons pas vérifier votre connexion.
-      </h1>
-      <p className="mt-4 text-stone-600">
-        Le service de connexion ne répond pas. Votre session reste ouverte et
-        vos informations sont intactes. Réessayez dans un instant.
-      </p>
-      <Link className="mt-8 font-medium text-rose-700" href="/app">
-        Réessayer
-      </Link>
-    </main>
+    <AuthShell>
+      <div className="flex flex-col gap-8">
+        <AuthHeading
+          title={
+            <>
+              Une seconde. <em className="block">On revient.</em>
+            </>
+          }
+        >
+          Le service de connexion ne répond pas pour le moment. Ta session reste
+          ouverte et tes informations sont intactes.
+        </AuthHeading>
+        <Link
+          data-main=""
+          className="inline-flex h-14 w-full items-center justify-center text-base transition-transform active:scale-[0.985]"
+          href="/app"
+        >
+          Réessayer
+        </Link>
+      </div>
+    </AuthShell>
   );
 }

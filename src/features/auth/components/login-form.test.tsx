@@ -7,6 +7,7 @@ import { router } from "../../../../tests/support/next-router";
 import { LoginForm } from "./login-form";
 
 const signInAction = vi.fn();
+const requestPasswordResetAction = vi.fn();
 
 vi.mock(
   "next/navigation",
@@ -15,6 +16,8 @@ vi.mock(
 );
 vi.mock("@/features/auth/actions/auth", () => ({
   signInAction: (input: unknown) => signInAction(input),
+  requestPasswordResetAction: (input: unknown) =>
+    requestPasswordResetAction(input),
 }));
 
 async function submit(email = "Mila@Studio.fr", password = "correct-horse") {
@@ -134,6 +137,48 @@ describe("LoginForm", () => {
 
     expect(await screen.findByText("Connexion interrompue")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Réessayer" })).toBeTruthy();
+  });
+
+  it("sends a link for a forgotten password, never saying whether an account exists", async () => {
+    requestPasswordResetAction.mockResolvedValue({
+      ok: true,
+      data: { status: "sent" },
+    });
+    const user = userEvent.setup();
+    render(<LoginForm />);
+    await user.type(screen.getByLabelText("Email"), "Mila@Studio.fr");
+    await user.click(screen.getByRole("button", { name: /oublié/ }));
+    // Her address follows her.
+    expect(screen.getByLabelText<HTMLInputElement>("Email").value).toBe(
+      "Mila@Studio.fr",
+    );
+    await user.click(screen.getByRole("button", { name: "M’envoyer le lien" }));
+    expect(requestPasswordResetAction).toHaveBeenCalledWith({
+      email: "mila@studio.fr",
+    });
+    expect(await screen.findByText(/Si un compte existe pour/)).toBeTruthy();
+    expect(
+      screen.getByRole<HTMLButtonElement>("button", { name: /Renvoyer dans/ })
+        .disabled,
+    ).toBe(true);
+
+    await user.click(
+      screen.getByRole("button", { name: "Revenir à la connexion" }),
+    );
+    expect(screen.getByRole("button", { name: /se connecter/i })).toBeTruthy();
+    expect(screen.getByLabelText<HTMLInputElement>("Email").value).toBe(
+      "Mila@Studio.fr",
+    );
+  });
+
+  it("asks for a valid address before sending anything", async () => {
+    requestPasswordResetAction.mockReset();
+    const user = userEvent.setup();
+    render(<LoginForm />);
+    await user.click(screen.getByRole("button", { name: /oublié/ }));
+    await user.click(screen.getByRole("button", { name: "M’envoyer le lien" }));
+    expect(await screen.findByText("Indique ton email.")).toBeTruthy();
+    expect(requestPasswordResetAction).not.toHaveBeenCalled();
   });
 
   it("validates locally before calling the server", async () => {

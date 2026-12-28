@@ -11,10 +11,15 @@ const signIn = (async ({ password }: { password: string }) => {
     : { ok: true, data: { next: "/apercu/dashboard" } };
 }) as never;
 
+const requestReset = (async () => {
+  await new Promise((done) => setTimeout(done, 700));
+  return { ok: true, data: { status: "sent" } };
+}) as never;
+
 export function LoginPreview() {
   return (
     <AuthShell>
-      <LoginForm signIn={signIn} />
+      <LoginForm signIn={signIn} requestReset={requestReset} />
     </AuthShell>
   );
 }

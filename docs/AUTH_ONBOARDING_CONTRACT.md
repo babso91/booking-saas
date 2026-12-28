@@ -25,12 +25,14 @@ type ActionResult<T> =
 
 ### `src/features/auth/actions/auth.ts`
 
-| Action                        | Entrée                                       | Succès (`data`)                                                                                            |
-| ----------------------------- | -------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| `signUpAction(input)`         | `{ email, password, firstName?, lastName? }` | `{ status: "signed_in", next: "/onboarding" }` ou `{ status: "confirmation_required", email, next: null }` |
-| `signInAction(input)`         | `{ email, password }`                        | `{ next: "/onboarding" \| "/app" }`                                                                        |
-| `signOutAction()`             | —                                            | `{ next: "/login" }`                                                                                       |
-| `getOnboardingStatusAction()` | —                                            | `OnboardingStatus` (ci-dessous)                                                                            |
+| Action                              | Entrée                                       | Succès (`data`)                                                                                            |
+| ----------------------------------- | -------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `signUpAction(input)`               | `{ email, password, firstName?, lastName? }` | `{ status: "signed_in", next: "/onboarding" }` ou `{ status: "confirmation_required", email, next: null }` |
+| `signInAction(input)`               | `{ email, password }`                        | `{ next: "/onboarding" \| "/app" }`                                                                        |
+| `requestPasswordResetAction(input)` | `{ email }`                                  | `{ status: "sent" }`, compte connu ou non                                                                  |
+| `resetPasswordAction(input)`        | `{ password, tokenHash? }`                   | `{ next: "/onboarding" \| "/app" }`                                                                        |
+| `signOutAction()`                   | —                                            | `{ next: "/login" }`                                                                                       |
+| `getOnboardingStatusAction()`       | —                                            | `OnboardingStatus` (ci-dessous)                                                                            |
 
 ```ts
 type OnboardingStatus =
@@ -103,6 +105,7 @@ Pendant la bêta, `signUpAction` exige `invitationToken` (le lien d'invitation) 
 | `invalid_credentials` | 401  | email ou mot de passe incorrect (message identique si le compte n'existe pas)                                                  |
 | `email_not_confirmed` | 403  | connexion avant confirmation de l'email                                                                                        |
 | `email_taken`         | 409  | inscription avec un email déjà confirmé (ou déjà utilisé sans confirmation email)                                              |
+| `reset_link_invalid`  | 400  | lien de mot de passe oublié périmé, déjà utilisé ou inconnu                                                                    |
 | `rate_limited`        | 429  | limite Supabase Auth atteinte                                                                                                  |
 | `already_onboarded`   | 409  | l'onboarding a déjà été réalisé : aller sur `/app`                                                                             |
 | `slug_taken`          | 409  | slug déjà utilisé (`fieldErrors.slug`)                                                                                         |
@@ -177,3 +180,23 @@ Dans les deux cas l'accès est refusé : une panne ne laisse jamais rien passer 
 Les écritures qui posent une session (refresh réussi) ne sont jamais retenues. Seule la déconnexion volontaire utilise le motif `"sign_out"`, qui applique toutes les suppressions (voir Déconnexion).
 
 Les pages `/signup` et `/login` appartiennent à la branche UI. Une page d'inscription devra appeler `redirectAuthenticatedUser()` (`src/features/auth/data/guards.ts`) dans son layout, comme `/login`.
+
+## Mot de passe oublié
+
+1. `requestPasswordResetAction` envoie le lien. La réponse est la même, et prend au moins
+   deux secondes, que le compte existe ou non. Seuls une limite atteinte avant la recherche
+   du compte (`rate_limited`) et un service injoignable (`internal`) sont dits.
+2. Le lien ouvre `/nouveau-mot-de-passe#token_hash=…` sur n'importe quel appareil. Rien
+   n'est consommé à l'ouverture : la page garde le jeton et l'envoie avec le mot de passe.
+3. `resetPasswordAction` consomme le jeton, change le mot de passe, puis ferme toutes les
+   autres sessions. Après une erreur, renvoyer le même jeton dans le même navigateur : le
+   serveur sait qu'il a déjà servi ici (cookie d'une heure) et reprend sa session.
+
+Si l'e-mail en ligne n'a pas encore le nouveau modèle, le lien passe par `/auth/callback` et
+arrive sur la page sans jeton, avec une session ouverte, dans le navigateur de la demande :
+`canResetPassword()` dit si elle suffit.
+
+**Au déploiement** : reporter `supabase/templates/recovery.html` dans le projet hébergé
+(Authentication > Email Templates > Reset Password), sujet « Choisis ton mot de passe ». Il
+sert aussi à l'invitation. Le choix entre les deux liens compare l'adresse de retour à
+l'URL du site : celle-ci doit être réglée sans barre oblique finale.

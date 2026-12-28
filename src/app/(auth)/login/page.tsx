@@ -10,12 +10,13 @@ export const metadata: Metadata = {
 };
 
 export default async function LoginPage({ searchParams }: PageProps<"/login">) {
-  const { error, invitation } = await searchParams;
+  const { error, invitation, oubli } = await searchParams;
 
   return (
     <AuthShell>
       <LoginForm
         callbackFailed={error === "auth_callback_failed"}
+        forgotten={oubli === "1"}
         invitationToken={
           typeof invitation === "string" ? invitation : undefined
         }
