@@ -1766,6 +1766,14 @@ export function GlassLayer({
     ro.observe(host);
     // The host's owner resized it by hand and says so (see the top of this file).
     host.addEventListener("glass-measure", dirty);
+    // Tinted glass takes its owner's fill: read while that fades (a button just
+    // enabled), it would keep the colour of the way.
+    const owner = clear ? null : host.parentElement;
+    const onFill = (event: TransitionEvent) => {
+      if (event.target === owner && event.propertyName === "background-color")
+        dirty();
+    };
+    owner?.addEventListener("transitionend", onFill);
     // Content changes (label, selected state) re-check the droplet and colours.
     const mo = new MutationObserver(dirty);
     mo.observe(host, {
@@ -1856,6 +1864,7 @@ export function GlassLayer({
       io.disconnect();
       ro.disconnect();
       host.removeEventListener("glass-measure", dirty);
+      owner?.removeEventListener("transitionend", onFill);
       mo.disconnect();
       removeEventListener("scroll", onScroll, { capture: true });
       target.removeEventListener("pointerdown", onDown);
