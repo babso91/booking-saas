@@ -18,17 +18,7 @@ export default async function IcalSettingsPage() {
   const { user, business } = await requireReadyBusiness();
   const client = await createServerSupabaseClient();
 
-  let initialStatus: IcalFeedStatusDto = {
-    enabled: false,
-    rotatedAt: null,
-    lastFetchedAt: null,
-  };
-
-  try {
-    initialStatus = await getBusinessIcalFeedStatus(client, business.id);
-  } catch {
-    initialStatus = { enabled: false, rotatedAt: null, lastFetchedAt: null };
-  }
+  const initialStatus = await getBusinessIcalFeedStatus(client, business.id);
 
   const baseUrl =
     process.env.NEXT_PUBLIC_APP_URL?.replace(/\/$/, "") || "https://higani.com";

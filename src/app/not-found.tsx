@@ -1,18 +1,31 @@
+import type { Viewport } from "next";
 import Link from "next/link";
+
+import { AuthHeading } from "@/features/auth/components/auth-heading";
+import { AuthShell } from "@/features/auth/components/auth-shell";
+
+export const viewport: Viewport = { themeColor: "#090b11" };
 
 export default function NotFound() {
   return (
-    <main className="mx-auto flex min-h-dvh max-w-xl flex-col justify-center px-6">
-      <p className="text-sm font-semibold text-rose-700">Erreur 404</p>
-      <h1 className="mt-3 text-3xl font-semibold text-stone-950">
-        Cette page n’existe pas.
-      </h1>
-      <p className="mt-4 text-stone-600">
-        Le lien est peut-être incomplet ou la page n’est pas encore disponible.
-      </p>
-      <Link className="mt-8 font-medium text-rose-700" href="/">
-        Revenir à l’accueil
-      </Link>
-    </main>
+    <AuthShell>
+      <div className="flex flex-col gap-8">
+        <AuthHeading
+          title={
+            <>
+              Il n’y a rien ici. <em className="block">Que la nuit.</em>
+            </>
+          }
+        >
+          Cette page n’existe pas : le lien est peut-être incomplet.
+        </AuthHeading>
+        <Link
+          className="inline-flex h-14 w-full items-center justify-center rounded-2xl bg-ink text-base font-medium text-paper-raised transition-transform active:scale-[0.985]"
+          href="/"
+        >
+          Revenir à l’accueil
+        </Link>
+      </div>
+    </AuthShell>
   );
 }
