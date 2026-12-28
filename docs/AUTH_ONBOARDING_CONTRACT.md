@@ -106,7 +106,7 @@ Pendant la bêta, `signUpAction` exige `invitationToken` (le lien d'invitation) 
 | `email_not_confirmed` | 403  | connexion avant confirmation de l'email                                                                                        |
 | `email_taken`         | 409  | inscription avec un email déjà confirmé (ou déjà utilisé sans confirmation email)                                              |
 | `reset_link_invalid`  | 400  | lien de mot de passe oublié périmé, déjà utilisé ou inconnu                                                                    |
-| `rate_limited`        | 429  | limite Supabase Auth atteinte                                                                                                  |
+| `rate_limited`        | 429  | limite Supabase Auth atteinte, ou pause après des mots de passe refusés (`retryAfterSeconds`, voir plus bas)                   |
 | `already_onboarded`   | 409  | l'onboarding a déjà été réalisé : aller sur `/app`                                                                             |
 | `slug_taken`          | 409  | slug déjà utilisé (`fieldErrors.slug`)                                                                                         |
 | `slug_reserved`       | 409  | slug réservé (`fieldErrors.slug`)                                                                                              |
@@ -200,3 +200,14 @@ arrive sur la page sans jeton, avec une session ouverte, dans le navigateur de l
 (Authentication > Email Templates > Reset Password), sujet « Choisis ton mot de passe ». Il
 sert aussi à l'invitation. Le choix entre les deux liens compare l'adresse de retour à
 l'URL du site : celle-ci doit être réglée sans barre oblique finale.
+
+## Pause après des mots de passe refusés
+
+- Un compte depuis un même réseau : cinq essais, puis 30 s, 1, 2, 5 et 15 minutes au
+  plus. Une connexion réussie, ou une heure sans essai, remet à zéro.
+- Un même réseau, tous comptes confondus : trente essais refusés, puis une minute entre
+  deux. Les connexions réussies ne comptent pas.
+- `signInAction` répond `rate_limited` avec `retryAfterSeconds`, que le compte existe ou
+  non. Sans ce champ, la limite est celle de Supabase : inviter à réessayer dans
+  quelques minutes. « Mot de passe oublié » n'est jamais concerné.
+- Rien n'est gardé en clair : des empreintes à clé, supprimées après un jour.

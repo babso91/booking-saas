@@ -16,6 +16,8 @@ export type UiError = {
   fieldErrors?: Record<string, string[]>;
   /** The existing record a write collided with (`client_email_conflict`). */
   conflict?: AppErrorConflict;
+  /** `rate_limited` only, when known: seconds before the next try. */
+  retryAfterSeconds?: number;
 };
 
 export type UiResult<T> = { ok: true; data: T } | { ok: false; error: UiError };
@@ -33,13 +35,14 @@ export async function callAction<T>(
 
     if (result.ok) return result;
 
-    const { code, fieldErrors, conflict } = result.error;
+    const { code, fieldErrors, conflict, retryAfterSeconds } = result.error;
     return {
       ok: false,
       error: {
         code,
         ...(fieldErrors ? { fieldErrors } : {}),
         ...(conflict ? { conflict } : {}),
+        ...(retryAfterSeconds ? { retryAfterSeconds } : {}),
       },
     };
   } catch {

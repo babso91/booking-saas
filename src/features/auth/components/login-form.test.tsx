@@ -116,6 +116,23 @@ describe("LoginForm", () => {
     );
   });
 
+  it("shows the wait the server asks for, and lets her leave a long one", async () => {
+    signInAction.mockResolvedValue({
+      ok: false,
+      error: { code: "rate_limited", message: "x", retryAfterSeconds: 125 },
+    });
+    render(<LoginForm />);
+    await submit();
+    expect(await screen.findByText("2 min 05")).toBeTruthy();
+
+    await userEvent.click(screen.getByText("Revenir au formulaire"));
+    expect(screen.queryByText(/fais une pause/)).toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.getByLabelText<HTMLInputElement>("Email").value).toBe(
+      "Mila@Studio.fr",
+    );
+  });
+
   it.each([
     ["email_not_confirmed", "Email à confirmer"],
     ["rate_limited", "Un instant"],
