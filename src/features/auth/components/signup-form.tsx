@@ -10,6 +10,7 @@ import { ArrowRightIcon, MailIcon } from "@/components/ui/icons";
 import { PasswordField } from "@/components/ui/password-field";
 import { signUpAction } from "@/features/auth/actions/auth";
 import { callAction, type UiError } from "@/features/auth/client/call-action";
+import { useHumanCheck } from "@/features/auth/client/human-check";
 import {
   firstFieldErrors,
   PASSWORD_MIN_LENGTH,
@@ -47,6 +48,7 @@ export function SignupForm({
   const emailRef = useRef<HTMLInputElement>(null);
   const passwordRef = useRef<HTMLInputElement>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
+  const human = useHumanCheck();
 
   useEffect(() => {
     if (sentTo) headingRef.current?.focus({ preventScroll: true });
@@ -75,8 +77,9 @@ export function SignupForm({
     setFormError(null);
     setState("loading");
 
+    const captchaToken = await human.prove();
     const result = await callAction(() =>
-      signUpAction({ ...parsed.data, invitationToken }),
+      signUpAction({ ...parsed.data, invitationToken, captchaToken }),
     );
 
     if (!result.ok) {
@@ -117,24 +120,28 @@ export function SignupForm({
   async function resend(): Promise<boolean> {
     const parsed = signUpSchema.safeParse(values);
     if (!parsed.success) return false;
+    const captchaToken = await human.prove();
     const result = await callAction(() =>
-      signUpAction({ ...parsed.data, invitationToken }),
+      signUpAction({ ...parsed.data, invitationToken, captchaToken }),
     );
     return result.ok && result.data.status === "confirmation_required";
   }
 
   if (sentTo) {
     return (
-      <CheckEmail
-        email={sentTo}
-        headingRef={headingRef}
-        onResend={resend}
-        loginHref={loginHref}
-        onChangeEmail={() => {
-          setSentTo(null);
-          window.setTimeout(() => emailRef.current?.focus(), 0);
-        }}
-      />
+      <>
+        <CheckEmail
+          email={sentTo}
+          headingRef={headingRef}
+          onResend={resend}
+          loginHref={loginHref}
+          onChangeEmail={() => {
+            setSentTo(null);
+            window.setTimeout(() => emailRef.current?.focus(), 0);
+          }}
+        />
+        {human.field}
+      </>
     );
   }
 
@@ -213,6 +220,7 @@ export function SignupForm({
           disabled={state === "success"}
         />
 
+        {human.field}
         <Button
           type="submit"
           fullWidth

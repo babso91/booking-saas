@@ -21,6 +21,9 @@ const optionalName = z
   .optional()
   .transform((value) => (value ? value : undefined));
 
+/** The browser's Turnstile token, checked by Supabase Auth once turned on. */
+const captchaToken = z.string().max(2048).optional();
+
 export const signUpSchema = z.object({
   email: emailSchema,
   password: passwordSchema,
@@ -31,6 +34,7 @@ export const signUpSchema = z.object({
    * Absent: refused with `beta_invitation_required`; checked by the server.
    */
   invitationToken: z.string().trim().max(200).optional(),
+  captchaToken,
 });
 
 export const signInSchema = z.object({
@@ -39,6 +43,7 @@ export const signInSchema = z.object({
   password: z.string().min(1, "Le mot de passe est obligatoire.").max(72),
   /** Her invitation, when her account existed before it (private beta). */
   invitationToken: z.string().trim().max(200).optional(),
+  captchaToken,
 });
 
 /** /invitation: her own password, after her recovery link. */
@@ -46,7 +51,10 @@ export const completeInvitationSchema = z.object({
   password: passwordSchema,
 });
 
-export const passwordResetRequestSchema = z.object({ email: emailSchema });
+export const passwordResetRequestSchema = z.object({
+  email: emailSchema,
+  captchaToken,
+});
 
 /** /nouveau-mot-de-passe: her new password, after her recovery link. */
 export const passwordResetSchema = z.object({

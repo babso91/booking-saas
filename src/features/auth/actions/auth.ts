@@ -159,6 +159,7 @@ export async function signUpAction(
         client,
         account.email,
         authCallbackUrl(getPublicEnv().NEXT_PUBLIC_APP_URL, "/invitation"),
+        account.captchaToken,
       );
       return {
         status: "confirmation_required" as const,
@@ -174,6 +175,7 @@ export async function signUpAction(
       client,
       account.email,
       authCallbackUrl(getPublicEnv().NEXT_PUBLIC_APP_URL),
+      account.captchaToken,
     );
     return {
       status: "confirmation_required" as const,
@@ -344,6 +346,7 @@ export async function requestPasswordResetAction(
         getPublicEnv().NEXT_PUBLIC_APP_URL,
         "/nouveau-mot-de-passe",
       ),
+      parsed.data.captchaToken,
     );
     return { status: "sent" as const };
   });

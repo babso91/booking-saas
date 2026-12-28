@@ -15,6 +15,7 @@ import {
   signInAction,
 } from "@/features/auth/actions/auth";
 import { callAction, type UiError } from "@/features/auth/client/call-action";
+import { useHumanCheck } from "@/features/auth/client/human-check";
 import {
   firstFieldErrors,
   signInSchema,
@@ -72,6 +73,7 @@ export function LoginForm({
   const emailRef = useRef<HTMLInputElement>(null);
   const passwordRef = useRef<HTMLInputElement>(null);
   const door = useDoor();
+  const human = useHumanCheck();
   const shyRef = useRef<HTMLDivElement>(null);
   const refusals = useRef(0);
   const [paused, setPaused] = useState(0);
@@ -136,8 +138,9 @@ export function LoginForm({
     setState("loading");
     door?.wait();
 
+    const captchaToken = await human.prove();
     const result = await callAction(() =>
-      signIn({ ...parsed.data, invitationToken }),
+      signIn({ ...parsed.data, invitationToken, captchaToken }),
     );
 
     if (!result.ok) {
@@ -278,6 +281,7 @@ export function LoginForm({
           </div>
         </div>
 
+        {human.field}
         <div
           ref={shyRef}
           className={doorStyles.shy}

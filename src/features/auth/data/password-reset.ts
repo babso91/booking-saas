@@ -19,23 +19,28 @@ const ANSWER_AFTER_MS = 2000;
 
 /**
  * Sends her the link. Only what Auth decides before looking for the account
- * is told (it was not reached, too many requests from here); the rest, such
+ * is told (it was not reached, too many requests from here, a robot); the rest, such
  * as an email sent less than a minute ago, would say that it exists.
  */
 export async function requestPasswordReset(
   client: AppSupabaseClient,
   email: string,
   redirectTo: string,
+  captchaToken?: string,
 ): Promise<void> {
   const [sent] = await Promise.allSettled([
-    sendRecovery(client, email, redirectTo),
+    sendRecovery(client, email, redirectTo, captchaToken),
     new Promise((resolve) => setTimeout(resolve, ANSWER_AFTER_MS)),
   ]);
   if (sent.status === "fulfilled") return;
 
   const cause = (sent.reason as AppException).cause as
     { code?: string; status?: number } | undefined;
-  if (cause?.code === "over_request_rate_limit" || !cause?.status) {
+  if (
+    cause?.code === "over_request_rate_limit" ||
+    cause?.code === "captcha_failed" ||
+    !cause?.status
+  ) {
     throw sent.reason;
   }
   console.error("Password reset email not sent", cause.code ?? cause.status);
