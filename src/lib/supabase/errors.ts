@@ -37,6 +37,7 @@ const domainMessages: Record<string, AppErrorCode> = {
   site_not_published: "site_not_published",
   site_version_not_found: "site_version_not_found",
   site_asset_unavailable: "site_asset_unavailable",
+  email_image_unavailable: "email_image_unavailable",
   site_asset_in_use: "site_asset_in_use",
   site_photo_not_found: "site_photo_not_found",
   site_photo_revoked: "site_photo_revoked",

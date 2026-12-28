@@ -1,6 +1,6 @@
 # Apparence des e-mails d'un établissement : contrat proposé
 
-État : proposition, relue par l'interface. Rien n'est écrit côté serveur, aucune migration n'existe.
+Migration : `supabase/migrations/20270115100000_email_look.sql`, en local seulement.
 
 Un réglage par établissement ; `null` : le modèle par défaut. Modifiable par la personne
 propriétaire et les accès complets, comme la carte de fidélité.
@@ -90,8 +90,8 @@ image par requête, le fichier dans le corps. Réponse : `{ id, src }`.
 | `background` | PNG         | 100 Ko    | 600 px      |
 
 - Le serveur vérifie le vrai format, les dimensions et le nombre d'images animées (90 au plus).
-- Refus : 403 sans les droits, 413 trop lourd, 422 illisible ou mauvais format, 429 au-delà de
-  50 envois par jour.
+- Refus : 403 `forbidden`, 413 `email_image_too_large`, 422 `email_image_invalid`, 429
+  `rate_limited` au-delà de 50 envois par jour.
 - Ordre : envoyer les images, puis enregistrer le réglage avec leurs identifiants. Les mêmes
   identifiants peuvent resservir : changer une phrase ne demande aucune nouvelle image.
 - `cardWebp` est facultatif : le GIF suffit.
@@ -106,16 +106,14 @@ image par requête, le fichier dans le corps. Réponse : `{ id, src }`.
 - Le worker lit le réglage une fois par établissement et par passage, à côté des « infos
   pratiques ». La réclamation des e-mails ne change pas.
 - `renderEmail` et `renderRefund` reçoivent `look: EmailLook | null`, et les adresses complètes
-  des images. L'e-mail « place libérée » reçoit la même chose.
+  des images. Pour « place libérée » : `readEmailLook(admin, { offerId }, appUrl)`.
 - Réglage absent, illisible ou lecture en échec : modèle par défaut, l'e-mail part.
 - Reprise : les e-mails de rendez-vous et de remboursement sont déjà figés à leur premier envoi,
-  donc identiques. « Place libérée » n'est pas figé aujourd'hui : à traiter dans ce lot.
+  donc identiques. « Place libérée » n'est envoyé qu'une fois, jamais repris.
 - Adresse, heure et bouton « Gérer ou annuler » ne sont pas réglables. L'e-mail reste lisible
   sans aucune image.
 
-## À décider
+## Ménage
 
-1. **Durée de garde des images remplacées** : douze mois proposés, l'interface est d'accord. Elles occupent le stockage
-   gratuit, 2,6 Mo au plus par changement d'apparence, rien pour une phrase.
-2. **Migration** : une table, un espace de stockage privé et leurs fonctions. Elle n'est écrite
-   qu'avec l'accord de Babso, puis posée séparément.
+`/api/cron/site-photos` supprime les images dues : le fichier d'abord, puis sa ligne. Une image
+dont la suppression échoue est reprise au passage suivant.

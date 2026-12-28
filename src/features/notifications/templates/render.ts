@@ -2,6 +2,7 @@ import { formatPrice } from "@/features/agenda/client/money";
 import { hubAppointmentPath, hubSignInHref } from "@/features/client-hub/links";
 import { weekdayOfLocalDate } from "@/lib/time/local-date";
 
+import type { EmailLookToSend } from "../look/data";
 import type {
   ClaimedEmail,
   EmailType,
@@ -130,6 +131,8 @@ export function renderEmail(
     appUrl: string;
     /** Her published "Infos pratiques" (point 153), never in a cancellation. */
     practical?: EmailPractical | null;
+    /** The look she chose; null: the default model. Not drawn yet. */
+    look?: EmailLookToSend | null;
   },
 ): RenderedEmail {
   const business = singleLine(email.business.name);
@@ -269,7 +272,11 @@ ${
 }
 
 /** Money returned to her card (docs/CLIENT_PAYMENTS_CONNECT.md). */
-export function renderRefund(email: RefundEmail): RenderedEmail {
+export function renderRefund(
+  email: RefundEmail,
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- drawn by the interface's templates
+  options: { look?: EmailLookToSend | null } = {},
+): RenderedEmail {
   const business = singleLine(email.business.name);
   const { cents, paidCents, service, firstName, localStartsAt } = email.refund;
   const amount = formatPrice(cents, "EUR");
