@@ -4,17 +4,30 @@ import { useEffect, useRef, useState } from "react";
 
 import styles from "./door.module.css";
 
-/** How long the door stays shut after the last wrong password, in seconds. */
+/** After five wrong passwords, in seconds: the server's first pause. */
 export const PAUSE = 30;
 
+/** « 42 s », then « 2 min 05 ». */
+const spoken = (seconds: number) =>
+  seconds < 60
+    ? `${seconds} s`
+    : `${Math.floor(seconds / 60)} min ${String(seconds % 60).padStart(2, "0")}`;
+
 /**
- * The whole page, dark: she breathes, then tries again. A game and a breather,
- * not a protection: what guards an account is on the server.
+ * The whole page, dark: she breathes, then tries again. It only shows the wait:
+ * the server is the one that holds it. A long one can be left, for another
+ * address or a forgotten password.
  */
-export function Pause({ onEnd }: { onEnd: () => void }) {
+export function Pause({
+  seconds,
+  onEnd,
+}: {
+  seconds: number;
+  onEnd: () => void;
+}) {
   const dialog = useRef<HTMLDialogElement>(null);
   const end = useRef(onEnd);
-  const [left, setLeft] = useState(PAUSE);
+  const [left, setLeft] = useState(seconds);
 
   useEffect(() => {
     end.current = onEnd;
@@ -23,18 +36,18 @@ export function Pause({ onEnd }: { onEnd: () => void }) {
     // Over everything, the form out of reach. Read from the clock: a phone
     // put away in the meantime has waited too.
     dialog.current!.showModal?.();
-    const until = Date.now() + PAUSE * 1000;
+    const until = Date.now() + seconds * 1000;
     const timer = window.setInterval(() => {
-      const seconds = Math.ceil((until - Date.now()) / 1000);
-      setLeft(Math.max(0, seconds));
-      if (seconds > 0) return;
+      const now = Math.ceil((until - Date.now()) / 1000);
+      setLeft(Math.max(0, now));
+      if (now > 0) return;
       window.clearInterval(timer);
       // Closed first: while it is open, nothing behind it takes the cursor.
       dialog.current?.close?.();
       end.current();
     }, 250);
     return () => window.clearInterval(timer);
-  }, []);
+  }, [seconds]);
 
   return (
     <dialog
@@ -53,8 +66,20 @@ export function Pause({ onEnd }: { onEnd: () => void }) {
           Trop de tentatives, fais une pause.
         </p>
         <p className={styles.left} role="timer">
-          Tu pourras réessayer dans <b>{left} s</b>
+          Tu pourras réessayer dans <b>{spoken(left)}</b>
         </p>
+        {seconds > PAUSE ? (
+          <button
+            type="button"
+            className={styles.leave}
+            onClick={() => {
+              dialog.current?.close?.();
+              onEnd();
+            }}
+          >
+            Revenir au formulaire
+          </button>
+        ) : null}
       </div>
     </dialog>
   );

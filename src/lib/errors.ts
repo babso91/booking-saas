@@ -272,6 +272,8 @@ export type AppError = {
   message: string;
   fieldErrors?: Record<string, string[]>;
   conflict?: AppErrorConflict;
+  /** `rate_limited` only, when known: seconds before the next try. */
+  retryAfterSeconds?: number;
 };
 
 export type ActionResult<T> =
@@ -281,6 +283,7 @@ export class AppException extends Error {
   readonly code: AppErrorCode;
   readonly fieldErrors?: Record<string, string[]>;
   readonly conflict?: AppErrorConflict;
+  readonly retryAfterSeconds?: number;
 
   constructor(
     code: AppErrorCode,
@@ -288,6 +291,7 @@ export class AppException extends Error {
       message?: string;
       fieldErrors?: Record<string, string[]>;
       conflict?: AppErrorConflict;
+      retryAfterSeconds?: number;
       cause?: unknown;
     },
   ) {
@@ -298,6 +302,7 @@ export class AppException extends Error {
     this.code = code;
     this.fieldErrors = options?.fieldErrors;
     this.conflict = options?.conflict;
+    this.retryAfterSeconds = options?.retryAfterSeconds;
   }
 
   toAppError(): AppError {
@@ -306,6 +311,9 @@ export class AppException extends Error {
       message: this.message,
       ...(this.fieldErrors ? { fieldErrors: this.fieldErrors } : {}),
       ...(this.conflict ? { conflict: this.conflict } : {}),
+      ...(this.retryAfterSeconds
+        ? { retryAfterSeconds: this.retryAfterSeconds }
+        : {}),
     };
   }
 }

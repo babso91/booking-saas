@@ -23,7 +23,7 @@ import {
 
 import { useDoor } from "@/features/auth/door/door";
 import doorStyles from "@/features/auth/door/door.module.css";
-import { Pause } from "@/features/auth/door/pause";
+import { Pause, PAUSE } from "@/features/auth/door/pause";
 
 import { AuthHeading } from "./auth-heading";
 import { ErrorNotice } from "./error-notice";
@@ -74,7 +74,7 @@ export function LoginForm({
   const door = useDoor();
   const shyRef = useRef<HTMLDivElement>(null);
   const refusals = useRef(0);
-  const [paused, setPaused] = useState(false);
+  const [paused, setPaused] = useState(0);
   const dodges = useRef({ count: 0, right: false });
   const complete = Boolean(values.email.trim() && values.password);
 
@@ -151,8 +151,11 @@ export function LoginForm({
           passwordRef.current?.select();
         } else {
           door?.away();
-          setPaused(true);
+          setPaused(PAUSE);
         }
+      } else if (result.error.retryAfterSeconds) {
+        door?.away();
+        setPaused(result.error.retryAfterSeconds);
       } else door?.calm();
       return;
     }
@@ -169,7 +172,7 @@ export function LoginForm({
 
   function resume() {
     refusals.current = 0;
-    setPaused(false);
+    setPaused(0);
     setFormError(null);
     update("password", "");
     door?.calm();
@@ -192,7 +195,7 @@ export function LoginForm({
 
   return (
     <div className="flex flex-col gap-6 lg:gap-9">
-      {paused ? <Pause onEnd={resume} /> : null}
+      {paused ? <Pause seconds={paused} onEnd={resume} /> : null}
       <AuthHeading
         title={
           <>

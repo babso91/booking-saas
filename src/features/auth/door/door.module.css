@@ -226,6 +226,18 @@
   font-variant-numeric: tabular-nums;
 }
 
+.leave {
+  min-height: 44px;
+  margin-top: 14px;
+  padding: 0 16px;
+  color: #e9edf5;
+  font-size: 15px;
+  text-decoration: underline;
+  text-decoration-color: #a3abbd;
+  text-underline-offset: 5px;
+  cursor: pointer;
+}
+
 /* On the body, over everything, for the time of the passage. */
 .passage {
   position: fixed;

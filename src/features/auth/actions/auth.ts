@@ -20,6 +20,7 @@ import {
   openResetSession,
   requestPasswordReset,
 } from "@/features/auth/data/password-reset";
+import { withSignInPause } from "@/features/auth/data/sign-in-pause";
 import { authCallbackUrl } from "@/features/auth/data/redirects";
 import {
   currentSessionId,
@@ -191,7 +192,9 @@ export async function signUpAction(
  * sessions cannot be ended, nothing is given and the action fails with
  * `session_revocation_failed` (she stays signed in; signing in again
  * retries). A team invitation's token joins her to the team the same way
- * (`invitation`: `accepted`, or why not).
+ * (`invitation`: `accepted`, or why not). Wrong passwords lead to a growing
+ * pause: `rate_limited` with `retryAfterSeconds` (absent when the limit is
+ * Supabase's own).
  */
 export async function signInAction(
   input: unknown,
@@ -205,7 +208,9 @@ export async function signInAction(
 
     const { invitationToken, ...credentials } = parsed.data;
     const client = await createServerSupabaseClient();
-    await signInWithPassword(client, credentials);
+    await withSignInPause(credentials.email, () =>
+      signInWithPassword(client, credentials),
+    );
 
     let invitation: string | undefined;
     if (invitationToken && TEAM_INVITE_TOKEN_PATTERN.test(invitationToken)) {

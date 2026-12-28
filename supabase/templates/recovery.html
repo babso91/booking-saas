@@ -1,21 +1,205 @@
-<h2>Choisis ton mot de passe</h2>
-<p>Bonjour,</p>
-{{ if eq .RedirectTo (printf "%s/auth/callback?next=%%2Fnouveau-mot-de-passe"
-.SiteURL) }}
-<p>Voici ton lien pour choisir un nouveau mot de passe :</p>
-<p>
-  <a href="{{ .SiteURL }}/nouveau-mot-de-passe#token_hash={{ .TokenHash }}"
-    >Choisir mon mot de passe</a
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="color-scheme" content="light" />
+    <title>Choisis ton mot de passe — Higani</title>
+  </head>
+  <body
+    style="
+      margin: 0;
+      padding: 0;
+      background-color: #f6f1ea;
+      color: #231c18;
+      font-family: Arial, Helvetica, sans-serif;
+    "
   >
-</p>
-{{ else }}
-<p>
-  Voici ton lien pour choisir le mot de passe de ton espace. Ouvre-le dans le
-  navigateur où tu as fait la demande :
-</p>
-<p><a href="{{ .ConfirmationURL }}">Choisir mon mot de passe</a></p>
-{{ end }}
-<p>
-  Le lien est valable une heure et ne sert qu’une fois. Si tu n’es pas à
-  l’origine de cette demande, ignore cet e-mail : rien ne change sur ton compte.
-</p>
+    <div style="display: none; max-height: 0; overflow: hidden; opacity: 0">
+      Ton lien pour choisir ton mot de passe Higani. Il est valable une heure.
+    </div>
+    <table
+      role="presentation"
+      width="100%"
+      cellpadding="0"
+      cellspacing="0"
+      style="width: 100%; background-color: #f6f1ea"
+    >
+      <tr>
+        <td align="center" style="padding: 40px 16px">
+          <table
+            role="presentation"
+            width="560"
+            cellpadding="0"
+            cellspacing="0"
+            style="width: 100%; max-width: 560px"
+          >
+            <tr>
+              <td style="padding: 0 24px 24px">
+                <span
+                  style="
+                    font-family: Georgia, &quot;Times New Roman&quot;, serif;
+                    font-size: 38px;
+                    line-height: 1.2;
+                    letter-spacing: -1.5px;
+                    color: #97493a;
+                  "
+                  >higani</span
+                >
+              </td>
+            </tr>
+            <tr>
+              <td
+                style="
+                  padding: 36px 28px;
+                  background-color: #fffcf8;
+                  border: 1px solid #e0d4c6;
+                  border-radius: 12px;
+                "
+              >
+                <h1
+                  style="
+                    margin: 0 0 24px;
+                    font-family: Georgia, &quot;Times New Roman&quot;, serif;
+                    font-size: 30px;
+                    font-weight: 400;
+                    line-height: 1.2;
+                    color: #231c18;
+                  "
+                >
+                  Choisis ton mot de passe
+                </h1>
+                <p
+                  style="
+                    margin: 0 0 18px;
+                    font-size: 16px;
+                    line-height: 1.7;
+                    color: #594e47;
+                  "
+                >
+                  Bonjour,
+                </p>
+                {{ if eq .RedirectTo (printf
+                "%s/auth/callback?next=%%2Fnouveau-mot-de-passe" .SiteURL) }}
+                <p
+                  style="
+                    margin: 0 0 18px;
+                    font-size: 16px;
+                    line-height: 1.7;
+                    color: #594e47;
+                  "
+                >
+                  Voici ton lien pour choisir un nouveau mot de passe.
+                </p>
+                <table
+                  role="presentation"
+                  cellpadding="0"
+                  cellspacing="0"
+                  style="margin: 26px 0"
+                >
+                  <tr>
+                    <td
+                      align="center"
+                      bgcolor="#97493a"
+                      style="background-color: #97493a; border-radius: 6px"
+                    >
+                      <a
+                        href="{{ .SiteURL }}/nouveau-mot-de-passe#token_hash={{ .TokenHash }}"
+                        style="
+                          display: inline-block;
+                          padding: 15px 22px;
+                          border: 1px solid #97493a;
+                          border-radius: 6px;
+                          font-size: 16px;
+                          font-weight: bold;
+                          line-height: 1.4;
+                          color: #ffffff;
+                          text-decoration: none;
+                        "
+                        >Choisir mon mot de passe</a
+                      >
+                    </td>
+                  </tr>
+                </table>
+                {{ else }}
+                <p
+                  style="
+                    margin: 0 0 18px;
+                    font-size: 16px;
+                    line-height: 1.7;
+                    color: #594e47;
+                  "
+                >
+                  Voici ton lien pour choisir le mot de passe de ton espace.
+                  Ouvre-le dans le navigateur où tu as fait la demande.
+                </p>
+                <table
+                  role="presentation"
+                  cellpadding="0"
+                  cellspacing="0"
+                  style="margin: 26px 0"
+                >
+                  <tr>
+                    <td
+                      align="center"
+                      bgcolor="#97493a"
+                      style="background-color: #97493a; border-radius: 6px"
+                    >
+                      <a
+                        href="{{ .ConfirmationURL }}"
+                        style="
+                          display: inline-block;
+                          padding: 15px 22px;
+                          border: 1px solid #97493a;
+                          border-radius: 6px;
+                          font-size: 16px;
+                          font-weight: bold;
+                          line-height: 1.4;
+                          color: #ffffff;
+                          text-decoration: none;
+                        "
+                        >Choisir mon mot de passe</a
+                      >
+                    </td>
+                  </tr>
+                </table>
+                {{ end }}
+                <p
+                  style="
+                    margin: 0;
+                    padding-top: 20px;
+                    border-top: 1px solid #e0d4c6;
+                    font-size: 13px;
+                    line-height: 1.7;
+                    color: #756960;
+                  "
+                >
+                  Le lien est valable une heure et ne sert qu’une fois. Si tu
+                  n’es pas à l’origine de cette demande, ignore cet e-mail :
+                  rien ne change sur ton compte.
+                </p>
+              </td>
+            </tr>
+            <tr>
+              <td
+                style="
+                  padding: 22px 24px;
+                  font-size: 13px;
+                  line-height: 1.7;
+                  color: #756960;
+                "
+              >
+                Higani ·
+                <a
+                  href="https://app.higani.com"
+                  style="color: #756960; text-decoration: underline"
+                  >app.higani.com</a
+                >
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+    </table>
+  </body>
+</html>
