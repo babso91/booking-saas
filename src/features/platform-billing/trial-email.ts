@@ -1,5 +1,9 @@
 import "server-only";
 
+import {
+  accountSender,
+  renderHiganiEmail,
+} from "@/features/notifications/templates/higani";
 import { getEmailTransport } from "@/features/notifications/transport";
 import { EmailTransportError } from "@/features/notifications/transport/types";
 import { getPublicEnv } from "@/lib/env/public";
@@ -12,41 +16,55 @@ export function trialEmail(
   kind: "soon" | "ended",
   endsAt: string,
   appUrl: string,
+  now = Date.now(),
 ) {
   const date = new Intl.DateTimeFormat("fr-FR", {
     day: "numeric",
     month: "long",
     timeZone: "Europe/Paris",
   }).format(new Date(endsAt));
-  const [subject, lines] =
-    kind === "soon"
-      ? [
-          `Ton essai Higani se termine le ${date}`,
-          [
-            `Ton essai gratuit se termine le ${date}.`,
-            "Pour que ta page continue de prendre des réservations, choisis ta formule avant cette date. Sans choix de ta part, rien n’est prélevé.",
-          ],
-        ]
-      : [
-          "Ta page ne prend plus de réservations",
-          [
-            "Ton essai gratuit est terminé. Rien n’a été prélevé.",
-            "Ta page ne prend plus de nouvelles réservations. Tes rendez-vous déjà pris, ton agenda et tes fiches clients restent là, et rien n’est supprimé.",
-            "Ta page rouvre dès que tu choisis ta formule.",
-            "Et sinon, alors, t’as kiffé ou pas du tout ? Dis-le-nous dans ton espace : c’est comme ça qu’on améliore Higani.",
-          ],
-        ];
   const url = `${appUrl}/app/abonnement`;
+  // A late clock may send it closer to the end: it never says 3 days then.
+  const inTime = new Date(endsAt).getTime() - now > 2 * 86_400_000;
+  const mail =
+    kind === "soon"
+      ? {
+          subject: `Ton essai Higani se termine le ${date}`,
+          preheader: "Sans choix de ta part, rien n’est prélevé.",
+          ...(inTime
+            ? {
+                header: { name: "essai" as const, alt: "J-3" },
+                title: "Plus que 3 jours.",
+              }
+            : { title: "C’est bientôt la fin." }),
+          italic: "On continue ?",
+          lines: [
+            `Ton essai gratuit se termine le ${date}. Pour que ta page continue de prendre des réservations, choisis ta formule avant cette date.`,
+          ],
+          button: { label: "Choisir ma formule", url },
+          note: "Sans choix de ta part, rien n’est prélevé.",
+        }
+      : {
+          subject: "Ta page ne prend plus de réservations",
+          preheader: "Rien n’a été prélevé, et rien n’est supprimé.",
+          title: "Ta page dort.",
+          italic: "Tout est encore là.",
+          lines: [
+            "Ton essai gratuit est terminé, et rien n’a été prélevé.",
+            "Ta page ne prend plus de nouvelles réservations. Tes rendez-vous déjà pris, ton agenda et tes fiches clients restent là, et rien n’est supprimé.",
+          ],
+          button: { label: "Réveiller ma page", url },
+          note: "Ta page rouvre dès que tu choisis ta formule. Et sinon, alors, t’as kiffé ou pas du tout ? Dis-le-nous dans ton espace : c’est comme ça qu’on améliore Higani.",
+        };
   return {
-    subject,
-    text: [...lines, `Choisir ma formule : ${url}`, "L’équipe Higani"].join(
-      "\n\n",
-    ),
-    html: `<!doctype html><html lang="fr"><body style="margin:0;padding:32px 16px;background:#F3F1EC;font-family:Helvetica,Arial,sans-serif;font-size:16px;line-height:24px;color:#0A0A0C;"><div style="max-width:560px;margin:0 auto;">${lines
-      .map((line) => `<p>${line}</p>`)
-      .join(
-        "",
-      )}<p><a href="${url}" style="display:inline-block;padding:13px 26px;border-radius:999px;background:#0A0A0C;color:#FFFFFF;text-decoration:none;font-weight:bold;">Choisir ma formule</a></p><p>L’équipe Higani</p></div></body></html>`,
+    subject: mail.subject,
+    text: [
+      ...mail.lines,
+      mail.note,
+      `${mail.button.label} : ${url}`,
+      "L’équipe Higani",
+    ].join("\n\n"),
+    html: renderHiganiEmail(mail, appUrl),
   };
 }
 
@@ -65,7 +83,7 @@ export async function sendTrialEmails(service: AppSupabaseClient) {
         await email.transport.send(
           {
             to: row.email,
-            from: email.from,
+            from: accountSender(email.from),
             ...trialEmail(
               kind,
               row.ends_at,
