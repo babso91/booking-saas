@@ -1,6 +1,7 @@
 {
   "git": {
     "deploymentEnabled": {
+      "claude-cloud/password-reset": false,
       "claude-cloud/second-wave": false,
       "claude-cloud/payments-full": false,
       "codex/pro-loyalty-pause": false,

@@ -40,6 +40,11 @@ export const errorCopy: Record<
     message:
       "L’accès se fait avec le lien personnel reçu dans ton invitation. Ouvre-le pour créer ton espace.",
   },
+  reset_link_invalid: {
+    title: "Lien plus valable",
+    message:
+      "Ce lien a déjà servi ou date de plus d’une heure. Demandes-en un nouveau pour choisir ton mot de passe.",
+  },
   invitation_invalid: {
     title: "Lien non valide",
     message:

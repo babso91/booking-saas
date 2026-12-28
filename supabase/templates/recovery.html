@@ -1,12 +1,16 @@
 <h2>Choisis ton mot de passe</h2>
 <p>Bonjour,</p>
+{{ if eq .RedirectTo (printf "%s/auth/callback?next=%%2Fnouveau-mot-de-passe" .SiteURL) }}
+<p>Voici ton lien pour choisir un nouveau mot de passe :</p>
+<p><a href="{{ .SiteURL }}/nouveau-mot-de-passe#token_hash={{ .TokenHash }}">Choisir mon mot de passe</a></p>
+{{ else }}
 <p>
-  Un compte existe déjà pour cette adresse. Pour le rendre tien et activer ton
-  invitation, ouvre ce lien sur l’appareil où tu as commencé, puis choisis ton
-  mot de passe :
+  Voici ton lien pour choisir le mot de passe de ton espace. Ouvre-le dans le
+  navigateur où tu as fait la demande :
 </p>
 <p><a href="{{ .ConfirmationURL }}">Choisir mon mot de passe</a></p>
+{{ end }}
 <p>
-  Le lien est valable une heure. Si tu n’es pas à l’origine de cette demande,
-  ignore cet email : rien ne change sur ton compte.
+  Le lien est valable une heure et ne sert qu’une fois. Si tu n’es pas à
+  l’origine de cette demande, ignore cet e-mail : rien ne change sur ton compte.
 </p>
