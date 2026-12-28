@@ -106,6 +106,7 @@ Pendant la bêta, `signUpAction` exige `invitationToken` (le lien d'invitation) 
 | `email_not_confirmed` | 403  | connexion avant confirmation de l'email                                                                                        |
 | `email_taken`         | 409  | inscription avec un email déjà confirmé (ou déjà utilisé sans confirmation email)                                              |
 | `reset_link_invalid`  | 400  | lien de mot de passe oublié périmé, déjà utilisé ou inconnu                                                                    |
+| `captcha_failed`      | 400  | contrôle anti-robots absent, périmé ou refusé (voir « Contrôle anti-robots »)                                                  |
 | `rate_limited`        | 429  | limite Supabase Auth atteinte, ou pause après des mots de passe refusés (`retryAfterSeconds`, voir plus bas)                   |
 | `already_onboarded`   | 409  | l'onboarding a déjà été réalisé : aller sur `/app`                                                                             |
 | `slug_taken`          | 409  | slug déjà utilisé (`fieldErrors.slug`)                                                                                         |
@@ -113,6 +114,18 @@ Pendant la bêta, `signUpAction` exige `invitationToken` (le lien d'invitation) 
 | `forbidden`           | 403  | action non autorisée                                                                                                           |
 | `internal`            | 500  | erreur inattendue ; détail uniquement dans les logs serveur                                                                    |
 | `auth_unavailable`    | 503  | Supabase Auth ne répond pas (réseau, 5xx, 429) : la session n'a pas pu être vérifiée. Ce n'est pas une déconnexion : réessayer |
+
+## Contrôle anti-robots
+
+Cloudflare Turnstile, vérifié par Supabase Auth lui-même : `signInAction`, `signUpAction` et `requestPasswordResetAction` acceptent `captchaToken`, que `useHumanCheck()` obtient juste avant l'envoi (un jeton ne sert qu'une fois). Le contrôle ne s'affiche que si Cloudflare veut un geste.
+
+Ordre de mise en service, sinon plus personne ne peut se connecter :
+
+1. créer le widget Turnstile (mode « Managed », domaines de l'app) ;
+2. poser `NEXT_PUBLIC_TURNSTILE_SITE_KEY` (clé publique), puis redéployer ;
+3. seulement ensuite, activer la protection dans Supabase (Authentication, Attack Protection) avec la clé secrète.
+
+Retour arrière : désactiver la protection dans Supabase suffit.
 
 ## Confirmation email
 

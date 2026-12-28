@@ -18,7 +18,7 @@ export type SignUpOutcome =
 export async function signUpWithPassword(
   client: AppSupabaseClient,
   input: Pick<SignUpInput, "email" | "password"> &
-    Partial<Pick<SignUpInput, "firstName" | "lastName">>,
+    Partial<Pick<SignUpInput, "firstName" | "lastName" | "captchaToken">>,
   emailRedirectTo: string,
 ): Promise<SignUpOutcome> {
   const { data, error } = await client.auth.signUp({
@@ -26,6 +26,7 @@ export async function signUpWithPassword(
     password: input.password,
     options: {
       emailRedirectTo,
+      captchaToken: input.captchaToken,
       // Copied into public.profiles by the handle_new_user trigger.
       data: { first_name: input.firstName, last_name: input.lastName },
     },
@@ -54,11 +55,12 @@ export async function sendConfirmation(
   client: AppSupabaseClient,
   email: string,
   emailRedirectTo: string,
+  captchaToken?: string,
 ): Promise<void> {
   const { error } = await client.auth.resend({
     type: "signup",
     email,
-    options: { emailRedirectTo },
+    options: { emailRedirectTo, captchaToken },
   });
   if (error) {
     throw authException(error);
@@ -74,9 +76,11 @@ export async function sendRecovery(
   client: AppSupabaseClient,
   email: string,
   redirectTo: string,
+  captchaToken?: string,
 ): Promise<void> {
   const { error } = await client.auth.resetPasswordForEmail(email, {
     redirectTo,
+    captchaToken,
   });
   if (error) {
     throw authException(error);
@@ -90,6 +94,7 @@ export async function signInWithPassword(
   const { error } = await client.auth.signInWithPassword({
     email: input.email,
     password: input.password,
+    options: { captchaToken: input.captchaToken },
   });
 
   if (error) {

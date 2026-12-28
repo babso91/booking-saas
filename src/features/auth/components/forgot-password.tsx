@@ -7,6 +7,7 @@ import { TextField } from "@/components/ui/field";
 import { ArrowRightIcon, MailIcon } from "@/components/ui/icons";
 import type { requestPasswordResetAction } from "@/features/auth/actions/auth";
 import { callAction, type UiError } from "@/features/auth/client/call-action";
+import { useHumanCheck } from "@/features/auth/client/human-check";
 import { useDoor } from "@/features/auth/door/door";
 import { firstFieldErrors, signInSchema } from "@/features/auth/schemas";
 
@@ -32,6 +33,7 @@ export function ForgotPassword({
   onBack: (email: string) => void;
 }) {
   const door = useDoor();
+  const human = useHumanCheck();
   const [email, setEmail] = useState(typed);
   const [fieldError, setFieldError] = useState<string>();
   const [formError, setFormError] = useState<UiError | null>(null);
@@ -64,7 +66,10 @@ export function ForgotPassword({
     }
     setFormError(null);
     setSending(true);
-    const result = await callAction(() => request(parsed.data));
+    const captchaToken = await human.prove();
+    const result = await callAction(() =>
+      request({ ...parsed.data, captchaToken }),
+    );
     setSending(false);
     if (!result.ok) return setFormError(result.error);
     setSentTo(parsed.data.email);
@@ -105,6 +110,7 @@ export function ForgotPassword({
           Rien après quelques minutes ? Regarde dans les spams, ou vérifie
           l’adresse.
         </p>
+        {human.field}
         <div className="flex flex-col gap-2">
           <Button
             variant="secondary"
@@ -157,6 +163,7 @@ export function ForgotPassword({
           error={fieldError}
           shakeKey={shakeKey}
         />
+        {human.field}
         <Button
           type="submit"
           fullWidth

@@ -102,6 +102,8 @@ export const appErrorMessages = {
   email_not_confirmed:
     "Confirmez votre adresse email avant de vous connecter. Vérifiez votre boîte de réception.",
   email_taken: "Un compte existe déjà avec cette adresse email.",
+  captcha_failed:
+    "La vérification anti-robots n’a pas abouti. Merci de réessayer.",
   rate_limited: "Trop de tentatives. Merci de réessayer dans quelques minutes.",
   already_onboarded: "Votre activité est déjà configurée.",
   beta_invitation_required:
@@ -387,6 +389,7 @@ export const httpStatusByErrorCode: Record<AppErrorCode, number> = {
   invalid_credentials: 401,
   email_not_confirmed: 403,
   email_taken: 409,
+  captcha_failed: 400,
   rate_limited: 429,
   already_onboarded: 409,
   beta_invitation_required: 403,
