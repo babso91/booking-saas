@@ -1,5 +1,11 @@
 // @vitest-environment jsdom
-import { configure, fireEvent, render, screen } from "@testing-library/react";
+import {
+  configure,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { BalanceDto } from "@/features/client-payments/contracts";
@@ -99,6 +105,16 @@ const show = (cardKey: string | null = "pk_test_exemple") =>
   );
 const payButton = () => screen.findByRole("button", { name: /^Payer 66,50/ });
 
+/** The card form, once it can be sent: before, it ignores the click. */
+const cardForm = async () => {
+  const note = await screen.findByText(/Carte traitée par Stripe/);
+  const form = note.closest("form")!;
+  await waitFor(() =>
+    expect(form.querySelector("button")!.disabled).toBe(false),
+  );
+  return form;
+};
+
 beforeEach(() => {
   sessionStorage.clear();
   balance = due;
@@ -130,11 +146,11 @@ describe("the rest of a visit, paid from her space", () => {
     const button = await payButton();
     expect(posts()).toHaveLength(0);
     fireEvent.click(button);
-    const card = await screen.findByText(/Carte traitée par Stripe/);
+    const card = await cardForm();
     expect(posts()[0]!.body).toEqual({ acceptedCents: 6650 });
     expect(screen.getByText(/^28,50/)).toBeTruthy();
 
-    fireEvent.submit(card.closest("form")!);
+    fireEvent.submit(card);
     expect(await screen.findByText("Paiement envoyé")).toBeTruthy();
     // Stripe said yes to the browser: nothing is called paid for that.
     expect(screen.queryByText(/Réglé en ligne/)).toBeNull();
@@ -152,8 +168,8 @@ describe("the rest of a visit, paid from her space", () => {
     stripe.card.mockResolvedValue({ status: "refused", message: "Expirée." });
     show();
     fireEvent.click(await payButton());
-    const card = await screen.findByText(/Carte traitée par Stripe/);
-    fireEvent.submit(card.closest("form")!);
+    const card = await cardForm();
+    fireEvent.submit(card);
     expect(await screen.findByText("Expirée.")).toBeTruthy();
     expect(sessionStorage.getItem(SENT)).toBeNull();
     expect(await payButton()).toBeTruthy();
@@ -172,9 +188,9 @@ describe("the rest of a visit, paid from her space", () => {
     stripe.card.mockResolvedValue({ status: "unknown" });
     show();
     fireEvent.click(await payButton());
-    const card = await screen.findByText(/Carte traitée par Stripe/);
+    const card = await cardForm();
     balance = { ...due, dueCents: null };
-    fireEvent.submit(card.closest("form")!);
+    fireEvent.submit(card);
     expect(
       await screen.findByText("Il n’y a plus rien à régler en ligne"),
     ).toBeTruthy();
