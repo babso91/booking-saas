@@ -18,6 +18,7 @@ const authErrorCodes: Record<string, AppErrorCode> = {
   validation_failed: "validation_error",
   over_request_rate_limit: "rate_limited",
   over_email_send_rate_limit: "rate_limited",
+  captcha_failed: "captcha_failed",
   signup_disabled: "forbidden",
   email_provider_disabled: "forbidden",
   session_not_found: "unauthenticated",

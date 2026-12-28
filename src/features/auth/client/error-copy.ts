@@ -22,6 +22,11 @@ export const errorCopy: Record<
     message:
       "Si tu as déjà commencé ton inscription avec cette adresse, connecte-toi ou reprends depuis le dernier email reçu.",
   },
+  captcha_failed: {
+    title: "Vérification interrompue",
+    message:
+      "On n’a pas pu vérifier que tu n’es pas un robot. Réessaie. Si ça continue, désactive ton bloqueur de publicités ou ton VPN sur cette page.",
+  },
   rate_limited: {
     title: "Un instant",
     message:

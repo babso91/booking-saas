@@ -78,7 +78,7 @@ export async function signUpThroughTeamInvite(
   service: AppSupabaseClient,
   client: AppSupabaseClient,
   token: string,
-  account: Pick<SignUpInput, "email" | "password" | "firstName" | "lastName">,
+  account: Omit<SignUpInput, "invitationToken">,
 ): Promise<TeamSignUpResult> {
   const existing = await teamInvitedAccount(service, token, account.email);
   const callback = authCallbackUrl(
@@ -93,7 +93,7 @@ export async function signUpThroughTeamInvite(
   if (existing.state === "confirmed") throw new AppException("email_taken");
   if (existing.state === "unconfirmed") {
     await rememberTeamInvitation(token);
-    await sendRecovery(client, account.email, callback);
+    await sendRecovery(client, account.email, callback, account.captchaToken);
     return answer;
   }
 
@@ -111,7 +111,7 @@ export async function signUpThroughTeamInvite(
     if (created.error.code !== "email_exists")
       throw authException(created.error);
     await rememberTeamInvitation(token);
-    await sendRecovery(client, account.email, callback);
+    await sendRecovery(client, account.email, callback, account.captchaToken);
     return answer;
   }
   const { data, error } = await service.rpc("record_team_invitation_signup", {
@@ -123,7 +123,7 @@ export async function signUpThroughTeamInvite(
   if (data !== "valid") throw refusal(data);
 
   await rememberTeamInvitation(token);
-  await sendConfirmation(client, account.email, callback);
+  await sendConfirmation(client, account.email, callback, account.captchaToken);
   return answer;
 }
 
