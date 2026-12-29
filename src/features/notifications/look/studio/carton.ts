@@ -192,7 +192,14 @@ const fronts: Record<EmailLayout, (s: Sheet, look: Carton, ink: Ink) => void> =
     },
     partout(s, look, ink) {
       const size = s.fit(look.salon, 150, 960, 130);
-      const wide = (look.logo ? 620 : s.wide(look.salon, size)) + 184;
+      // The band also makes room for the small line, at its full size of 50.
+      const line = look.line
+        ? Math.min(884, 5e4 / s.fit(look.line, Infinity, 1e3, Infinity, false))
+        : 0;
+      const wide = Math.max(
+        (look.logo ? 620 : s.wide(look.salon, size)) + 184,
+        line && line + 320,
+      );
       const under = look.line ? 84 : 0;
       const tall = (look.logo ? 420 : 270) + under;
       const [x0, y0] = [w / 2 - wide / 2, h / 2 - tall / 2];
@@ -215,7 +222,7 @@ const fronts: Record<EmailLayout, (s: Sheet, look: Carton, ink: Ink) => void> =
         s.text(look.line, w / 2, y0 + tall - 70, 50, ink.quiet, PRESSED, {
           ...middle,
           ...small,
-          fit: wide - 260,
+          fit: wide - 320,
         });
     },
     embleme(s, look, ink) {
