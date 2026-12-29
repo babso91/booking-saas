@@ -23,6 +23,7 @@ import {
   localBusinessData,
   shareDescription,
 } from "@/features/experience/share";
+import { getEmailTransport } from "@/features/notifications/transport";
 import { PublicBooking } from "@/features/public-booking/components/public-booking";
 import { getPublishedSite } from "@/features/sites/data/sites";
 import { publicReviews } from "@/features/reviews/data";
@@ -80,7 +81,19 @@ const readPublicPage = cache(async (slug: string) => {
             }),
       ])
     : [[], null];
-  return { business, catalog, site, hours, nextSlots, travelConfig, paused };
+  return {
+    // Without e-mails a request could be neither confirmed nor answered.
+    business: {
+      ...business,
+      waitlistEnabled: business.waitlistEnabled && getEmailTransport() !== null,
+    },
+    catalog,
+    site,
+    hours,
+    nextSlots,
+    travelConfig,
+    paused,
+  };
 });
 
 /** The app's origin, read at run time (one build, several origins). */

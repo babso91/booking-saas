@@ -34,6 +34,7 @@ import {
   type BookingPlace,
 } from "./booking-parts";
 import { AvailabilityCalendar } from "./availability-calendar";
+import { JoinWaitlist } from "./join-waitlist";
 import { NextOpeningNote } from "./next-opening";
 import { SlotFilters } from "./slot-filters";
 
@@ -59,7 +60,10 @@ export function SlotStep({
   filter,
   onFilter,
   servicePhoto,
+  preview = false,
 }: {
+  /** Tried in the Studio: nothing is sent. */
+  preview?: boolean;
   /** Her photo of a service on her mini-site (PublicBooking). */
   servicePhoto?: (serviceId: string) => ReactNode;
   /** The times that suit her (point 61), kept from step to step. */
@@ -479,6 +483,9 @@ export function SlotStep({
         </div>
       ) : view === "month" ? (
         <TimeZoneNote timezone={business.timezone} />
+      ) : null}
+      {flow.waitlistOpen ? (
+        <JoinWaitlist flow={flow} preview={preview} />
       ) : null}
     </section>
   );

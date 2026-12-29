@@ -29,6 +29,19 @@ export function businessToday(timezone: string, now = new Date()): string {
   return `${parts.year}-${parts.month}-${parts.day}`;
 }
 
+/** Minutes since midnight in `timezone`, like businessToday. */
+export function businessMinute(timezone: string, now = new Date()): number {
+  const [hour, minute] = new Intl.DateTimeFormat("en-GB", {
+    timeZone: timezone,
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  })
+    .format(now)
+    .split(":");
+  return Number(hour) * 60 + Number(minute);
+}
+
 const noonUtc = (date: string) => new Date(`${date}T12:00:00Z`);
 
 const civil = (options: Intl.DateTimeFormatOptions) =>

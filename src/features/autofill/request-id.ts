@@ -59,6 +59,14 @@ export function waitlistPublicErrorMessage(code?: string): string {
       return "Cette proposition de créneau est introuvable ou n’est plus active.";
     case "waitlist_request_not_found":
       return "Ce lien de confirmation est invalide ou a expiré.";
+    case "network":
+      return "Pas de réponse. Réessayez : votre demande ne sera pas enregistrée deux fois.";
+    case "waitlist_unavailable":
+      return "La liste d’attente vient d’être fermée.";
+    case "service_not_found":
+      return "Cette prestation n’est plus proposée en ligne.";
+    case "payment_required":
+      return "Cette prestation se paie maintenant en ligne : réservez-la depuis la page de l’établissement.";
     case "rate_limited":
       return "Trop de tentatives récentes. Patientez quelques instants avant de réessayer.";
     default:

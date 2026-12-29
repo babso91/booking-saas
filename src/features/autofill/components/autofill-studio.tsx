@@ -185,10 +185,11 @@ export function AutofillStudio({
               c’est au tour de la suivante. Le créneau reste ouvert à tout le
               monde pendant ce temps.
             </p>
-            <Notice>
-              Le bouton pour s’inscrire n’est pas encore sur ta page de
-              réservation. Tu peux déjà faire ton choix ici.
-            </Notice>
+            <p className="max-w-[60ch] text-[15px] text-ink-soft">
+              Le bouton « Me prévenir si une place se libère » apparaît sous tes
+              horaires, sur ta page de réservation. Pas encore pour les
+              prestations à domicile ou à payer en ligne.
+            </p>
             {waitlistError ? (
               <Notice tone="error">{waitlistError}</Notice>
             ) : null}
