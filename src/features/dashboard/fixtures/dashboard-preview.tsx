@@ -48,6 +48,7 @@ import { LoyaltyActionsContext } from "@/features/loyalty/client/loyalty-actions
 import { LoyaltySettings } from "@/features/loyalty/components/loyalty-settings";
 import { EmailsRoom } from "@/features/notifications/look/studio/emails-room";
 import { EmailLookActionsContext } from "@/features/notifications/look/studio/look-actions";
+import { AutofillStudio } from "@/features/autofill/components/autofill-studio";
 import { FormsRoom } from "@/features/client-forms/components/forms-room";
 import { FormsActionsContext } from "@/features/client-forms/forms-actions";
 import { MoneyActionsContext } from "@/features/money/money-actions";
@@ -104,6 +105,7 @@ const rooms = {
   forms: "questionnaires",
   loyalty: "fidelite",
   emails: "emails",
+  autofill: "attente",
 } as const;
 type Room = keyof typeof rooms;
 const SAMPLE_BUSINESS = {
@@ -369,6 +371,8 @@ export function DashboardPreview() {
                       business={{ id: "apercu", name: "Atelier Maëlys" }}
                     />
                   </LoyaltyActionsContext>
+                ) : current === "autofill" ? (
+                  <AutofillStudio initialWaitlistEnabled={false} />
                 ) : current === "emails" ? (
                   <LoyaltyActionsContext value={loyalty}>
                     <EmailLookActionsContext value={emails}>

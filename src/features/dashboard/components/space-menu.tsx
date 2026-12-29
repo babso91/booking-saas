@@ -57,7 +57,7 @@ const groups: { title: string; rooms: Room[] }[] = [
       { section: "loyalty", label: "Fidélité", Icon: GiftIcon },
       { section: "forms", label: "Questionnaires", Icon: NoteIcon },
       { section: "emails", label: "E-mails", Icon: MailIcon },
-      { section: "autofill", label: "Remplissage", Icon: BellIcon },
+      { section: "autofill", label: "Liste d’attente", Icon: BellIcon },
     ],
   },
   {
@@ -174,7 +174,10 @@ export function SpaceMenu({
               <div
                 className={cn(
                   "glass-surface grid divide-x divide-line overflow-hidden rounded-2xl border border-line bg-paper",
-                  rooms.length === 2 ? "grid-cols-2" : "grid-cols-3",
+                  // Four rooms make a square, not a row and one left alone.
+                  rooms.length % 2 === 0
+                    ? "grid-cols-2 [&>:nth-of-type(n+3)]:border-t [&>:nth-of-type(n+3)]:border-line"
+                    : "grid-cols-3",
                 )}
               >
                 <Crystal kind="card" />

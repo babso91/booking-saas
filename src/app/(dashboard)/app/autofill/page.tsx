@@ -7,7 +7,7 @@ import { areaIdentityOf } from "@/features/dashboard/area-identity";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = {
-  title: "Remplissage automatique",
+  title: "Liste d’attente",
 };
 
 export default async function AutofillPage() {
@@ -27,7 +27,6 @@ export default async function AutofillPage() {
     >
       <AutofillStudio
         key={`${user.id}:${business.id}`}
-        businessName={business.name}
         initialWaitlistEnabled={Boolean(settings?.waitlist_enabled)}
       />
     </AppShell>
