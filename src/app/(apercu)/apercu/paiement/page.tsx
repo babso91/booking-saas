@@ -13,7 +13,7 @@ import type { UniverseId } from "@/features/sites/universes";
 export const metadata = { title: "Paiement · Aperçu" };
 
 // Paying to book, on a fictional site: nothing is sent, no card is read.
-// ?regle=acompte|arrhes|total|empreinte, ?univers=mila|alma|nail-lab (none: the
+// ?regle=acompte|arrhes|total|empreinte|aucune (none: with the waiting list), ?univers=mila|alma|nail-lab (none: the
 // plain booking page), ?vivant=nuee (a living universe over it), ?pause=1.
 const revision = "50000000-0000-4000-8000-000000000001";
 const RULES: Record<string, PaymentPolicy> = {
@@ -90,7 +90,11 @@ export default async function PaymentPreviewPage({
     : null;
   return (
     <PaymentPreview
-      policy={RULES[String(regle)] ?? RULES.acompte!}
+      policy={
+        regle === "aucune"
+          ? { mode: "none" }
+          : (RULES[String(regle)] ?? RULES.acompte!)
+      }
       business={{
         slug: "apercu-paiement",
         name: config?.brand.name || "Studio Mila",
@@ -104,7 +108,7 @@ export default async function PaymentPreviewPage({
         minimumBookingNoticeMinutes: 0,
         today: businessToday("Europe/Paris"),
         maximumBookingAdvanceDays: 30,
-        waitlistEnabled: false,
+        waitlistEnabled: regle === "aucune",
         clientTerm: "client",
         requireClientPhone: false,
       }}

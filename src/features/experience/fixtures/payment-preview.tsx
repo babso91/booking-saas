@@ -19,7 +19,9 @@ import { installStripe, wait } from "./fake-stripe";
 // answers its own requests and draws a look-alike of the card's fields. The
 // journey itself is the real one.
 
-function installFakes(policy: PaymentPolicy, catalog: PublicCatalog) {
+type PreviewPolicy = PaymentPolicy | { mode: "none" };
+
+function installFakes(policy: PreviewPolicy, catalog: PublicCatalog) {
   const real = window.fetch.bind(window);
   const services = catalog.groups.flatMap((group) => group.services);
   let sent = 0;
@@ -35,6 +37,8 @@ function installFakes(policy: PaymentPolicy, catalog: PublicCatalog) {
     if (!url.pathname.startsWith("/api/")) return real(input, init);
     await wait(250);
     if (url.pathname.endsWith("/policy")) return answer(policy);
+    if (url.pathname === "/api/waitlist/requests")
+      return answer({ activeUntil: new Date().toISOString() });
     if (url.pathname.endsWith("/checkout")) {
       const { acceptedCents } = JSON.parse(String(init?.body));
       return answer({
@@ -112,7 +116,7 @@ export function PaymentPreview({
   paused,
 }: {
   paused: boolean;
-  policy: PaymentPolicy;
+  policy: PreviewPolicy;
   business: PublicBusiness;
   catalog: PublicCatalog;
   /** Her site around it, or her plain booking page. */

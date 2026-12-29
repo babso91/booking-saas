@@ -335,6 +335,7 @@ export function PublicBooking({
                   filter={filter}
                   onFilter={setFilter}
                   place={place}
+                  preview={preview}
                   servicePhoto={servicePhoto}
                 />
               ) : flow.step === "address" ? (

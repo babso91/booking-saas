@@ -420,6 +420,15 @@ export function useBookingFlow({
     };
   }, [preview, slug, serviceId, ruleReads]);
   const policy = rule?.serviceId === serviceId ? (rule?.policy ?? null) : null;
+  // An offer of the list is taken in one tap: neither a payment nor an
+  // address can be asked there, so those services do not propose it.
+  const waitlistOpen =
+    business.waitlistEnabled &&
+    (preview || (rule?.serviceId === serviceId && !rule?.policy)) &&
+    !(
+      travelConfig?.enabled &&
+      travelConfig.mobileServiceIds?.includes(serviceId ?? "")
+    );
   const [acceptedTerms, setAcceptedTerms] = useState<string | null>(null);
 
   const service = services.find((item) => item.id === serviceId) ?? null;
@@ -1256,6 +1265,8 @@ export function useBookingFlow({
     catalog,
     travelConfig,
     isMobileService,
+    /** She can ask to be told when a slot of this service is freed. */
+    waitlistOpen,
     services,
     step,
     /** Where a step is in her journey (1-based), and how many there are. */

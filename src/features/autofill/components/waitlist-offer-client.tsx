@@ -46,11 +46,12 @@ export function WaitlistOfferClient({ offerId }: { offerId: string }) {
       cache: "no-store",
     })
       .then(async (res) => {
-        const body = (await res.json().catch(() => ({}))) as WaitlistOffer & {
+        const body = (await res.json().catch(() => ({}))) as {
+          data?: WaitlistOffer;
           error?: { code?: string };
         };
         if (!active) return;
-        if (!res.ok) {
+        if (!res.ok || !body.data) {
           setState({
             kind: "error",
             message: waitlistPublicErrorMessage(
@@ -62,7 +63,7 @@ export function WaitlistOfferClient({ offerId }: { offerId: string }) {
         // Generate ONE stable requestId for this displayed offer snapshot so retries are idempotent.
         setState({
           kind: "ready",
-          offer: body,
+          offer: body.data,
           token,
           requestId: createIdempotencyKey(),
         });
@@ -101,18 +102,17 @@ export function WaitlistOfferClient({ offerId }: { offerId: string }) {
           }),
         },
       );
-      const body = (await res.json().catch(() => ({}))) as WaitlistOffer & {
-        offer?: WaitlistOffer;
+      const body = (await res.json().catch(() => ({}))) as {
+        data?: WaitlistOffer;
         error?: { code?: string };
       };
-      if (!res.ok) {
+      if (!res.ok || !body.data) {
         setClaimError(waitlistPublicErrorMessage(body.error?.code));
         setClaimState("idle");
         return;
       }
-      const nextOffer = body.offer ?? body;
       setClaimState("success");
-      setState({ kind: "ready", offer: nextOffer, token, requestId });
+      setState({ kind: "ready", offer: body.data, token, requestId });
     } catch {
       setClaimError(waitlistPublicErrorMessage());
       setClaimState("idle");
@@ -158,6 +158,8 @@ export function WaitlistOfferClient({ offerId }: { offerId: string }) {
                     month: "long",
                     hour: "2-digit",
                     minute: "2-digit",
+                    // The business's own clock, wherever this is read.
+                    timeZone: state.offer.timezone,
                   }).format(new Date(state.offer.startsAt))}
                 </span>
               </div>

@@ -31,7 +31,7 @@ export function WaitlistConfirmClient() {
     })
       .then(async (res) => {
         const body = (await res.json().catch(() => ({}))) as {
-          activeUntil?: string;
+          data?: { activeUntil?: string };
           error?: { code?: string };
         };
         if (!active) return;
@@ -46,7 +46,7 @@ export function WaitlistConfirmClient() {
         }
         setState({
           kind: "confirmed",
-          activeUntil: body.activeUntil ?? "",
+          activeUntil: body.data?.activeUntil ?? "",
         });
       })
       .catch(() => {

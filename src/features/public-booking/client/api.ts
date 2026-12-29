@@ -12,6 +12,7 @@ import type {
   PublicTravelConfigDto,
   ServiceAddressInput,
 } from "@/features/travel-zones/schemas/travel";
+import type { WaitlistRequestInput } from "@/features/waitlist-server/schemas";
 import type { AppErrorCode } from "@/lib/errors";
 
 // The public booking routes (docs/PUBLIC_BOOKING_CONTRACT.md), called from
@@ -268,6 +269,20 @@ const post = (body: unknown): RequestInit => ({
   headers: { "Content-Type": "application/json" },
   body: JSON.stringify(body),
 });
+
+export type WaitlistCommand = Omit<WaitlistRequestInput, "requestId">;
+
+/** On the waiting list: nothing is held, an e-mail asks to confirm first. */
+export function postWaitlistRequest(
+  command: WaitlistCommand,
+  requestId: string,
+) {
+  return request<{ activeUntil: string }>(
+    "/api/waitlist/requests",
+    post({ ...command, requestId }),
+    BOOKING_TIMEOUT_MS,
+  );
+}
 
 /**
  * Holds the slot while she pays: same request id and body, same checkout.
