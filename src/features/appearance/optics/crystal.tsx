@@ -133,9 +133,10 @@ function Surface({
         bendMode: kind === "dial" ? "bezel" : "edge",
         refraction: finish.bend ?? 1.2,
         tintColor: dock
-          ? kind === "rail"
-            ? "light-dark(var(--ink),var(--paper-raised))"
-            : "var(--paper-raised)"
+          ? finish.barColor ||
+            (kind === "rail"
+              ? "light-dark(var(--ink),var(--paper-raised))"
+              : "var(--paper-raised)")
           : panel
             ? "var(--paper-raised)"
             : finish.glassColor
@@ -151,7 +152,16 @@ function Surface({
         cursorLight: !auto || dock,
         shadow: panel ? 0 : 0.32,
       }) as const,
-    [kind, dock, panel, auto, light, finish.bend, finish.glassColor],
+    [
+      kind,
+      dock,
+      panel,
+      auto,
+      light,
+      finish.bend,
+      finish.glassColor,
+      finish.barColor,
+    ],
   );
   return (
     <span

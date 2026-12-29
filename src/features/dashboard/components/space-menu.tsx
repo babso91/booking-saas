@@ -176,7 +176,7 @@ export function SpaceMenu({
                   "glass-surface grid divide-x divide-line overflow-hidden rounded-2xl border border-line bg-paper",
                   // Four rooms make a square, not a row and one left alone.
                   rooms.length % 2 === 0
-                    ? "grid-cols-2 [&>:nth-of-type(n+3)]:border-t [&>:nth-of-type(n+3)]:border-line"
+                    ? "grid-cols-2 [&>:nth-of-type(even)]:border-e-0 [&>:nth-of-type(n+3)]:border-t [&>:nth-of-type(n+3)]:border-line"
                     : "grid-cols-3",
                 )}
               >

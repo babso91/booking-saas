@@ -221,6 +221,9 @@ export function DashboardPreview() {
       reflections,
       quality,
       glassColor,
+      iconColor,
+      barColor,
+      tabColor,
       dateNavigation,
     } = finish;
     const optics = {
@@ -230,9 +233,12 @@ export function DashboardPreview() {
       reflections,
       quality,
       glassColor,
+      iconColor,
+      barColor,
+      tabColor,
       dateNavigation,
     };
-    if (Object.values(optics).some((v) => v !== undefined))
+    if (Object.values(optics).some((v) => v))
       url.searchParams.set("verre", JSON.stringify(optics));
     if (url.href !== before) window.history.replaceState(null, "", url);
   }, [appearance, finish]);

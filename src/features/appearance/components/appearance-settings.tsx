@@ -561,6 +561,48 @@ export function AppearanceSettings({
             </p>
           </Group>
 
+          <Group
+            legend="Barre et icônes"
+            description="Laisse sur Auto pour suivre ton univers. Une couleur trop proche du fond est un peu renforcée pour qu’on voie bien les icônes."
+          >
+            <div className="grid gap-2 sm:grid-cols-3">
+              {(
+                [
+                  ["iconColor", "Icônes"],
+                  ["barColor", "Barre"],
+                  ["tabColor", "Onglet ouvert"],
+                ] as const
+              ).map(([key, label]) => (
+                <div
+                  key={key}
+                  className="glass-surface relative flex min-h-14 items-center justify-between gap-2 rounded-2xl border border-line bg-paper-raised pr-2 pl-3 text-sm text-ink"
+                >
+                  <Crystal kind="card" />
+                  <label className="flex min-h-11 min-w-0 cursor-pointer items-center gap-2.5 font-medium">
+                    <input
+                      type="color"
+                      value={finish[key] || (appearance.accent ?? own)}
+                      onChange={(event) =>
+                        changeFinish({ [key]: event.currentTarget.value })
+                      }
+                      className="size-8 shrink-0 cursor-pointer rounded-lg border border-line bg-transparent"
+                    />
+                    {label}
+                  </label>
+                  <button
+                    type="button"
+                    aria-label={`${label} : couleur automatique`}
+                    aria-pressed={!finish[key]}
+                    onClick={() => changeFinish({ [key]: "" })}
+                    className="min-h-11 shrink-0 cursor-pointer rounded-full px-3 text-ink-soft aria-pressed:font-semibold aria-pressed:text-ink"
+                  >
+                    Auto
+                  </button>
+                </div>
+              ))}
+            </div>
+          </Group>
+
           <Group legend="Badge des notifications">
             <div className="flex flex-wrap gap-2">
               <Choice
@@ -673,18 +715,22 @@ function Group({
   const id = useId();
   return (
     <fieldset
-      className="flex flex-col gap-3"
+      className="min-w-0"
       aria-describedby={description ? id : undefined}
     >
       <legend className="mb-3 font-display text-[22px] leading-tight text-ink">
         {legend}
       </legend>
-      {description ? (
-        <p id={id} className="-mt-2 text-[13.5px] text-ink-soft">
-          {description}
-        </p>
-      ) : null}
-      {children}
+      {/* A fieldset rebuilds its content when a child of its own comes or goes,
+          and Chrome then closes the colour picker open inside. */}
+      <div className="flex min-w-0 flex-col gap-3">
+        {description ? (
+          <p id={id} className="-mt-2 text-[13.5px] text-ink-soft">
+            {description}
+          </p>
+        ) : null}
+        {children}
+      </div>
     </fieldset>
   );
 }
