@@ -14,8 +14,8 @@ concurrency:
 
 # The database suites run side by side, each on its own real Supabase stack
 # (PostgreSQL, Auth, PostgREST, Mailpit), started from scratch with every
-# migration applied. Same tests as one long job, in about half the time:
-# migrations and upgrade, the PostgreSQL suite in two shards, the browser.
+# migration applied. Same tests as one long job, in far less time: migrations
+# and upgrade, the PostgreSQL suite in two shards, the browser in four.
 
 env:
   SUPABASE_EXCLUDE: studio,imgproxy,vector,logflare,realtime,edge-runtime,supavisor,postgres-meta
@@ -84,8 +84,13 @@ jobs:
         run: npx supabase stop --no-backup
 
   browser:
-    name: Browser journeys
+    name: Browser journeys (${{ matrix.shard }}/4)
     runs-on: ubuntu-latest
+    strategy:
+      # Every part always reports: one failing never hides another's.
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -116,13 +121,14 @@ jobs:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
       - run: npx playwright install --with-deps chromium
-      - run: npm run test:e2e
+      # Split by file; each part on its own server and database.
+      - run: npm run test:e2e -- --shard=${{ matrix.shard }}/4
       # Screens as the browser tests saw them, real data: for review only.
       - name: Upload screen captures
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: screens
+          name: screens-${{ matrix.shard }}
           path: test-results/screens
           if-no-files-found: ignore
       - name: Stop local Supabase
