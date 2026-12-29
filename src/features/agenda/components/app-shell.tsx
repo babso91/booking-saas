@@ -284,7 +284,7 @@ function AreaFrame({ business, current = "agenda", children }: ShellProps) {
             href={AUTOFILL}
             className={item("autofill")}
           >
-            <BellIcon size={18} /> Remplissage
+            <BellIcon size={18} /> Liste d’attente
           </RoomLink>
           <RoomLink
             section="hours"

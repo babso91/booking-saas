@@ -1,23 +1,22 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useState, useTransition } from "react";
 
 import { Button, type ButtonState } from "@/components/ui/button";
+import { ChoiceChips } from "@/components/ui/choice-chips";
 import { Notice } from "@/components/ui/notice";
-import { SelectField } from "@/components/ui/select-field";
 import { Switch } from "@/components/ui/switch";
+import { useDashboardStyle } from "@/features/appearance/components/appearance-provider";
 import { setWaitlistEnabledAction } from "@/features/booking-policy/actions";
 import { useClientWords } from "@/features/experience/studio/wording";
 import {
   estimateCampaignAction,
   scheduleCampaignAction,
 } from "@/features/growth-server/actions";
+import room from "@/features/money/components/money.module.css";
+import { cn } from "@/lib/cn";
 
-import {
-  RETENTION_PRESETS,
-  estimateAutofillMonthlyRoi,
-  type RetentionPreset,
-} from "../presets";
+import { RETENTION_DELAYS, RETENTION_MESSAGE } from "../presets";
 import { autofillErrorMessage, createIdempotencyKey } from "../request-id";
 
 type EstimateResult = {
@@ -34,14 +33,22 @@ type ActiveEstimate = {
   requestId: string;
 };
 
+const accountActions = {
+  setWaitlistEnabled: setWaitlistEnabledAction,
+  estimateCampaign: estimateCampaignAction,
+  scheduleCampaign: scheduleCampaignAction,
+};
+
 export function AutofillStudio({
-  businessName,
   initialWaitlistEnabled,
+  actions = accountActions,
 }: {
-  businessName: string;
   initialWaitlistEnabled: boolean;
+  /** The preview brings its own: it must never write to an account. */
+  actions?: typeof accountActions;
 }) {
-  const { client, clients, Clients } = useClientWords();
+  const look = useDashboardStyle();
+  const { client, clients } = useClientWords();
 
   const [waitlistEnabled, setWaitlistEnabled] = useState(
     initialWaitlistEnabled,
@@ -50,26 +57,9 @@ export function AutofillStudio({
   const [waitlistError, setWaitlistError] = useState<string | null>(null);
   const [waitlistPending, startWaitlistTransition] = useTransition();
 
-  const [slotsPerMonth, setSlotsPerMonth] = useState(3);
-  const [avgTicket, setAvgTicket] = useState(65);
-  const roi = useMemo(
-    () =>
-      estimateAutofillMonthlyRoi({
-        recoveredSlotsPerMonth: slotsPerMonth,
-        averageTicketEuros: avgTicket,
-        planPriceEuros: 29,
-      }),
-    [slotsPerMonth, avgTicket],
-  );
-
-  const [selectedPreset, setSelectedPreset] = useState<RetentionPreset>(
-    RETENTION_PRESETS[0]!,
-  );
-  const [inactiveDays, setInactiveDays] = useState(
-    RETENTION_PRESETS[0]!.inactiveDays,
-  );
+  const [inactiveDays, setInactiveDays] = useState(42);
   const [channel, setChannel] = useState<"email" | "sms">("email");
-  const [message, setMessage] = useState(RETENTION_PRESETS[0]!.message);
+  const [message, setMessage] = useState(RETENTION_MESSAGE);
   const [activeEstimate, setActiveEstimate] = useState<ActiveEstimate | null>(
     null,
   );
@@ -82,29 +72,16 @@ export function AutofillStudio({
     setWaitlistError(null);
     setWaitlistFeedback(null);
     startWaitlistTransition(async () => {
-      const res = await setWaitlistEnabledAction({ enabled: next });
+      const res = await actions.setWaitlistEnabled({ enabled: next });
       if (!res.ok) {
         setWaitlistError(autofillErrorMessage(res.error.code));
         return;
       }
       setWaitlistEnabled(next);
       setWaitlistFeedback(
-        next
-          ? `Liste d’attente activée : tes ${clients} peuvent s’inscrire dès que ton agenda est complet.`
-          : "Liste d’attente mise en pause.",
+        next ? "Liste d’attente activée." : "Liste d’attente en pause.",
       );
     });
-  }
-
-  function applyPreset(preset: RetentionPreset) {
-    setSelectedPreset(preset);
-    setInactiveDays(preset.inactiveDays);
-    setMessage(preset.message);
-    setActiveEstimate(null);
-    setCampaignFeedback(null);
-    setCampaignError(null);
-    setEstimateState("idle");
-    setScheduleState("idle");
   }
 
   async function handleEstimate() {
@@ -112,7 +89,7 @@ export function AutofillStudio({
     setCampaignFeedback(null);
     setEstimateState("loading");
     try {
-      const res = await estimateCampaignAction({
+      const res = await actions.estimateCampaign({
         criteria: { kind: "reactivation", inactiveDays },
         channel,
         message,
@@ -149,20 +126,20 @@ export function AutofillStudio({
     setCampaignFeedback(null);
     setScheduleState("loading");
     try {
-      const res = await scheduleCampaignAction({
+      const res = await actions.scheduleCampaign({
         estimateId: activeEstimate.estimateId,
         maxUnits: Math.max(1, activeEstimate.estimatedUnits),
         requestId: activeEstimate.requestId,
       });
       if (!res.ok) {
         setCampaignError(autofillErrorMessage(res.error.code));
+        // Too old to be used: she counts again. Other failures keep their requestId.
+        if (res.error.code === "estimate_stale") setActiveEstimate(null);
         setScheduleState("idle");
         return;
       }
       setScheduleState("success");
-      setCampaignFeedback(
-        "Relance douce planifiée (envois en mode simulation sans frais tant que le canal marketing réel n’est pas activé).",
-      );
+      setCampaignFeedback("Essai lancé. Aucun message n’a été envoyé.");
       setActiveEstimate(null);
       window.setTimeout(() => setScheduleState("idle"), 1200);
     } catch {
@@ -172,232 +149,156 @@ export function AutofillStudio({
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-4 py-6 sm:px-6">
-      <header className="flex flex-col gap-2">
-        <p className="text-[12px] font-semibold tracking-[0.14em] text-accent uppercase">
-          Remplissage automatique · {businessName}
-        </p>
-        <h1 className="font-display text-[28px] leading-tight text-ink sm:text-[32px]">
-          Comble les annulations & fais revenir tes {clients}
-        </h1>
-        <p className="max-w-2xl text-[14.5px] text-ink-soft">
-          Chaque créneau annulé est automatiquement proposé au premier {client}{" "}
-          inscrit en liste d’attente, et tes relances douces rappellent tes{" "}
-          {clients} réguliers au bon rythme.
-        </p>
-      </header>
+    <div data-look={look} className={room.room}>
+      <div
+        className={room.scroll}
+        tabIndex={0}
+        role="region"
+        aria-label="Liste d’attente"
+      >
+        <div className={cn(room.page, "flex! max-w-3xl! flex-col gap-9!")}>
+          <header className={room.head}>
+            <h1>Liste d’attente</h1>
+          </header>
 
-      <section className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_320px]">
-        <div className="liquid-card flex flex-col gap-4 rounded-2xl border border-line bg-paper-raised p-5">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h2 className="text-[17px] font-semibold text-ink">
-                1. Liste d’attente automatique sur annulation
-              </h2>
-              <p className="mt-0.5 text-[13.5px] text-ink-soft">
-                Ordre d’arrivée équitable · Lien prioritaire 20 min · Zéro
-                risque de double réservation.
-              </p>
-            </div>
-            <label className="inline-flex cursor-pointer items-center gap-3 text-[14px] font-semibold text-ink">
-              <span>
-                {waitlistEnabled ? "Activée" : "Activer la liste d’attente"}
+          <section
+            aria-labelledby="waitlist-title"
+            className="flex flex-col gap-4"
+          >
+            <label className="flex min-h-11 cursor-pointer items-center justify-between gap-4">
+              <span
+                id="waitlist-title"
+                className="text-[19px] leading-snug font-semibold text-ink"
+              >
+                Proposer les créneaux qui se libèrent
               </span>
               <Switch
-                aria-label="Activer la liste d’attente"
+                aria-labelledby="waitlist-title"
                 checked={waitlistEnabled}
                 disabled={waitlistPending}
                 onChange={(e) => handleToggleWaitlist(e.target.checked)}
               />
             </label>
-          </div>
-
-          <ul className="grid gap-2.5 text-[13px] text-ink-soft sm:grid-cols-3">
-            <li className="rounded-xl bg-paper p-3">
-              <strong className="block text-ink">1. Inscription simple</strong>
-              Quand ton planning est plein, chaque {client} choisit ses créneaux
-              souhaités depuis ta page.
-            </li>
-            <li className="rounded-xl bg-paper p-3">
-              <strong className="block text-ink">2. Alerte automatique</strong>
-              Dès qu’un rendez-vous s’annule ou se décale, le premier {
-                client
-              }{" "}
-              compatible reçoit un lien en 1 clic.
-            </li>
-            <li className="rounded-xl bg-paper p-3">
-              <strong className="block text-ink">3. Créneau rempli</strong>
-              Sans réservation sous 20 min, le créneau passe automatiquement au
-              suivant.
-            </li>
-          </ul>
-
-          {waitlistError ? <Notice tone="error">{waitlistError}</Notice> : null}
-          {waitlistFeedback ? (
-            <Notice tone="success">{waitlistFeedback}</Notice>
-          ) : null}
-        </div>
-
-        <aside className="liquid-card flex flex-col gap-3 rounded-2xl border border-line bg-paper-raised p-5">
-          <p className="text-[12px] font-semibold tracking-[0.12em] text-accent uppercase">
-            Revenus récupérés / mois
-          </p>
-          <div className="grid grid-cols-2 gap-2.5">
-            <label className="flex flex-col gap-1 text-[12px] text-ink-soft">
-              Trous remplis / mois
-              <input
-                type="number"
-                min={1}
-                max={30}
-                value={slotsPerMonth}
-                onChange={(e) =>
-                  setSlotsPerMonth(Math.max(1, Number(e.target.value) || 1))
-                }
-                className="h-10 rounded-xl border border-line bg-paper px-2.5 text-[14px] font-semibold text-ink tabular-nums"
-              />
-            </label>
-            <label className="flex flex-col gap-1 text-[12px] text-ink-soft">
-              Panier moyen (€)
-              <input
-                type="number"
-                min={10}
-                max={500}
-                value={avgTicket}
-                onChange={(e) =>
-                  setAvgTicket(Math.max(10, Number(e.target.value) || 10))
-                }
-                className="h-10 rounded-xl border border-line bg-paper px-2.5 text-[14px] font-semibold text-ink tabular-nums"
-              />
-            </label>
-          </div>
-          <div className="rounded-xl bg-sand p-3.5">
-            <p className="text-[24px] font-bold text-ink tabular-nums">
-              +{roi.monthlyRevenueEuros} € / mois
+            <p className="max-w-[60ch] text-[15px] text-ink-soft">
+              Quand un rendez-vous s’annule, la première personne inscrite à qui
+              l’horaire convient reçoit un e-mail. Sans réponse en 20 minutes,
+              c’est au tour de la suivante. Le créneau reste ouvert à tout le
+              monde pendant ce temps.
             </p>
-            <p className="mt-0.5 text-[12.5px] text-ink-soft">
-              Soit <strong>{roi.paybackMultiplier}×</strong> ton abonnement
-              Higani (29 €) rentabilisé automatiquement.
-            </p>
-          </div>
-        </aside>
-      </section>
+            <Notice>
+              Le bouton pour s’inscrire n’est pas encore sur ta page de
+              réservation. Tu peux déjà faire ton choix ici.
+            </Notice>
+            {waitlistError ? (
+              <Notice tone="error">{waitlistError}</Notice>
+            ) : null}
+            {waitlistFeedback ? (
+              <Notice tone="success">{waitlistFeedback}</Notice>
+            ) : null}
+          </section>
 
-      <section className="liquid-card flex flex-col gap-4 rounded-2xl border border-line bg-paper-raised p-5">
-        <div>
-          <h2 className="text-[17px] font-semibold text-ink">
-            2. Relances douces & {clients} qui n’ont pas repris rendez-vous
-          </h2>
-          <p className="mt-0.5 text-[13.5px] text-ink-soft">
-            Exclut automatiquement les {clients} ayant déjà un rendez-vous à
-            venir, les visites annulées, les personnes sans accord commercial et
-            celles contactées depuis moins de 14 jours.
-          </p>
-        </div>
-
-        <div className="flex flex-wrap gap-2">
-          {RETENTION_PRESETS.map((preset) => (
-            <button
-              key={preset.id}
-              type="button"
-              onClick={() => applyPreset(preset)}
-              className={`rounded-xl px-3.5 py-2 text-left text-[13px] font-medium transition-colors ${
-                selectedPreset.id === preset.id
-                  ? "bg-accent-soft text-accent-strong"
-                  : "border border-line bg-paper text-ink hover:bg-sand"
-              }`}
-            >
-              <span className="block text-[11px] font-semibold uppercase opacity-80">
-                {preset.craft}
-              </span>
-              {preset.label.replace("Clients", Clients)}
-            </button>
-          ))}
-        </div>
-
-        <div className="grid gap-4 sm:grid-cols-2">
-          <label className="flex flex-col gap-2 text-[15px] font-medium text-ink">
-            Sans rendez-vous depuis au moins (jours)
-            <input
-              type="number"
-              min={7}
-              max={365}
-              value={inactiveDays}
-              onChange={(e) => {
-                setInactiveDays(Math.max(7, Number(e.target.value) || 21));
-                setActiveEstimate(null);
-              }}
-              className="h-14 rounded-2xl border border-line bg-paper-raised px-4 text-[16px] text-ink tabular-nums"
-            />
-          </label>
-          <SelectField
-            label="Canal d’envoi"
-            value={channel}
-            onChange={(e) => {
-              setChannel(e.target.value as "email" | "sms");
-              setActiveEstimate(null);
-            }}
+          <section
+            aria-labelledby="reminder-title"
+            className="flex flex-col gap-5 border-t border-line pt-8"
           >
-            <option value="email">E-mail (avec lien de désinscription)</option>
-            <option value="sms">SMS court</option>
-          </SelectField>
-          <label className="flex flex-col gap-2 text-[15px] font-medium text-ink sm:col-span-2">
-            Message de relance
-            <textarea
-              rows={3}
-              value={message}
-              onChange={(e) => {
-                setMessage(e.target.value);
-                setActiveEstimate(null);
-              }}
-              className="rounded-2xl border border-line bg-paper p-3.5 text-[15px] text-ink"
-            />
-          </label>
-        </div>
-
-        {campaignError ? <Notice tone="error">{campaignError}</Notice> : null}
-        {campaignFeedback ? (
-          <Notice tone="success">{campaignFeedback}</Notice>
-        ) : null}
-
-        {activeEstimate ? (
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-paper p-4">
-            <div className="text-[13.5px]">
-              <p className="font-semibold text-ink">
-                {activeEstimate.eligibleCount}{" "}
-                {activeEstimate.eligibleCount > 1 ? clients : client} éligible
-                {activeEstimate.eligibleCount > 1 ? "s" : ""} ·{" "}
-                {activeEstimate.estimatedUnits} envoi(s) estimé(s)
-              </p>
-              <p className="text-[12.5px] text-ink-soft">
-                Estimation valable 15 minutes · Envois en mode simulation sans
-                frais tant que le canal marketing réel n’est pas activé.
+            <div className="flex flex-col gap-2">
+              <h2
+                id="reminder-title"
+                className="text-[19px] leading-snug font-semibold text-ink"
+              >
+                Faire revenir tes {clients}
+              </h2>
+              <p className="max-w-[60ch] text-[15px] text-ink-soft">
+                Seulement les personnes qui ont accepté tes messages, sans
+                rendez-vous à venir et pas contactées depuis 14 jours.
               </p>
             </div>
-            <Button
-              size="md"
-              state={scheduleState}
-              loadingLabel="Planification…"
-              successLabel="Planifiée"
-              disabled={activeEstimate.eligibleCount === 0}
-              onClick={() => void handleSchedule()}
-            >
-              Planifier la relance
-            </Button>
-          </div>
-        ) : null}
+            <Notice>
+              Les messages ne partent pas encore : pour l’instant, c’est un
+              essai et personne ne reçoit rien.
+            </Notice>
 
-        <div className="flex justify-end">
-          <Button
-            size="md"
-            state={estimateState}
-            loadingLabel="Calcul en cours…"
-            successLabel="Calculé"
-            onClick={() => void handleEstimate()}
-          >
-            Voir combien de {clients} sont éligibles
-          </Button>
+            <ChoiceChips
+              legend="Dernier rendez-vous il y a plus de"
+              name="autofill-days"
+              value={inactiveDays}
+              options={RETENTION_DELAYS}
+              onChange={(days) => {
+                setInactiveDays(days);
+                setActiveEstimate(null);
+              }}
+            />
+            <ChoiceChips
+              legend="Envoyer par"
+              name="autofill-channel"
+              value={channel}
+              options={[
+                { value: "email", label: "E-mail" },
+                { value: "sms", label: "SMS" },
+              ]}
+              onChange={(next) => {
+                setChannel(next);
+                setActiveEstimate(null);
+              }}
+            />
+            <label className="flex flex-col gap-2 text-[15px] font-medium text-ink">
+              Ton message
+              <textarea
+                rows={4}
+                value={message}
+                onChange={(e) => {
+                  setMessage(e.target.value);
+                  setActiveEstimate(null);
+                }}
+                className="rounded-2xl border border-line bg-paper-raised p-3.5 text-[16px] font-normal text-ink"
+              />
+            </label>
+
+            {campaignError ? (
+              <Notice tone="error">{campaignError}</Notice>
+            ) : null}
+            {campaignFeedback ? (
+              <Notice tone="success">{campaignFeedback}</Notice>
+            ) : null}
+
+            {activeEstimate ? (
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <p
+                  role="status"
+                  className="text-[19px] font-semibold text-ink tabular-nums"
+                >
+                  {activeEstimate.eligibleCount === 0
+                    ? "Personne pour l’instant"
+                    : `${activeEstimate.eligibleCount} ${
+                        activeEstimate.eligibleCount > 1 ? clients : client
+                      }`}
+                </p>
+                <Button
+                  size="md"
+                  state={scheduleState}
+                  loadingLabel="Essai en cours…"
+                  successLabel="Essai lancé"
+                  disabled={activeEstimate.eligibleCount === 0}
+                  onClick={() => void handleSchedule()}
+                >
+                  Lancer l’essai
+                </Button>
+              </div>
+            ) : (
+              <Button
+                size="md"
+                state={estimateState}
+                loadingLabel="Je compte…"
+                successLabel="Compté"
+                onClick={() => void handleEstimate()}
+                className="self-start max-sm:w-full"
+              >
+                Voir combien de {clients}
+              </Button>
+            )}
+          </section>
         </div>
-      </section>
+      </div>
     </div>
   );
 }

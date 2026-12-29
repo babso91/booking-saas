@@ -31,11 +31,13 @@ import {
   APPEARANCE_COOKIE,
   appearanceCss,
   DELIVERED_STYLES,
+  paletteFor,
   type Appearance,
 } from "../appearance";
 import type { StyleId } from "../palettes";
 import { FinishProvider, useFinish } from "./finish-provider";
 import type { Finish } from "../finish";
+import { ownColorsCss, type RoomColors } from "../own-colors";
 import { dayRoom, dayTones } from "@/features/dashboard/vivante/tones";
 import { recordSheetTrigger } from "@/components/ui/sheet-motion";
 import { LiquidFilters } from "../optics/liquid-filters";
@@ -94,12 +96,26 @@ function AppearanceFrame({
     const day =
       appearance.style === "studio" &&
       dayTones(finish.opening, appearance.accent);
-    return day
-      ? `[data-appearance]{${Object.entries(dayRoom(day))
-          .map(([name, value]) => `${name}:${value}`)
-          .join(";")}}`
-      : "";
-  }, [appearance.style, appearance.accent, finish.opening]);
+    const worn = day ? dayRoom(day) : null;
+    const { style, ambiance, accent } = appearance;
+    const glass = appearance.mode === "glass";
+    const of = (light: "light" | "dark"): RoomColors =>
+      worn
+        ? {
+            paper: worn["--paper"]!,
+            paperRaised: worn["--paper-raised"]!,
+            ink: worn["--ink"]!,
+          }
+        : paletteFor(style, ambiance, glass ? "glass" : light, accent, light);
+    return (
+      (worn
+        ? `[data-appearance]{${Object.entries(worn)
+            .map(([name, value]) => `${name}:${value}`)
+            .join(";")}}`
+        : "") +
+      ownColorsCss(finish, { light: of("light"), dark: of("dark") }, glass)
+    );
+  }, [appearance, finish]);
 
   useLayoutEffect(() => {
     const root = document.documentElement;

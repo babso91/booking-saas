@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 const toggleWaitlistMock = vi.fn().mockResolvedValue({ ok: true, data: {} });
@@ -28,29 +28,15 @@ import { ClientTermProvider } from "@/features/experience/studio/wording";
 import { CLIENTE } from "@/features/wording/model";
 
 import { AutofillStudio } from "./components/autofill-studio";
-import {
-  RETENTION_PRESETS,
-  estimateAutofillMonthlyRoi,
-  extractHashToken,
-} from "./presets";
+import { extractHashToken } from "./presets";
 import { autofillErrorMessage, createIdempotencyKey } from "./request-id";
 
 describe("autofill & retention studio", () => {
-  it("computes monthly ROI, extracts hash token, and generates unique v4 requestIds", () => {
-    const roi = estimateAutofillMonthlyRoi({
-      recoveredSlotsPerMonth: 3,
-      averageTicketEuros: 60,
-      planPriceEuros: 29,
-    });
-    expect(roi.monthlyRevenueEuros).toBe(180);
-    expect(roi.netGainEuros).toBe(151);
-    expect(roi.paybackMultiplier).toBe(6.2);
-
+  it("extracts hash token, and generates unique v4 requestIds", () => {
     expect(extractHashToken("#t=0123456789abcdef0123456789abcdef")).toBe(
       "0123456789abcdef0123456789abcdef",
     );
     expect(extractHashToken("#t=short")).toBeNull();
-    expect(RETENTION_PRESETS.length).toBeGreaterThanOrEqual(5);
 
     const k1 = createIdempotencyKey();
     const k2 = createIdempotencyKey();
@@ -72,47 +58,62 @@ describe("autofill & retention studio", () => {
 
     render(
       <ClientTermProvider term={CLIENTE}>
-        <AutofillStudio
-          businessName="Atelier Camille"
-          initialWaitlistEnabled={false}
-        />
+        <AutofillStudio initialWaitlistEnabled={false} />
       </ClientTermProvider>,
     );
 
+    expect(screen.getByText("Faire revenir tes clientes")).toBeTruthy();
+
+    // The frame never scrolls: without its own scroller the room is stuck.
     expect(
-      screen.getByText(/Comble les annulations & fais revenir tes clientes/),
-    ).toBeTruthy();
+      screen.getByRole("region", { name: "Liste d’attente" }).className,
+    ).toContain("scroll");
 
     fireEvent.click(
-      screen.getByRole("switch", { name: /Activer la liste d’attente/i }),
+      screen.getByRole("switch", { name: /créneaux qui se libèrent/i }),
     );
     expect(await screen.findByText(/Liste d’attente activée/)).toBeTruthy();
     expect(toggleWaitlistMock).toHaveBeenCalledWith({ enabled: true });
 
     fireEvent.click(
       screen.getByRole("button", {
-        name: /Voir combien de clientes sont éligibles/i,
+        name: /Voir combien de clientes/i,
       }),
     );
-    expect(await screen.findByText(/14 clientes éligibles/)).toBeTruthy();
+    expect(await screen.findByText("14 clientes")).toBeTruthy();
 
     // First schedule click fails -> raw server error is NOT displayed, friendly French error IS.
-    fireEvent.click(
-      screen.getByRole("button", { name: /Planifier la relance/i }),
-    );
+    fireEvent.click(screen.getByRole("button", { name: /Lancer l’essai/i }));
     expect(
       await screen.findByText(/Trop de tentatives en peu de temps/),
     ).toBeTruthy();
     expect(screen.queryByText(/RAW SERVER ERROR/)).toBeNull();
 
     // Retry on the SAME estimate MUST send the EXACT SAME requestId!
-    fireEvent.click(
-      screen.getByRole("button", { name: /Planifier la relance/i }),
-    );
-    expect(await screen.findByText(/Relance douce planifiée/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /Lancer l’essai/i }));
+    expect(
+      await screen.findByText(/Aucun message n’a été envoyé/),
+    ).toBeTruthy();
     expect(scheduleMock).toHaveBeenCalledTimes(2);
     const firstArg = scheduleMock.mock.calls[0]?.[0] as { requestId: string };
     const secondArg = scheduleMock.mock.calls[1]?.[0] as { requestId: string };
     expect(firstArg.requestId).toBe(secondArg.requestId);
+  });
+
+  it("lets her count again when the estimate is too old", async () => {
+    scheduleMock.mockResolvedValueOnce({
+      ok: false,
+      error: { code: "estimate_stale" },
+    });
+    const { container } = render(
+      <AutofillStudio initialWaitlistEnabled={false} />,
+    );
+    const page = within(container);
+    fireEvent.click(page.getByRole("button", { name: /Voir combien/ }));
+    fireEvent.click(await page.findByRole("button", { name: /Lancer/ }));
+    expect(
+      await page.findByRole("button", { name: /Voir combien|Compté/ }),
+    ).toBeTruthy();
+    expect(page.queryByRole("button", { name: /Lancer/ })).toBeNull();
   });
 });

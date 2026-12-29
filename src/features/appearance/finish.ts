@@ -16,6 +16,9 @@ export const openingNames = {
   couleur: "Vivante, en couleur",
 } as const;
 
+/** "" leaves it to her universe. */
+const ownColor = z.union([z.literal(""), z.string().regex(/^#[0-9a-f]{6}$/i)]);
+
 export const finishOptions = z.object({
   opening: z.enum(["affiche", "nuit", "jour", "couleur"]),
   material: z.enum(["clear", "frost", "tinted"]).optional(),
@@ -23,9 +26,10 @@ export const finishOptions = z.object({
   bend: z.number().min(0.4).max(2).optional(),
   reflections: z.number().min(0.4).max(1.6).optional(),
   quality: z.enum(["auto", "eco", "high"]).optional(),
-  glassColor: z
-    .union([z.literal(""), z.string().regex(/^#[0-9a-f]{6}$/i)])
-    .optional(),
+  glassColor: ownColor.optional(),
+  iconColor: ownColor,
+  barColor: ownColor,
+  tabColor: ownColor,
   dateNavigation: z.enum(["strip", "reel"]).optional(),
   tabs: z.enum(["original", "wave", "beam", "orbit", "rise"]),
   lighting: z.enum(["light", "dark", "system"]),
@@ -36,6 +40,9 @@ export const finishOptions = z.object({
 export type Finish = z.infer<typeof finishOptions>;
 export const defaultFinish: Finish = {
   opening: "affiche",
+  iconColor: "",
+  barColor: "",
+  tabColor: "",
   tabs: "original",
   lighting: "light",
   backdrop: "plain",
@@ -68,6 +75,9 @@ export function readFinish(
     quality: option("quality"),
     glassColor: option("glassColor"),
     dateNavigation: option("dateNavigation"),
+    iconColor: option("iconColor"),
+    barColor: option("barColor"),
+    tabColor: option("tabColor"),
     tabs: option("tabs"),
     lighting: option("lighting"),
     backdrop: option("backdrop"),

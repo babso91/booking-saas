@@ -49,7 +49,7 @@ export function FinishProvider({
       // Keep local feedback immediate while coalescing colour/slider writes.
       if (
         "transparency" in pending.current ||
-        "glassColor" in pending.current ||
+        Object.keys(pending.current).some((key) => key.endsWith("Color")) ||
         "bend" in pending.current ||
         "reflections" in pending.current
       ) {

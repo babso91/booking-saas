@@ -7,6 +7,7 @@ import {
   useEffect,
   useMemo,
   useState,
+  type ComponentProps,
   type MouseEvent,
 } from "react";
 import { useSearchParams } from "next/navigation";
@@ -48,6 +49,7 @@ import { LoyaltyActionsContext } from "@/features/loyalty/client/loyalty-actions
 import { LoyaltySettings } from "@/features/loyalty/components/loyalty-settings";
 import { EmailsRoom } from "@/features/notifications/look/studio/emails-room";
 import { EmailLookActionsContext } from "@/features/notifications/look/studio/look-actions";
+import { AutofillStudio } from "@/features/autofill/components/autofill-studio";
 import { FormsRoom } from "@/features/client-forms/components/forms-room";
 import { FormsActionsContext } from "@/features/client-forms/forms-actions";
 import { MoneyActionsContext } from "@/features/money/money-actions";
@@ -104,6 +106,7 @@ const rooms = {
   forms: "questionnaires",
   loyalty: "fidelite",
   emails: "emails",
+  autofill: "attente",
 } as const;
 type Room = keyof typeof rooms;
 const SAMPLE_BUSINESS = {
@@ -138,6 +141,17 @@ function ClientFile({ client }: { client: DirectoryClientDto }) {
     </ClientActionsContext>
   );
 }
+
+const sampleAutofill: NonNullable<
+  ComponentProps<typeof AutofillStudio>["actions"]
+> = {
+  setWaitlistEnabled: async () => ({ ok: true, data: { enabled: true } }),
+  estimateCampaign: async () => ({
+    ok: true,
+    data: { estimateId: "apercu", eligibleCount: 14, estimatedUnits: 14 },
+  }),
+  scheduleCampaign: async () => ({ ok: true, data: {} }),
+};
 
 export function DashboardPreview() {
   const initialQuery = useSearchParams();
@@ -219,6 +233,9 @@ export function DashboardPreview() {
       reflections,
       quality,
       glassColor,
+      iconColor,
+      barColor,
+      tabColor,
       dateNavigation,
     } = finish;
     const optics = {
@@ -228,10 +245,14 @@ export function DashboardPreview() {
       reflections,
       quality,
       glassColor,
+      iconColor,
+      barColor,
+      tabColor,
       dateNavigation,
     };
-    if (Object.values(optics).some((v) => v !== undefined))
+    if (Object.values(optics).some((v) => v))
       url.searchParams.set("verre", JSON.stringify(optics));
+    else url.searchParams.delete("verre");
     if (url.href !== before) window.history.replaceState(null, "", url);
   }, [appearance, finish]);
 
@@ -369,6 +390,11 @@ export function DashboardPreview() {
                       business={{ id: "apercu", name: "Atelier Maëlys" }}
                     />
                   </LoyaltyActionsContext>
+                ) : current === "autofill" ? (
+                  <AutofillStudio
+                    initialWaitlistEnabled={false}
+                    actions={sampleAutofill}
+                  />
                 ) : current === "emails" ? (
                   <LoyaltyActionsContext value={loyalty}>
                     <EmailLookActionsContext value={emails}>
