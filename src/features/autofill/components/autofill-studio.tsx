@@ -33,10 +33,19 @@ type ActiveEstimate = {
   requestId: string;
 };
 
+const accountActions = {
+  setWaitlistEnabled: setWaitlistEnabledAction,
+  estimateCampaign: estimateCampaignAction,
+  scheduleCampaign: scheduleCampaignAction,
+};
+
 export function AutofillStudio({
   initialWaitlistEnabled,
+  actions = accountActions,
 }: {
   initialWaitlistEnabled: boolean;
+  /** The preview brings its own: it must never write to an account. */
+  actions?: typeof accountActions;
 }) {
   const look = useDashboardStyle();
   const { client, clients } = useClientWords();
@@ -63,7 +72,7 @@ export function AutofillStudio({
     setWaitlistError(null);
     setWaitlistFeedback(null);
     startWaitlistTransition(async () => {
-      const res = await setWaitlistEnabledAction({ enabled: next });
+      const res = await actions.setWaitlistEnabled({ enabled: next });
       if (!res.ok) {
         setWaitlistError(autofillErrorMessage(res.error.code));
         return;
@@ -80,7 +89,7 @@ export function AutofillStudio({
     setCampaignFeedback(null);
     setEstimateState("loading");
     try {
-      const res = await estimateCampaignAction({
+      const res = await actions.estimateCampaign({
         criteria: { kind: "reactivation", inactiveDays },
         channel,
         message,
@@ -117,13 +126,15 @@ export function AutofillStudio({
     setCampaignFeedback(null);
     setScheduleState("loading");
     try {
-      const res = await scheduleCampaignAction({
+      const res = await actions.scheduleCampaign({
         estimateId: activeEstimate.estimateId,
         maxUnits: Math.max(1, activeEstimate.estimatedUnits),
         requestId: activeEstimate.requestId,
       });
       if (!res.ok) {
         setCampaignError(autofillErrorMessage(res.error.code));
+        // Too old to be used: she counts again. Other failures keep their requestId.
+        if (res.error.code === "estimate_stale") setActiveEstimate(null);
         setScheduleState("idle");
         return;
       }

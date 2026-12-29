@@ -7,6 +7,7 @@ import {
   useEffect,
   useMemo,
   useState,
+  type ComponentProps,
   type MouseEvent,
 } from "react";
 import { useSearchParams } from "next/navigation";
@@ -141,6 +142,17 @@ function ClientFile({ client }: { client: DirectoryClientDto }) {
   );
 }
 
+const sampleAutofill: NonNullable<
+  ComponentProps<typeof AutofillStudio>["actions"]
+> = {
+  setWaitlistEnabled: async () => ({ ok: true, data: { enabled: true } }),
+  estimateCampaign: async () => ({
+    ok: true,
+    data: { estimateId: "apercu", eligibleCount: 14, estimatedUnits: 14 },
+  }),
+  scheduleCampaign: async () => ({ ok: true, data: {} }),
+};
+
 export function DashboardPreview() {
   const initialQuery = useSearchParams();
   const [query, setQuery] = useState(() => new URLSearchParams(initialQuery));
@@ -240,6 +252,7 @@ export function DashboardPreview() {
     };
     if (Object.values(optics).some((v) => v))
       url.searchParams.set("verre", JSON.stringify(optics));
+    else url.searchParams.delete("verre");
     if (url.href !== before) window.history.replaceState(null, "", url);
   }, [appearance, finish]);
 
@@ -378,7 +391,10 @@ export function DashboardPreview() {
                     />
                   </LoyaltyActionsContext>
                 ) : current === "autofill" ? (
-                  <AutofillStudio initialWaitlistEnabled={false} />
+                  <AutofillStudio
+                    initialWaitlistEnabled={false}
+                    actions={sampleAutofill}
+                  />
                 ) : current === "emails" ? (
                   <LoyaltyActionsContext value={loyalty}>
                     <EmailLookActionsContext value={emails}>

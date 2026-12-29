@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 const toggleWaitlistMock = vi.fn().mockResolvedValue({ ok: true, data: {} });
@@ -98,5 +98,22 @@ describe("autofill & retention studio", () => {
     const firstArg = scheduleMock.mock.calls[0]?.[0] as { requestId: string };
     const secondArg = scheduleMock.mock.calls[1]?.[0] as { requestId: string };
     expect(firstArg.requestId).toBe(secondArg.requestId);
+  });
+
+  it("lets her count again when the estimate is too old", async () => {
+    scheduleMock.mockResolvedValueOnce({
+      ok: false,
+      error: { code: "estimate_stale" },
+    });
+    const { container } = render(
+      <AutofillStudio initialWaitlistEnabled={false} />,
+    );
+    const page = within(container);
+    fireEvent.click(page.getByRole("button", { name: /Voir combien/ }));
+    fireEvent.click(await page.findByRole("button", { name: /Lancer/ }));
+    expect(
+      await page.findByRole("button", { name: /Voir combien|Compté/ }),
+    ).toBeTruthy();
+    expect(page.queryByRole("button", { name: /Lancer/ })).toBeNull();
   });
 });
