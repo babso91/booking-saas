@@ -1,6 +1,13 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type FormEvent } from "react";
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type FormEvent,
+  type RefObject,
+} from "react";
 
 import { Button } from "@/components/ui/button";
 import { TextField } from "@/components/ui/field";
@@ -42,6 +49,8 @@ export function JoinWaitlist({
   const [open, setOpen] = useState(false);
   const [sentTo, setSentTo] = useState<string | null>(null);
   const id = useId();
+  // Kept when the form folds: the same request sent again is counted once.
+  const attemptRef = useRef({ content: "", id: "" });
   const box = useRef<HTMLDivElement>(null);
   const done = useRef<HTMLDivElement>(null);
   useHeightTween(box, `${open}:${sentTo}`);
@@ -95,7 +104,16 @@ export function JoinWaitlist({
           </div>
           <div id={id} hidden={!open}>
             {open ? (
-              <RequestForm flow={flow} preview={preview} onSent={setSentTo} />
+              <RequestForm
+                flow={flow}
+                preview={preview}
+                attemptRef={attemptRef}
+                onSent={(email) => {
+                  // Asked again after this one: a new request, a new e-mail.
+                  attemptRef.current = { content: "", id: "" };
+                  setSentTo(email);
+                }}
+              />
             ) : null}
           </div>
         </>
@@ -107,10 +125,12 @@ export function JoinWaitlist({
 function RequestForm({
   flow,
   preview,
+  attemptRef,
   onSent,
 }: {
   flow: BookingFlow;
   preview: boolean;
+  attemptRef: RefObject<{ content: string; id: string }>;
   onSent: (email: string) => void;
 }) {
   const { business, service, contact, date } = flow;
@@ -125,14 +145,15 @@ function RequestForm({
   const [sending, setSending] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
   const form = useRef<HTMLFormElement>(null);
-  const attempt = useRef({ content: "", id: "" });
 
   const { firstName, email } = checkContact(contact);
   const errors = {
     days:
       !anyTime && chosen.length === 0
         ? "Choisissez au moins un jour."
-        : undefined,
+        : !anyTime && windowsOf(chosen, period, business.timezone).length === 0
+          ? "Ce moment est déjà passé aujourd’hui : choisissez-en un autre, ou un autre jour."
+          : undefined,
     firstName,
     email,
     consent: consent
@@ -161,18 +182,17 @@ function RequestForm({
       businessSlug: business.slug,
       serviceId: service.id,
       optionChoiceIds: choiceIdsOf(service, flow.answers),
-      windows: anyTime ? [] : windowsOf(chosen, period),
+      windows: anyTime ? [] : windowsOf(chosen, period, business.timezone),
       anyTime,
       firstName: sent.firstName,
       email: sent.email,
       contactConsent: true,
     };
-    // The same request sent again after a lost answer is counted once.
     const content = JSON.stringify(command);
-    if (attempt.current.content !== content)
-      attempt.current = { content, id: createIdempotencyKey() };
+    if (attemptRef.current.content !== content)
+      attemptRef.current = { content, id: createIdempotencyKey() };
     setSending(true);
-    const result = await postWaitlistRequest(command, attempt.current.id);
+    const result = await postWaitlistRequest(command, attemptRef.current.id);
     setSending(false);
     if (result.ok) onSent(sent.email);
     else

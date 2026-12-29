@@ -422,6 +422,8 @@ export function useBookingFlow({
   const policy = rule?.serviceId === serviceId ? (rule?.policy ?? null) : null;
   // An offer of the list is taken in one tap: neither a payment nor an
   // address can be asked there, so those services do not propose it.
+  // shortcut: a service on approval is not told apart (no screen turns that
+  // on, and it cannot be booked online either), until its request flow exists.
   const waitlistOpen =
     business.waitlistEnabled &&
     (preview || (rule?.serviceId === serviceId && !rule?.policy)) &&

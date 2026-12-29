@@ -129,6 +129,11 @@ it("a lost answer: the same request goes again under the same id", async () => {
   signUp.mockImplementationOnce(() => Promise.reject(new TypeError("lost")));
   send();
   await screen.findByText(/ne sera pas enregistrée deux fois/);
+  // Folded and opened again meanwhile.
+  fireEvent.click(screen.getByRole("button", { name: ENTRY }));
+  fireEvent.click(screen.getByRole("button", { name: ENTRY }));
+  fireEvent.click(screen.getByRole("button", { name: /N’importe quand/ }));
+  fireEvent.click(screen.getByRole("checkbox"));
   send();
   await screen.findByText(/confirmez sous 24 h/);
   const [first, second] = signUp.mock.calls;
@@ -184,8 +189,21 @@ it("keeps within what the server takes", () => {
   const bookable = Array.from({ length: 31 }, (_, i) => addDays(today, i));
   expect(waitlistDays(bookable).at(-1)).toBe(addDays(today, 14));
   expect(waitlistDays(bookable.slice(0, 3))).toHaveLength(3);
-  expect(windowsOf(["2027-01-05", "2027-01-04"], "evening")).toEqual([
+  expect(
+    windowsOf(
+      ["2027-01-05", "2027-01-04"],
+      "evening",
+      TZ,
+      new Date("2027-01-04T16:59:00Z"),
+    ),
+  ).toEqual([
     { localDate: "2027-01-04", startMinute: 1080, endMinute: 1440 },
     { localDate: "2027-01-05", startMinute: 1080, endMinute: 1440 },
   ]);
+  // 12:00 in Paris: today's morning is over, tomorrow's is not.
+  const noon = new Date("2027-01-04T11:00:00Z");
+  expect(windowsOf(["2027-01-04"], "morning", TZ, noon)).toEqual([]);
+  expect(
+    windowsOf(["2027-01-04", "2027-01-05"], "morning", TZ, noon),
+  ).toHaveLength(1);
 });

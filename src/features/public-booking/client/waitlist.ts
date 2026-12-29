@@ -1,4 +1,4 @@
-import { addDays } from "./business-time";
+import { addDays, businessMinute, businessToday } from "./business-time";
 import type { WaitlistCommand } from "./api";
 
 // The moments that suit someone on the waiting list, as the server takes
@@ -19,14 +19,18 @@ export type Period = (typeof PERIODS)[number]["id"];
 export const waitlistDays = (bookable: string[]) =>
   bookable.filter((day) => day <= addDays(bookable[0]!, 14));
 
+/** Those already over are left out: the server refuses the whole request. */
 export function windowsOf(
   days: string[],
   period: Period,
+  timezone: string,
+  now = new Date(),
 ): WaitlistCommand["windows"] {
   const { start, end } = PERIODS.find(({ id }) => id === period)!;
-  return [...days].sort().map((localDate) => ({
-    localDate,
-    startMinute: start,
-    endMinute: end,
-  }));
+  const today = businessToday(timezone, now);
+  const over = end <= businessMinute(timezone, now);
+  return [...days]
+    .sort()
+    .filter((day) => day > today || (day === today && !over))
+    .map((localDate) => ({ localDate, startMinute: start, endMinute: end }));
 }
