@@ -131,4 +131,25 @@ export const refundGivenSchema = z.strictObject({
   id: z.uuid(),
   method: z.enum(["cash", "transfer"]),
 });
+/** One-time tokens made by Stripe in the browser; neither: just look again. */
+export const connectInputSchema = z.strictObject({
+  accountToken: z
+    .string()
+    .regex(/^accttok_[A-Za-z0-9_]{1,200}$/)
+    .optional(),
+  bankToken: z
+    .string()
+    .regex(/^btok_[A-Za-z0-9_]{1,200}$/)
+    .optional(),
+});
+export type ConnectInput = z.infer<typeof connectInputSchema>;
+export type ConnectAnswer = {
+  ready: boolean;
+  /**
+   * What the professional still has to give, in Stripe's own names
+   * (`external_account`, `identity.individual.address.city`…). Empty and not
+   * ready: nothing was started, or Stripe is checking.
+   */
+  needs: { field: string; error: string | null; later: boolean }[];
+};
 export type CheckoutDto = z.infer<typeof holdSchema> & { clientSecret: string };

@@ -1,77 +1,66 @@
 import "server-only";
-import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import type { AppSupabaseClient } from "@/lib/supabase/types";
 import { AppException } from "@/lib/errors";
+import type { ConnectAnswer, ConnectInput } from "./contracts";
+import { platform, type Platform } from "./stripe-api";
 
-/** Calls Stripe for the platform; anything unexpected is one same refusal. */
-function platform(key: string, origin: string, http: typeof fetch) {
-  if (
-    !/^sk_(live|test)_/.test(key) ||
-    (key.startsWith("sk_live_") && !origin.startsWith("https://"))
-  )
-    throw new AppException("booking_unavailable");
-  return async (
-    path: string,
-    operation?: string,
-    params?: Record<string, string>,
-  ) => {
-    const res = await http("https://api.stripe.com/v1/" + path, {
-      method: operation ? "POST" : "GET",
-      headers: {
-        Authorization: "Bearer " + key,
-        ...(operation
-          ? {
-              "Idempotency-Key": "higani:connect:" + operation,
-              "Content-Type": "application/x-www-form-urlencoded",
-            }
-          : {}),
-      },
-      body: params ? new URLSearchParams(params) : undefined,
-      signal: AbortSignal.timeout(8000),
-      redirect: "error",
-    });
-    if (!res.ok) throw new AppException("booking_unavailable");
-    return res.json();
-  };
-}
-/** One-time links of the professional, on Stripe's own domain only. */
-const linkSchema = z.object({
-  url: z.url({ protocol: /^https$/, hostname: /^connect\.stripe\.com$/ }),
-});
-
-export async function connectAccount(
-  admin: AppSupabaseClient,
-  businessId: string,
-  key: string,
-  origin: string,
-  http: typeof fetch = fetch,
-) {
-  const stripe = platform(key, origin, http);
-  const current = await admin
-    .rpc("client_connect_account", { p_business_id: businessId })
-    .throwOnError();
-  const id = z.string().regex(/^acct_[A-Za-z0-9]+$/);
-  const account = current.data
-    ? z.object({ account: id }).parse(current.data).account
-    : z.object({ id }).parse(
-        await stripe("accounts", "account:" + businessId, {
-          type: "express",
-          "capabilities[card_payments][requested]": "true",
-          "capabilities[transfers][requested]": "true",
-          "metadata[higani_business]": businessId,
-        }),
-      ).id;
-  const details = z
+const accountId = z.string().regex(/^acct_[A-Za-z0-9]+$/);
+const bound = z.object({ account: accountId, ready: z.boolean() }).nullable();
+const capability = z.object({ status: z.string() }).nullish();
+const accountSchema = z.object({
+  id: accountId,
+  metadata: z.record(z.string(), z.string()).nullish(),
+  configuration: z
     .object({
-      id,
-      charges_enabled: z.boolean(),
-      payouts_enabled: z.boolean(),
-      metadata: z.object({ higani_business: z.literal(businessId) }),
+      merchant: z
+        .object({
+          capabilities: z
+            .object({
+              card_payments: capability,
+              stripe_balance: z.object({ payouts: capability }).nullish(),
+            })
+            .nullish(),
+        })
+        .nullish(),
     })
-    .parse(await stripe("accounts/" + account));
-  if (details.id !== account) throw new AppException("forbidden");
-  const ready = details.charges_enabled && details.payouts_enabled;
+    .nullish(),
+  requirements: z
+    .object({
+      entries: z
+        .array(
+          z.object({
+            description: z.string(),
+            awaiting_action_from: z.string(),
+            errors: z.array(z.object({ code: z.string() })).nullish(),
+            minimum_deadline: z.object({ status: z.string() }).nullish(),
+          }),
+        )
+        .nullish(),
+    })
+    .nullish(),
+});
+const DETAILS = "include[0]=configuration.merchant&include[1]=requirements";
+
+/** Where the account stands at Stripe, kept for the bookings to come. */
+export async function refreshAccount(
+  admin: AppSupabaseClient,
+  stripe: Platform,
+  businessId: string,
+  account: string,
+): Promise<ConnectAnswer> {
+  const details = accountSchema.parse(
+    await stripe(`v2/core/accounts/${account}?${DETAILS}`),
+  );
+  if (
+    details.id !== account ||
+    details.metadata?.higani_business !== businessId
+  )
+    throw new AppException("forbidden");
+  const can = details.configuration?.merchant?.capabilities;
+  const ready =
+    can?.card_payments?.status === "active" &&
+    can.stripe_balance?.payouts?.status === "active";
   await admin
     .rpc("client_connect_account", {
       p_business_id: businessId,
@@ -79,40 +68,91 @@ export async function connectAccount(
       p_ready: ready,
     })
     .throwOnError();
-  if (ready) return { ready };
-  const link = await stripe("account_links", "link:" + randomUUID(), {
-    account,
-    type: "account_onboarding",
-    return_url: origin + "/app/settings/payments?connect=return",
-    refresh_url: origin + "/app/settings/payments?connect=refresh",
-  });
-  return { ready, url: linkSchema.parse(link).url };
+  return {
+    ready,
+    // What Stripe is checking itself is not asked of the professional.
+    needs: (details.requirements?.entries ?? [])
+      .filter((entry) => entry.awaiting_action_from === "user")
+      .map((entry) => ({
+        field: entry.description,
+        error: entry.errors?.[0]?.code ?? null,
+        later: entry.minimum_deadline?.status === "eventually_due",
+      })),
+  };
 }
 
 /**
- * Opens her own Stripe space: a link that works once, asked when she taps,
- * never kept nor logged.
+ * Opens or completes the account, without leaving Higani. Identity and IBAN
+ * go from the browser to Stripe: only their one-time tokens come here.
  */
-export async function dashboardLink(
+export async function connectAccount(
   admin: AppSupabaseClient,
   businessId: string,
+  { accountToken, bankToken }: ConnectInput,
   key: string,
   origin: string,
   http: typeof fetch = fetch,
-) {
+): Promise<ConnectAnswer> {
   const stripe = platform(key, origin, http);
   const { data } = await admin
     .rpc("client_connect_account", { p_business_id: businessId })
     .throwOnError();
-  if (!data) throw new AppException("not_found");
-  const { account } = z
-    .object({ account: z.string().regex(/^acct_[A-Za-z0-9]+$/) })
-    .parse(data);
-  return linkSchema.parse(
-    await stripe(
-      `accounts/${account}/login_links`,
-      "login:" + randomUUID(),
-      {},
-    ),
-  );
+  const current = bound.parse(data);
+  let account = current?.account;
+  if (!account) {
+    if (!accountToken) return { ready: false, needs: [] };
+    // An answer lost, then a new token: an empty account may stay at Stripe.
+    account = z.object({ id: accountId }).parse(
+      await stripe("v2/core/accounts", {
+        operation: `account:${businessId}:${accountToken}`,
+        body: {
+          account_token: accountToken,
+          dashboard: "none",
+          identity: { country: "FR" },
+          configuration: {
+            merchant: {
+              // Personal services of any kind: Higani is for every trade.
+              mcc: "7299",
+              capabilities: { card_payments: { requested: true } },
+            },
+          },
+          defaults: {
+            currency: "eur",
+            profile: { product_description: "Prestations sur rendez-vous" },
+            // No Stripe space for the pro: fees and losses are Higani's.
+            responsibilities: {
+              fees_collector: "application",
+              losses_collector: "application",
+            },
+          },
+          metadata: { higani_business: businessId },
+        },
+      }),
+    ).id;
+    await admin
+      .rpc("client_connect_account", {
+        p_business_id: businessId,
+        p_account: account,
+        p_ready: false,
+      })
+      .throwOnError();
+  } else if (accountToken) {
+    await stripe(`v2/core/accounts/${account}`, {
+      operation: `identity:${accountToken}`,
+      body: { account_token: accountToken },
+    });
+  }
+  // Before any payment: Stripe would otherwise pay out by itself, visit or not.
+  if (!current?.ready)
+    await stripe("v1/balance_settings", {
+      operation: `payouts:${account}`,
+      body: { "payments[payouts][schedule][interval]": "manual" },
+      account,
+    });
+  if (bankToken)
+    await stripe(`v1/accounts/${account}/external_accounts`, {
+      operation: `bank:${bankToken}`,
+      body: { external_account: bankToken, default_for_currency: "true" },
+    });
+  return refreshAccount(admin, stripe, businessId, account);
 }

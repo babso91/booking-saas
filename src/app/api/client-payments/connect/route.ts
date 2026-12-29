@@ -1,7 +1,8 @@
+import { connectInputSchema } from "@/features/client-payments/contracts";
 import { getBusinessContext } from "@/features/businesses/data/business-context";
 import { connectAccount } from "@/features/client-payments/onboarding";
 import { getPublicEnv } from "@/lib/env/public";
-import { AppException } from "@/lib/errors";
+import { AppException, validationException } from "@/lib/errors";
 import { jsonError, jsonOk } from "@/lib/http";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
@@ -14,10 +15,21 @@ export async function POST(request: Request) {
       await createServerSupabaseClient(),
     );
     if (role !== "owner") throw new AppException("forbidden");
+    // Without a body: where the account stands now.
+    const text = await request.text();
+    let body: unknown = {};
+    try {
+      if (text) body = JSON.parse(text);
+    } catch {
+      throw new AppException("validation_error");
+    }
+    const input = connectInputSchema.safeParse(body);
+    if (!input.success) throw validationException(input.error);
     return jsonOk(
       await connectAccount(
         createAdminSupabaseClient(),
         businessId,
+        input.data,
         process.env.STRIPE_CONNECT_SECRET_KEY ?? "",
         origin,
       ),
