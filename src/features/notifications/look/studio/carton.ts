@@ -192,9 +192,18 @@ const fronts: Record<EmailLayout, (s: Sheet, look: Carton, ink: Ink) => void> =
     },
     partout(s, look, ink) {
       const size = s.fit(look.salon, 150, 960, 130);
-      const wide = (look.logo ? 620 : s.wide(look.salon, size)) + 184;
-      const tall = look.logo ? 420 : 270;
+      // The band also makes room for the small line, at its full size of 50.
+      const line = look.line
+        ? Math.min(884, 5e4 / s.fit(look.line, Infinity, 1e3, Infinity, false))
+        : 0;
+      const wide = Math.max(
+        (look.logo ? 620 : s.wide(look.salon, size)) + 184,
+        line && line + 320,
+      );
+      const under = look.line ? 84 : 0;
+      const tall = (look.logo ? 420 : 270) + under;
       const [x0, y0] = [w / 2 - wide / 2, h / 2 - tall / 2];
+      const at = h / 2 - under / 2;
       s.add(look.base, "rgb(0,170,0)", (x) => {
         x.beginPath();
         x.roundRect(x0, y0, wide, tall, tall / 2);
@@ -207,11 +216,17 @@ const fronts: Record<EmailLayout, (s: Sheet, look: Carton, ink: Ink) => void> =
         x.stroke();
       });
       s.keep(x0 + 24, y0 + 24, wide - 48, tall - 48);
-      if (look.logo) s.logo(w / 2 - 290, h / 2 - 150, 580, 300, "center");
-      else s.middle(look.salon, w / 2, h / 2, size, ink.main, ink.relief);
+      if (look.logo) s.logo(w / 2 - 290, at - 150, 580, 300, "center");
+      else s.middle(look.salon, w / 2, at, size, ink.main, ink.relief);
+      if (look.line)
+        s.text(look.line, w / 2, y0 + tall - 70, 50, ink.quiet, PRESSED, {
+          ...middle,
+          ...small,
+          fit: wide - 320,
+        });
     },
     embleme(s, look, ink) {
-      const [cx, cy, r] = [w / 2, 420, 272];
+      const [cx, cy, r] = look.line ? [w / 2, 368, 244] : [w / 2, 420, 272];
       const disc = (x: CanvasRenderingContext2D, radius: number) => {
         x.beginPath();
         x.arc(cx, cy, radius, 0, 7);
@@ -236,7 +251,13 @@ const fronts: Record<EmailLayout, (s: Sheet, look: Carton, ink: Ink) => void> =
           ),
         );
       const size = s.fit(look.salon, 128, 1100, 120);
-      s.hang(look.salon, cx, 790, size, ink.main, ink.relief, middle);
+      s.hang(look.salon, cx, cy + 370, size, ink.main, ink.relief, middle);
+      if (look.line)
+        s.text(look.line, cx, 930, 50, ink.quiet, PRESSED, {
+          ...middle,
+          ...small,
+          fit: 900,
+        });
     },
     geante(s, look, ink) {
       if (look.logo) s.logo(w * 0.46, 120, w * 0.48, h - 240, "center");
@@ -256,7 +277,13 @@ const fronts: Record<EmailLayout, (s: Sheet, look: Carton, ink: Ink) => void> =
     },
     affiche(s, look, ink) {
       const own = nameOf(look);
-      if (!own) return void s.logo(90, 90, w - 180, h - 180, "center");
+      const under = look.line ? 84 : 0;
+      if (look.line)
+        s.text(look.line, 78, 942, 54, ink.quiet, PRESSED, {
+          ...small,
+          fit: 1000,
+        });
+      if (!own) return void s.logo(90, 90, w - 180, h - 180 - under, "center");
       const words = own.words.map((word) => word.toUpperCase());
       const lines =
         words.length > 2
@@ -266,8 +293,8 @@ const fronts: Record<EmailLayout, (s: Sheet, look: Carton, ink: Ink) => void> =
       const tall = lines.map((l, i) => sizes[i]! / s.fit(l, 1e4, 1e6, 1));
       const all = tall.reduce((a, b) => a + b, 0);
       const gaps = 34 * (lines.length - 1);
-      const k = Math.min(1, (h - 150 - gaps) / all);
-      let y = (h - all * k - gaps) / 2;
+      const k = Math.min(1, (h - 150 - under - gaps) / all);
+      let y = (h - under - all * k - gaps) / 2;
       lines.forEach((l, i) => {
         s.hang(l, 72, y, sizes[i]! * k, ink.main, ink.relief);
         y += tall[i]! * k + 34;
