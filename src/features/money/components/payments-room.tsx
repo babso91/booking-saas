@@ -191,7 +191,8 @@ export function PaymentsRoom({
       {soon ? null : (
         <p>
           Higani prend 0,5 % par paiement en ligne, en plus des frais de Stripe.
-          C’est toi qui les paies, et ils ne sont pas rendus si tu rembourses.
+          C’est toi qui les paies. Si tu rembourses, Higani te rend sa part,
+          Stripe garde ses frais.
         </p>
       )}
       {soon || form ? null : (
