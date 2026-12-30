@@ -99,6 +99,12 @@ describe("the pro's account", () => {
       },
       metadata: { higani_business: business },
     });
+    // Money given back from Stripe's list would escape Higani's accounts.
+    expect(
+      new URLSearchParams(asked[3]!.body).get(
+        "components[payments][features][refund_management]",
+      ),
+    ).toBe("false");
     expect(asked[1]!.headers.get("stripe-account")).toBe("acct_A");
     expect(asked[1]!.body).toContain("manual");
     expect(rpc).toHaveBeenLastCalledWith("client_connect_account", {
