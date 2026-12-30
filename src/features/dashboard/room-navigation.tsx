@@ -1,10 +1,11 @@
 "use client";
 
-import Link from "next/link";
+import Link, { useLinkStatus } from "next/link";
 import type { Route } from "next";
 import {
   createContext,
   useContext,
+  useLayoutEffect,
   useMemo,
   useState,
   type ReactNode,
@@ -22,9 +23,17 @@ const Positions = createContext<{
   owner: string;
   position: Position | null;
   marks: SelectionPositions;
+  bar: Map<"last", BarMove>;
   remember: (position: Position) => void;
 } | null>(null);
 const Owner = createContext("");
+/** The room she tapped, from the tap until its page is there. */
+const Going = createContext<{
+  going: DashboardSection | undefined;
+  setGoing: (section: DashboardSection | undefined) => void;
+}>({ going: undefined, setGoing: () => {} });
+/** Where the floating bar's marker was sent last, from page to page. */
+export type BarMove = { from: number; to: number; at: number };
 
 // This layout survives page navigation, but never a change of membership.
 // Keeps the calendar bookmark and the geometry of the departing indicator.
@@ -37,9 +46,10 @@ export function NavigationSession({
 }) {
   const [position, remember] = useState<Position | null>(null);
   const [marks] = useState<SelectionPositions>(() => new Map());
+  const [bar] = useState(() => new Map<"last", BarMove>());
   const session = useMemo(
-    () => ({ owner, position, remember, marks }),
-    [owner, position, marks],
+    () => ({ owner, position, remember, marks, bar }),
+    [owner, position, marks, bar],
   );
   return (
     <Positions.Provider value={session}>
@@ -47,7 +57,36 @@ export function NavigationSession({
     </Positions.Provider>
   );
 }
-export const NavigationOwner = Owner.Provider;
+export function NavigationOwner({
+  value,
+  children,
+}: {
+  value: string;
+  children: ReactNode;
+}) {
+  const [going, setGoing] = useState<DashboardSection>();
+  const room = useMemo(() => ({ going, setGoing }), [going]);
+  return (
+    <Owner.Provider value={value}>
+      <Going.Provider value={room}>{children}</Going.Provider>
+    </Owner.Provider>
+  );
+}
+export const useGoingRoom = () => useContext(Going).going;
+
+/** Inside a bar's link: the marker leaves on the tap, not when the server has
+ * answered. Next takes the state back if she goes elsewhere meanwhile. */
+export function GoingTo({ section }: { section: DashboardSection }) {
+  const { pending } = useLinkStatus();
+  const { setGoing } = useContext(Going);
+  useLayoutEffect(() => {
+    if (!pending) return;
+    setGoing(section);
+    return () => setGoing(undefined);
+  }, [pending, section, setGoing]);
+  return null;
+}
+
 export function useAgendaPosition() {
   const owner = useContext(Owner);
   const session = useContext(Positions);
@@ -56,7 +95,20 @@ export function useAgendaPosition() {
 
 /** Each track draws one indicator. Its previous on-screen bounds survive a
  * route change so a new selection can start at the departing tab's position. */
-export function RoomIndicator({ lane }: { lane: string }) {
+export function RoomIndicator({
+  lane,
+  section,
+}: {
+  lane: string;
+  /** Its room; without one, the menu's button. */
+  section?: DashboardSection;
+}) {
+  const going = useGoingRoom();
+  // One marker per track: it is already with the room she tapped.
+  return going && going !== section ? null : <Marker lane={lane} />;
+}
+
+function Marker({ lane }: { lane: string }) {
   const marks = useAgendaPosition()?.marks;
   const axis = lane === "classique-rail" || lane === "carnet-tabs" ? "y" : "x";
   const marker = useSelectionIndicator(marks, lane, axis, "pro-room-indicator");
@@ -87,6 +139,7 @@ export function RoomLink({
   children: ReactNode;
 }) {
   const active = current === section;
+  const going = useGoingRoom() === section;
   return (
     <Link
       href={href}
@@ -94,7 +147,8 @@ export function RoomLink({
       aria-current={active ? "page" : undefined}
       className={className}
     >
-      {active && <RoomIndicator lane={lane} />}
+      <GoingTo section={section} />
+      {(active || going) && <RoomIndicator lane={lane} section={section} />}
       {lane === "studio" || lane === "classique-rail" ? (
         <span className="pro-room-label">{children}</span>
       ) : (
