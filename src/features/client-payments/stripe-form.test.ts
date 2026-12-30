@@ -20,7 +20,7 @@ it("the first time, tells Stripe who it is, and our server only the token", asyn
     .mockResolvedValueOnce({ ok: true, data: opened });
   expect(await openSession("pk_test_1", pro, ask)).toEqual({
     ok: true,
-    data: "cs",
+    data: { clientSecret: "cs", owing: false },
   });
   const [url, init] = http.mock.calls[0] as unknown as [string, RequestInit];
   expect(url).toBe("https://api.stripe.com/v2/core/account_tokens");
@@ -38,8 +38,13 @@ it("the first time, tells Stripe who it is, and our server only the token", asyn
 it("an account already there never makes a second one", async () => {
   const http = vi.fn();
   vi.stubGlobal("fetch", http);
-  const ask = vi.fn().mockResolvedValue({ ok: true, data: opened });
-  expect(await openSession("pk_test_1", pro, ask)).toMatchObject({ ok: true });
+  const ask = vi
+    .fn()
+    .mockResolvedValue({ ok: true, data: { ...opened, owing: true } });
+  expect(await openSession("pk_test_1", pro, ask)).toEqual({
+    ok: true,
+    data: { clientSecret: "cs", owing: true },
+  });
   expect(http).not.toHaveBeenCalled();
   expect(ask).toHaveBeenCalledOnce();
 });

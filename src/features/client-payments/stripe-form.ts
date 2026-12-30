@@ -36,6 +36,8 @@ export type StripeForm = {
   pro: Pro;
   onShown: () => void;
   onExit: () => void;
+  /** Each session says it: the balance is below zero, or no longer. */
+  onOwing: (owing: boolean) => void;
   /** Nothing is shown. Once a form is on screen, Stripe says its own errors. */
   onFail: (error: UiError) => void;
 };
@@ -95,7 +97,7 @@ export async function openSession(
   key: string,
   pro: Pro,
   ask: Ask,
-): Promise<UiResult<string>> {
+): Promise<UiResult<{ clientSecret: string; owing: boolean }>> {
   let answer = await ask({ form: true });
   if (answer.ok && !answer.data.opened) {
     let token: string;
@@ -107,15 +109,15 @@ export async function openSession(
     answer = await ask({ accountToken: token, form: true });
   }
   if (!answer.ok) return answer;
-  const { clientSecret } = answer.data;
+  const { clientSecret, owing = false } = answer.data;
   return clientSecret
-    ? { ok: true, data: clientSecret }
+    ? { ok: true, data: { clientSecret, owing } }
     : { ok: false, error: unavailable };
 }
 
 /** Stripe's form dressed like the room; returns what takes it away. */
 export function openStripeForm(
-  { node, form, pro, onShown, onExit, onFail }: StripeForm,
+  { node, form, pro, onShown, onExit, onOwing, onFail }: StripeForm,
   ask: Ask,
 ) {
   let gone = false;
@@ -158,7 +160,10 @@ export function openStripeForm(
       // Asked again by Stripe when a session ends: always a new one.
       fetchClientSecret: async () => {
         const session = await openSession(cardKey, pro, ask);
-        if (session.ok) return session.data;
+        if (session.ok) {
+          if (!gone) onOwing(session.data.owing);
+          return session.data.clientSecret;
+        }
         fail(session.error);
         return undefined;
       },

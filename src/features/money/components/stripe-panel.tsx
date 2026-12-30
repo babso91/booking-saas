@@ -113,6 +113,7 @@ function Frame({
   const { openForm } = usePaymentSettings();
   const node = useRef<HTMLDivElement>(null);
   const [shown, setShown] = useState(false);
+  const [owing, setOwing] = useState(false);
   const latest = useRef({ pro, onClose, onFail });
   useEffect(() => {
     latest.current = { pro, onClose, onFail };
@@ -125,6 +126,7 @@ function Frame({
         form,
         pro: latest.current.pro,
         onShown: () => setShown(true),
+        onOwing: setOwing,
         onExit: () => latest.current.onClose(),
         onFail: (error) => latest.current.onFail(error),
       }),
@@ -141,6 +143,12 @@ function Frame({
           <Spinner /> Le formulaire arrive…
         </p>
       )}
+      {owing ? (
+        <p role="status" className="mb-6 text-[15px] font-medium text-ink">
+          Ton solde est en négatif. Tes prochains paiements le remettront à
+          zéro.
+        </p>
+      ) : null}
       <div ref={node} />
     </div>
   );
