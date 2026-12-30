@@ -148,3 +148,20 @@ it("does not hide a failed settlement after a transport timeout", async () => {
   });
   expect(send).toHaveBeenCalledTimes(1);
 });
+
+it.each([
+  [100, "true"],
+  [99, null],
+])(
+  "gives Higani's margin back with %i cents, if there is one",
+  async (amount, asked) => {
+    const rpc = vi
+      .fn()
+      .mockResolvedValueOnce({ data: { ...refund, amount } })
+      .mockResolvedValueOnce({ data: true });
+    const send = vi.fn().mockResolvedValue({ id: "re_1", status: "succeeded" });
+    await dispatchPayment({ rpc } as unknown as AppSupabaseClient, send);
+    // Stripe refuses the whole refund when there is no margin to give back.
+    expect(send.mock.calls[0]![3].refund_application_fee ?? null).toBe(asked);
+  },
+);

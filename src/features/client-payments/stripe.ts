@@ -342,6 +342,11 @@ export async function dispatchPayment(
       {
         ...meta,
         payment_intent: j.intent,
+        // Higani's margin goes back too, in proportion. Under one euro there
+        // is none, and Stripe refuses the whole refund if asked for it.
+        ...(platformFee(j.amount) !== "0" && {
+          refund_application_fee: "true",
+        }),
       },
     ];
   } else {

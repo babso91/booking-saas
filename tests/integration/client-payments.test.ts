@@ -207,7 +207,11 @@ it("expires without a cron, refunds a late payment without displacing another bo
     x.account,
     "refunds",
     h.checkoutId + ":refund",
-    expect.objectContaining({ amount: "1625", payment_intent: "pi_local" }),
+    expect.objectContaining({
+      amount: "1625",
+      payment_intent: "pi_local",
+      refund_application_fee: "true",
+    }),
   );
   expect(await x.appts()).toHaveLength(0);
   expect(await consumeConnect(admin, x.event(h.checkoutId))).toBe("refunded");
