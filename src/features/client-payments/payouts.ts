@@ -79,6 +79,8 @@ async function hearLostPayments(
 
 /** Under a euro, a line on the pro's bank statement is not worth it. */
 const MINIMUM = 100;
+/** Off unless switched on by hand: accounts are followed, no money leaves. */
+const payoutsOn = () => process.env.STRIPE_CONNECT_PAYOUTS === "on";
 
 /**
  * One account: where it stands, then to the bank what no visit to come may
@@ -103,7 +105,7 @@ export async function dispatchPayout(
     );
     const euros = available.find(({ currency }) => currency === "eur");
     const amount = (euros?.amount ?? 0) - held - found;
-    if (amount >= MINIMUM)
+    if (amount >= MINIMUM && payoutsOn())
       await stripe("v1/payouts", {
         // Once a day at most, even if two passages meet.
         operation: `payout:${account}:${now.toISOString().slice(0, 10)}`,

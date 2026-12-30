@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppSupabaseClient } from "@/lib/supabase/types";
 import { connectInputSchema } from "./contracts";
 import { connectAccount, statementName } from "./onboarding";
@@ -199,6 +199,8 @@ describe("the pro's account", () => {
 });
 
 describe("the daily payout", () => {
+  beforeEach(() => vi.stubEnv("STRIPE_CONNECT_PAYOUTS", "on"));
+  afterEach(() => vi.unstubAllEnvs());
   const now = new Date("2026-12-29T10:00:00Z");
   const CHECKOUT = "3f1b8c52-1d6e-4a70-9a43-5d1f0f5f9e11";
   const paid = (id: string, status = "succeeded") => ({
@@ -257,6 +259,13 @@ describe("the daily payout", () => {
   ])("sends nothing with %i, %i held, %s", async (available, held, status) => {
     expect((await run(available, held, status)).payout).toBeUndefined();
   });
+  it.each([undefined, "", "off", "true", "ON"])(
+    "never leaves unless switched on (%s)",
+    async (value) => {
+      vi.stubEnv("STRIPE_CONNECT_PAYOUTS", value);
+      expect((await run(5000, 0)).payout).toBeUndefined();
+    },
+  );
   it("finds a payment whose event was lost, and keeps its money", async () => {
     const { payout, rpc } = await run(5000, 0, "active", {
       unheard: ["pi_lost", "pi_left"],
