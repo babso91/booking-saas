@@ -54,11 +54,16 @@ export function StripePanel({
           : "Ce que tu écris dans ce formulaire va directement chez Stripe, Higani ne le voit pas. Stripe ouvre d’abord une petite fenêtre pour te reconnaître."}
       </p>
       {form === "onboarding" ? (
-        <p className={styles.empty}>
-          Le téléphone de contact qu’il te demande peut apparaître sur les reçus
-          et les relevés de tes {clients} : choisis un numéro que tu veux bien
-          montrer.
-        </p>
+        <>
+          <p className={styles.empty}>
+            Le téléphone de contact que Stripe te demande sera visible sur les
+            relevés bancaires de tes {clients}. Donne un numéro que tu veux bien
+            montrer.
+          </p>
+          <p className={styles.empty}>
+            Pas de numéro de TVA ? Laisse la case vide et continue.
+          </p>
+        </>
       ) : null}
       {asked ? (
         <Frame
