@@ -210,6 +210,8 @@ export type FlowNotice =
   | "payment_required"
   /** Approved first, or no longer, since she arrived. */
   | "approval_changed"
+  /** Photos are no longer taken: the request goes without them. */
+  | "photos_closed"
   /** Her booking in progress, taken back after a reload or a closed sheet. */
   | "resumed"
   | null;
@@ -1338,8 +1340,15 @@ export function useBookingFlow({
     );
   }
 
-  /** The catalogue says which it is now: asked, or booked at once. */
-  function approvalChanged(sent: BookingCommand, localStartsAt: string) {
+  /**
+   * The catalogue says which it is now: asked, or booked at once; and with
+   * her photos refused, whether they are still taken.
+   */
+  function approvalChanged(
+    sent: BookingCommand,
+    localStartsAt: string,
+    photosRefused?: string,
+  ) {
     void fetchPublicBusiness(slug).then((result) => {
       if (!alive.current) return;
       if (!result.ok)
@@ -1350,6 +1359,12 @@ export function useBookingFlow({
       );
       setSubmit({ status: "idle" });
       if (!fresh) return serviceGone();
+      if (photosRefused && fresh.requiresApproval) {
+        if (typeof fresh.photoPrompt !== "string")
+          return showAgain(sent, localStartsAt, "photos_closed", "review");
+        setPhotosError(photosRefused);
+        return setStep("brief");
+      }
       showAgain(
         sent,
         localStartsAt,
@@ -1395,11 +1410,12 @@ export function useBookingFlow({
         // Approved first since she arrived, or no longer.
         if (error.fieldErrors?.serviceId?.length)
           return approvalChanged(sent, localStartsAt);
-        if (error.fieldErrors?.photos?.length) {
-          setPhotosError(error.fieldErrors.photos[0]!);
-          setSubmit({ status: "idle" });
-          return setStep("brief");
-        }
+        if (error.fieldErrors?.photos?.length)
+          return approvalChanged(
+            sent,
+            localStartsAt,
+            error.fieldErrors.photos[0],
+          );
         if (error.fieldErrors?.travel?.length) {
           restoreContact(sent);
           restoreSelection(sent);

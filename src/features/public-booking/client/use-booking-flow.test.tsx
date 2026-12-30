@@ -359,21 +359,8 @@ describe("a service she approves first", () => {
     expect(now().asked).toBeTruthy();
   });
 
-  it("no longer on approval meanwhile: the catalogue is read again, nothing is sent twice", async () => {
-    const now = await toReview();
-    answers = [
-      () =>
-        respond(
-          {
-            error: {
-              code: "validation_error",
-              message: "",
-              fieldErrors: { serviceId: ["approval_not_required"] },
-            },
-          },
-          422,
-        ),
-    ];
+  /** The catalogue as it is once the setting has changed. */
+  function changedTo(now: Partial<typeof onRequest>) {
     const read = globalThis.fetch;
     globalThis.fetch = vi.fn((input: RequestInfo | URL, init?: RequestInit) =>
       init?.method !== "POST" && !String(input).includes("/availability")
@@ -384,10 +371,7 @@ describe("a service she approves first", () => {
                 catalog: {
                   currency: "EUR",
                   groups: [
-                    {
-                      category: null,
-                      services: [{ ...onRequest, requiresApproval: false }],
-                    },
+                    { category: null, services: [{ ...onRequest, ...now }] },
                   ],
                 },
               },
@@ -395,11 +379,44 @@ describe("a service she approves first", () => {
           )
         : read(input, init),
     ) as unknown as typeof fetch;
+  }
+  const refusedFor = (fieldErrors: Record<string, string[]>) => () =>
+    respond(
+      { error: { code: "validation_error", message: "", fieldErrors } },
+      422,
+    );
+
+  it("no longer on approval meanwhile: the catalogue is read again, nothing is sent twice", async () => {
+    const now = await toReview();
+    answers = [refusedFor({ serviceId: ["approval_not_required"] })];
+    changedTo({ requiresApproval: false });
     await act(async () => now().actions.confirm());
     await waitFor(() => expect(now().step).toBe("review"));
     expect(now().notice).toBe("approval_changed");
     expect(now().toApprove).toBe(false);
     // Only its offer is read since: nothing was booked in its place.
     expect(sent.filter(({ url }) => /book/.test(url))).toHaveLength(1);
+  });
+
+  it("photos no longer taken meanwhile: said, and the request can go without", async () => {
+    const now = await toReview();
+    answers = [refusedFor({ photos: ["Invalide."] }), accepted];
+    changedTo({ photoPrompt: null } as never);
+    await act(async () => now().actions.confirm());
+    await waitFor(() => expect(now().step).toBe("review"));
+    expect(now().notice).toBe("photos_closed");
+    expect(now().takesPhotos).toBe(false);
+    expect(now().brief.trim()).toBe("Un motif simple.");
+    await act(async () => now().actions.confirm());
+    expect(now().step).toBe("done");
+  });
+
+  it("a photo refused while they are still taken: back to the photos, told why", async () => {
+    const now = await toReview();
+    answers = [refusedFor({ photos: ["Photo 1 : trop lourde."] })];
+    changedTo({});
+    await act(async () => now().actions.confirm());
+    await waitFor(() => expect(now().step).toBe("brief"));
+    expect(now().photosError).toBe("Photo 1 : trop lourde.");
   });
 });

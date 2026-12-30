@@ -131,6 +131,12 @@ export function ReviewStep({
         </Notice>
       ) : null}
 
+      {notice === "photos_closed" ? (
+        <Notice tone="info" title="Les photos ne sont plus demandées">
+          Rien n’a encore été envoyé : votre demande peut partir sans elles.
+        </Notice>
+      ) : null}
+
       <Facts
         rows={[
           ["Établissement", business.name],
