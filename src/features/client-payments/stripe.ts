@@ -94,6 +94,11 @@ export const configuredPlatform = (origin: string) =>
   platform(connectKey(), origin);
 export const configuredRefunds = () => refundsReader(connectKey());
 type Transport = ReturnType<typeof connectTransport>;
+/**
+ * Higani's margin on what is paid online: 0.5 %, to the nearest cent. Stripe
+ * takes its own fees apart, from the pro too. SQL refuses more than 5 %.
+ */
+const platformFee = (cents: number) => String(Math.round(cents / 200));
 export async function beginCheckout(
   admin: AppSupabaseClient,
   input: CheckoutInput,
@@ -125,7 +130,7 @@ export async function beginCheckout(
         ...meta,
         amount: String(h.amount),
         currency: "eur",
-        application_fee_amount: "0",
+        application_fee_amount: platformFee(h.amount),
         "allowed_payment_method_types[]": "card",
       });
   if (!intent.client_secret) throw new AppException("booking_unavailable");
@@ -206,7 +211,7 @@ export async function beginBalance(
       "metadata[balance]": b.paymentId,
       amount: String(b.amount),
       currency: "eur",
-      application_fee_amount: "0",
+      application_fee_amount: platformFee(b.amount),
       "allowed_payment_method_types[]": "card",
     },
   );
@@ -352,7 +357,7 @@ export async function dispatchPayment(
         off_session: "true",
         confirm: "true",
         currency: "eur",
-        application_fee_amount: "0",
+        application_fee_amount: platformFee(j.amount),
         "allowed_payment_method_types[]": "card",
       },
     ];

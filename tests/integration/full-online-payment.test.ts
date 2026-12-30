@@ -77,6 +77,7 @@ async function shop() {
         status: "succeeded",
         amount,
         amount_received: amount,
+        application_fee_amount: Math.round(amount / 200),
         currency: "eur",
       },
     },
@@ -414,7 +415,7 @@ it("lets the customer pay the rest once the visit has begun, and counts it once"
     paymentId + ":balance",
     expect.objectContaining({
       amount: String(REST),
-      application_fee_amount: "0",
+      application_fee_amount: String(Math.round(REST / 200)),
       "metadata[balance]": paymentId,
     }),
   );
@@ -426,6 +427,10 @@ it("lets the customer pay the rest once the visit has begun, and counts it once"
     { ...e, account: "acct_wrong" },
     { ...e, livemode: false },
     { ...e, data: { object: { ...e.data.object, amount_received: 50 } } },
+    {
+      ...e,
+      data: { object: { ...e.data.object, application_fee_amount: REST } },
+    },
     { ...e, data: { object: { ...e.data.object, id: "pi_other" } } },
   ])
     expect(await consumeConnect(admin, forged)).toBe("ignored");
