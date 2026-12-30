@@ -78,6 +78,7 @@ describe("the pro's account", () => {
       ready: false,
       needs: [{ field: "external_account", error: null, later: false }],
       clientSecret: "accs_secret",
+      owing: false,
     });
     expect(asked.map(({ path }) => path)).toEqual([
       "v2/core/accounts",
@@ -157,6 +158,28 @@ describe("the pro's account", () => {
         http,
       ),
     ).rejects.toMatchObject({ code: "forbidden" });
+  });
+
+  it.each([
+    [{ available: [{ amount: -5960, currency: "eur" }] }, true],
+    [{ available: [{ amount: 0, currency: "eur" }] }, false],
+    [undefined, false],
+  ])("says when the balance is below zero (case %#)", async (answer, owing) => {
+    const { http } = stripeDouble({
+      [ACCOUNT]: details("active"),
+      "POST v1/account_sessions": { client_secret: "accs_secret" },
+      "GET v1/balance": answer,
+    });
+    const opened = await connectAccount(
+      adminWith({ account: "acct_A", ready: true }).admin,
+      business,
+      page,
+      { form: true },
+      "sk_test_x",
+      origin,
+      http,
+    );
+    expect(opened).toMatchObject({ clientSecret: "accs_secret", owing });
   });
 
   it("opens no form on an account that is another's", async () => {

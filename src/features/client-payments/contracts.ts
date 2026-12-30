@@ -152,5 +152,7 @@ export type ConnectAnswer = {
   needs: { field: string; error: string | null; later: boolean }[];
   /** For Stripe's form, when asked: one session, never stored nor logged. */
   clientSecret?: string;
+  /** With clientSecret: the balance is below zero, new payments fill it. */
+  owing?: boolean;
 };
 export type CheckoutDto = z.infer<typeof holdSchema> & { clientSecret: string };

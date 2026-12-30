@@ -4,7 +4,7 @@ import { AppException } from "@/lib/errors";
 import type { AppSupabaseClient } from "@/lib/supabase/types";
 import { refreshAccount } from "./onboarding";
 import { consumeConnect } from "./stripe";
-import type { Platform } from "./stripe-api";
+import { euros, type Platform } from "./stripe-api";
 
 const claim = z
   .object({
@@ -14,9 +14,6 @@ const claim = z
     unheard: z.array(z.string()),
   })
   .nullable();
-const balance = z.object({
-  available: z.array(z.object({ amount: z.int(), currency: z.string() })),
-});
 const payments = z.object({
   has_more: z.boolean(),
   data: z.array(
@@ -100,11 +97,8 @@ export async function dispatchPayout(
     const { ready } = await refreshAccount(admin, stripe, businessId, account);
     if (!ready) return true;
     const found = await hearLostPayments(admin, stripe, account, unheard, now);
-    const { available } = balance.parse(
-      await stripe("v1/balance", { account }),
-    );
-    const euros = available.find(({ currency }) => currency === "eur");
-    const amount = (euros?.amount ?? 0) - held - found;
+    const amount =
+      euros(await stripe("v1/balance", { account })) - held - found;
     if (amount >= MINIMUM && payoutsOn())
       await stripe("v1/payouts", {
         // Once a day at most, even if two passages meet.

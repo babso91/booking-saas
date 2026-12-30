@@ -4,7 +4,7 @@ import { z } from "zod";
 import type { AppSupabaseClient } from "@/lib/supabase/types";
 import { AppException } from "@/lib/errors";
 import type { ConnectAnswer, ConnectInput } from "./contracts";
-import { platform, type Platform } from "./stripe-api";
+import { euros, platform, type Platform } from "./stripe-api";
 
 const accountId = z.string().regex(/^acct_[A-Za-z0-9]+$/);
 const bound = z.object({ account: accountId, ready: z.boolean() }).nullable();
@@ -182,6 +182,13 @@ export async function connectAccount(
   // Checks that the account is this business's, before any form is opened.
   const answer = await refreshAccount(admin, stripe, businessId, account);
   if (!form) return answer;
+  // A refund or a contested payment larger than the balance: said, not blocking.
+  const owing =
+    answer.ready &&
+    stripe("v1/balance", { account }).then(
+      (found) => euros(found) < 0,
+      () => false,
+    );
   const { client_secret: clientSecret } = z
     .object({ client_secret: z.string().min(1) })
     .parse(
@@ -203,5 +210,5 @@ export async function connectAccount(
         },
       }),
     );
-  return { ...answer, clientSecret };
+  return { ...answer, clientSecret, owing: await owing };
 }

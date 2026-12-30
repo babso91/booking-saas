@@ -1,4 +1,5 @@
 import "server-only";
+import { z } from "zod";
 import { AppException } from "@/lib/errors";
 
 /** The version tried in the sandbox on 29/12/2026 (accounts v2, cards). */
@@ -56,3 +57,11 @@ export function platform(
   };
 }
 export type Platform = ReturnType<typeof platform>;
+
+const balance = z.object({
+  available: z.array(z.object({ amount: z.int(), currency: z.string() })),
+});
+/** What an account has at once, in cents; below zero, it owes Stripe. */
+export const euros = (answer: unknown) =>
+  balance.parse(answer).available.find(({ currency }) => currency === "eur")
+    ?.amount ?? 0;
