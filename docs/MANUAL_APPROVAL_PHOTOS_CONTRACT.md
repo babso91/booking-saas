@@ -6,7 +6,7 @@ Le ou la pro choisit, prestation par prestation, de valider chaque demande avant
 
 - Une demande **garde sa place 24 h au plus**, jamais au-delà de l'heure demandée. Sans réponse, la place se libère à la seconde ; la demande passe à `expired` et l'e-mail part au passage suivant de `/api/cron/emails` (5 min).
 - La demande passe par le chemin de la réservation (`private.connect_book`) jusqu'à son refus `approval_required` : horaires, délai, options, prix attendu, zone de déplacement, pause, téléphone obligatoire, tout est vérifié pareil. Aucune offre (`quoteRef`) n'y est appliquée, aucun acompte n'est demandé.
-- Accepter : même heure, durée ajustable (5 à 720 min), prix égal ou plus bas. Plus cher ou une autre heure : `booking_request_terms_changed`, car la personne ne l'a pas accepté.
+- Accepter : même heure, durée ajustable (5 à 720 min), prix égal ou plus bas. Plus cher ou une autre heure : `booking_request_terms_changed`, car la personne ne l'a pas accepté. À domicile, les frais de déplacement restent ceux annoncés à la demande (`travel.feeCents`, en plus du prix), même si le réglage change entre-temps.
 - La liste d'attente ne propose jamais une prestation à valider (`waitlist_unavailable`).
 - Éteindre le réglage n'annule pas les demandes déjà en attente.
 

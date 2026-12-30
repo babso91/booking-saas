@@ -1367,7 +1367,7 @@ isOneToOne: false
                            },
 "booking_request_claim_notices":
 { Args: { "p_request_id"?: string }; Returns: {
-              "business_id": string,"business_name": string,"claimed_at": string,"currency": string,"decline_reason": string,"duration_minutes": number,"email": string,"expires_at": string,"first_name": string,"kind": string,"last_name": string,"price_cents": number,"project_brief": string,"request_id": string,"service_name": string,"slug": string,"starts_at": string,"timezone": string
+              "business_id": string,"business_name": string,"claimed_at": string,"currency": string,"decline_reason": string,"duration_minutes": number,"email": string,"expires_at": string,"first_name": string,"kind": string,"last_name": string,"price_cents": number,"project_brief": string,"request_id": string,"service_name": string,"slug": string,"starts_at": string,"timezone": string,"travel_fee_cents": number
             }[]
                            },
 "booking_request_expire":

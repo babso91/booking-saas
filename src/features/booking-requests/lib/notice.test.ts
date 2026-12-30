@@ -14,6 +14,7 @@ const notice = (extra: Partial<RequestNotice> = {}): RequestNotice => ({
   duration_minutes: 90,
   price_cents: 12050,
   currency: "EUR",
+  travel_fee_cents: null,
   first_name: "Inès",
   last_name: "Martin",
   decline_reason: null,
@@ -28,6 +29,9 @@ describe("the emails of a booking request", () => {
     expect(mail.text).toContain("lundi 4 janvier 2027");
     expect(mail.text).toMatch(/120,50\s€/);
     expect(mail.html).not.toContain("<Encre>");
+    expect(mail.text).not.toContain("déplacement");
+    const visit = renderRequestNotice(notice({ travel_fee_cents: 500 }), APP);
+    expect(visit.text).toMatch(/120,50\s€ \+ 5,00\s€ de déplacement/);
   });
 
   it("to answer: leads the professional to the requests", () => {

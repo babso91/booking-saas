@@ -7,7 +7,8 @@ alter table public.booking_requests
   add column held tstzrange,
   add column buffer_minutes integer not null default 0,
   add column options_snapshot jsonb not null default '[]'::jsonb,
-  -- Her address for a home visit, only while the request waits.
+  -- Home visit: the address, and the travel fee announced with the request.
+  -- Only while it waits.
   add column travel jsonb;
 
 -- No screen ever took a request: nothing held, nobody to tell.
@@ -50,7 +51,7 @@ create function public.booking_request_claim_notices(p_request_id uuid default n
 returns table (
   request_id uuid, kind text, claimed_at timestamptz, business_id uuid, email text,
   business_name text, slug text, timezone text, service_name text, starts_at timestamptz,
-  expires_at timestamptz, duration_minutes integer, price_cents integer, currency text,
+  expires_at timestamptz, duration_minutes integer, price_cents integer, currency text, travel_fee_cents integer,
   first_name text, last_name text, project_brief text, decline_reason text
 )
 language sql security definer set search_path = '' as $$
@@ -82,6 +83,7 @@ language sql security definer set search_path = '' as $$
     ) else r.client_email end,
     b.name, b.slug::text, b.timezone, r.service_name_snapshot, r.requested_starts_at,
     r.expires_at, r.requested_duration_minutes, r.requested_price_cents, r.currency,
+    (r.travel ->> 'feeCents')::integer,
     r.client_first_name, r.client_last_name, r.project_brief, r.decline_reason
   from claimed c
   join public.booking_requests r on r.id = c.request_id
@@ -270,7 +272,10 @@ begin
       nullif(btrim(p_booking ->> 'lastName'), ''), v_email, nullif(btrim(p_booking ->> 'phone'), ''),
       nullif(btrim(p_brief), ''), least(now() + interval '24 hours', v_starts_at),
       (v_terms ->> 'held')::tstzrange, (v_terms ->> 'buffer')::integer, v_terms -> 'options',
-      (select p_booking -> 'travel' from public.services s
+      -- The server's fee, over anything the body would say.
+      (select p_booking -> 'travel' || jsonb_build_object(
+         'feeCents', t.travel_fee_cents, 'arrivalWindowMinutes', t.arrival_window_minutes)
+       from public.services s
        join public.business_travel_settings t on t.business_id = s.business_id and t.enabled
        where s.id = (p_booking ->> 'serviceId')::uuid and s.is_mobile)
     ) returning * into v_row;
@@ -369,22 +374,22 @@ begin
     business_id, client_id, service_id, starts_at, ends_at, status, service_name_snapshot,
     duration_minutes_snapshot, buffer_minutes_snapshot, price_cents_snapshot, currency,
     client_first_name_snapshot, client_last_name_snapshot, client_email_snapshot, client_phone_snapshot,
-    options_snapshot, internal_notes, created_by
+    options_snapshot, internal_notes, created_by, service_address, service_postal_code, service_city,
+    service_lat, service_lng, access_notes, arrival_window_minutes_snapshot, travel_fee_cents_snapshot
   ) values (
     p_business_id, v_client_id, v_req.service_id, v_req.requested_starts_at, v_ends_at, 'confirmed',
     v_req.service_name_snapshot, v_duration, v_req.buffer_minutes, v_price, v_req.currency,
     v_req.client_first_name, v_req.client_last_name, v_req.client_email, v_req.client_phone,
     v_req.options_snapshot,
-    nullif(concat_ws(E'\n\n', 'Demande : ' || v_req.project_brief, 'Ma note : ' || v_note), ''), auth.uid()
+    nullif(concat_ws(E'\n\n', 'Demande : ' || v_req.project_brief, 'Ma note : ' || v_note), ''), auth.uid(),
+    -- As announced: her travel settings may have changed since.
+    btrim(v_req.travel ->> 'address'), btrim(v_req.travel ->> 'postalCode'),
+    nullif(btrim(v_req.travel ->> 'city'), ''), (v_req.travel ->> 'lat')::double precision,
+    (v_req.travel ->> 'lng')::double precision, nullif(btrim(v_req.travel ->> 'accessNotes'), ''),
+    coalesce((v_req.travel ->> 'arrivalWindowMinutes')::integer, 0),
+    coalesce((v_req.travel ->> 'feeCents')::integer, 0)
   ) returning id into v_appointment_id;
   update public.booking_requests set appointment_id = v_appointment_id where id = v_req.id;
-
-  if v_req.travel is not null then
-    perform public.attach_appointment_travel_details(
-      v_appointment_id, v_req.travel ->> 'address', v_req.travel ->> 'postalCode',
-      v_req.travel ->> 'city', (v_req.travel ->> 'lat')::double precision,
-      (v_req.travel ->> 'lng')::double precision, v_req.travel ->> 'accessNotes');
-  end if;
 
   -- The confirmation of a booking, as private.create_public_booking_at queues it.
   select * into v_business from public.businesses where id = p_business_id;

@@ -92,8 +92,13 @@ export type BookingRequestDto = {
   /** The slot is held until then; unanswered, the request lapses. */
   expiresAt: string | null;
   options: OptionSnapshot[];
-  /** Home visit: the address, only while the request waits. */
-  travel: { address: string; postalCode: string; city: string | null } | null;
+  /** Home visit, only while the request waits; the fee comes on top of the price. */
+  travel: {
+    address: string;
+    postalCode: string;
+    city: string | null;
+    feeCents: number;
+  } | null;
   approvedStartsAt: string | null;
   approvedDurationMinutes: number | null;
   approvedPriceCents: number | null;

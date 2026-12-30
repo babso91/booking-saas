@@ -41,7 +41,12 @@ type RawRequestRow = {
   project_brief: string | null;
   expires_at: string | null;
   options_snapshot: OptionSnapshot[];
-  travel: { address: string; postalCode: string; city?: string } | null;
+  travel: {
+    address: string;
+    postalCode: string;
+    city?: string;
+    feeCents: number;
+  } | null;
   approved_starts_at: string | null;
   approved_duration_minutes: number | null;
   approved_price_cents: number | null;
@@ -395,6 +400,7 @@ export async function listBusinessBookingRequests(
         address: row.travel.address,
         postalCode: row.travel.postalCode,
         city: row.travel.city ?? null,
+        feeCents: row.travel.feeCents,
       },
       approvedStartsAt: row.approved_starts_at
         ? new Date(row.approved_starts_at).toISOString()

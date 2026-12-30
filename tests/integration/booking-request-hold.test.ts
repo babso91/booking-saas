@@ -289,6 +289,21 @@ describe("answering", () => {
   });
 });
 
+describe("two requests side by side", () => {
+  it("lengthening the first over the second is refused, both still held", async () => {
+    const first = await asked();
+    const second = await asked({ startsAt: at(11) });
+    expect(
+      (await approve(first.id, { p_duration_minutes: 90 })).error?.message,
+    ).toBe("booking_request_held");
+    for (const { id } of [first, second]) {
+      expect((await row(id)).status).toBe("pending");
+    }
+    expect((await book()).error?.message).toBe("slot_unavailable");
+    expect((await book(at(11))).error?.message).toBe("slot_unavailable");
+  });
+});
+
 describe("unanswered", () => {
   it("frees the slot at once, is told once, and can no longer be accepted", async () => {
     const { id } = await asked();
@@ -376,6 +391,59 @@ describe("home visit", () => {
       );
     }
   });
+});
+
+describe("the travel fee", () => {
+  it.each([
+    [500, 1500],
+    [1500, 500],
+    [0, 1500],
+  ])(
+    "is the one announced: %i asked, %i when accepted",
+    async (announced, later) => {
+      const fee = (cents: number) =>
+        db.query(
+          `insert into public.business_travel_settings (business_id, enabled, travel_fee_cents)
+           values ($1, true, $2)
+           on conflict (business_id) do update set travel_fee_cents = excluded.travel_fee_cents`,
+          [pro.id, cents],
+        );
+      await db.query(
+        "update public.services set is_mobile = true where id = $1",
+        [onRequest],
+      );
+      try {
+        await fee(announced);
+        const { id } = await asked({
+          travel: {
+            address: "1 rue de Test",
+            postalCode: "75011",
+            feeCents: 1,
+          },
+        });
+        await fee(later);
+        const { data, error } = await approve(id);
+        expect(error).toBeNull();
+        const { rows } = await db.query(
+          "select price_cents_snapshot, travel_fee_cents_snapshot from public.appointments where id = $1",
+          [(data as { appointment_id: string }).appointment_id],
+        );
+        expect(rows[0]).toEqual({
+          price_cents_snapshot: 6500,
+          travel_fee_cents_snapshot: announced,
+        });
+      } finally {
+        await db.query(
+          "update public.services set is_mobile = false where id = $1",
+          [onRequest],
+        );
+        await db.query(
+          "delete from public.business_travel_settings where business_id = $1",
+          [pro.id],
+        );
+      }
+    },
+  );
 });
 
 describe("around it", () => {

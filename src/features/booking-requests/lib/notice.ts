@@ -19,6 +19,8 @@ export type RequestNotice = {
   duration_minutes: number;
   price_cents: number;
   currency: string;
+  /** On top of the price, for a home visit. */
+  travel_fee_cents: number | null;
   first_name: string;
   last_name: string | null;
   decline_reason: string | null;
@@ -97,10 +99,14 @@ export function renderRequestNotice(
   }[notice.kind];
   const waiting = notice.kind === "received";
   const intro = [`Bonjour ${firstName},`, ...words.intro];
-  const price = new Intl.NumberFormat("fr-FR", {
-    style: "currency",
-    currency: notice.currency,
-  }).format(notice.price_cents / 100);
+  const money = (cents: number) =>
+    new Intl.NumberFormat("fr-FR", {
+      style: "currency",
+      currency: notice.currency,
+    }).format(cents / 100);
+  const price = notice.travel_fee_cents
+    ? `${money(notice.price_cents)} + ${money(notice.travel_fee_cents)} de déplacement`
+    : money(notice.price_cents);
   // The establishment's wall clock: "YYYY-MM-DDTHH:MM".
   const clock = new Intl.DateTimeFormat("sv-SE", {
     dateStyle: "short",
