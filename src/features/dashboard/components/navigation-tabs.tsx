@@ -3,7 +3,13 @@
 import { useClientWords } from "@/features/experience/studio/wording";
 import { Crystal } from "@/features/appearance/optics/crystal";
 import Link from "next/link";
-import { useId, useRef, useState, type CSSProperties } from "react";
+import {
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+} from "react";
 import {
   CalendarIcon,
   ClockIcon,
@@ -14,6 +20,7 @@ import {
 import { useFinish } from "@/features/appearance/components/finish-provider";
 import type { Finish } from "@/features/appearance/finish";
 import { menuRoomIcons, SpaceMenu } from "./space-menu";
+import { GoingTo, useAgendaPosition, useGoingRoom } from "../room-navigation";
 import { sectionHref, type DashboardSection } from "../sections";
 
 const main = [
@@ -231,6 +238,55 @@ function ContouredRail({ slot, orbit }: { slot: number; orbit: boolean }) {
   );
 }
 
+/**
+ * Every page draws its own bar. The new one starts where the last one sent its
+ * marker, and takes the move up at the same moment: she sees one bar.
+ */
+function useCarriedSlot(slot: number, instant?: boolean) {
+  const nav = useRef<HTMLElement>(null);
+  const bar = useAgendaPosition()?.bar;
+  const [carried, setCarried] = useState(() => {
+    const last = instant ? undefined : bar?.get("last");
+    if (!last) return undefined;
+    if (last.to !== slot) return { from: last.to, at: undefined };
+    return performance.now() - last.at < ROLL
+      ? { from: last.from, at: last.at }
+      : undefined;
+  });
+  const startedAt = useRef<number>(undefined);
+
+  useLayoutEffect(() => {
+    if (!nav.current) return;
+    if (carried) {
+      // The browser must have seen the old place, or nothing moves.
+      void getComputedStyle(nav.current).getPropertyValue("--tab-center");
+      startedAt.current = carried.at;
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- before the first paint, on purpose: the second place is what starts the move
+      setCarried(undefined);
+      return;
+    }
+    if (startedAt.current === undefined) return;
+    const elapsed = performance.now() - startedAt.current;
+    startedAt.current = undefined;
+    for (const move of nav.current.getAnimations?.({ subtree: true }) ?? [])
+      if (move instanceof CSSTransition) move.currentTime = elapsed;
+  }, [carried]);
+
+  useLayoutEffect(() => {
+    const last = bar?.get("last");
+    if (last?.to !== slot)
+      bar?.set("last", {
+        from: last?.to ?? slot,
+        to: slot,
+        at: performance.now(),
+      });
+  }, [bar, slot]);
+
+  return { nav, shown: carried?.from ?? slot };
+}
+/** The longest move of the bar (--rail-motion). */
+const ROLL = 320;
+
 const tabCenter = (index: number) => `${index * 20 + 10}%`;
 
 export function NavigationTabs({
@@ -246,9 +302,14 @@ export function NavigationTabs({
   const { Clients } = useClientWords();
   const [open, setOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
-  if (finish.tabs === "original") return null;
+  const going = useGoingRoom();
   const position = main.findIndex((item) => item.section === current);
-  const slot = position === -1 || open ? main.length : position;
+  const target = main.findIndex((item) => item.section === (going ?? current));
+  const { nav, shown: slot } = useCarriedSlot(
+    target === -1 || open ? main.length : target,
+    instant,
+  );
+  if (finish.tabs === "original") return null;
   // In a room of the menu, « Plus » wears that room's icon.
   const MoreIcon = menuRoomIcons[current] ?? MenuIcon;
   const OrbitIcon = main[slot]?.Icon ?? MoreIcon;
@@ -272,6 +333,7 @@ export function NavigationTabs({
   return (
     <>
       <nav
+        ref={nav}
         className="format-tabs"
         data-format={finish.tabs}
         data-instant={instant ? "" : undefined}
@@ -295,6 +357,7 @@ export function NavigationTabs({
             data-selected={slot === i ? "" : undefined}
             className="min-w-0"
           >
+            <GoingTo section={section} />
             <Icon size={19} />
             <span className="block max-w-full truncate">
               {section === "clients" ? Clients : label}
