@@ -193,6 +193,13 @@ export async function connectAccount(
           // Later on: a new IBAN or address, behind Stripe's own sign-in.
           "components[account_management][enabled]": "true",
           "components[notification_banner][enabled]": "true",
+          // To look at a payment. Refunds stay in Higani, which counts them;
+          // a contested payment can only be answered here.
+          "components[payments][enabled]": "true",
+          "components[payments][features][refund_management]": "false",
+          "components[payments][features][capture_payments]": "false",
+          "components[payments][features][dispute_management]": "true",
+          "components[payments][features][smart_disputes_management]": "false",
         },
       }),
     );
