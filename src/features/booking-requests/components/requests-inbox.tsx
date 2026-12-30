@@ -393,12 +393,7 @@ function Request({
               <span key={option.optionId}> · {option.label}</span>
             ))}
           </p>
-          {travel ? (
-            <p>
-              Chez la personne : {travel.address}, {travel.postalCode}
-              {travel.city ? `\u00a0${travel.city}` : ""}
-            </p>
-          ) : null}
+          {travel ? <p>Chez la personne : {travel.address}</p> : null}
           <p className={styles.contact}>
             {client.phone ? (
               <a href={`tel:${client.phone.replace(/\s/g, "")}`}>

@@ -90,7 +90,7 @@ const sample: BookingRequestDto[] = [
     requestedPriceCents: 6500,
     client: person("Sofia", "Dias"),
     travel: {
-      address: "12 rue des Lilas",
+      address: "12 Rue des Lilas 75011 Paris",
       postalCode: "75011",
       city: "Paris",
       feeCents: 1000,

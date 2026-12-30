@@ -46,7 +46,7 @@ export function RequestSent({
   const stages = [
     { title: "Demande envoyée", text: "Votre créneau est gardé." },
     {
-      title: `Réponse de ${asked.businessName}`,
+      title: `${asked.businessName} vous répond`,
       text: `Au plus tard ${until}. Sans réponse d’ici là, le créneau est libéré et vous n’avez pas de rendez-vous.`,
     },
     {
