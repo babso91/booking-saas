@@ -17,12 +17,14 @@ import type {
   ServiceRule,
 } from "@/features/client-payments/settings";
 import { useClientWords } from "@/features/experience/studio/wording";
+import type { StripeForm } from "@/features/client-payments/stripe-form";
 import { cn } from "@/lib/cn";
 
 import { euros } from "../model";
 import styles from "./money.module.css";
 import { Ticks } from "./money-hero";
 import { asks, RuleSheet } from "./rule-sheet";
+import { StripePanel } from "./stripe-panel";
 
 // "Paiement en ligne": her Stripe account, then what each service asks when
 // booked. Same idea as "Ton argent": what works is solid, what is not
@@ -40,66 +42,62 @@ const share = { soon: 0, none: 0, started: 0.5, ready: 1, unknown: 0 };
 export function PaymentsRoom({
   initial,
   businessName,
-  back,
+  email,
 }: {
   initial: PaymentSettings;
   businessName: string;
-  /** She comes back from Stripe, finished or with an expired link. */
-  back?: "return" | "refresh";
+  /** Already filled in at Stripe, so that it is not typed again. */
+  email: string;
 }) {
   const look = useDashboardStyle();
   const { clients, yourClient } = useClientWords();
   const actions = usePaymentSettings();
   const [status, setStatus] = useState<ConnectStatus>(initial.status);
   const [services, setServices] = useState(initial.services);
-  const [busy, setBusy] = useState<"check" | "go" | null>(
-    back === "return" && initial.status !== "soon" ? "check" : null,
-  );
+  // Unfinished last time: Stripe may have finished checking since.
+  const [busy, setBusy] = useState(initial.status === "started");
+  const [form, setForm] = useState<StripeForm["form"] | null>(null);
   const [error, setError] = useState<UiError | null>(null);
-  const [said, setSaid] = useState<string | null>(
-    back === "refresh"
-      ? "Le lien de Stripe avait expiré. Reprends quand tu veux, rien n’est perdu."
-      : null,
-  );
+  const [said, setSaid] = useState<string | null>(null);
   const [editing, setEditing] = useState<ServiceRule | null>(null);
   const checked = useRef(false);
+  const page = useRef<HTMLDivElement>(null);
 
-  /** Stripe says where the account stands; `go` continues there if needed. */
-  async function check(go: boolean) {
-    setBusy(go ? "go" : "check");
+  /** Stripe says where the account stands. */
+  async function check() {
+    setBusy(true);
     setError(null);
     setSaid(null);
     const result = await actions.connect();
-    if (!result.ok) setError(result.error);
-    else if (result.data.ready) {
-      setStatus("ready");
+    setBusy(false);
+    if (!result.ok) return setError(result.error);
+    const { opened, ready: works, needs } = result.data;
+    setStatus(works ? "ready" : opened ? "started" : "none");
+    const asked = needs.some(({ later }) => !later);
+    if (opened)
       setSaid(
-        "Ton compte est prêt. Choisis ce que tu demandes à la réservation.",
+        works
+          ? asked
+            ? "Ton compte marche, mais Stripe te demande une information. Ouvre « Gérer mon compte » pour la donner."
+            : "Ton compte est prêt. Choisis ce que tu demandes à la réservation."
+          : asked
+            ? "Il manque encore une information. Reprends quand tu veux, ce qui est déjà envoyé est gardé."
+            : "Tout est envoyé. Stripe vérifie tes informations, tu n’as rien à faire.",
       );
-    } else {
-      setStatus("started");
-      // The button keeps turning while the browser leaves.
-      if (go && result.data.url) return actions.leaveFor(result.data.url);
-      setSaid("Stripe attend encore une information, ou vérifie les tiennes.");
-    }
-    setBusy(null);
   }
 
-  async function openStripe() {
-    setBusy("go");
-    setError(null);
-    const result = await actions.openStripe();
-    if (result.ok) return actions.leaveFor(result.data.url);
-    setError(result.error);
-    setBusy(null);
+  function leaveForm() {
+    setForm(null);
+    page.current?.focus({ preventScroll: true });
+    // Back to the top, where the account's state is said.
+    if (page.current) page.current.scrollTop = 0;
   }
 
   useEffect(() => {
-    if (!back || checked.current) return;
+    if (checked.current || initial.status !== "started") return;
     checked.current = true;
-    window.history.replaceState(null, "", window.location.pathname);
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- Stripe's answer, asked once when she comes back.
-    if (back === "return" && status !== "soon") void check(false);
+
+    void check();
   });
 
   const state = status ?? "unknown";
@@ -109,7 +107,8 @@ export function PaymentsRoom({
     ? error.code === "booking_unavailable"
       ? {
           title: "Stripe ne répond pas",
-          message: "Rien n’a changé. Réessaie dans un instant.",
+          message:
+            "Rien n’a changé. Réessaie dans un instant. Si tu as ouvert Higani depuis une autre application, passe par Safari ou Chrome.",
         }
       : describeError(error)
     : null;
@@ -118,7 +117,7 @@ export function PaymentsRoom({
     <>
       <h2>{soon ? "Ouverture" : "Ton compte Stripe"}</h2>
       <p className={cn(styles.total, styles.word)} aria-live="polite">
-        {busy === "check" ? "Vérification…" : words[state]}
+        {busy ? "Vérification…" : words[state]}
       </p>
     </>
   );
@@ -131,41 +130,39 @@ export function PaymentsRoom({
       ) : null}
       <p>
         {ready
-          ? `Ce que tes ${clients} paient arrive sur ton compte Stripe, puis sur ta banque. Higani n’y prend rien ; Stripe retient ses frais.`
+          ? `Ce que tes ${clients} paient arrive sur ton compte Stripe, puis sur ta banque. Stripe prend ses frais sur chaque paiement.`
           : status === "started"
-            ? "Il manque encore quelque chose chez Stripe. Tant que ce n’est pas fini, aucun paiement n’est demandé."
+            ? "Tant que Stripe n’a pas tout reçu et vérifié, aucun paiement n’est demandé."
             : soon
               ? `Le paiement en ligne arrive bientôt. Tes ${clients} pourront payer un acompte ou laisser leur carte en réservant. D’ici là, tes réservations marchent comme d’habitude.`
               : `Tes ${clients} paient un acompte ou laissent leur carte en réservant. L’argent va sur ton compte Stripe, puis sur ta banque : il ne passe jamais par Higani.`}
       </p>
       {status === "none" ? (
         <p>
-          Stripe te demandera ton identité, ton activité et ton IBAN, sur sa
-          propre page.
+          Tu fais tout ici : ton identité, ton activité et ton IBAN, dans le
+          formulaire de Stripe.
         </p>
       ) : null}
-      {soon ? null : (
+      {soon || form ? null : (
         <div className={styles.accountActions}>
           <Button
             size="lg"
             variant={look === "studio" ? "secondary" : "primary"}
-            state={busy === "go" ? "loading" : "idle"}
-            loadingLabel="Stripe s’ouvre"
-            disabled={busy === "check"}
-            onClick={() => void (ready ? openStripe() : check(true))}
+            disabled={busy}
+            onClick={() => {
+              setError(null);
+              setSaid(null);
+              setForm(ready ? "management" : "onboarding");
+            }}
           >
             {ready
-              ? "Voir mes paiements"
+              ? "Gérer mon compte"
               : status === "started"
-                ? "Reprendre chez Stripe"
+                ? "Reprendre"
                 : "Activer avec Stripe"}
           </Button>
           {status === "none" ? null : (
-            <button
-              type="button"
-              disabled={busy !== null}
-              onClick={() => void check(false)}
-            >
+            <button type="button" disabled={busy} onClick={() => void check()}>
               Vérifier l’état
             </button>
           )}
@@ -177,6 +174,7 @@ export function PaymentsRoom({
   return (
     <div data-look={look} className={styles.room}>
       <div
+        ref={page}
         className={styles.scroll}
         tabIndex={0}
         role="region"
@@ -225,7 +223,7 @@ export function PaymentsRoom({
                 tone={error?.code === "network" ? "offline" : "error"}
                 title={copy.title}
                 action={
-                  <TextAction onClick={() => void check(false)}>
+                  <TextAction onClick={() => void check()}>
                     Vérifier à nouveau
                   </TextAction>
                 }
@@ -233,7 +231,22 @@ export function PaymentsRoom({
                 {copy.message}
               </Notice>
             ) : null}
-            {soon ? null : (
+            {form ? (
+              <StripePanel
+                form={form}
+                first={status === "none" || status === null}
+                pro={{ name: businessName, email }}
+                onClose={() => {
+                  leaveForm();
+                  void check();
+                }}
+                onFail={(failure) => {
+                  leaveForm();
+                  setError(failure);
+                }}
+              />
+            ) : null}
+            {soon || form ? null : (
               <section aria-labelledby="payment-rules" className={styles.list}>
                 <h2 id="payment-rules">À la réservation</h2>
                 <p className={styles.empty}>
@@ -285,7 +298,7 @@ export function PaymentsRoom({
                 )}
               </section>
             )}
-            {soon ? null : (
+            {soon || form ? null : (
               <p className={styles.legal}>
                 Changer une règle ne touche pas les rendez-vous déjà pris. Si tu
                 annules, tout ce qui a été payé est rendu tout seul. Sinon,

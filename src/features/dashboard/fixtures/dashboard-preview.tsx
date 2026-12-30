@@ -187,6 +187,7 @@ export function DashboardPreview() {
   );
   const [catalog] = useState(sampleCatalogActions);
   const [money] = useState(sampleMoney);
+  const [payments] = useState(() => samplePaymentActions(query.get("stripe")));
   const [offers] = useState(() =>
     sampleOffers(query.get("offres") !== "aucune"),
   );
@@ -370,10 +371,11 @@ export function DashboardPreview() {
                     />
                   </MoneyActionsContext>
                 ) : current === "payments" ? (
-                  <PaymentSettingsContext value={samplePaymentActions}>
+                  <PaymentSettingsContext value={payments}>
                     <PaymentsRoom
                       initial={samplePayments(query.get("stripe"))}
                       businessName="Atelier Maëlys"
+                      email="maelys@example.com"
                     />
                   </PaymentSettingsContext>
                 ) : current === "offers" ? (

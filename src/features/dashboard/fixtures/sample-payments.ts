@@ -52,11 +52,39 @@ const wait = <T>(data: T) =>
   new Promise<{ ok: true; data: T }>((done) =>
     setTimeout(() => done({ ok: true, data }), 700),
   );
-/** Nothing leaves the preview: the account becomes ready on the spot. */
-export const samplePaymentActions: PaymentSettingsActions = {
-  connect: () => wait({ ready: true }),
-  openStripe: () => wait({ url: "#" }),
-  leaveFor: () => {},
+/** Nothing leaves the preview: closing the form makes the account ready. */
+export const samplePaymentActions = (
+  stripe: string | null,
+): PaymentSettingsActions => ({
+  connect: () => {
+    const ready = stripe !== "encours" && stripe !== "aucun";
+    return wait({
+      opened: true,
+      ready,
+      needs: ready
+        ? []
+        : [{ field: "external_account", error: null, later: false }],
+    });
+  },
+  openForm: ({ node, onShown, onExit }) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = "Aperçu : le formulaire de Stripe s’affiche ici";
+    button.style.cssText =
+      "width:100%;min-height:420px;cursor:pointer;border:1px dashed var(--line-strong);border-radius:16px;color:var(--ink-soft)";
+    button.onclick = () => {
+      stripe = null;
+      onExit();
+    };
+    const timer = setTimeout(() => {
+      node.append(button);
+      onShown();
+    }, 700);
+    return () => {
+      clearTimeout(timer);
+      button.remove();
+    };
+  },
   savePaymentRuleAction: (input) => wait((input as { rule: PaymentRule }).rule),
   // Like the server: a service too cheap for the rule keeps its own.
   savePaymentRuleForAllAction: (input) => {
@@ -69,4 +97,4 @@ export const samplePaymentActions: PaymentSettingsActions = {
     );
     return wait({ applied: rows.length - skipped.length, skipped });
   },
-};
+});

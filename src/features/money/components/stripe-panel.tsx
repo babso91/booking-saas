@@ -1,0 +1,138 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+
+import { Button } from "@/components/ui/button";
+import { ChoiceChips } from "@/components/ui/choice-chips";
+import { Spinner } from "@/components/ui/spinner";
+import { TextAction } from "@/features/agenda/components/agenda-error";
+import type { UiError } from "@/features/auth/client/call-action";
+import { usePaymentSettings } from "@/features/client-payments/payment-settings-actions";
+import type { Pro, StripeForm } from "@/features/client-payments/stripe-form";
+import { useClientWords } from "@/features/experience/studio/wording";
+
+import styles from "./money.module.css";
+
+/**
+ * What to know, then Stripe's own form. `first`: the account does not exist
+ * yet, one question decides which form Stripe shows.
+ */
+export function StripePanel({
+  form,
+  first,
+  pro,
+  onClose,
+  onFail,
+}: {
+  form: StripeForm["form"];
+  first: boolean;
+  pro: Omit<Pro, "kind">;
+  /** The form was left, finished or not. */
+  onClose: () => void;
+  onFail: (error: UiError) => void;
+}) {
+  const { clients } = useClientWords();
+  const [kind, setKind] = useState<Pro["kind"]>("individual");
+  const [asked, setAsked] = useState(!first);
+  const title = useRef<HTMLHeadingElement>(null);
+
+  useEffect(() => {
+    title.current?.focus({ preventScroll: true });
+    title.current?.scrollIntoView({ block: "start", behavior: "smooth" });
+  }, []);
+
+  return (
+    <section aria-labelledby="stripe-form" className={styles.list}>
+      <h2 id="stripe-form" ref={title} tabIndex={-1} className="outline-none">
+        Paiements sécurisés par notre partenaire Stripe
+      </h2>
+      <p className={styles.empty}>
+        Ce que tu écris dans ce formulaire va directement chez Stripe, Higani ne
+        le voit pas. Stripe ouvre d’abord une petite fenêtre pour te
+        reconnaître.
+      </p>
+      {form === "onboarding" ? (
+        <p className={styles.empty}>
+          Le téléphone de contact qu’il te demande peut apparaître sur les reçus
+          et les relevés de tes {clients} : choisis un numéro que tu veux bien
+          montrer.
+        </p>
+      ) : null}
+      {asked ? (
+        <Frame
+          form={form}
+          pro={{ ...pro, kind }}
+          onClose={onClose}
+          onFail={onFail}
+        />
+      ) : (
+        <div className="mt-6 flex flex-col items-start gap-6">
+          <ChoiceChips
+            legend="Tu exerces"
+            description="Micro-entreprise ou entreprise individuelle : c’est en ton nom."
+            name="stripe-kind"
+            value={kind}
+            options={[
+              { value: "individual", label: "En mon nom" },
+              { value: "company", label: "En société" },
+            ]}
+            onChange={setKind}
+          />
+          <Button size="lg" onClick={() => setAsked(true)}>
+            Continuer
+          </Button>
+        </div>
+      )}
+      <p className="mt-6">
+        <TextAction onClick={onClose}>Fermer et revenir plus tard</TextAction>
+      </p>
+    </section>
+  );
+}
+
+function Frame({
+  form,
+  pro,
+  onClose,
+  onFail,
+}: {
+  form: StripeForm["form"];
+  pro: Pro;
+  onClose: () => void;
+  onFail: (error: UiError) => void;
+}) {
+  const { openForm } = usePaymentSettings();
+  const node = useRef<HTMLDivElement>(null);
+  const [shown, setShown] = useState(false);
+  const latest = useRef({ pro, onClose, onFail });
+  useEffect(() => {
+    latest.current = { pro, onClose, onFail };
+  });
+
+  useEffect(
+    () =>
+      openForm({
+        node: node.current!,
+        form,
+        pro: latest.current.pro,
+        onShown: () => setShown(true),
+        onExit: () => latest.current.onClose(),
+        onFail: (error) => latest.current.onFail(error),
+      }),
+    [openForm, form],
+  );
+
+  return (
+    <div className="mt-6" aria-busy={!shown}>
+      {shown ? null : (
+        <p
+          role="status"
+          className="flex min-h-40 items-center justify-center gap-3 text-[15px] text-ink-soft"
+        >
+          <Spinner /> Le formulaire arrive…
+        </p>
+      )}
+      <div ref={node} />
+    </div>
+  );
+}

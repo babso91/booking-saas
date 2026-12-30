@@ -5,14 +5,17 @@ import { createContext, useContext } from "react";
 import type { UiErrorCode, UiResult } from "@/features/auth/client/call-action";
 
 import { savePaymentRuleAction, savePaymentRuleForAllAction } from "./actions";
+import type { ConnectAnswer, ConnectInput } from "./contracts";
+import { openStripeForm, type StripeForm } from "./stripe-form";
 
-async function post<T>(path: string): Promise<UiResult<T>> {
+async function connect(input?: ConnectInput): Promise<UiResult<ConnectAnswer>> {
   try {
-    const answer = await fetch(`/api/client-payments/${path}`, {
+    const answer = await fetch("/api/client-payments/connect", {
       method: "POST",
+      body: input && JSON.stringify(input),
     });
     const body = (await answer.json()) as {
-      data?: T;
+      data?: ConnectAnswer;
       error?: { code?: UiErrorCode };
     };
     return answer.ok && body.data
@@ -24,11 +27,10 @@ async function post<T>(path: string): Promise<UiResult<T>> {
 }
 
 const live = {
-  /** Checks her account with Stripe; a link when something is missing. */
-  connect: () => post<{ ready: boolean; url?: string }>("connect"),
-  /** A one-time link to her own Stripe space. */
-  openStripe: () => post<{ url: string }>("dashboard"),
-  leaveFor: (url: string) => window.location.assign(url),
+  /** Where the account stands at Stripe now. */
+  connect: () => connect(),
+  /** Stripe's own form in the page; returns what takes it away. */
+  openForm: (form: StripeForm) => openStripeForm(form, connect),
   savePaymentRuleAction,
   savePaymentRuleForAllAction,
 };
