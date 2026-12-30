@@ -221,7 +221,9 @@ export function signatureGiven(summary: Summary, neverPaid: boolean) {
     summary.state === "active" &&
     summary.trial === null &&
     !summary.bookingStopsAt &&
-    !summary.cancellation
+    !summary.cancellation &&
+    // A payment left halfway keeps its own screen: resume or cancel.
+    !summary.pending
   );
 }
 

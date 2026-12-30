@@ -175,6 +175,14 @@ describe("Signature with nothing to pay", () => {
         },
       },
       { trial: undefined },
+      {
+        pending: {
+          commandId: "c1",
+          status: "requires_action",
+          target: { plan: "signature", cadence: "monthly" },
+          effectiveAt: null,
+        },
+      },
     ];
     for (const other of over)
       expect(signatureGiven(summary({ ...given, ...other }), true)).toBe(false);
