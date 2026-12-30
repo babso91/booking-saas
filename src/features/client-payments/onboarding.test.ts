@@ -284,8 +284,12 @@ describe("the daily payout", () => {
       ],
     ]);
   });
-  it("pays nothing out while Stripe cannot say", async () => {
-    const { payout } = await run(5000, 0, "active", { unheard: ["pi_lost"] });
-    expect(payout).toBeUndefined();
-  });
+  it.each([{}, { has_more: false, data: [paid("pi_known")] }])(
+    "pays nothing out while Stripe cannot say (case %#)",
+    async (list) => {
+      const unheard = ["pi_lost"];
+      const { payout } = await run(5000, 0, "active", { unheard, list });
+      expect(payout).toBeUndefined();
+    },
+  );
 });

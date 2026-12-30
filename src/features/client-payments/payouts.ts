@@ -30,7 +30,8 @@ const payments = z.object({
       .catchall(z.json()),
   ),
 });
-const MONTH = 30 * 24 * 3600;
+/** A day more than SQL looks back: a payment is asked for after its hold. */
+const WINDOW = 31 * 24 * 3600;
 
 /**
  * Payments that went through while their signed event never came: booked or
@@ -43,10 +44,11 @@ async function hearLostPayments(
   unheard: string[],
   now: Date,
 ) {
+  const missing = new Set(unheard);
   let held = 0;
   let after = "";
-  while (unheard.length) {
-    const since = Math.floor(now.getTime() / 1000) - MONTH;
+  while (missing.size) {
+    const since = Math.floor(now.getTime() / 1000) - WINDOW;
     const page = payments.parse(
       await stripe(
         `v1/payment_intents?limit=100&created[gte]=${since}${after}`,
@@ -54,7 +56,7 @@ async function hearLostPayments(
       ),
     );
     for (const paid of page.data) {
-      if (paid.status !== "succeeded" || !unheard.includes(paid.id)) continue;
+      if (!missing.delete(paid.id) || paid.status !== "succeeded") continue;
       const state = await consumeConnect(admin, {
         id: "found:" + paid.id,
         type: "payment_intent.succeeded",
@@ -66,7 +68,10 @@ async function hearLostPayments(
       held += paid.amount;
     }
     const last = page.data.at(-1);
-    if (!page.has_more || !last) break;
+    // One of ours that Stripe does not list: nothing is paid out blind.
+    if (missing.size && (!page.has_more || !last))
+      throw new AppException("internal");
+    if (!last) break;
     after = "&starting_after=" + last.id;
   }
   return held;
