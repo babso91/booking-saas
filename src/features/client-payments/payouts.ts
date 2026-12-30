@@ -15,7 +15,7 @@ const claim = z
 const balance = z.object({
   available: z.array(z.object({ amount: z.int(), currency: z.string() })),
 });
-/** Under a euro, Stripe's own price per payout is not worth it. */
+/** Under a euro, a line on the pro's bank statement is not worth it. */
 const MINIMUM = 100;
 
 /**

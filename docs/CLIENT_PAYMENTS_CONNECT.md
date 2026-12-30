@@ -10,20 +10,22 @@ Branche autonome sur 2aea4f7a. La migration 20261221100000_client_payments_strip
 
 ## Compte du ou de la pro, sans quitter Higani
 
-Migration 20270116100000_client_payouts.sql. Comptes Stripe v2, version `2026-12-16.endive`. Il n’y a plus de page Stripe ni d’espace Stripe à ouvrir : `/api/client-payments/dashboard` est retirée, la réponse de `connect` n’a plus d’`url`.
+Migration 20270116100000_client_payouts.sql. Comptes Stripe v2, version `2026-12-16.endive`. Décidé par Babso le 30/12/2026 : Stripe prend ses frais directement au ou à la pro et porte les pertes. `/api/client-payments/dashboard` est retirée, la réponse de `connect` n’a plus d’`url`.
 
-- `POST /api/client-payments/connect`, corps facultatif `{ accountToken?, bankToken? }`, réponse `{ ready, needs }`. Sans corps : relire l’état, à faire après l’envoi puis de temps en temps tant que `ready` est faux.
-- `needs` : `{ field, error, later }[]`, ce que Stripe attend de la personne, avec les noms de Stripe (`external_account`, `identity.individual.address.city`…). `later: true` n’est pas pressé. Vide avec `ready: false` : rien n’est commencé, ou Stripe vérifie.
-- **Identité** : jamais envoyée à notre serveur. Le navigateur crée le jeton chez Stripe avec la clé publique : `POST https://api.stripe.com/v2/core/account_tokens`, JSON, en-têtes `Authorization: Bearer <clé publique>` et `Stripe-Version`. Champs : `contact_email`, `display_name`, `identity.entity_type: "individual"`, `identity.individual` (`given_name`, `surname`, `email`, `phone`, `date_of_birth`, `address`, `documents.primary_verification`), `identity.attestations.terms_of_service.account.shown_and_accepted: true`. Ce dernier seulement après un accord explicite, avec le lien vers https://stripe.com/connect-account/legal. Le jeton (`accttok_…`) sert une fois et vit dix minutes.
-- **Pièce d’identité** : envoyée du navigateur à `https://files.stripe.com/v1/files`, `purpose=identity_document`, puis son identifiant dans `documents.primary_verification.front_back`.
-- **IBAN** : jeton `btok_…` fait par Stripe.js, `createToken("bank_account", { country: "FR", currency: "eur", account_number })`. Un nouvel IBAN remplace l’ancien pour les virements suivants.
-- Le SIRET n’est pas demandé par Stripe dans l’essai du 29/12/2026. Ne jamais écrire que la personne n’a rien à déclarer.
+- `POST /api/client-payments/connect`, corps facultatif `{ accountToken?, form? }`, réponse `{ opened, ready, needs, clientSecret? }`. Sans corps : relire l’état, à faire en quittant le formulaire puis de temps en temps tant que `ready` est faux.
+- **Première fois** (`opened: false`) : le navigateur crée un jeton chez Stripe avec la clé publique, `POST https://api.stripe.com/v2/core/account_tokens`, JSON, en-têtes `Authorization: Bearer <clé publique>` et `Stripe-Version`, champs `contact_email`, `display_name`, `identity.entity_type: "individual"` (ou `company`). Rien à taper. Envoyer ensuite `{ accountToken, form: true }`. Le jeton (`accttok_…`) sert une fois et vit dix minutes.
+- **Formulaire** : `{ form: true }` rend `clientSecret`, pour les composants intégrés de Stripe (`@stripe/connect-js`) : `account_onboarding`, puis `account_management` (changer d’IBAN, d’adresse) et `notification_banner` (ce que Stripe redemande). Couleurs et police réglables. Ne jamais garder ni journaliser ce secret : en redemander un à chaque ouverture.
+- Stripe ouvre lui-même une petite fenêtre de connexion et montre ses conditions : on ne peut pas les retirer avec ce réglage. L’annoncer avant : « Paiements sécurisés par notre partenaire Stripe ».
+- **Déjà rempli** : l’activité, l’adresse de la page Higani, et le nom sur le relevé bancaire de la clientèle, tiré du nom de l’activité.
+- Stripe demande un téléphone de contact qui peut apparaître sur les reçus et relevés : prévenir avant.
+- `needs` : `{ field, error, later }[]`, ce que Stripe attend de la personne, avec ses noms. `later: true` n’est pas pressé. Vide avec `ready: false` : Stripe vérifie.
+- Le SIRET n’a pas été demandé dans les essais des 29 et 30/12/2026. Ne jamais écrire que la personne n’a rien à déclarer.
 
 ### Virements
 
 Higani décide des virements, Stripe n’en fait aucun seul. Une fois par jour au plus et par compte, le cron relit l’état du compte puis vire le solde disponible, moins l’argent des rendez-vous qui ne sont pas terminés et des remboursements en cours. Rien sous 1 €. Un virement refusé est retenté le lendemain. Une carte met plusieurs jours à devenir disponible chez Stripe.
 
-**Frais** : sans espace Stripe pour la personne, Stripe facture ses frais à Higani, pas à elle. `application_fee_amount` vaut toujours 0 : à décider avant l’ouverture, avec la phrase « Stripe retient ses frais » de l’écran, qui n’est plus vraie.
+**Frais** : Stripe prend les siens sur chaque paiement, directement au ou à la pro. Higani n’a ni frais de carte ni frais Connect à payer. `application_fee_amount` vaut toujours 0 : ce sera la marge de Higani, taux à décider par Babso. Ce réglage ne se change plus une fois un compte créé.
 
 ## Raccordement client
 

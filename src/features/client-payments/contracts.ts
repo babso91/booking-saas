@@ -131,25 +131,26 @@ export const refundGivenSchema = z.strictObject({
   id: z.uuid(),
   method: z.enum(["cash", "transfer"]),
 });
-/** One-time tokens made by Stripe in the browser; neither: just look again. */
+/** `accountToken` opens the account, once. Without it: just look again. */
 export const connectInputSchema = z.strictObject({
   accountToken: z
     .string()
     .regex(/^accttok_[A-Za-z0-9_]{1,200}$/)
     .optional(),
-  bankToken: z
-    .string()
-    .regex(/^btok_[A-Za-z0-9_]{1,200}$/)
-    .optional(),
+  /** Asks for Stripe's own form, shown inside Higani. */
+  form: z.literal(true).optional(),
 });
 export type ConnectInput = z.infer<typeof connectInputSchema>;
 export type ConnectAnswer = {
+  /** False: the browser first sends an `accountToken`. */
+  opened: boolean;
   ready: boolean;
   /**
-   * What the professional still has to give, in Stripe's own names
-   * (`external_account`, `identity.individual.address.city`…). Empty and not
-   * ready: nothing was started, or Stripe is checking.
+   * What the professional still has to give, in Stripe's own names. Empty and
+   * not ready: nothing was started, or Stripe is checking.
    */
   needs: { field: string; error: string | null; later: boolean }[];
+  /** For Stripe's form, when asked: one session, never stored nor logged. */
+  clientSecret?: string;
 };
 export type CheckoutDto = z.infer<typeof holdSchema> & { clientSecret: string };

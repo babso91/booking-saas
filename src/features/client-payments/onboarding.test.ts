@@ -1,12 +1,13 @@
 import { describe, expect, it, vi } from "vitest";
 import type { AppSupabaseClient } from "@/lib/supabase/types";
 import { connectInputSchema } from "./contracts";
-import { connectAccount } from "./onboarding";
+import { connectAccount, statementName } from "./onboarding";
 import { dispatchPayout } from "./payouts";
 import { platform } from "./stripe-api";
 
 const business = "90febd5e-2b46-4413-b92b-b44ec5fb2802";
 const origin = "http://localhost:3000";
+const page = { name: "L’Atelier d’Élo", url: "https://higani.test/b/elo" };
 const details = (status: string, entries: object[] = []) => ({
   id: "acct_A",
   metadata: { higani_business: business },
@@ -47,6 +48,7 @@ describe("the pro's account", () => {
   it("opens inside Higani, for any trade, and never pays out by itself", async () => {
     const { http, asked } = stripeDouble({
       "POST v2/core/accounts": { id: "acct_A" },
+      "POST v1/account_sessions": { client_secret: "accs_secret" },
       [ACCOUNT]: details("pending", [
         {
           description: "external_account",
@@ -64,28 +66,35 @@ describe("the pro's account", () => {
       await connectAccount(
         admin,
         business,
-        { accountToken: "accttok_1", bankToken: "btok_1" },
+        page,
+        { accountToken: "accttok_1", form: true },
         "sk_test_x",
         origin,
         http,
       ),
     ).toEqual({
+      opened: true,
       ready: false,
       needs: [{ field: "external_account", error: null, later: false }],
+      clientSecret: "accs_secret",
     });
     expect(asked.map(({ path }) => path)).toEqual([
       "v2/core/accounts",
       "v1/balance_settings",
-      "v1/accounts/acct_A/external_accounts",
       "v2/core/accounts/acct_A",
+      "v1/account_sessions",
     ]);
     expect(JSON.parse(asked[0]!.body)).toMatchObject({
       account_token: "accttok_1",
       dashboard: "none",
+      configuration: {
+        merchant: { statement_descriptor: { descriptor: "L ATELIER D ELO" } },
+      },
       defaults: {
+        profile: { business_url: "https://higani.test/b/elo" },
         responsibilities: {
-          fees_collector: "application",
-          losses_collector: "application",
+          fees_collector: "stripe",
+          losses_collector: "stripe",
         },
       },
       metadata: { higani_business: business },
@@ -105,12 +114,13 @@ describe("the pro's account", () => {
       await connectAccount(
         adminWith(null).admin,
         business,
+        page,
         {},
         "sk_test_x",
         origin,
         http,
       ),
-    ).toEqual({ ready: false, needs: [] });
+    ).toEqual({ opened: false, ready: false, needs: [] });
     expect(http).not.toHaveBeenCalled();
   });
 
@@ -121,17 +131,19 @@ describe("the pro's account", () => {
       await connectAccount(
         adminWith(bound).admin,
         business,
+        page,
         {},
         "sk_test_x",
         origin,
         http,
       ),
-    ).toEqual({ ready: true, needs: [] });
+    ).toEqual({ opened: true, ready: true, needs: [] });
     expect(asked).toHaveLength(1);
     await expect(
       connectAccount(
         adminWith(bound).admin,
         "90febd5e-2b46-4413-b92b-b44ec5fb2809",
+        page,
         {},
         "sk_test_x",
         origin,
@@ -140,9 +152,37 @@ describe("the pro's account", () => {
     ).rejects.toMatchObject({ code: "forbidden" });
   });
 
+  it("opens no form on an account that is another's", async () => {
+    const { http, asked } = stripeDouble({ [ACCOUNT]: details("active") });
+    await expect(
+      connectAccount(
+        adminWith({ account: "acct_A", ready: true }).admin,
+        "90febd5e-2b46-4413-b92b-b44ec5fb2809",
+        page,
+        { form: true },
+        "sk_test_x",
+        origin,
+        http,
+      ),
+    ).rejects.toMatchObject({ code: "forbidden" });
+    expect(asked.map(({ path }) => path)).not.toContain("v1/account_sessions");
+  });
+
+  it.each([
+    ["L’Atelier d’Élo", "L ATELIER D ELO"],
+    ["Cœur & Âme", "COEUR & AME"],
+    ["Les mains en or de Paris 11e", "LES MAINS EN OR DE PAR"],
+    ["Élo", undefined],
+    ["12345", undefined],
+    ["美容院", undefined],
+  ])("names %s on the bank statement", (name, expected) => {
+    expect(statementName(name)).toBe(expected);
+  });
+
   it("takes Stripe's tokens only, and no live key without https", () => {
     for (const wrong of [
-      { bankToken: "FR1420041010050500013M02606" },
+      { bankToken: "btok_1" },
+      { form: "yes" },
       { accountToken: "ct_1" },
       { firstName: "Lou" },
     ])
