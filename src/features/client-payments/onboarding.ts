@@ -185,10 +185,9 @@ export async function connectAccount(
   // A refund or a contested payment larger than the balance: said, not blocking.
   const owing =
     answer.ready &&
-    stripe("v1/balance", { account }).then(
-      (found) => euros(found) < 0,
-      () => false,
-    );
+    stripe("v1/balance", { account })
+      .then((found) => euros(found) < 0)
+      .catch(() => false);
   const { client_secret: clientSecret } = z
     .object({ client_secret: z.string().min(1) })
     .parse(

@@ -163,7 +163,9 @@ describe("the pro's account", () => {
   it.each([
     [{ available: [{ amount: -5960, currency: "eur" }] }, true],
     [{ available: [{ amount: 0, currency: "eur" }] }, false],
+    // Stripe does not answer, or answers something else: the form still opens.
     [undefined, false],
+    [{ available: "?" }, false],
   ])("says when the balance is below zero (case %#)", async (answer, owing) => {
     const { http } = stripeDouble({
       [ACCOUNT]: details("active"),
