@@ -35,7 +35,7 @@ export const samplePayments = (stripe: string | null): PaymentSettings => ({
       ? "soon"
       : stripe === "aucun"
         ? "none"
-        : stripe === "encours"
+        : stripe === "encours" || stripe === "verification"
           ? "started"
           : "ready",
   currency: "EUR",
@@ -57,13 +57,14 @@ export const samplePaymentActions = (
   stripe: string | null,
 ): PaymentSettingsActions => ({
   connect: () => {
-    const ready = stripe !== "encours" && stripe !== "aucun";
+    const ready = stripe === null || stripe === "pret";
     return wait({
       opened: true,
       ready,
-      needs: ready
-        ? []
-        : [{ field: "external_account", error: null, later: false }],
+      needs:
+        ready || stripe === "verification"
+          ? []
+          : [{ field: "external_account", error: null, later: false }],
     });
   },
   openForm: ({ node, form, onShown, onExit }) => {

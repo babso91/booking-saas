@@ -50,8 +50,8 @@ export function StripePanel({
       </h2>
       <p className={styles.empty}>
         {form === "payments"
-          ? "Stripe ouvre d’abord une petite fenêtre pour te reconnaître. Si un paiement est contesté, c’est ici que tu réponds. Pour rembourser, annule plutôt le rendez-vous dans Higani : tout est rendu tout seul."
-          : "Ce que tu écris dans ce formulaire va directement chez Stripe, Higani ne le voit pas. Stripe ouvre d’abord une petite fenêtre pour te reconnaître."}
+          ? "Stripe peut ouvrir une petite fenêtre pour te reconnaître. Si un paiement est contesté, c’est ici que tu réponds. Pour rembourser, annule plutôt le rendez-vous dans Higani : tout est rendu tout seul."
+          : "Ce que tu écris dans ce formulaire va directement chez Stripe, Higani ne le voit pas. Stripe peut ouvrir une petite fenêtre pour te reconnaître."}
       </p>
       {form === "onboarding" ? (
         <>
