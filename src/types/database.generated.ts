@@ -1670,6 +1670,9 @@ isOneToOne: false
 "client_payment_policy":
 { Args: { "p_service_id": string,"p_slug": string }; Returns: Json
                            },
+"client_payout_claim":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
 "client_payment_rule":
 { Args: { "p_business_id": string,"p_rule"?: Json,"p_service_id": string }; Returns: Json
                            },

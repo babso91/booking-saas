@@ -4,9 +4,28 @@ Branche autonome sur 2aea4f7a. La migration 20261221100000_client_payments_strip
 
 ## Raccordement pro
 
-1. POST de même origine sur `/api/client-payments/connect` depuis une session propriétaire. Le serveur crée une fois le compte Express, interroge Stripe et lie le compte à l'établissement de la session. Si `ready=false`, rediriger le propriétaire vers `url`, lien à usage unique. Sur /app?connect=return ou refresh, rappeler le POST pour vérifier les capacités ou redemander un lien. La redirection seule ne vaut jamais activation.
+1. POST de même origine sur `/api/client-payments/connect` depuis une session propriétaire. Voir « Compte du ou de la pro, sans quitter Higani ».
 2. RPC authentifiée `client_payment_rule(p_business_id, p_service_id, p_rule?)`. Sans règle en argument, lecture. Le propriétaire écrit une règle validée selon `src/features/client-payments/contracts.ts`. Unité cents ou percent (entier 1–100). Pour une avance, choisir mode deposit et label acompte ou arrhes. Pour la carte enregistrée, choisir mode card_hold, label fee, automatic et delayDays entre 0 et 30. Le délai en jours de 24 h sert de préavis pour l’annulation tardive et d’attente après le début du rendez-vous en cas d’absence. Le mode none désactive l’obligation pour les nouvelles réservations.
 3. Débit manuel éligible via `client_request_fee(p_business_id,p_appointment_id)` par le propriétaire. Le cron traite également le mode automatique. Sont retenus une absence effectivement marquée, une annulation tardive par la personne dans le Hub, et une annulation tardive dite au ou à la pro (voir « Carte enregistrée, annulation par téléphone »). Ni un simple retard ni une annulation par le ou la pro ne déclenchent un débit. Si le Hub refuse l’annulation hors délai, aucun événement n’est émis. Aucune déduction depuis un texte libre.
+
+## Compte du ou de la pro, sans quitter Higani
+
+Migration 20270116100000_client_payouts.sql. Comptes Stripe v2, version `2026-12-16.endive`. Décidé par Babso le 30/12/2026 : Stripe prend ses frais directement au ou à la pro et porte les pertes. `/api/client-payments/dashboard` est retirée, la réponse de `connect` n’a plus d’`url`.
+
+- `POST /api/client-payments/connect`, corps facultatif `{ accountToken?, form? }`, réponse `{ opened, ready, needs, clientSecret? }`. Sans corps : relire l’état, à faire en quittant le formulaire puis de temps en temps tant que `ready` est faux.
+- **Première fois** (`opened: false`) : le navigateur crée un jeton chez Stripe avec la clé publique, `POST https://api.stripe.com/v2/core/account_tokens`, JSON, en-têtes `Authorization: Bearer <clé publique>` et `Stripe-Version`, champs `contact_email`, `display_name`, `identity.entity_type: "individual"` (ou `company`). Rien à taper. Envoyer ensuite `{ accountToken, form: true }`. Le jeton (`accttok_…`) sert une fois et vit dix minutes.
+- **Formulaire** : `{ form: true }` rend `clientSecret`, pour les composants intégrés de Stripe (`@stripe/connect-js`) : `account_onboarding`, puis `account_management` (changer d’IBAN, d’adresse) et `notification_banner` (ce que Stripe redemande). Couleurs et police réglables. Ne jamais garder ni journaliser ce secret : en redemander un à chaque ouverture.
+- Stripe ouvre lui-même une petite fenêtre de connexion et montre ses conditions : on ne peut pas les retirer avec ce réglage. L’annoncer avant : « Paiements sécurisés par notre partenaire Stripe ».
+- **Déjà rempli** : l’activité, l’adresse de la page Higani, et le nom sur le relevé bancaire de la clientèle, tiré du nom de l’activité.
+- Stripe demande un téléphone de contact qui peut apparaître sur les reçus et relevés : prévenir avant.
+- `needs` : `{ field, error, later }[]`, ce que Stripe attend de la personne, avec ses noms. `later: true` n’est pas pressé. Vide avec `ready: false` : Stripe vérifie.
+- Le SIRET n’a pas été demandé dans les essais des 29 et 30/12/2026. Ne jamais écrire que la personne n’a rien à déclarer.
+
+### Virements
+
+Higani décide des virements, Stripe n’en fait aucun seul. Une fois par jour au plus et par compte, le cron relit l’état du compte puis vire le solde disponible, moins l’argent des rendez-vous qui ne sont pas terminés et des remboursements en cours. Rien sous 1 €. Un virement refusé est retenté le lendemain. Une carte met plusieurs jours à devenir disponible chez Stripe.
+
+**Frais** : Stripe prend les siens sur chaque paiement, directement au ou à la pro. Higani n’a ni frais de carte ni frais Connect à payer. `application_fee_amount` vaut toujours 0 : ce sera la marge de Higani, taux à décider par Babso. Ce réglage ne se change plus une fois un compte créé.
 
 ## Raccordement client
 
@@ -79,7 +98,7 @@ Configurer côté serveur STRIPE_CONNECT_SECRET_KEY et STRIPE_CONNECT_WEBHOOK_SE
 
 Planifier /api/cron/client-payments avec CRON_SECRET, toutes les quelques minutes : tous les remboursements en dépendent, cinq par passage. À la mise en ligne de `20270105100000`, le suspendre depuis la migration jusqu’au nouveau code : l’ancien prend un remboursement en attente chez Stripe pour un échec. Il efface les coordonnées des tentatives expirées depuis une heure et traite les frais et remboursements. Les clés d’idempotence sont stables par opération. Un refus de débit ou de remboursement, une réponse illisible ou un délai dépassé passe l’opération en `review` sans nouvel envoi automatique. Le traitement continue avec la suivante. En l’absence de référence, rapprocher le compte connecté et la métadonnée `client_payment` avant toute intervention. Une interruption du processus ou un échec d’enregistrement en base laisse une reprise sous bail de 5 minutes, bornée à 23 h. Le compteur `processed` inclut les opérations envoyées en vérification. Les cas review nécessitent un rapprochement manuel auprès de Stripe, y compris les authentifications supplémentaires. Les confirmations passent par les files e-mail et calendrier habituelles.
 
-Restent à vérifier avant activation commerciale le parcours hébergé en sandbox Stripe, l’acceptation effective des paramètres par le compte, les retours 3-D Secure, les conditions d’encaissement et les écrans de consentement. Les essais locaux n’utilisent ni argent ni fournisseur.
+Restent à vérifier avant activation commerciale les jetons créés depuis le navigateur avec la clé publique, l’acceptation effective des paramètres par le compte, les retours 3-D Secure, les conditions d’encaissement et les écrans de consentement. Les essais locaux n’utilisent ni argent ni fournisseur.
 
 [Stripe Connect](https://docs.stripe.com/connect/direct-charges) · [Enregistrement de carte](https://docs.stripe.com/payments/setup-intents) · [Idempotence](https://docs.stripe.com/api/idempotent_requests)
 
