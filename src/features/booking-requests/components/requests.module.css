@@ -1,0 +1,334 @@
+/* A request is only sketched (dashed) until the answer: the same idea as
+   money still to confirm. Said yes, its outline is drawn for good. */
+.waiting {
+  display: grid;
+  min-width: 0;
+  gap: 16px;
+  margin-top: 16px;
+}
+.request {
+  display: grid;
+  min-width: 0;
+  gap: 18px;
+  padding: 18px;
+  border: 1.5px dashed var(--ink-soft);
+  border-radius: 24px;
+  background: var(--paper-raised);
+  transition:
+    border-color 200ms,
+    box-shadow 200ms;
+}
+.request[data-taken] {
+  border-style: solid;
+  border-color: var(--ink);
+  box-shadow: 0 0 0 1.5px var(--ink);
+}
+.top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+.when {
+  min-width: 0;
+}
+.when b {
+  display: block;
+  font-size: 40px;
+  font-weight: inherit;
+  line-height: 0.95;
+  font-variant-numeric: tabular-nums;
+}
+.when span {
+  display: block;
+  margin-top: 6px;
+  font-size: 15.5px;
+  color: var(--ink-soft);
+}
+.when span::first-letter {
+  text-transform: uppercase;
+}
+.price {
+  flex: none;
+  text-align: right;
+  font-size: 14px;
+  color: var(--ink-soft);
+  font-variant-numeric: tabular-nums;
+}
+.price b {
+  display: block;
+  font-size: 24px;
+  font-weight: 600;
+  line-height: 1.15;
+  color: var(--ink);
+}
+.price s {
+  font-size: 15px;
+}
+.who {
+  display: grid;
+  gap: 3px;
+  font-size: 15px;
+  line-height: 1.4;
+  color: var(--ink-soft);
+  overflow-wrap: anywhere;
+}
+.who h3.name {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 650;
+  line-height: 1.2;
+  color: var(--ink);
+}
+.who h3.name::first-letter {
+  text-transform: none;
+}
+.contact {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 18px;
+}
+.contact a {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  text-decoration: underline;
+  text-decoration-color: var(--line-strong);
+  text-underline-offset: 4px;
+}
+.brief {
+  max-width: 62ch;
+  padding-left: 14px;
+  border-left: 2px solid var(--accent);
+  font-size: 16px;
+  line-height: 1.5;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.photos {
+  display: grid;
+  max-width: 560px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+.photos button,
+.photos span {
+  display: grid;
+  width: 100%;
+  aspect-ratio: 1;
+  overflow: hidden;
+  place-items: center;
+  border-radius: 14px;
+  background: var(--sand);
+  font-size: 12px;
+  text-align: center;
+  color: var(--ink-soft);
+}
+.photos button {
+  cursor: zoom-in;
+}
+.photos img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: scale 260ms cubic-bezier(0.22, 0.77, 0.18, 1);
+}
+.photos button:active img {
+  scale: 1.05;
+}
+.clock {
+  display: grid;
+  gap: 7px;
+  font-size: 14px;
+  color: var(--ink-soft);
+}
+.clock b {
+  color: var(--ink);
+}
+.clock i {
+  display: block;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 99px;
+  background: var(--line);
+}
+.clock i::before {
+  display: block;
+  width: calc(var(--left) * 100%);
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+  content: "";
+}
+.clock[data-soon] b {
+  color: var(--danger-strong);
+}
+.clock[data-soon] i::before {
+  background: var(--danger);
+}
+.form {
+  display: grid;
+  gap: 14px;
+}
+.pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 12px;
+}
+.answers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.answers > :first-child {
+  flex: 2 1 170px;
+}
+.answers > :nth-child(2) {
+  flex: 1 1 110px;
+}
+.adjust {
+  justify-self: start;
+  min-height: 44px;
+  cursor: pointer;
+  font-size: 14.5px;
+  text-decoration: underline;
+  text-decoration-color: var(--line-strong);
+  text-underline-offset: 4px;
+}
+.status {
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.status[data-status="approved"] {
+  color: var(--success-strong);
+}
+.status:not([data-status="approved"]) {
+  color: var(--ink-muted);
+}
+.more {
+  display: grid;
+  gap: 8px;
+  padding-bottom: 14px;
+  font-size: 14.5px;
+  color: var(--ink-soft);
+  overflow-wrap: anywhere;
+}
+.more a {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  justify-self: start;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.nothing {
+  display: grid;
+  justify-items: start;
+  gap: 12px;
+  margin-top: 16px;
+  padding: 28px 22px;
+  border: 1.5px dashed var(--line-strong);
+  border-radius: 24px;
+  font-size: 15.5px;
+  line-height: 1.5;
+  color: var(--ink-soft);
+}
+.nothing p {
+  max-width: 48ch;
+}
+.nothing a {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  font-weight: 600;
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+/* Each style's own hand. */
+.studio .when b {
+  font-size: 58px;
+  font-weight: 900;
+  line-height: 0.8;
+  font-variation-settings: "wdth" 62;
+}
+.studio .price b {
+  font-size: 32px;
+  font-weight: 900;
+  font-variation-settings: "wdth" 62;
+}
+.studio .request,
+.studio .nothing {
+  border-width: 2px;
+}
+.carnet .request,
+.carnet .nothing,
+.carnet .photos :is(button, span) {
+  border-radius: 3px;
+}
+.carnet .when b {
+  font-size: 46px;
+  font-style: italic;
+  font-weight: 300;
+}
+.carnet .price b {
+  font-family: var(--font-carnet-mono), ui-monospace, monospace;
+  font-size: 18px;
+  font-weight: 400;
+}
+.carnet .who h3.name {
+  font-family: inherit;
+  font-size: 23px;
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.carnet .brief {
+  font-size: 18px;
+  font-style: italic;
+}
+.ecrin .request {
+  border-radius: 28px;
+}
+.ecrin .when b {
+  font-size: 42px;
+  font-weight: 200;
+}
+.ecrin .price b {
+  font-weight: 300;
+}
+.ecrin .who h3.name {
+  font-size: 20px;
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.classique .when b,
+.classique .price b {
+  font-family: var(--font-serif), ui-serif, Georgia, serif;
+  font-weight: 400;
+}
+.classique .request {
+  background: var(--paper);
+}
+
+@media (min-width: 1024px) {
+  .request {
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+    column-gap: 40px;
+    padding: 24px;
+  }
+  .request > .side {
+    align-content: end;
+  }
+}
+.said,
+.side {
+  display: grid;
+  min-width: 0;
+  align-content: start;
+  gap: 18px;
+}

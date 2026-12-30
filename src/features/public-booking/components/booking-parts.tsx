@@ -338,6 +338,7 @@ const STEP_NAMES = {
   options: "vos options",
   slot: "le créneau",
   address: "votre adresse",
+  brief: "votre demande",
   contact: "vos coordonnées",
   review: "la vérification",
   payment: "votre carte",

@@ -28,6 +28,8 @@ import {
   fetchPaymentPolicy,
   fetchPublicBusiness,
   postBooking,
+  postBookingRequest,
+  type AskedBooking,
   type Booking,
   type BookingCommand,
   type BookingError,
@@ -61,6 +63,7 @@ import {
 } from "./pending-booking";
 import { cleanAddress } from "./card-fields";
 import { amountOf } from "./payment-terms";
+import { preparePhoto, type RequestPhoto } from "./request-photos";
 import { useOffer } from "./use-offer";
 import { usePayment } from "./use-payment";
 
@@ -90,6 +93,9 @@ import { usePayment } from "./use-payment";
 // - A service with a payment rule never goes through /api/bookings: her card
 //   is asked first (use-payment.ts), and the same refusals lead to the same
 //   steps.
+// - A service the professional approves first (requiresApproval) is asked, not
+//   booked: her explanation and photos are taken, no payment nor offer, and
+//   the end says so (asked), never "confirmed".
 // - Success is only shown from the backend's answer, which is authoritative.
 // - Options (docs/CATALOG_CONTRACT.md § 8, § 10): her catalogue is shown as
 //   the server projects it (get_public_catalog). A required group starts on
@@ -107,6 +113,7 @@ export type BookingStep =
   | "options"
   | "slot"
   | "address"
+  | "brief"
   | "contact"
   | "review"
   | "payment"
@@ -201,6 +208,8 @@ export type FlowNotice =
   | "promotion_exhausted"
   /** A payment is asked since she arrived: shown, then accepted. */
   | "payment_required"
+  /** Approved first, or no longer, since she arrived. */
+  | "approval_changed"
   /** Her booking in progress, taken back after a reload or a closed sheet. */
   | "resumed"
   | null;
@@ -219,6 +228,16 @@ const DEFINITE = new Set<BookingError["code"]>([
   "promotion_exhausted",
   "payment_required",
 ]);
+
+/** The request she sent, waiting for an answer. */
+export type Asked = AskedBooking & {
+  localStartsAt: string;
+  /** Sent again after a reload: her photos were gone. */
+  photosLost: boolean;
+};
+
+export const MOST_PHOTOS = 4;
+export const BRIEF_MAX = 2000;
 
 /** What she paid, or the card she left, with her booking. */
 export type Paid = { policy: PaymentPolicy; amountCents: number };
@@ -327,6 +346,13 @@ export function useBookingFlow({
     startsAt: string;
     localStartsAt: string;
   } | null>(null);
+  const [asked, setAsked] = useState<Asked | null>(null);
+  const [brief, setBrief] = useState("");
+  const [photos, setPhotos] = useState<RequestPhoto[]>([]);
+  const [photosError, setPhotosError] = useState<string | null>(null);
+  const [preparing, setPreparing] = useState(false);
+  /** The service whose "Votre demande" she has been through. */
+  const [briefed, setBriefed] = useState<string | null>(null);
   const [notice, setNotice] = useState<FlowNotice>(null);
   /** The business page no longer exists (or no longer takes bookings). */
   const [gone, setGone] = useState(false);
@@ -419,13 +445,17 @@ export function useBookingFlow({
       current = false;
     };
   }, [preview, slug, serviceId, ruleReads]);
-  const policy = rule?.serviceId === serviceId ? (rule?.policy ?? null) : null;
+  const service = services.find((item) => item.id === serviceId) ?? null;
+  const toApprove = service?.requiresApproval === true;
+  const takesPhotos = toApprove && typeof service?.photoPrompt === "string";
+  const policy =
+    !toApprove && rule?.serviceId === serviceId ? (rule?.policy ?? null) : null;
   // An offer of the list is taken in one tap: neither a payment nor an
-  // address can be asked there, so those services do not propose it.
-  // shortcut: a service on approval is not told apart (no screen turns that
-  // on, and it cannot be booked online either), until its request flow exists.
+  // address can be asked there, so those services do not propose it; nor a
+  // service she approves first.
   const waitlistOpen =
     business.waitlistEnabled &&
+    !toApprove &&
     (preview || (rule?.serviceId === serviceId && !rule?.policy)) &&
     !(
       travelConfig?.enabled &&
@@ -433,7 +463,6 @@ export function useBookingFlow({
     );
   const [acceptedTerms, setAcceptedTerms] = useState<string | null>(null);
 
-  const service = services.find((item) => item.id === serviceId) ?? null;
   const isMobileService = Boolean(
     travelConfig?.enabled &&
     service &&
@@ -456,6 +485,8 @@ export function useBookingFlow({
       step: step === "payment" ? "review" : step,
       contact,
       ...(Object.keys(travelAddress).length > 0 ? { travelAddress } : {}),
+      ...(brief ? { brief } : {}),
+      ...(photos.length > 0 ? { photos: photos.length } : {}),
       savedAt: Date.now(),
     });
   }, [
@@ -468,6 +499,8 @@ export function useBookingFlow({
     step,
     contact,
     travelAddress,
+    brief,
+    photos,
   ]);
   /** Civil days that can be asked for: today to the booking horizon. */
   const days = useMemo(
@@ -489,7 +522,12 @@ export function useBookingFlow({
   const offer = useOffer({
     slug,
     target:
-      step === "review" && !preview && service && slot && slotQuote
+      step === "review" &&
+      !preview &&
+      !toApprove &&
+      service &&
+      slot &&
+      slotQuote
         ? {
             serviceId: service.id,
             optionChoiceIds: choiceIds,
@@ -539,11 +577,18 @@ export function useBookingFlow({
           expectedPriceCents: agreed.priceCents,
           expectedDurationMinutes: agreed.durationMinutes,
           ...(reduced ? { quoteRef: reduced.quoteRef } : {}),
-          ...(referralCode ? { referralCode } : {}),
+          ...(referralCode && !toApprove ? { referralCode } : {}),
           ...(validatedTravel?.ok ? { travel: validatedTravel.travel } : {}),
+          ...(toApprove && brief.trim() ? { projectBrief: brief.trim() } : {}),
         }
       : null;
-  const fingerprint = command ? fingerprintOf(command) : null;
+  const joined = takesPhotos ? photos : [];
+  const asRequest = toApprove
+    ? { photos: joined.map((photo) => photo.id) }
+    : undefined;
+  const fingerprint = command
+    ? fingerprintOf(asRequest ? { command, asRequest } : command)
+    : null;
   const isSending =
     submit.status === "sending" ||
     payment.phase === "opening" ||
@@ -703,6 +748,15 @@ export function useBookingFlow({
         return;
       }
     }
+    afterAddress();
+  }
+
+  function afterAddress() {
+    if (toApprove && briefed !== serviceId) setStep("brief");
+    else afterBrief();
+  }
+
+  function afterBrief() {
     if (
       Object.keys(checkContact(contact, business.requireClientPhone)).length > 0
     ) {
@@ -711,6 +765,53 @@ export function useBookingFlow({
     }
     setSubmit({ status: "idle" });
     setStep("review");
+  }
+
+  function changeBrief(value: string) {
+    if (!sending.current) setBrief(value);
+  }
+
+  /** Read and made small one by one: a phone's memory is not a computer's. */
+  async function addPhotos(files: File[]) {
+    if (sending.current || preparing) return;
+    const room = MOST_PHOTOS - photos.length;
+    setPreparing(true);
+    setPhotosError(null);
+    let unread = 0;
+    for (const file of files.slice(0, room)) {
+      const photo = await preparePhoto(file);
+      if (!alive.current) return;
+      if (photo) setPhotos((current) => [...current, photo]);
+      else unread += 1;
+    }
+    setPreparing(false);
+    if (unread > 0)
+      setPhotosError(
+        unread > 1
+          ? `${unread} fichiers n’ont pas pu être lus comme des photos.`
+          : "Un fichier n’a pas pu être lu comme une photo.",
+      );
+    else if (files.length > room)
+      setPhotosError(
+        `${MOST_PHOTOS} photos au plus : les autres sont laissées.`,
+      );
+  }
+
+  function removePhoto(id: string) {
+    if (sending.current) return;
+    const gone = photos.find((photo) => photo.id === id);
+    if (gone) URL.revokeObjectURL(gone.url);
+    setPhotos((current) => current.filter((photo) => photo.id !== id));
+    setPhotosError(null);
+  }
+
+  /** On from "Votre demande": all of it is optional. */
+  function submitBrief() {
+    if (sending.current || preparing) return;
+    setBriefed(serviceId);
+    setPhotosError(null);
+    settleResumed();
+    afterBrief();
   }
 
   function chooseService(id: string) {
@@ -815,14 +916,7 @@ export function useBookingFlow({
     }
     setTravelErrors({});
     settleResumed();
-    if (
-      Object.keys(checkContact(contact, business.requireClientPhone)).length > 0
-    ) {
-      setStep("contact");
-    } else {
-      setSubmit({ status: "idle" });
-      setStep("review");
-    }
+    afterAddress();
     return true;
   }
 
@@ -860,6 +954,7 @@ export function useBookingFlow({
     if (!draft) return false;
     setContact(draft.contact);
     if (draft.travelAddress) setTravelAddress(draft.travelAddress);
+    if (draft.brief) setBrief(draft.brief);
     if (!whole || draft.step === "service") return true;
     const chosen = services.find((item) => item.id === draft.serviceId);
     if (!chosen) return true;
@@ -881,8 +976,7 @@ export function useBookingFlow({
       chosen.id,
       day,
       choiceIdsOf(chosen, next),
-      startsAt &&
-        (target === "address" || target === "contact" || target === "review")
+      startsAt && ["address", "brief", "contact", "review"].includes(target)
         ? (fresh, quote) => {
             const same = fresh.find((item) => item.startsAt === startsAt);
             // Taken meanwhile: she chooses another on that day.
@@ -901,6 +995,10 @@ export function useBookingFlow({
               setStep(chosenIsMobile ? "address" : "contact");
               return;
             }
+            // Her photos were not kept: back where she joins them.
+            if (chosen.requiresApproval && (target === "brief" || draft.photos))
+              return setStep("brief");
+            setBriefed(chosen.id);
             setStep(
               target === "review" &&
                 Object.keys(
@@ -935,7 +1033,8 @@ export function useBookingFlow({
     if ((target === "slot" || target === "options") && !service) return;
     if (target === "options" && !hasOptions) return;
     if (target === "address" && (!slot || !isMobileService)) return;
-    if ((target === "contact" || target === "review") && !slot) return;
+    if (target === "brief" && !toApprove) return;
+    if (["brief", "contact", "review"].includes(target) && !slot) return;
     if (target === "service") {
       reads.current += 1;
       readAbort.current?.abort();
@@ -957,6 +1056,7 @@ export function useBookingFlow({
         command,
         key: requestKeyFor(lastKey.current, fingerprint),
         localStartsAt: slot!.localStartsAt,
+        ...(asRequest ? { request: asRequest } : {}),
       });
   }
 
@@ -1040,7 +1140,17 @@ export function useBookingFlow({
       command,
       key: { fingerprint, id: crypto.randomUUID() },
       localStartsAt: slot.localStartsAt,
+      ...(asRequest ? { request: asRequest } : {}),
     });
+  }
+
+  function forgetRequest() {
+    photos.forEach((photo) => URL.revokeObjectURL(photo.url));
+    setPhotos([]);
+    setPhotosError(null);
+    setBrief("");
+    setBriefed(null);
+    setAsked(null);
   }
 
   /** Another booking from the confirmation (the details are kept). */
@@ -1048,6 +1158,7 @@ export function useBookingFlow({
     if (sending.current) return;
     lastKey.current = null;
     setBooking(null);
+    forgetRequest();
     setPaid(null);
     setBookedSlot(null);
     setServiceId(null);
@@ -1066,6 +1177,26 @@ export function useBookingFlow({
    */
   function simulate() {
     if (!service || !slot || !slotQuote) return;
+    if (toApprove) {
+      setAsked({
+        id: "simulation",
+        status: "pending",
+        businessName: business.name,
+        serviceName: service.name,
+        requestedStartsAt: slot.startsAt,
+        requestedDurationMinutes: slotQuote.durationMinutes,
+        requestedPriceCents: slotQuote.priceCents,
+        currency: slotQuote.currency,
+        expiresAt: new Date(
+          Math.min(Date.now() + 86_400_000, Date.parse(slot.startsAt)),
+        ).toISOString(),
+        photoCount: joined.length,
+        replayed: false,
+        localStartsAt: slot.localStartsAt,
+        photosLost: false,
+      });
+      return setStep("done");
+    }
     setBooking({
       appointmentId: "simulation",
       startsAt: slot.startsAt,
@@ -1095,7 +1226,9 @@ export function useBookingFlow({
     // Kept until the answer is read: a lost one is offered back.
     writePendingBooking(slug, request);
     setSubmit({ status: "sending" });
-    const result = await postBooking(sent, key.id);
+    const result = request.request
+      ? await sendRequest(request, request.request.photos)
+      : await postBooking(sent, key.id);
     sending.current = false;
     // Left meanwhile: the request stays pending, offered back on return.
     if (!alive.current) return;
@@ -1104,11 +1237,14 @@ export function useBookingFlow({
       clearPendingBooking(slug);
       clearBookingDraft(slug);
       lastKey.current = null;
-      setBooking(result.data.booking);
-      setBookedSlot({
-        startsAt: sent.startsAt,
-        localStartsAt: request.localStartsAt,
-      });
+      if ("asked" in result.data) setAsked(result.data.asked);
+      else {
+        setBooking(result.data.booking);
+        setBookedSlot({
+          startsAt: sent.startsAt,
+          localStartsAt: request.localStartsAt,
+        });
+      }
       setSubmit({ status: "idle" });
       setStep("done");
       return;
@@ -1118,6 +1254,32 @@ export function useBookingFlow({
     // Anything else may have booked: kept, to be resent with the same id.
     if (DEFINITE.has(error.code)) clearPendingBooking(slug);
     refused(error, sent, request.localStartsAt);
+  }
+
+  /** Its photos if they are still in this page (gone after a reload). */
+  async function sendRequest(
+    { command: sent, key, localStartsAt }: PendingBooking,
+    ids: string[],
+  ) {
+    const found = photos.filter((photo) => ids.includes(photo.id));
+    const result = await postBookingRequest(
+      sent,
+      found.map((photo) => photo.blob),
+      key.id,
+    );
+    if (!result.ok) return result;
+    const answer = result.data.bookingRequest;
+    return {
+      ok: true as const,
+      data: {
+        asked: {
+          ...answer,
+          localStartsAt,
+          // Already there: it came with them.
+          photosLost: found.length < ids.length && !answer.replayed,
+        },
+      },
+    };
   }
 
   /** Back to the slots of that day, read again; details kept. */
@@ -1133,6 +1295,65 @@ export function useBookingFlow({
     setSubmit({ status: "idle" });
     setStep("slot");
     loadSlots(sent.serviceId, onDay, sent.optionChoiceIds ?? []);
+  }
+
+  /**
+   * The quote read again for the same answers and day. Same slot still
+   * offered: `next` shows what changed before she confirms again; otherwise
+   * she chooses another slot.
+   */
+  function showAgain(
+    sent: BookingCommand,
+    localStartsAt: string,
+    why: FlowNotice,
+    next: "review" | "brief",
+  ) {
+    const day = wallDate(localStartsAt);
+    const onDay = days.includes(day) ? day : date;
+    restoreContact(sent);
+    restoreSelection(sent);
+    setSubmit({ status: "idle" });
+    setNotice(why);
+    offer.drop();
+    // The payment rule may be what changed: read again too.
+    setRuleReads((reads) => reads + 1);
+    setSlot(null);
+    setSlotQuote(null);
+    setDate(onDay);
+    setStep("slot");
+    loadSlots(
+      sent.serviceId,
+      onDay,
+      sent.optionChoiceIds ?? [],
+      (fresh, quote) => {
+        const same = fresh.find((item) => item.startsAt === sent.startsAt);
+        if (!same) return;
+        setSlot(same);
+        setSlotQuote(quote);
+        setStep(next);
+      },
+    );
+  }
+
+  /** The catalogue says which it is now: asked, or booked at once. */
+  function approvalChanged(sent: BookingCommand, localStartsAt: string) {
+    void fetchPublicBusiness(slug).then((result) => {
+      if (!alive.current) return;
+      if (!result.ok)
+        return setSubmit({ status: "failed", error: result.error });
+      setCatalog(result.data.catalog);
+      const fresh = servicesOf(result.data.catalog).find(
+        (item) => item.id === sent.serviceId,
+      );
+      setSubmit({ status: "idle" });
+      if (!fresh) return serviceGone();
+      showAgain(
+        sent,
+        localStartsAt,
+        "approval_changed",
+        fresh.requiresApproval ? "brief" : "review",
+      );
+    });
   }
 
   /** What a refusal leads to, whether booking or holding to pay. */
@@ -1156,37 +1377,9 @@ export function useBookingFlow({
         return;
       case "payment_required":
       case "promotion_exhausted":
-      case "quote_changed": {
-        // Read the quote again for the same answers and day. Same slot
-        // still offered: the review shows the new price and duration
-        // before she confirms again; otherwise she chooses another slot.
-        const day = wallDate(localStartsAt);
-        const onDay = days.includes(day) ? day : date;
-        restoreContact(sent);
-        restoreSelection(sent);
-        setSubmit({ status: "idle" });
-        setNotice(error.code);
-        offer.drop();
-        // The payment rule may be what changed: read again too.
-        setRuleReads((reads) => reads + 1);
-        setSlot(null);
-        setSlotQuote(null);
-        setDate(onDay);
-        setStep("slot");
-        loadSlots(
-          sent.serviceId,
-          onDay,
-          sent.optionChoiceIds ?? [],
-          (fresh, quote) => {
-            const same = fresh.find((item) => item.startsAt === sent.startsAt);
-            if (!same) return;
-            setSlot(same);
-            setSlotQuote(quote);
-            setStep("review");
-          },
-        );
+      case "quote_changed":
+        showAgain(sent, localStartsAt, error.code, "review");
         return;
-      }
       case "service_not_found":
         restoreContact(sent);
         setSubmit({ status: "idle" });
@@ -1196,6 +1389,14 @@ export function useBookingFlow({
         setGone(true);
         return;
       case "validation_error": {
+        // Approved first since she arrived, or no longer.
+        if (error.fieldErrors?.serviceId?.length)
+          return approvalChanged(sent, localStartsAt);
+        if (error.fieldErrors?.photos?.length) {
+          setPhotosError(error.fieldErrors.photos[0]!);
+          setSubmit({ status: "idle" });
+          return setStep("brief");
+        }
         if (error.fieldErrors?.travel?.length) {
           restoreContact(sent);
           restoreSelection(sent);
@@ -1249,14 +1450,17 @@ export function useBookingFlow({
       email: sent.email,
       phone: sent.phone ?? "",
     });
+    if (sent.projectBrief) setBrief(sent.projectBrief);
   }
 
-  // Her steps: "options" only when the service has some; "address" only for mobile services.
+  // Her steps: "options" only when the service has some; "address" only for
+  // mobile services; "brief" only for one she approves first.
   const steps: Exclude<BookingStep, "done">[] = [
     "service",
     ...(hasOptions ? (["options"] as const) : []),
     "slot",
     ...(isMobileService ? (["address"] as const) : []),
+    ...(toApprove ? (["brief"] as const) : []),
     "contact",
     "review",
     ...(policy || step === "payment" ? (["payment"] as const) : []),
@@ -1308,6 +1512,14 @@ export function useBookingFlow({
     submit,
     isSending,
     booking,
+    /** The request sent instead, for a service she approves first. */
+    asked,
+    toApprove,
+    takesPhotos,
+    brief,
+    photos: joined,
+    photosError,
+    preparing,
     /**
      * The booked slot's wall clock, when the booking is still at the slot
      * that was sent (otherwise the business changed its time since).
@@ -1347,6 +1559,10 @@ export function useBookingFlow({
       chooseCalendarSlot,
       changeTravelAddress,
       submitAddress,
+      changeBrief,
+      addPhotos: (files: File[]) => void addPhotos(files),
+      removePhoto,
+      submitBrief,
       changeContact,
       submitContact,
       goTo,

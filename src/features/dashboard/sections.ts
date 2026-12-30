@@ -6,6 +6,7 @@ import type { Route } from "next";
 export type DashboardSection =
   | "today"
   | "agenda"
+  | "requests"
   | "clients"
   | "services"
   | "money"
@@ -25,6 +26,7 @@ export type DashboardSection =
 export const sectionHref: Record<DashboardSection, Route> = {
   today: "/app/today",
   agenda: "/app",
+  requests: "/app/requests",
   clients: "/app/clients",
   services: "/app/services",
   money: "/app/money",

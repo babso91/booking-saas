@@ -5,6 +5,8 @@ import { loadRenderedAppearance } from "@/features/appearance/server/area-appear
 import { requireReadyBusiness } from "@/features/auth/data/guards";
 import { areaIdentityOf } from "@/features/dashboard/area-identity";
 import { CarnetToday } from "@/features/dashboard/carnet/carnet-today";
+import { RequestsWaiting } from "@/features/booking-requests/components/requests-waiting";
+import { countWaitingRequests } from "@/features/booking-requests/data/requests";
 import { ClassiqueToday } from "@/features/dashboard/classique/classique-today";
 import { readTodayWeek } from "@/features/dashboard/data/today-week";
 import { StudioToday } from "@/features/dashboard/components/studio-today";
@@ -32,7 +34,7 @@ export default async function TodayPage() {
   // before included (RLS: members only).
   const client = await createServerSupabaseClient();
   const today = await readBusinessToday(client, business.id);
-  const [agenda, book, stop] = await Promise.all([
+  const [agenda, book, stop, waiting] = await Promise.all([
     readTodayWeek(
       client,
       { businessId: business.id, timezone: business.timezone },
@@ -41,6 +43,7 @@ export default async function TodayPage() {
     // Her day never waits on it: a teammate, or a failure, has no money line.
     readMoneyBook(client, business.id).catch(() => null),
     readPageStop(business.role),
+    countWaitingRequests(client, business.id).catch(() => 0),
   ]);
   const money = book ? <TodayMoney {...book} /> : null;
 
@@ -51,6 +54,7 @@ export default async function TodayPage() {
       current="today"
     >
       {stop ? <PageStopBox stop={stop} /> : null}
+      {waiting ? <RequestsWaiting count={waiting} /> : null}
       {appearance.style === "carnet" ? (
         <CarnetToday
           firstName={user.firstName}

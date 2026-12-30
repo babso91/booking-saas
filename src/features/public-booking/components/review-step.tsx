@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, type Ref } from "react";
+import { useRef, useState, type ReactNode, type Ref } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Notice } from "@/components/ui/notice";
@@ -56,6 +56,7 @@ export function ReviewStep({
     isSending,
     pending,
     notice,
+    toApprove,
   } = flow;
   const consent = useRef<HTMLInputElement>(null);
   const [unread, setUnread] = useState(false);
@@ -96,7 +97,7 @@ export function ReviewStep({
           left={whatsLeft(flow.stepsAfter("review"))}
           headingRef={headingRef}
         >
-          Vérifiez et confirmez
+          {toApprove ? "Vérifiez et envoyez" : "Vérifiez et confirmez"}
         </StepHeading>
       </div>
 
@@ -120,6 +121,13 @@ export function ReviewStep({
           L’établissement vient de modifier ses conditions : rien n’a été
           réservé ni débité. Lisez-les ci-dessous, puis confirmez à nouveau si
           elles vous conviennent.
+        </Notice>
+      ) : null}
+
+      {notice === "approval_changed" ? (
+        <Notice tone="info" title="Plus besoin d’attendre une réponse">
+          Rien n’a encore été réservé : cette prestation se confirme maintenant
+          tout de suite.
         </Notice>
       ) : null}
 
@@ -175,6 +183,37 @@ export function ReviewStep({
                 ] as [string, string],
               ]
             : []),
+          ...(toApprove && flow.brief.trim()
+            ? [
+                [
+                  "Votre demande",
+                  <span
+                    key="brief"
+                    className="line-clamp-4 wrap-anywhere whitespace-pre-line"
+                  >
+                    {flow.brief.trim()}
+                  </span>,
+                ] as [string, ReactNode],
+              ]
+            : []),
+          ...(flow.photos.length > 0
+            ? [
+                [
+                  "Photos",
+                  <span key="photos" className="flex gap-1.5">
+                    {flow.photos.map((photo, index) => (
+                      // eslint-disable-next-line @next/next/no-img-element -- this page's memory
+                      <img
+                        key={photo.id}
+                        src={photo.url}
+                        alt={`Photo ${index + 1}`}
+                        className="size-11 rounded-lg object-cover"
+                      />
+                    ))}
+                  </span>,
+                ] as [string, ReactNode],
+              ]
+            : []),
           [
             "Vos coordonnées",
             [
@@ -216,6 +255,16 @@ export function ReviewStep({
             Modifier l’adresse
           </button>
         ) : null}
+        {toApprove ? (
+          <button
+            type="button"
+            className={linkAction}
+            disabled={isSending}
+            onClick={() => flow.actions.goTo("brief")}
+          >
+            Modifier ma demande
+          </button>
+        ) : null}
         <button
           type="button"
           className={linkAction}
@@ -226,7 +275,7 @@ export function ReviewStep({
         </button>
       </div>
 
-      {preview ? null : <OfferCode flow={flow} />}
+      {preview || toApprove ? null : <OfferCode flow={flow} />}
 
       {conditions.length ? (
         <section
@@ -237,7 +286,9 @@ export function ReviewStep({
             id="booking-conditions"
             className="text-[15px] font-semibold text-ink"
           >
-            À savoir avant de confirmer
+            {toApprove
+              ? "À savoir avant d’envoyer"
+              : "À savoir avant de confirmer"}
           </h3>
           <ConditionsList conditions={conditions} />
         </section>
@@ -271,12 +322,16 @@ export function ReviewStep({
           {isSending
             ? asked
               ? "Nous gardons votre créneau…"
-              : "Envoi de votre réservation… Restez sur cette page, la réponse arrive."
+              : toApprove
+                ? `Envoi de votre demande${flow.photos.length ? " et de vos photos" : ""}… Restez sur cette page.`
+                : "Envoi de votre réservation… Restez sur cette page, la réponse arrive."
             : asked
               ? asked.mode === "deposit"
                 ? "Rien n’est encore débité ni réservé : votre carte est demandée à l’étape suivante."
                 : "Ce créneau n’est pas encore réservé : il le sera une fois votre carte enregistrée."
-              : "Ce créneau n’est pas encore réservé : il le sera quand vous confirmerez."}
+              : toApprove
+                ? `Votre créneau sera gardé 24 h au plus, le temps que ${business.name} vous réponde.`
+                : "Ce créneau n’est pas encore réservé : il le sera quand vous confirmerez."}
         </p>
       )}
 
@@ -284,25 +339,43 @@ export function ReviewStep({
         size="lg"
         fullWidth
         state={isSending ? "loading" : "idle"}
-        loadingLabel={asked ? "Un instant…" : "Réservation en cours…"}
+        loadingLabel={
+          asked
+            ? "Un instant…"
+            : toApprove
+              ? "Envoi en cours…"
+              : "Réservation en cours…"
+        }
         disabled={
           flow.blockedByPending || flow.offer.reading || flow.offer.applying
         }
         onClick={confirm}
       >
         {preview
-          ? "Simuler la confirmation"
+          ? toApprove
+            ? "Simuler l’envoi"
+            : "Simuler la confirmation"
           : asked
             ? asked.mode === "deposit"
               ? "Continuer vers le paiement"
               : "Continuer vers ma carte"
-            : "Confirmer la réservation"}
+            : toApprove
+              ? "Envoyer ma demande"
+              : "Confirmer la réservation"}
       </Button>
     </section>
   );
 }
 
 function Failure({ flow, code }: { flow: BookingFlow; code: string }) {
+  const { toApprove, business } = flow;
+  if (toApprove && code === "rate_limited")
+    return (
+      <Notice tone="warning" title="Trop de demandes en attente">
+        Votre demande n’est pas partie. Attendez une réponse à celles déjà
+        envoyées, ou contactez directement {business.name}.
+      </Notice>
+    );
   switch (code) {
     case "rate_limited":
       return (
@@ -352,7 +425,10 @@ function Failure({ flow, code }: { flow: BookingFlow; code: string }) {
       );
     default:
       return (
-        <Notice tone="error" title="Réservation impossible">
+        <Notice
+          tone="error"
+          title={toApprove ? "Demande non envoyée" : "Réservation impossible"}
+        >
           Elle n’a pas pu être enregistrée. Réessayez dans un instant.
         </Notice>
       );

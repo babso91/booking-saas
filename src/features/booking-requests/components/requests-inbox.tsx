@@ -1,370 +1,689 @@
 "use client";
 
-import { useState } from "react";
+import Link from "next/link";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { TextAreaField, TextField } from "@/components/ui/field";
+import { CheckIcon } from "@/components/ui/icons";
 import { Notice } from "@/components/ui/notice";
-import { formatPrice } from "@/features/agenda/client/money";
+import { Sheet } from "@/components/ui/sheet";
+import { formatDuration } from "@/features/agenda/client/dates";
+import { euros } from "@/features/money/model";
+import { useDashboardStyle } from "@/features/appearance/components/appearance-provider";
 import { callAction, type UiError } from "@/features/auth/client/call-action";
-
+import { describeError } from "@/features/auth/client/error-copy";
+import { civilDate } from "@/features/client-hub/client/format";
+import { canMove } from "@/features/dashboard/route-continuity";
+import { useClientWords } from "@/features/experience/studio/wording";
+import room from "@/features/money/components/money.module.css";
 import {
-  approveBookingRequestAction,
-  declineBookingRequestAction,
-} from "../actions/requests";
+  parsePriceCents,
+  priceInput,
+} from "@/features/services/client/service-form";
+import { cn } from "@/lib/cn";
+
+import { useRequestActions } from "../client/request-actions";
 import type {
   BookingRequestDto,
   BookingRequestStatus,
 } from "../schemas/request";
+import styles from "./requests.module.css";
 
-type FilterTab = "pending" | "approved" | "declined";
+const HOUR = 3_600_000;
 
-type DraftAdjustment = {
-  durationMinutes: string;
-  priceEuros: string;
-  note: string;
-  declineReason: string;
-};
+/** Unanswered past its hour: closed, even before the clock has said so. */
+const statusAt = (
+  request: BookingRequestDto,
+  now: number,
+): BookingRequestStatus =>
+  request.status === "pending" &&
+  request.expiresAt &&
+  Date.parse(request.expiresAt) <= now
+    ? "expired"
+    : request.status;
 
+const answered = {
+  approved: "Acceptée",
+  declined: "Refusée",
+  expired: "Sans réponse",
+} as const;
+
+/** "Demandes": who waits for a yes, the most urgent first. */
 export function RequestsInbox({
   initialRequests,
   timezone,
+  now: serverNow,
 }: {
   initialRequests: BookingRequestDto[];
   timezone: string;
+  now: number;
 }) {
-  const [requests, setRequests] =
-    useState<BookingRequestDto[]>(initialRequests);
-  const [tab, setTab] = useState<FilterTab>("pending");
-  const [drafts, setDrafts] = useState<Record<string, DraftAdjustment>>({});
-  const [busyId, setBusyId] = useState<string | null>(null);
+  const look = useDashboardStyle();
+  const actions = useRequestActions();
+  const { clients } = useClientWords();
+  const [requests, setRequests] = useState(initialRequests);
+  const [now, setNow] = useState(serverNow);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [taken, setTaken] = useState<string | null>(null);
   const [error, setError] = useState<UiError | null>(null);
-  const [localError, setLocalError] = useState<string | null>(null);
-  const [feedback, setFeedback] = useState<string | null>(null);
+  const [said, setSaid] = useState<string | null>(null);
+  const [photo, setPhoto] = useState<string | null>(null);
+  const [opened, setOpened] = useState<string | null>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
 
-  function getDraft(req: BookingRequestDto): DraftAdjustment {
-    return (
-      drafts[req.id] ?? {
-        durationMinutes: String(req.requestedDurationMinutes),
-        priceEuros: (req.requestedPriceCents / 100).toFixed(
-          req.requestedPriceCents % 100 === 0 ? 0 : 2,
-        ),
-        note: "",
-        declineReason: "",
-      }
+  // Her device's clock may be wrong: the server's hour, plus what passed.
+  useEffect(() => {
+    const start = performance.now();
+    const timer = setInterval(
+      () => setNow(serverNow + performance.now() - start),
+      20_000,
     );
+    return () => clearInterval(timer);
+  }, [serverNow]);
+
+  async function read() {
+    const result = await callAction(() => actions.listBookingRequestsAction());
+    if (result.ok) setRequests(result.data);
   }
 
-  function patchDraft(req: BookingRequestDto, patch: Partial<DraftAdjustment>) {
-    const current = getDraft(req);
-    setDrafts((prev) => ({ ...prev, [req.id]: { ...current, ...patch } }));
-  }
+  // Back on the page: new requests, and photos whose links have lapsed.
+  const wake = useEffectEvent(() => {
+    if (document.visibilityState === "visible" && !busy) void read();
+  });
+  useEffect(() => {
+    const onWake = () => wake();
+    document.addEventListener("visibilitychange", onWake);
+    return () => document.removeEventListener("visibilitychange", onWake);
+  }, []);
 
-  async function handleApprove(req: BookingRequestDto) {
+  async function answer(
+    request: BookingRequestDto,
+    send: () => Promise<{ ok: true } | { ok: false; error: UiError }>,
+    next: Partial<BookingRequestDto>,
+    text: string,
+  ) {
+    if (busy) return;
+    setBusy(request.id);
     setError(null);
-    setLocalError(null);
-    setFeedback(null);
-
-    const draft = getDraft(req);
-    const parsedDuration = Number.parseInt(draft.durationMinutes, 10);
+    setSaid(null);
+    const result = await send();
+    if (!result.ok) {
+      setError(result.error);
+      if (result.error.code !== "network") await read();
+      setBusy(null);
+      return;
+    }
+    // The outline is drawn, long enough to be seen.
     if (
-      Number.isNaN(parsedDuration) ||
-      parsedDuration < 5 ||
-      parsedDuration > 720
+      next.status === "approved" &&
+      heading.current &&
+      canMove(heading.current)
     ) {
-      setLocalError("La durée ajustée doit être entre 5 et 720 minutes.");
-      return;
+      setTaken(request.id);
+      await new Promise((done) => setTimeout(done, 420));
+      setTaken(null);
     }
-
-    const parsedPrice = Number.parseFloat(draft.priceEuros.replace(",", "."));
-    if (Number.isNaN(parsedPrice) || parsedPrice < 0) {
-      setLocalError("Le prix ajusté doit être un montant positif.");
-      return;
-    }
-
-    const priceCents = Math.round(parsedPrice * 100);
-    setBusyId(req.id);
-    const res = await callAction(() =>
-      approveBookingRequestAction({
-        bookingRequestId: req.id,
-        durationMinutes: parsedDuration,
-        priceCents,
-        proResponseNote: draft.note.trim() || undefined,
-      }),
+    setRequests((all) =>
+      all.map((item) => (item.id === request.id ? { ...item, ...next } : item)),
     );
-    setBusyId(null);
-
-    if (res.ok) {
-      setRequests((prev) =>
-        prev.map((item) =>
-          item.id === req.id
-            ? {
-                ...item,
-                status: "approved" as BookingRequestStatus,
-                approvedDurationMinutes: res.data.durationMinutes,
-                approvedPriceCents: res.data.priceCents,
-                approvedStartsAt: res.data.startsAt,
-                proResponseNote: draft.note.trim() || null,
-                appointmentId: res.data.appointmentId,
-              }
-            : item,
-        ),
-      );
-      setFeedback(
-        `Demande de ${req.client.displayName} validée et ajoutée à ton agenda.`,
-      );
-    } else {
-      setError(res.error);
-    }
+    setSaid(text);
+    // The visit it became, among others.
+    await read();
+    setBusy(null);
+    // The card she was on is gone: the next stop is the page's title.
+    heading.current?.focus({ preventScroll: true });
   }
 
-  async function handleDecline(req: BookingRequestDto) {
-    setError(null);
-    setLocalError(null);
-    setFeedback(null);
-
-    const draft = getDraft(req);
-    setBusyId(req.id);
-    const res = await callAction(() =>
-      declineBookingRequestAction({
-        bookingRequestId: req.id,
-        reason: draft.declineReason.trim() || undefined,
-      }),
+  const accept = (
+    request: BookingRequestDto,
+    terms: { durationMinutes: number; priceCents: number; note: string },
+  ) =>
+    answer(
+      request,
+      () =>
+        callAction(() =>
+          actions.approveBookingRequestAction({
+            bookingRequestId: request.id,
+            durationMinutes: terms.durationMinutes,
+            priceCents: terms.priceCents,
+            proResponseNote: terms.note.trim() || undefined,
+          }),
+        ),
+      {
+        status: "approved",
+        approvedStartsAt: request.requestedStartsAt,
+        approvedDurationMinutes: terms.durationMinutes,
+        approvedPriceCents: terms.priceCents,
+        proResponseNote: terms.note.trim() || null,
+      },
+      `C’est oui pour ${request.client.displayName}. Le rendez-vous est dans ton agenda.`,
     );
-    setBusyId(null);
 
-    if (res.ok) {
-      setRequests((prev) =>
-        prev.map((item) =>
-          item.id === req.id
-            ? {
-                ...item,
-                status: "declined" as BookingRequestStatus,
-                declineReason: draft.declineReason.trim() || null,
-              }
-            : item,
+  const decline = (request: BookingRequestDto, reason: string) =>
+    answer(
+      request,
+      () =>
+        callAction(() =>
+          actions.declineBookingRequestAction({
+            bookingRequestId: request.id,
+            reason: reason.trim() || undefined,
+          }),
         ),
-      );
-      setFeedback(`Demande de ${req.client.displayName} refusée.`);
-    } else {
-      setError(res.error);
-    }
-  }
+      { status: "declined", declineReason: reason.trim() || null },
+      `C’est non pour ${request.client.displayName}. Le créneau est de nouveau libre.`,
+    );
 
-  const counts = {
-    pending: requests.filter((r) => r.status === "pending").length,
-    approved: requests.filter((r) => r.status === "approved").length,
-    declined: requests.filter((r) => r.status === "declined").length,
-  };
-
-  const visible = requests.filter((r) => r.status === tab);
-
-  function formatDateTime(iso: string) {
-    try {
-      return new Intl.DateTimeFormat("fr-FR", {
-        timeZone: timezone,
-        weekday: "long",
-        day: "numeric",
-        month: "long",
-        hour: "2-digit",
-        minute: "2-digit",
-      }).format(new Date(iso));
-    } catch {
-      return iso;
-    }
-  }
+  const waiting = requests
+    .filter((request) => statusAt(request, now) === "pending")
+    .sort((a, b) => (a.expiresAt ?? "").localeCompare(b.expiresAt ?? ""));
+  const past = requests.filter(
+    (request) => statusAt(request, now) !== "pending",
+  );
+  const copy = error ? describeError(error) : null;
 
   return (
-    <div className="mx-auto flex w-full max-w-4xl flex-col gap-6 px-4 py-8 sm:px-6">
-      <header className="flex flex-col gap-2">
-        <p className="text-[13px] font-medium tracking-wide text-ink-muted uppercase">
-          Validation manuelle · Projets & Photos
-        </p>
-        <h1 className="font-display text-[32px] leading-tight text-ink">
-          Demandes à valider
-        </h1>
-        <p className="text-[15px] text-ink-soft">
-          Regarde la demande et les photos reçues, ajuste la durée ou le tarif
-          si besoin, puis valide en un clic pour placer le rendez-vous dans ton
-          agenda.
-        </p>
-      </header>
-
-      <div className="flex flex-wrap gap-2" role="tablist">
-        {(
-          [
-            ["pending", `En attente (${counts.pending})`],
-            ["approved", `Validées (${counts.approved})`],
-            ["declined", `Refusées (${counts.declined})`],
-          ] as const
-        ).map(([key, label]) => (
-          <Button
-            key={key}
-            variant={tab === key ? "primary" : "secondary"}
-            size="md"
-            role="tab"
-            aria-selected={tab === key}
-            onClick={() => setTab(key)}
-          >
-            {label}
-          </Button>
-        ))}
-      </div>
-
-      {localError ? <Notice tone="error">{localError}</Notice> : null}
-      {error ? (
-        <Notice tone="error" title="Action impossible">
-          {error.code === "slot_unavailable"
-            ? "Ce créneau est déjà occupé dans ton agenda."
-            : "Une erreur est survenue lors de la mise à jour de la demande."}
-        </Notice>
-      ) : null}
-      {feedback ? <Notice tone="success">{feedback}</Notice> : null}
-
-      {visible.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-line bg-paper-raised px-6 py-10 text-center text-[15px] text-ink-muted">
-          Aucune demande dans cet onglet pour le moment.
-        </div>
-      ) : (
-        <div className="flex flex-col gap-4">
-          {visible.map((req) => {
-            const draft = getDraft(req);
-            const busy = busyId === req.id;
-
-            return (
-              <article
-                key={req.id}
-                className="flex flex-col gap-4 rounded-2xl border border-line bg-paper-raised p-5"
+    <div data-look={look} className={cn(room.room, styles[look])}>
+      <div
+        className={room.scroll}
+        tabIndex={0}
+        role="region"
+        aria-label="Demandes"
+      >
+        <div className={room.page}>
+          <header className={room.head}>
+            <h1 ref={heading} tabIndex={-1} className="outline-none">
+              Demandes
+            </h1>
+          </header>
+          <div className={room.lists}>
+            <div aria-live="polite" className="empty:hidden">
+              {said ? (
+                <p className={room.said}>
+                  <CheckIcon size={18} className="mt-0.5 shrink-0" />
+                  <span className="min-w-0 flex-1">{said}</span>
+                </p>
+              ) : null}
+            </div>
+            {copy ? (
+              <Notice
+                tone={error?.code === "network" ? "offline" : "error"}
+                title={copy.title}
               >
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div>
-                    <h2 className="text-[18px] font-semibold text-ink">
-                      {req.client.displayName} · {req.serviceName}
-                    </h2>
-                    <p className="text-[14px] text-ink-soft first-letter:uppercase">
-                      Créneau demandé : {formatDateTime(req.requestedStartsAt)}
-                    </p>
-                    <p className="text-[13.5px] text-ink-muted">
-                      {req.client.email}
-                      {req.client.phone ? ` · ${req.client.phone}` : ""}
-                    </p>
-                  </div>
-                  <div className="text-right text-[14px]">
-                    <p className="font-semibold text-ink">
-                      {formatPrice(
-                        req.approvedPriceCents ?? req.requestedPriceCents,
-                        req.currency,
-                      )}
-                    </p>
-                    <p className="text-ink-muted">
-                      {req.approvedDurationMinutes ??
-                        req.requestedDurationMinutes}{" "}
-                      min
-                    </p>
-                  </div>
+                {copy.message}
+              </Notice>
+            ) : null}
+
+            <section aria-labelledby="requests-waiting" className={room.list}>
+              <h2 id="requests-waiting">
+                À valider
+                {waiting.length ? <span>{waiting.length}</span> : null}
+              </h2>
+              {waiting.length ? (
+                <div className={styles.waiting}>
+                  {waiting.map((request) => (
+                    <Request
+                      key={request.id}
+                      request={request}
+                      timezone={timezone}
+                      now={now}
+                      busy={busy === request.id}
+                      disabled={busy !== null}
+                      taken={taken === request.id}
+                      onAccept={(terms) => void accept(request, terms)}
+                      onDecline={(reason) => void decline(request, reason)}
+                      onPhoto={setPhoto}
+                    />
+                  ))}
                 </div>
+              ) : (
+                <div className={styles.nothing}>
+                  <p>
+                    {past.length
+                      ? "Personne n’attend ta réponse. La prochaine demande arrivera ici, et tu recevras un e-mail."
+                      : `Tu peux choisir de valider toi-même avant qu’un rendez-vous soit confirmé. Active-le sur une prestation : tes ${clients} t’envoient alors une demande, avec des photos si tu veux.`}
+                  </p>
+                  {past.length ? null : (
+                    <Link href="/app/services">Choisir une prestation</Link>
+                  )}
+                </div>
+              )}
+            </section>
 
-                {req.projectBrief ? (
-                  <div className="rounded-xl border border-line bg-paper px-4 py-3 text-[14.5px] whitespace-pre-line text-ink">
-                    {req.projectBrief}
-                  </div>
-                ) : null}
-
-                {req.photos.length > 0 ? (
-                  <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-                    {req.photos.map((photo, index) => (
-                      <div
-                        key={photo.id}
-                        className="overflow-hidden rounded-xl border border-line bg-paper"
-                      >
-                        {photo.signedUrl ? (
-                          <a
-                            href={photo.signedUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                          >
-                            {/* eslint-disable-next-line @next/next/no-img-element -- signed private Supabase Storage URL */}
-                            <img
-                              src={photo.signedUrl}
-                              alt={`Photo projet ${index + 1}`}
-                              className="h-28 w-full object-cover transition-transform hover:scale-105"
-                            />
-                          </a>
-                        ) : (
-                          <div className="flex h-28 items-center justify-center text-[12.5px] text-ink-muted">
-                            Photo {index + 1}
-                          </div>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                ) : null}
-
-                {req.status === "pending" ? (
-                  <div className="flex flex-col gap-4 border-t border-line pt-4">
-                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                      <TextField
-                        label="Durée retenue (min)"
-                        type="number"
-                        min={5}
-                        max={720}
-                        value={draft.durationMinutes}
-                        onChange={(e) =>
-                          patchDraft(req, { durationMinutes: e.target.value })
-                        }
-                      />
-                      <TextField
-                        label="Tarif retenu (€)"
-                        type="text"
-                        inputMode="decimal"
-                        value={draft.priceEuros}
-                        onChange={(e) =>
-                          patchDraft(req, { priceEuros: e.target.value })
-                        }
-                      />
-                    </div>
-                    <TextAreaField
-                      label="Note de validation (ou motif si refus)"
-                      optional
-                      placeholder="Ex. Prévoir 3 h pour cette pièce, arrhes à confirmer…"
-                      value={draft.note}
-                      onChange={(e) =>
-                        patchDraft(req, {
-                          note: e.target.value,
-                          declineReason: e.target.value,
-                        })
+            {past.length ? (
+              <section aria-labelledby="requests-past" className={room.list}>
+                <h2 id="requests-past">Déjà traitées</h2>
+                <ul>
+                  {past.map((request) => (
+                    <Past
+                      key={request.id}
+                      request={request}
+                      status={statusAt(request, now) as keyof typeof answered}
+                      timezone={timezone}
+                      open={opened === request.id}
+                      onToggle={() =>
+                        setOpened(opened === request.id ? null : request.id)
                       }
                     />
-                    <div className="flex flex-wrap items-center justify-end gap-2.5">
-                      <Button
-                        variant="ghost"
-                        size="md"
-                        disabled={busy}
-                        onClick={() => handleDecline(req)}
-                      >
-                        <span className="text-danger">Refuser</span>
-                      </Button>
-                      <Button
-                        variant="primary"
-                        size="md"
-                        state={busy ? "loading" : "idle"}
-                        loadingLabel="Validation…"
-                        onClick={() => handleApprove(req)}
-                      >
-                        Valider et placer à l’agenda
-                      </Button>
-                    </div>
-                  </div>
-                ) : req.status === "declined" && req.declineReason ? (
-                  <p className="text-[13.5px] text-ink-muted">
-                    Motif du refus : {req.declineReason}
-                  </p>
-                ) : null}
-              </article>
-            );
-          })}
+                  ))}
+                </ul>
+              </section>
+            ) : null}
+          </div>
         </div>
+      </div>
+      <Sheet
+        open={photo !== null}
+        onClose={() => setPhoto(null)}
+        title="Photo reçue"
+        placement="center"
+      >
+        {photo ? (
+          // eslint-disable-next-line @next/next/no-img-element -- a private link, valid a few minutes
+          <img
+            src={photo}
+            alt="Photo reçue, en grand"
+            className="mx-auto max-h-[72dvh] w-auto max-w-full rounded-2xl"
+          />
+        ) : null}
+      </Sheet>
+    </div>
+  );
+}
+
+const inZone = (
+  iso: string,
+  timeZone: string,
+  options: Intl.DateTimeFormatOptions,
+) =>
+  new Intl.DateTimeFormat("fr-FR", { timeZone, ...options }).format(
+    new Date(iso),
+  );
+const clockTime = (iso: string, timeZone: string) =>
+  inZone(iso, timeZone, { hour: "2-digit", minute: "2-digit" });
+const longDay = (iso: string, timeZone: string) =>
+  inZone(iso, timeZone, { weekday: "long", day: "numeric", month: "long" });
+
+function Request({
+  request,
+  timezone,
+  now,
+  busy,
+  disabled,
+  taken,
+  onAccept,
+  onDecline,
+  onPhoto,
+}: {
+  request: BookingRequestDto;
+  timezone: string;
+  now: number;
+  busy: boolean;
+  disabled: boolean;
+  taken: boolean;
+  onAccept: (terms: {
+    durationMinutes: number;
+    priceCents: number;
+    note: string;
+  }) => void;
+  onDecline: (reason: string) => void;
+  onPhoto: (url: string) => void;
+}) {
+  const { client, travel } = request;
+  const [mode, setMode] = useState<"answer" | "adjust" | "decline">("answer");
+  const [price, setPrice] = useState(() =>
+    priceInput(request.requestedPriceCents),
+  );
+  const [minutes, setMinutes] = useState(() =>
+    String(request.requestedDurationMinutes),
+  );
+  const [note, setNote] = useState("");
+  const [reason, setReason] = useState("");
+  const cents = parsePriceCents(price);
+  const tooMuch = cents !== null && cents > request.requestedPriceCents;
+  const length = /^\d{1,3}$/.test(minutes.trim()) ? Number(minutes) : NaN;
+  const badLength = !(length >= 5 && length <= 720);
+  const money = (value: number) => euros(value, request.currency);
+  const lowered = cents !== null && cents < request.requestedPriceCents;
+  const invalid = cents === null || tooMuch || badLength;
+  const title = `request-${request.id}`;
+
+  return (
+    <article
+      aria-labelledby={title}
+      data-taken={taken || undefined}
+      className={styles.request}
+    >
+      <div className={styles.said}>
+        <div className={styles.top}>
+          <p className={styles.when}>
+            <b>{clockTime(request.requestedStartsAt, timezone)}</b>
+            <span>{longDay(request.requestedStartsAt, timezone)}</span>
+          </p>
+          <p className={styles.price}>
+            {lowered && !invalid ? (
+              <s>{money(request.requestedPriceCents)}</s>
+            ) : null}
+            <b>{money(invalid ? request.requestedPriceCents : cents)}</b>
+            {formatDuration(
+              badLength ? request.requestedDurationMinutes : length,
+            )}
+            {travel?.feeCents ? (
+              <span className="block">
+                + {money(travel.feeCents)} de déplacement
+              </span>
+            ) : null}
+          </p>
+        </div>
+        <div className={styles.who}>
+          <h3 id={title} className={styles.name}>
+            {client.displayName}
+          </h3>
+          <p>
+            {request.serviceName}
+            {request.options.map((option) => (
+              <span key={option.optionId}> · {option.label}</span>
+            ))}
+          </p>
+          {travel ? (
+            <p>
+              Chez la personne : {travel.address}, {travel.postalCode}
+              {travel.city ? ` ${travel.city}` : ""}
+            </p>
+          ) : null}
+          <p className={styles.contact}>
+            {client.phone ? (
+              <a href={`tel:${client.phone.replace(/\s/g, "")}`}>
+                {client.phone}
+              </a>
+            ) : null}
+            <a href={`mailto:${client.email}`}>{client.email}</a>
+          </p>
+        </div>
+        {request.projectBrief ? (
+          <p className={styles.brief}>{request.projectBrief}</p>
+        ) : null}
+        <Photos request={request} onPhoto={onPhoto} />
+      </div>
+
+      <div className={styles.side}>
+        <Clock request={request} now={now} timezone={timezone} />
+        {mode === "decline" ? (
+          <form
+            className={styles.form}
+            onSubmit={(event) => {
+              event.preventDefault();
+              onDecline(reason);
+            }}
+          >
+            <TextAreaField
+              label={`Un mot pour ${client.firstName}`}
+              optional
+              autoFocus
+              value={reason}
+              onChange={(event) => setReason(event.target.value)}
+              maxLength={500}
+              hint="Il part avec ta réponse, par e-mail."
+              placeholder="Par exemple : je ne propose pas ce type de travail."
+            />
+            <div className={styles.answers}>
+              <Button
+                type="submit"
+                variant="danger"
+                state={busy ? "loading" : "idle"}
+                loadingLabel="Envoi…"
+                disabled={disabled}
+              >
+                Refuser la demande
+              </Button>
+              <Button
+                variant="secondary"
+                disabled={disabled}
+                onClick={() => setMode("answer")}
+              >
+                Retour
+              </Button>
+            </div>
+          </form>
+        ) : (
+          <form
+            className={styles.form}
+            noValidate
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (invalid) return setMode("adjust");
+              onAccept({ durationMinutes: length, priceCents: cents, note });
+            }}
+          >
+            {mode === "adjust" ? (
+              <>
+                <div className={styles.pair}>
+                  <TextField
+                    label="Prix (€)"
+                    inputMode="decimal"
+                    autoComplete="off"
+                    value={price}
+                    onChange={(event) => setPrice(event.target.value)}
+                    error={
+                      cents === null
+                        ? "Écris un prix, par exemple 40 ou 40,50."
+                        : tooMuch
+                          ? `${money(request.requestedPriceCents)} au plus : c’est le prix annoncé.`
+                          : undefined
+                    }
+                  />
+                  <TextField
+                    label="Durée (min)"
+                    inputMode="numeric"
+                    autoComplete="off"
+                    value={minutes}
+                    onChange={(event) => setMinutes(event.target.value)}
+                    error={badLength ? "Entre 5 et 720 minutes." : undefined}
+                  />
+                </div>
+                <TextAreaField
+                  label="Note pour toi"
+                  optional
+                  value={note}
+                  onChange={(event) => setNote(event.target.value)}
+                  maxLength={1000}
+                  hint="Elle reste entre toi et ton équipe."
+                />
+              </>
+            ) : null}
+            <div className={styles.answers}>
+              <Button
+                type="submit"
+                state={taken ? "success" : busy ? "loading" : "idle"}
+                loadingLabel="Un instant…"
+                successLabel="Accepté"
+                disabled={disabled || (mode === "adjust" && invalid)}
+              >
+                Accepter
+              </Button>
+              <Button
+                variant="secondary"
+                disabled={disabled}
+                onClick={() => setMode("decline")}
+              >
+                Refuser
+              </Button>
+            </div>
+            {mode === "answer" ? (
+              <button
+                type="button"
+                className={styles.adjust}
+                disabled={disabled}
+                onClick={() => setMode("adjust")}
+              >
+                Baisser le prix ou changer la durée
+              </button>
+            ) : null}
+          </form>
+        )}
+      </div>
+    </article>
+  );
+}
+
+function Clock({
+  request,
+  now,
+  timezone,
+}: {
+  request: BookingRequestDto;
+  now: number;
+  timezone: string;
+}) {
+  if (!request.expiresAt) return null;
+  const end = Date.parse(request.expiresAt);
+  const left = end - now;
+  const share = left / Math.max(1, end - Date.parse(request.createdAt));
+  const today = civilDate(new Date(now).toISOString(), timezone);
+  const day = civilDate(request.expiresAt, timezone);
+  return (
+    <p className={styles.clock} data-soon={left < 3 * HOUR || undefined}>
+      <span>
+        <b>
+          Encore{" "}
+          {left >= HOUR
+            ? `${Math.floor(left / HOUR)} h`
+            : `${Math.max(1, Math.ceil(left / 60_000))} min`}{" "}
+          pour répondre.
+        </b>{" "}
+        Le créneau est gardé jusqu’à{" "}
+        {day === today ? "" : `${longDay(request.expiresAt, timezone)}, `}
+        {clockTime(request.expiresAt, timezone)}.
+      </span>
+      <i
+        aria-hidden="true"
+        style={
+          {
+            "--left": Math.min(1, Math.max(0, share)),
+          } as React.CSSProperties
+        }
+      />
+    </p>
+  );
+}
+
+function Photos({
+  request,
+  onPhoto,
+}: {
+  request: BookingRequestDto;
+  onPhoto: (url: string) => void;
+}) {
+  if (!request.photos.length) return null;
+  return (
+    <div className={styles.photos}>
+      {request.photos.map(({ id, signedUrl }, index) =>
+        signedUrl ? (
+          <button key={id} type="button" onClick={() => onPhoto(signedUrl)}>
+            {/* eslint-disable-next-line @next/next/no-img-element -- a private link, valid a few minutes */}
+            <img
+              src={signedUrl}
+              alt={`Agrandir la photo ${index + 1} de ${request.client.displayName}`}
+            />
+          </button>
+        ) : (
+          <span key={id}>Photo illisible</span>
+        ),
       )}
     </div>
+  );
+}
+
+function Past({
+  request,
+  status,
+  timezone,
+  open,
+  onToggle,
+}: {
+  request: BookingRequestDto;
+  status: keyof typeof answered;
+  timezone: string;
+  open: boolean;
+  onToggle: () => void;
+}) {
+  const id = `request-${request.id}`;
+  return (
+    <li>
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-controls={id}
+        onClick={onToggle}
+        className={room.line}
+      >
+        <span className={room.who}>
+          <b>{request.client.displayName}</b>
+          <span>
+            {request.serviceName} ·{" "}
+            {inZone(request.requestedStartsAt, timezone, {
+              day: "numeric",
+              month: "long",
+              hour: "2-digit",
+              minute: "2-digit",
+            })}
+          </span>
+        </span>
+        <span className={styles.status} data-status={status}>
+          {answered[status]}
+        </span>
+      </button>
+      <div
+        id={id}
+        className={room.fold}
+        data-fold={open ? undefined : ""}
+        inert={!open}
+      >
+        <div>
+          <div className={styles.more}>
+            <p>
+              {euros(
+                request.approvedPriceCents ?? request.requestedPriceCents,
+                request.currency,
+              )}
+              {", "}
+              {formatDuration(
+                request.approvedDurationMinutes ??
+                  request.requestedDurationMinutes,
+              )}
+              {request.projectBrief ? ` · ${request.projectBrief}` : ""}
+            </p>
+            {request.declineReason ? (
+              <p>Ton mot : {request.declineReason}</p>
+            ) : null}
+            {request.proResponseNote ? (
+              <p>Ta note : {request.proResponseNote}</p>
+            ) : null}
+            {status === "expired" ? (
+              <p>
+                Le délai est passé : le créneau s’est libéré et la personne est
+                prévenue.
+              </p>
+            ) : null}
+            {request.appointmentId ? (
+              <Link
+                href={{
+                  pathname: "/app",
+                  query: {
+                    date: civilDate(
+                      request.approvedStartsAt ?? request.requestedStartsAt,
+                      timezone,
+                    ),
+                    rdv: request.appointmentId,
+                  },
+                }}
+              >
+                Voir le rendez-vous
+              </Link>
+            ) : null}
+          </div>
+        </div>
+      </div>
+    </li>
   );
 }

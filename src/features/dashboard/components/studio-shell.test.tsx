@@ -125,6 +125,7 @@ describe("every room is reachable, on a phone as on a computer", () => {
         "/app/loyalty",
         "/app/money",
         "/app/offers",
+        "/app/requests",
         "/app/services",
         "/app/site",
         "/app/settings/appearance",

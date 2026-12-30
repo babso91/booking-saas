@@ -61,6 +61,10 @@ import { sampleCatalogActions } from "./sample-catalog";
 import { samplePaymentActions, samplePayments } from "./sample-payments";
 import { sampleMoney, sampleRefunds } from "./sample-money";
 import { sampleLoyaltyActions } from "./sample-loyalty";
+import { sampleRequests } from "./sample-requests";
+import { RequestActionsContext } from "@/features/booking-requests/client/request-actions";
+import { RequestsInbox } from "@/features/booking-requests/components/requests-inbox";
+import { RequestsWaiting } from "@/features/booking-requests/components/requests-waiting";
 import { sampleForms } from "./sample-forms";
 import { PageStopBox } from "@/features/platform-billing/components/page-stop-box";
 import { pageStop, type Summary } from "@/features/platform-billing/model";
@@ -97,6 +101,7 @@ const sampleNotifications = sampleWeek.appointments
 const rooms = {
   today: "aujourdhui",
   agenda: "agenda",
+  requests: "demandes",
   appearance: "apparence",
   clients: "clientes",
   services: "prestations",
@@ -193,6 +198,9 @@ export function DashboardPreview() {
   );
   const [forms] = useState(() =>
     sampleForms(query.get("questionnaires") !== "aucun"),
+  );
+  const [requests] = useState(() =>
+    sampleRequests(query.get("demandes") !== "aucune"),
   );
   const [loyalty] = useState(() =>
     sampleLoyaltyActions(query.get("fidelite") !== "aucune"),
@@ -353,6 +361,14 @@ export function DashboardPreview() {
                     scope={SAMPLE_IDENTITY}
                     sample={directory}
                   />
+                ) : current === "requests" ? (
+                  <RequestActionsContext value={requests.actions}>
+                    <RequestsInbox
+                      initialRequests={requests.list()}
+                      timezone="Europe/Paris"
+                      now={now}
+                    />
+                  </RequestActionsContext>
                 ) : current === "services" ? (
                   <CatalogActionsContext value={catalog}>
                     <ServicesManager
@@ -409,6 +425,9 @@ export function DashboardPreview() {
                 ) : current === "today" ? (
                   <>
                     {stop ? <PageStopBox stop={stop} /> : null}
+                    {query.get("demandes") === "attente" ? (
+                      <RequestsWaiting count={2} />
+                    ) : null}
                     <Today
                       {...sampleToday}
                       money={<TodayMoney {...money.book()} />}

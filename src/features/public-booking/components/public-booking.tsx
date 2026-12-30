@@ -20,6 +20,7 @@ import { useBookingFlow, type BookingStep } from "../client/use-booking-flow";
 import type { BookingFormat } from "../formats";
 import { AddressStep } from "./address-step";
 import { GuidedProgress } from "./guided-progress";
+import { BriefStep } from "./brief-step";
 import { BookingConfirmation } from "./booking-confirmation";
 import { ContactStep } from "./contact-step";
 import { OptionsStep } from "./options-step";
@@ -27,6 +28,7 @@ import { PendingNotice } from "./pending-notice";
 import { linkAction, type BookingPlace } from "./booking-parts";
 import { PaymentNotice, PaymentStep, PaymentUnavailable } from "./payment-step";
 import { PaymentHint } from "./payment-terms";
+import { RequestSent } from "./request-sent";
 import { ReviewStep } from "./review-step";
 import { ServiceStep } from "./service-step";
 import { carryFrom, carrying } from "@/components/ui/motion";
@@ -38,6 +40,7 @@ const STEPS: readonly BookingStep[] = [
   "options",
   "slot",
   "address",
+  "brief",
   "contact",
   "review",
   "payment",
@@ -111,7 +114,7 @@ export function PublicBooking({
   });
   const chosen =
     flow.step === "done"
-      ? flow.bookedLocal
+      ? (flow.asked?.localStartsAt ?? flow.bookedLocal)
       : (flow.slot?.localStartsAt ?? null);
   const day =
     flow.step === "service" || flow.step === "options"
@@ -202,7 +205,9 @@ export function PublicBooking({
       if (flow.payment.held?.sent !== "no" || !flow.slot) return false;
       flow.actions.goTo("review");
     } else if (flow.step === "review") flow.actions.goTo("contact");
-    else if (flow.step === "contact")
+    else if (flow.step === "contact" && flow.toApprove)
+      flow.actions.goTo("brief");
+    else if (flow.step === "contact" || flow.step === "brief")
       flow.actions.goTo(flow.isMobileService ? "address" : "slot");
     else if (flow.step === "address") flow.actions.goTo("slot");
     else if (flow.step === "slot" && flow.service?.options.length)
@@ -297,7 +302,9 @@ export function PublicBooking({
                 </button>
               }
             >
-              Rien n’est réservé tant que vous n’avez pas confirmé.
+              {flow.toApprove
+                ? "Rien n’est envoyé tant que vous n’avez pas confirmé."
+                : "Rien n’est réservé tant que vous n’avez pas confirmé."}
             </Notice>
           ) : null}
           <div className={styles.track}>
@@ -340,6 +347,8 @@ export function PublicBooking({
                 />
               ) : flow.step === "address" ? (
                 <AddressStep flow={flow} headingRef={heading} />
+              ) : flow.step === "brief" ? (
+                <BriefStep flow={flow} headingRef={heading} />
               ) : flow.step === "contact" ? (
                 <ContactStep flow={flow} headingRef={heading} />
               ) : flow.step === "review" ? (
@@ -348,6 +357,20 @@ export function PublicBooking({
                   headingRef={heading}
                   preview={preview}
                   place={place}
+                />
+              ) : flow.asked ? (
+                <RequestSent
+                  asked={flow.asked}
+                  timezone={business.timezone}
+                  travelFeeCents={
+                    flow.isMobileService
+                      ? (flow.travelConfig?.travelFeeCents ?? 0)
+                      : 0
+                  }
+                  email={flow.contact.email.trim()}
+                  simulated={preview}
+                  onAnother={flow.actions.restart}
+                  headingRef={heading}
                 />
               ) : flow.booking ? (
                 <BookingConfirmation

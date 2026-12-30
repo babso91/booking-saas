@@ -101,6 +101,7 @@ describe("the Écrin frame", () => {
           "/app/loyalty",
           "/app/money",
           "/app/offers",
+          "/app/requests",
           "/app/services",
           "/app/site",
           "/app/settings/appearance",

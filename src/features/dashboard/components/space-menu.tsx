@@ -13,6 +13,7 @@ import {
   GiftIcon,
   GlobeIcon,
   MailIcon,
+  MessageIcon,
   NoteIcon,
   PaletteIcon,
   PinIcon,
@@ -42,6 +43,7 @@ const groups: { title: string; rooms: Room[] }[] = [
   {
     title: "Tes journées",
     rooms: [
+      { section: "requests", label: "Demandes", Icon: MessageIcon },
       { section: "hours", label: "Horaires", Icon: ClockIcon },
       { section: "travel", label: "Déplacements", Icon: PinIcon },
       {

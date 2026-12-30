@@ -25,6 +25,7 @@ import {
   GiftIcon,
   GlobeIcon,
   MailIcon,
+  MessageIcon,
   NoteIcon,
   PaletteIcon,
   PinIcon,
@@ -129,6 +130,7 @@ function AreaFrame({ business, current = "agenda", children }: ShellProps) {
     );
 
   const inAccount =
+    current === "requests" ||
     current === "calendar" ||
     current === "forms" ||
     current === "emails" ||
@@ -204,6 +206,15 @@ function AreaFrame({ business, current = "agenda", children }: ShellProps) {
             className={item("agenda")}
           >
             <CalendarIcon size={18} /> Agenda
+          </RoomLink>
+          <RoomLink
+            section="requests"
+            current={current}
+            lane="classique-rail"
+            href="/app/requests"
+            className={item("requests")}
+          >
+            <MessageIcon size={18} /> Demandes
           </RoomLink>
           <RoomLink
             section="clients"

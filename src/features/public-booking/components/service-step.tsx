@@ -300,6 +300,11 @@ function ServiceChoice({
             <span className="text-[14.5px] text-ink-soft">
               {serviceFromLine(item)}
             </span>
+            {item.requiresApproval ? (
+              <span className="text-[13.5px] font-medium text-ink">
+                Sur demande : confirmée après réponse
+              </span>
+            ) : null}
             {item.description ? (
               <span
                 id={text.id}

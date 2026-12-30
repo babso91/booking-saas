@@ -4,6 +4,7 @@ import type {
   PublicBusinessDto,
   PublicServiceDto,
 } from "@/features/businesses/data/public-business";
+import type { PublicBookingRequestCreatedDto } from "@/features/booking-requests/data/requests";
 import type { PublicQuote } from "@/features/catalog/data/catalog";
 import type { PublicCatalog } from "@/features/catalog/model";
 import type { CheckoutDto } from "@/features/client-payments/contracts";
@@ -24,6 +25,9 @@ export type PublicBusiness = PublicBusinessDto;
 export type PublicService = PublicServiceDto;
 export type Slot = SlotDto;
 export type Booking = PublicBookingDto;
+
+/** A request she answers first: not an appointment yet. */
+export type AskedBooking = PublicBookingRequestCreatedDto;
 
 export type Quote = PublicQuote;
 
@@ -70,11 +74,15 @@ export type BookingCommand = {
   referralCode?: string;
   /** Client home address when booking a mobile/at-home service. */
   travel?: ServiceAddressInput;
+  /** What the person explains, for a service on approval only. */
+  projectBrief?: string;
 };
 
 /** Longest wait for a read, then for a booking, before saying so. */
 export const READ_TIMEOUT_MS = 15_000;
 export const BOOKING_TIMEOUT_MS = 20_000;
+/** Photos go up with it, on a phone's network. */
+export const PHOTOS_TIMEOUT_MS = 60_000;
 
 async function request<T>(
   url: string,
@@ -219,6 +227,35 @@ export function postBooking(command: BookingCommand, requestId: string) {
       body: JSON.stringify({ ...command, requestId }),
     },
     BOOKING_TIMEOUT_MS,
+  );
+}
+
+/** One request to be approved: same idempotence as a booking. */
+export function postBookingRequest(
+  command: BookingCommand,
+  photos: Blob[],
+  requestId: string,
+) {
+  const body = JSON.stringify({ ...command, requestId });
+  if (photos.length === 0)
+    return request<{ bookingRequest: AskedBooking }>(
+      "/api/public/booking-requests",
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body,
+      },
+      BOOKING_TIMEOUT_MS,
+    );
+  const form = new FormData();
+  form.set("request", body);
+  photos.forEach((photo, index) =>
+    form.append("photos", photo, `photo-${index + 1}.jpg`),
+  );
+  return request<{ bookingRequest: AskedBooking }>(
+    "/api/public/booking-requests",
+    { method: "POST", body: form },
+    PHOTOS_TIMEOUT_MS,
   );
 }
 

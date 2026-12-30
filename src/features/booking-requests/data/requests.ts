@@ -299,6 +299,21 @@ export async function purgeExpiredBookingPhotos(
   return data.length;
 }
 
+/** How many wait for an answer right now. */
+export async function countWaitingRequests(
+  client: AppSupabaseClient,
+  businessId: string,
+): Promise<number> {
+  const { count, error } = await client
+    .from("booking_requests")
+    .select("id", { count: "exact", head: true })
+    .eq("business_id", businessId)
+    .eq("status", "pending")
+    .gt("expires_at", new Date().toISOString());
+  if (error) throw databaseException(error);
+  return count ?? 0;
+}
+
 export async function listBusinessBookingRequests(
   client: AppSupabaseClient,
   adminClient: AppSupabaseClient | null,
