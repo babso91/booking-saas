@@ -35,7 +35,7 @@ const words = {
   none: "À activer",
   started: "À finir",
   ready: "Activé",
-  checking: "En vérification",
+  checking: "Envoyé",
   unknown: "À vérifier",
 };
 const share = {
@@ -162,7 +162,7 @@ export function PaymentsRoom({
     <>
       <h2>{soon ? "Ouverture" : "Ton compte Stripe"}</h2>
       <p className={cn(styles.total, styles.word)} aria-live="polite">
-        {busy ? "Vérification…" : words[state]}
+        {busy ? "Un instant…" : words[state]}
       </p>
     </>
   );

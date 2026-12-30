@@ -170,7 +170,7 @@ it("opens Stripe's form in the page, then says where the account stands", async 
   ).toBeTruthy();
   expect(connect).toHaveBeenCalledOnce();
   // Everything is sent: nothing is left to resume.
-  expect(screen.getByText("En vérification")).toBeTruthy();
+  expect(screen.getByText("Envoyé")).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Reprendre" })).toBeNull();
 });
 
@@ -197,7 +197,7 @@ it("asks Stripe again by itself while it checks", async () => {
       </PaymentSettingsContext>,
     );
     await act(() => vi.advanceTimersByTimeAsync(0));
-    expect(screen.getByText("En vérification")).toBeTruthy();
+    expect(screen.getByText("Envoyé")).toBeTruthy();
     await act(() => vi.advanceTimersByTimeAsync(4_000));
     expect(screen.getByText("Activé")).toBeTruthy();
     await act(() => vi.advanceTimersByTimeAsync(60_000));
