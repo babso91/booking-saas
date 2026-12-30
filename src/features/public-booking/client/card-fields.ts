@@ -109,17 +109,24 @@ function hexOf(colour: string) {
     : `#${[r, g, b].map((part) => part.toString(16).padStart(2, "0")).join("")}`;
 }
 
-/** The fields dressed like the page around them. */
-function lookOf(node: HTMLElement) {
+/** Reads the colours of the page around `node`, for Stripe's own frames. */
+export function tokensOf(node: HTMLElement) {
   const probe = document.createElement("span");
   // Reduced motion gives everything a 1 ms transition: each colour would be
   // read as the one before.
   probe.style.setProperty("transition", "none", "important");
-  node.append(probe);
-  const token = (name: string) => {
+  return (name: string) => {
+    node.append(probe);
     probe.style.color = `var(${name})`;
-    return hexOf(getComputedStyle(probe).color);
+    const colour = hexOf(getComputedStyle(probe).color);
+    probe.remove();
+    return colour;
   };
+}
+
+/** The fields dressed like the page around them. */
+function lookOf(node: HTMLElement) {
+  const token = tokensOf(node);
   const variables = {
     colorPrimary: token("--accent"),
     colorBackground: token("--paper-raised"),
@@ -131,7 +138,6 @@ function lookOf(node: HTMLElement) {
     fontSizeBase: "16px",
     borderRadius: "12px",
   };
-  probe.remove();
   return {
     theme: "stripe",
     variables: Object.fromEntries(

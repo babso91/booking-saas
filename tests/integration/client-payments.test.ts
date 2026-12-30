@@ -118,6 +118,7 @@ async function prepare(card = false, automatic = false, delayDays = 0) {
         usage: "off_session",
         amount: acceptedCents,
         amount_received: acceptedCents,
+        application_fee_amount: Math.round(acceptedCents / 200),
         currency: "eur",
       },
     },
@@ -170,6 +171,13 @@ it("blocks the old RPC, validates the amount, holds the slot with buffer, and co
       data: { object: { ...e.data.object, amount_received: 1 } },
     }),
   ).toBe("ignored");
+  for (const application_fee_amount of [-1, e.data.object.amount])
+    expect(
+      await consumeConnect(admin, {
+        ...e,
+        data: { object: { ...e.data.object, application_fee_amount } },
+      }),
+    ).toBe("ignored");
   expect(
     await Promise.all([consumeConnect(admin, e), consumeConnect(admin, e)]),
   ).toEqual(["confirmed", "confirmed"]);
@@ -199,7 +207,11 @@ it("expires without a cron, refunds a late payment without displacing another bo
     x.account,
     "refunds",
     h.checkoutId + ":refund",
-    expect.objectContaining({ amount: "1625", payment_intent: "pi_local" }),
+    expect.objectContaining({
+      amount: "1625",
+      payment_intent: "pi_local",
+      refund_application_fee: "true",
+    }),
   );
   expect(await x.appts()).toHaveLength(0);
   expect(await consumeConnect(admin, x.event(h.checkoutId))).toBe("refunded");
@@ -395,7 +407,7 @@ it.each([true, false])(
       expect.objectContaining({
         payment_method: "pm_test",
         amount: "1200",
-        application_fee_amount: "0",
+        application_fee_amount: "6",
       }),
     );
     // Given back from Stripe: « Ton argent » keeps both days.

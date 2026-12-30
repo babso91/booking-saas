@@ -3,6 +3,7 @@ import "server-only";
 import { z } from "zod";
 
 import { DEFAULT_CANCEL_LEAD } from "@/features/public-booking/client/payment-terms";
+import { connectPublishableKey } from "@/lib/env/public";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { databaseException } from "@/lib/supabase/errors";
 import type { AppSupabaseClient } from "@/lib/supabase/types";
@@ -77,7 +78,7 @@ async function readStatus(businessId: string): Promise<ConnectStatus> {
       .throwOnError();
     if (data && z.object({ ready: z.boolean() }).parse(data).ready)
       return "ready";
-    if (!connectAvailable()) return "soon";
+    if (!connectAvailable() || !connectPublishableKey()) return "soon";
     return data ? "started" : "none";
   } catch {
     return null;

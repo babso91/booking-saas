@@ -11,6 +11,7 @@ import {
   type CheckoutDto,
   type CheckoutInput,
 } from "./contracts";
+import { platform, STRIPE_VERSION } from "./stripe-api";
 
 export function connectTransport(key: string, http: typeof fetch = fetch) {
   return async (
@@ -30,6 +31,7 @@ export function connectTransport(key: string, http: typeof fetch = fetch) {
       signal: AbortSignal.timeout(8000),
       headers: {
         Authorization: "Bearer " + key,
+        "Stripe-Version": STRIPE_VERSION,
         "Stripe-Account": account,
         "Content-Type": "application/x-www-form-urlencoded",
         "Idempotency-Key": "higani:connect:" + id,
@@ -63,7 +65,11 @@ export function refundsReader(key: string, http: typeof fetch = fetch) {
     const response = await http(`https://api.stripe.com/v1/refunds?${query}`, {
       redirect: "error",
       signal: AbortSignal.timeout(8000),
-      headers: { Authorization: "Bearer " + key, "Stripe-Account": account },
+      headers: {
+        Authorization: "Bearer " + key,
+        "Stripe-Version": STRIPE_VERSION,
+        "Stripe-Account": account,
+      },
     });
     if (!response.ok) throw new AppException("booking_unavailable");
     return refundsSchema.parse(await response.json()).data;
@@ -84,8 +90,15 @@ export function connectAvailable() {
   }
 }
 export const configuredConnect = () => connectTransport(connectKey());
+export const configuredPlatform = (origin: string) =>
+  platform(connectKey(), origin);
 export const configuredRefunds = () => refundsReader(connectKey());
 type Transport = ReturnType<typeof connectTransport>;
+/**
+ * Higani's margin on what is paid online: 0.5 %, to the nearest cent. Stripe
+ * takes its own fees apart, from the pro too. SQL refuses more than 5 %.
+ */
+const platformFee = (cents: number) => String(Math.round(cents / 200));
 export async function beginCheckout(
   admin: AppSupabaseClient,
   input: CheckoutInput,
@@ -111,14 +124,14 @@ export async function beginCheckout(
         ...meta,
         customer,
         usage: "off_session",
-        "payment_method_types[]": "card",
+        "allowed_payment_method_types[]": "card",
       })
     : await send(h.account, "payment_intents", h.checkoutId + ":deposit", {
         ...meta,
         amount: String(h.amount),
         currency: "eur",
-        application_fee_amount: "0",
-        "payment_method_types[]": "card",
+        application_fee_amount: platformFee(h.amount),
+        "allowed_payment_method_types[]": "card",
       });
   if (!intent.client_secret) throw new AppException("booking_unavailable");
   const binding = await admin.rpc("client_checkout_bind", {
@@ -198,8 +211,8 @@ export async function beginBalance(
       "metadata[balance]": b.paymentId,
       amount: String(b.amount),
       currency: "eur",
-      application_fee_amount: "0",
-      "payment_method_types[]": "card",
+      application_fee_amount: platformFee(b.amount),
+      "allowed_payment_method_types[]": "card",
     },
   );
   if (!intent.client_secret) throw new AppException("booking_unavailable");
@@ -329,6 +342,11 @@ export async function dispatchPayment(
       {
         ...meta,
         payment_intent: j.intent,
+        // Higani's margin goes back too, in proportion. Under one euro there
+        // is none, and Stripe refuses the whole refund if asked for it.
+        ...(platformFee(j.amount) !== "0" && {
+          refund_application_fee: "true",
+        }),
       },
     ];
   } else {
@@ -344,8 +362,8 @@ export async function dispatchPayment(
         off_session: "true",
         confirm: "true",
         currency: "eur",
-        application_fee_amount: "0",
-        "payment_method_types[]": "card",
+        application_fee_amount: platformFee(j.amount),
+        "allowed_payment_method_types[]": "card",
       },
     ];
   }

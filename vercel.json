@@ -1,6 +1,7 @@
 {
   "git": {
     "deploymentEnabled": {
+      "claude-cloud/stripe-accounts-v2": false,
       "claude-cloud/email-look": false,
       "claude-cloud/human-check": false,
       "claude-cloud/upkeep": false,

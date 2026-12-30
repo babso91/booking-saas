@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import {
+  act,
   fireEvent,
   render,
   screen,
@@ -15,6 +16,9 @@ import {
 import type { PaymentSettings } from "@/features/client-payments/settings";
 
 import { PaymentsRoom } from "./payments-room";
+
+// jsdom does not lay anything out.
+Element.prototype.scrollIntoView = () => {};
 
 const settings: PaymentSettings = {
   status: "ready",
@@ -45,7 +49,11 @@ function room() {
         } as unknown as PaymentSettingsActions
       }
     >
-      <PaymentsRoom initial={settings} businessName="Studio Mila" />
+      <PaymentsRoom
+        initial={settings}
+        businessName="Studio Mila"
+        email="pro@example.com"
+      />
     </PaymentSettingsContext>,
   );
   fireEvent.click(screen.getByRole("button", { name: /^Pose/ }));
@@ -58,7 +66,7 @@ it("without a Stripe key on the server: says soon, asks nothing of her", () => {
       <PaymentsRoom
         initial={{ ...settings, status: "soon" }}
         businessName="Studio Mila"
-        back="return"
+        email="pro@example.com"
       />
     </PaymentSettingsContext>,
   );
@@ -125,4 +133,102 @@ describe("one rule for every service", () => {
       }),
     );
   });
+});
+
+it("opens Stripe's form in the page, then says where the account stands", async () => {
+  const openForm = vi.fn<PaymentSettingsActions["openForm"]>(() => () => {});
+  const connect = vi.fn(async () => ({
+    ok: true as const,
+    data: { opened: true, ready: false, needs: [] },
+  }));
+  render(
+    <PaymentSettingsContext
+      value={{ connect, openForm } as unknown as PaymentSettingsActions}
+    >
+      <PaymentsRoom
+        initial={{ ...settings, status: "none" }}
+        businessName="Studio Mila"
+        email="pro@example.com"
+      />
+    </PaymentSettingsContext>,
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Activer avec Stripe" }));
+  expect(screen.getByText(/notre partenaire Stripe/)).toBeTruthy();
+  fireEvent.click(screen.getByRole("radio", { name: "En société" }));
+  // Nothing is opened at Stripe before the pro says so.
+  expect(openForm).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: "Continuer" }));
+  const form = openForm.mock.calls[0]![0];
+  expect(form).toMatchObject({
+    form: "onboarding",
+    pro: { name: "Studio Mila", email: "pro@example.com", kind: "company" },
+  });
+
+  act(() => form.onExit());
+  expect(
+    await screen.findByText(/Stripe vérifie tes informations/),
+  ).toBeTruthy();
+  expect(connect).toHaveBeenCalledOnce();
+  // Everything is sent: nothing is left to resume.
+  expect(screen.getByText("Envoyé")).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Reprendre" })).toBeNull();
+});
+
+it("asks Stripe again by itself while it checks", async () => {
+  vi.useFakeTimers();
+  try {
+    const answer = (ready: boolean) => ({
+      ok: true as const,
+      data: { opened: true, ready, needs: [] },
+    });
+    const connect = vi
+      .fn()
+      .mockResolvedValueOnce(answer(false))
+      .mockResolvedValueOnce(answer(true));
+    render(
+      <PaymentSettingsContext
+        value={{ connect } as unknown as PaymentSettingsActions}
+      >
+        <PaymentsRoom
+          initial={{ ...settings, status: "started" }}
+          businessName="Studio Mila"
+          email="pro@example.com"
+        />
+      </PaymentSettingsContext>,
+    );
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    expect(screen.getByText("Envoyé")).toBeTruthy();
+    await act(() => vi.advanceTimersByTimeAsync(4_000));
+    expect(screen.getByText("Activé")).toBeTruthy();
+    await act(() => vi.advanceTimersByTimeAsync(60_000));
+    expect(connect).toHaveBeenCalledTimes(2);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it("no list came: says so, and the button is back", () => {
+  const openForm = vi.fn<PaymentSettingsActions["openForm"]>(() => () => {});
+  render(
+    <PaymentSettingsContext
+      value={{ openForm } as unknown as PaymentSettingsActions}
+    >
+      <PaymentsRoom
+        initial={settings}
+        businessName="Studio Mila"
+        email="pro@example.com"
+      />
+    </PaymentSettingsContext>,
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Voir mes paiements" }));
+  const form = openForm.mock.calls[0]![0];
+  expect(form.form).toBe("payments");
+  expect(screen.queryByText(/en négatif/)).toBeNull();
+  act(() => form.onOwing(true));
+  expect(screen.getByText(/Ton solde est en négatif/)).toBeTruthy();
+  act(() => form.onFail({ code: "booking_unavailable" }));
+  expect(screen.getByText("Stripe ne répond pas")).toBeTruthy();
+  expect(
+    screen.getByRole("button", { name: "Voir mes paiements" }),
+  ).toBeTruthy();
 });

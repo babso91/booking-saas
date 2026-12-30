@@ -13,13 +13,10 @@ export const metadata: Metadata = {
   title: "Paiement en ligne",
 };
 
-export default async function PaymentsPage({
-  searchParams,
-}: PageProps<"/app/settings/payments">) {
+export default async function PaymentsPage() {
   const { user, business } = await requireReadyBusiness();
   const client = await createServerSupabaseClient();
   const { role } = await getBusinessContext(client);
-  const { connect } = await searchParams;
 
   return (
     <AppShell
@@ -31,9 +28,7 @@ export default async function PaymentsPage({
         <PaymentsRoom
           initial={await readPaymentSettings(client, business.id)}
           businessName={business.name}
-          back={
-            connect === "return" || connect === "refresh" ? connect : undefined
-          }
+          email={user.email ?? ""}
         />
       ) : (
         <div className="mx-auto w-full max-w-xl px-4 py-10">
