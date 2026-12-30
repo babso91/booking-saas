@@ -3,6 +3,7 @@ import { z } from "zod";
 import { AppException } from "@/lib/errors";
 import type { AppSupabaseClient } from "@/lib/supabase/types";
 import { refreshAccount } from "./onboarding";
+import { consumeConnect } from "./stripe";
 import type { Platform } from "./stripe-api";
 
 const claim = z
@@ -10,11 +11,67 @@ const claim = z
     businessId: z.uuid(),
     account: z.string(),
     held: z.int().nonnegative(),
+    unheard: z.array(z.string()),
   })
   .nullable();
 const balance = z.object({
   available: z.array(z.object({ amount: z.int(), currency: z.string() })),
 });
+const payments = z.object({
+  has_more: z.boolean(),
+  data: z.array(
+    z
+      .object({
+        id: z.string(),
+        status: z.string(),
+        amount: z.int(),
+        livemode: z.boolean(),
+      })
+      .catchall(z.json()),
+  ),
+});
+const MONTH = 30 * 24 * 3600;
+
+/**
+ * Payments that went through while their signed event never came: booked or
+ * sent back now, as the event would have. What they add to hold today.
+ */
+async function hearLostPayments(
+  admin: AppSupabaseClient,
+  stripe: Platform,
+  account: string,
+  unheard: string[],
+  now: Date,
+) {
+  let held = 0;
+  let after = "";
+  while (unheard.length) {
+    const since = Math.floor(now.getTime() / 1000) - MONTH;
+    const page = payments.parse(
+      await stripe(
+        `v1/payment_intents?limit=100&created[gte]=${since}${after}`,
+        { account },
+      ),
+    );
+    for (const paid of page.data) {
+      if (paid.status !== "succeeded" || !unheard.includes(paid.id)) continue;
+      const state = await consumeConnect(admin, {
+        id: "found:" + paid.id,
+        type: "payment_intent.succeeded",
+        account,
+        livemode: paid.livemode,
+        data: { object: paid },
+      });
+      console.error("[client-payments] event_lost", { id: paid.id, state });
+      held += paid.amount;
+    }
+    const last = page.data.at(-1);
+    if (!page.has_more || !last) break;
+    after = "&starting_after=" + last.id;
+  }
+  return held;
+}
+
 /** Under a euro, a line on the pro's bank statement is not worth it. */
 const MINIMUM = 100;
 
@@ -31,15 +88,16 @@ export async function dispatchPayout(
   if (error) throw new AppException("internal");
   const job = claim.parse(data);
   if (!job) return false;
-  const { businessId, account, held } = job;
+  const { businessId, account, held, unheard } = job;
   try {
     const { ready } = await refreshAccount(admin, stripe, businessId, account);
     if (!ready) return true;
+    const found = await hearLostPayments(admin, stripe, account, unheard, now);
     const { available } = balance.parse(
       await stripe("v1/balance", { account }),
     );
     const euros = available.find(({ currency }) => currency === "eur");
-    const amount = (euros?.amount ?? 0) - held;
+    const amount = (euros?.amount ?? 0) - held - found;
     if (amount >= MINIMUM)
       await stripe("v1/payouts", {
         // Once a day at most, even if two passages meet.

@@ -199,9 +199,24 @@ describe("the pro's account", () => {
 
 describe("the daily payout", () => {
   const now = new Date("2026-12-29T10:00:00Z");
-  const run = async (available: number, held: number, status = "active") => {
+  const CHECKOUT = "3f1b8c52-1d6e-4a70-9a43-5d1f0f5f9e11";
+  const paid = (id: string, status = "succeeded") => ({
+    id,
+    object: "payment_intent",
+    status,
+    amount: 1800,
+    livemode: false,
+    metadata: { checkout: CHECKOUT },
+  });
+  const run = async (
+    available: number,
+    held: number,
+    status = "active",
+    { unheard = [] as string[], list = {} as unknown } = {},
+  ) => {
     const { http, asked } = stripeDouble({
       [ACCOUNT]: details(status),
+      "GET v1/payment_intents": list,
       "GET v1/balance": {
         available: [{ amount: available, currency: "eur" }],
       },
@@ -209,9 +224,11 @@ describe("the daily payout", () => {
     const rpc = vi.fn((name: string) =>
       name === "client_payout_claim"
         ? Promise.resolve({
-            data: { businessId: business, account: "acct_A", held },
+            data: { businessId: business, account: "acct_A", held, unheard },
           })
-        : { throwOnError: async () => ({ data: null }) },
+        : name === "client_checkout_confirm"
+          ? Promise.resolve({ data: "refund_due" })
+          : { throwOnError: async () => ({ data: null }) },
     );
     const done = await dispatchPayout(
       { rpc } as unknown as AppSupabaseClient,
@@ -219,11 +236,12 @@ describe("the daily payout", () => {
       now,
     );
     expect(done).toBe(true);
-    return asked.find(({ path }) => path === "v1/payouts");
+    const payout = asked.find(({ path }) => path === "v1/payouts");
+    return { payout, rpc };
   };
 
   it("leaves what a visit to come may ask back", async () => {
-    const payout = await run(5000, 2000);
+    const { payout } = await run(5000, 2000);
     expect(payout?.body).toBe("amount=3000&currency=eur");
     expect(payout?.headers.get("stripe-account")).toBe("acct_A");
     expect(payout?.headers.get("idempotency-key")).toBe(
@@ -236,6 +254,38 @@ describe("the daily payout", () => {
     [2099, 2000, "active"],
     [5000, 0, "restricted"],
   ])("sends nothing with %i, %i held, %s", async (available, held, status) => {
-    expect(await run(available, held, status)).toBeUndefined();
+    expect((await run(available, held, status)).payout).toBeUndefined();
+  });
+  it("finds a payment whose event was lost, and keeps its money", async () => {
+    const { payout, rpc } = await run(5000, 0, "active", {
+      unheard: ["pi_lost", "pi_left"],
+      list: {
+        has_more: false,
+        data: [
+          paid("pi_known"),
+          paid("pi_lost"),
+          paid("pi_left", "requires_payment_method"),
+        ],
+      },
+    });
+    expect(payout?.body).toBe("amount=3200&currency=eur");
+    const heard = (rpc.mock.calls as unknown[][]).filter(
+      ([name]) => name === "client_checkout_confirm",
+    );
+    expect(heard).toEqual([
+      [
+        "client_checkout_confirm",
+        {
+          p_id: CHECKOUT,
+          p_account: "acct_A",
+          p_event: "found:pi_lost",
+          p_object: paid("pi_lost"),
+        },
+      ],
+    ]);
+  });
+  it("pays nothing out while Stripe cannot say", async () => {
+    const { payout } = await run(5000, 0, "active", { unheard: ["pi_lost"] });
+    expect(payout).toBeUndefined();
   });
 });

@@ -17,7 +17,7 @@ async function claimed(account: string) {
     const { data } = await admin.rpc("client_payout_claim").throwOnError();
     if (!data) return null;
     if ((data as { account: string }).account === account)
-      return (data as { held: number }).held;
+      return data as { held: number; unheard: string[] };
   }
 }
 
@@ -78,13 +78,18 @@ it("holds the money of visits to come and of refunds, once a day", async () => {
     [id, past[0].id, account],
   );
 
-  expect(await claimed(account)).toBe(1000 + 1500 + 60);
+  await deposit(1800, 24, { state: "expired" }); // given up, or its event lost
+
+  expect(await claimed(account)).toMatchObject({
+    held: 1000 + 1500 + 60,
+    unheard: ["pi_" + hour],
+  });
   expect(await claimed(account)).toBeNull();
   await db.query(
     "update private.connect_accounts set checked_at=now()-interval '21 hours' where account_id=$1",
     [account],
   );
-  expect(await claimed(account)).toBe(2560);
+  expect((await claimed(account))?.held).toBe(2560);
 });
 
 it("is the server's alone", async () => {

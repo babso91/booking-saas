@@ -23,7 +23,7 @@ Migration 20270116100000_client_payouts.sql. Comptes Stripe v2, version `2026-12
 
 ### Virements
 
-Higani décide des virements, Stripe n’en fait aucun seul. Une fois par jour au plus et par compte, le cron relit l’état du compte puis vire le solde disponible, moins l’argent des rendez-vous qui ne sont pas terminés et des remboursements en cours. Rien sous 1 €. Un virement refusé est retenté le lendemain. Une carte met plusieurs jours à devenir disponible chez Stripe.
+Higani décide des virements, Stripe n’en fait aucun seul. Une fois par jour au plus et par compte, le cron relit l’état du compte puis vire le solde disponible, moins l’argent des rendez-vous qui ne sont pas terminés et des remboursements en cours. Rien sous 1 €. Un virement refusé est retenté le lendemain. Avant de virer, le cron demande à Stripe si un paiement jamais annoncé a en fait réussi (webhook perdu ou en panne) : il est alors réservé ou remboursé comme si l’événement était arrivé, et son montant est retenu. Si Stripe ne répond pas, rien n’est viré. Une carte met plusieurs jours à devenir disponible chez Stripe.
 
 **Frais** : Stripe prend les siens sur chaque paiement, directement au ou à la pro. Higani n’a ni frais de carte ni frais Connect à payer. La marge de Higani est de **0,5 %** du montant payé en ligne, au centime près (`application_fee_amount`), décidée par Babso le 30/12/2026, en plus des frais de Stripe et à la charge du ou de la pro. Elle est rendue avec un remboursement, en proportion (`refund_application_fee`, décidé par Babso le 30/12/2026) ; les frais de Stripe, non. Sous 1 € remboursé, la marge vaut zéro et rien n’est demandé : Stripe refuserait tout le remboursement. Ce réglage ne se change plus une fois un compte créé.
 

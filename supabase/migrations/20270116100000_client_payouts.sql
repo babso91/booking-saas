@@ -13,9 +13,15 @@ begin
   where checked_at is null or checked_at<now()-interval '20 hours'
   order by checked_at nulls first limit 1 for update skip locked) returning * into k;
  if not found then return null;end if;
- -- A payment not announced yet is not counted: Stripe keeps new money
- -- unavailable for days, its signed event comes well before.
- return jsonb_build_object('businessId',k.business_id,'account',k.account_id,'held',
+ -- unheard: asked for, never announced. Mostly given up, but the server asks
+ -- Stripe before any payout, in case its signed event was lost.
+ return jsonb_build_object('businessId',k.business_id,'account',k.account_id,'unheard',
+  (select coalesce(jsonb_agg(u.intent),'[]') from (
+    select c.intent from private.client_checkouts c where c.account_id=k.account_id and c.event_id is null
+     and c.rule->>'mode'='deposit' and c.state in ('pending','expired') and c.created_at>now()-interval '30 days'
+    union all select b.intent from private.client_balance_payments b where b.account_id=k.account_id
+     and b.event_id is null and b.state='pending' and b.created_at>now()-interval '30 days') u
+   where u.intent is not null),'held',
   (select coalesce(sum(case when c.state='refund_due' then coalesce(c.refund_amount,c.amount) else c.amount end),0)
    from private.client_checkouts c left join public.appointments a on a.id=c.appointment_id
    where c.account_id=k.account_id and c.rule->>'mode'='deposit'
