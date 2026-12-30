@@ -35,9 +35,19 @@ const words = {
   none: "À activer",
   started: "À finir",
   ready: "Activé",
+  checking: "En vérification",
   unknown: "À vérifier",
 };
-const share = { soon: 0, none: 0, started: 0.5, ready: 1, unknown: 0 };
+const share = {
+  soon: 0,
+  none: 0,
+  started: 0.5,
+  checking: 0.75,
+  ready: 1,
+  unknown: 0,
+};
+/** Stripe often needs a few seconds after the form: asked again by itself. */
+const AGAIN = [4_000, 12_000];
 
 export function PaymentsRoom({
   initial,
@@ -60,20 +70,38 @@ export function PaymentsRoom({
   const [error, setError] = useState<UiError | null>(null);
   const [said, setSaid] = useState<string | null>(null);
   const [editing, setEditing] = useState<ServiceRule | null>(null);
+  /** All sent: nothing is expected of the pro. */
+  const [checking, setChecking] = useState(false);
   const checked = useRef(false);
+  const asking = useRef(0);
+  const again = useRef<number>(undefined);
   const page = useRef<HTMLDivElement>(null);
 
-  /** Stripe says where the account stands. */
-  async function check() {
-    setBusy(true);
-    setError(null);
-    setSaid(null);
+  /** Stripe says where the account stands; `turn`: asked again by itself. */
+  async function check(turn = 0) {
+    const mine = ++asking.current;
+    window.clearTimeout(again.current);
+    if (!turn) {
+      setBusy(true);
+      setError(null);
+      setSaid(null);
+    }
     const result = await actions.connect();
+    // Asked again, or a form opened, meanwhile.
+    if (mine !== asking.current) return;
     setBusy(false);
-    if (!result.ok) return setError(result.error);
+    // Nobody asked: what was said stays.
+    if (!result.ok) return turn ? undefined : setError(result.error);
     const { opened, ready: works, needs } = result.data;
     setStatus(works ? "ready" : opened ? "started" : "none");
     const asked = needs.some(({ later }) => !later);
+    const waits = opened && !works && !asked;
+    setChecking(waits);
+    if (waits && turn < AGAIN.length)
+      again.current = window.setTimeout(
+        () => void check(turn + 1),
+        AGAIN[turn],
+      );
     if (opened)
       setSaid(
         works
@@ -87,6 +115,8 @@ export function PaymentsRoom({
   }
 
   function open(next: StripeForm["form"]) {
+    asking.current++;
+    window.clearTimeout(again.current);
     setError(null);
     setSaid(null);
     setForm(next);
@@ -99,6 +129,14 @@ export function PaymentsRoom({
     if (page.current) page.current.scrollTop = 0;
   }
 
+  useEffect(
+    () => () => {
+      asking.current++;
+      checked.current = false;
+      window.clearTimeout(again.current);
+    },
+    [],
+  );
   useEffect(() => {
     if (checked.current || initial.status !== "started") return;
     checked.current = true;
@@ -106,7 +144,8 @@ export function PaymentsRoom({
     void check();
   });
 
-  const state = status ?? "unknown";
+  const waits = status === "started" && checking;
+  const state = waits ? "checking" : (status ?? "unknown");
   const ready = status === "ready";
   const soon = status === "soon";
   const copy = error
@@ -161,15 +200,19 @@ export function PaymentsRoom({
             size="lg"
             variant={look === "studio" ? "secondary" : "primary"}
             disabled={busy}
-            onClick={() => open(ready ? "payments" : "onboarding")}
+            onClick={() =>
+              waits ? void check() : open(ready ? "payments" : "onboarding")
+            }
           >
             {ready
               ? "Voir mes paiements"
-              : status === "started"
-                ? "Reprendre"
-                : "Activer avec Stripe"}
+              : waits
+                ? "Vérifier l’état"
+                : status === "started"
+                  ? "Reprendre"
+                  : "Activer avec Stripe"}
           </Button>
-          {status === "none" ? null : (
+          {status === "none" || waits ? null : (
             <button
               type="button"
               disabled={busy}
