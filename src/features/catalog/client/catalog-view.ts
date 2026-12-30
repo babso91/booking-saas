@@ -23,6 +23,8 @@ export type CatalogEntry = {
   displayOrder: number;
   categoryId: string | null;
   options: ServiceOption[];
+  /** As getCatalog reads it; a draft being typed has none yet. */
+  approval?: { required: boolean; photos: boolean; photoPrompt: string | null };
 };
 
 /** A section of her list: a category (in her order), or none, last. */
@@ -161,6 +163,11 @@ export function showcase(
           description: service.description,
           durationMinutes: service.durationMinutes,
           priceCents: service.priceCents,
+          requiresApproval: service.approval?.required,
+          photoPrompt:
+            service.approval?.required && service.approval.photos
+              ? (service.approval.photoPrompt ?? "")
+              : service.approval && null,
           options: service.options,
         })),
       })),
