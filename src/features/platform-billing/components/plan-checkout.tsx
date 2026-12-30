@@ -523,6 +523,37 @@ export function PlanCheckout({
   );
 }
 
+/** Signature with nothing to pay (model.signatureGiven): no price, no choice. */
+export function GivenSignature() {
+  return (
+    <section
+      aria-labelledby="given-title"
+      className="mx-auto w-full max-w-[440px] rounded-[26px] bg-[#141414] p-6 text-white"
+    >
+      <h1
+        id="given-title"
+        className="text-[30px] leading-[1.05] font-semibold tracking-[-0.02em]"
+      >
+        Signature, gratuit pour toi
+      </h1>
+      <p className="mt-3 text-[15px] text-white/70">
+        Tout Core, et ton propre studio :
+      </p>
+      <ul className="mt-4 flex flex-col gap-2.5">
+        {signatureLines.map((line) => (
+          <li
+            key={line}
+            className="flex items-start gap-2.5 text-[15px] leading-snug text-white/90"
+          >
+            <Mark className="mt-[3px] text-[var(--accent)]" />
+            {line}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 const signatureLines = [
   "Compose tes scènes et leur ordre",
   "Choisis tes typographies et tes formes",

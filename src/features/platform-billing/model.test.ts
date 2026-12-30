@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  signatureGiven,
   barcode,
   euros,
   monthsOffered,
@@ -144,5 +145,38 @@ describe("the free trial and the page's stop", () => {
     });
     expect(paymentOutcome(early, target)).toBe("failed");
     expect(paymentOutcome({ ...early, trial: null }, target)).toBe("paid");
+  });
+});
+
+describe("Signature with nothing to pay", () => {
+  const given: Partial<Summary> = {
+    plan: "signature",
+    state: "active",
+    trial: null,
+    bookingStopsAt: null,
+    cancellation: null,
+  };
+
+  it("is said only when it is certain nothing was ever paid", () => {
+    expect(signatureGiven(summary(given), true)).toBe(true);
+    expect(signatureGiven(summary(given), false)).toBe(false);
+  });
+
+  it("is never said to another account", () => {
+    const over: Partial<Summary>[] = [
+      { plan: "core" },
+      { state: "past_due" },
+      { bookingStopsAt: "2027-02-01T00:00:00Z" },
+      {
+        trial: {
+          state: "not_started",
+          endsAt: null,
+          chargesImmediately: false,
+        },
+      },
+      { trial: undefined },
+    ];
+    for (const other of over)
+      expect(signatureGiven(summary({ ...given, ...other }), true)).toBe(false);
   });
 });

@@ -210,6 +210,21 @@ export function pageStop(summary: Summary, now: number): PageStop | null {
   return null;
 }
 
+/**
+ * Signature with nothing to pay. `neverPaid`: known for certain (no card, no
+ * invoice), so a failed read never tells a paying account it is free.
+ */
+export function signatureGiven(summary: Summary, neverPaid: boolean) {
+  return (
+    neverPaid &&
+    summary.plan === "signature" &&
+    summary.state === "active" &&
+    summary.trial === null &&
+    !summary.bookingStopsAt &&
+    !summary.cancellation
+  );
+}
+
 /** Where her payment stands, read from her summary after the return. */
 export function paymentOutcome(
   summary: Summary,
