@@ -670,8 +670,8 @@ it("also exports addresses, payments, quotes, packages, gift cards, requests and
     );
     await db.query(
       `insert into public.booking_requests(business_id,service_id,request_id,requested_starts_at,requested_duration_minutes,
-        requested_price_cents,service_name_snapshot,client_first_name,client_email,project_brief)
-       values($1,$2,gen_random_uuid(),now(),60,6500,'Soin','X',$3,$4)`,
+        requested_price_cents,service_name_snapshot,client_first_name,client_email,project_brief,held,expires_at)
+       values($1,$2,gen_random_uuid(),now(),60,6500,'Soin','X',$3,$4,tstzrange(now(),now()+interval '1 hour'),now()+interval '1 day')`,
       [business.id, onApproval, email, `Projet ${word}`],
     );
     await db.query(

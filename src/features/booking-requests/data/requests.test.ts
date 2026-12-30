@@ -14,10 +14,11 @@ const VALID_JPEG = new Uint8Array([
 const BASE_INPUT = {
   slug: "atelier-encre",
   serviceId: "11111111-1111-4111-8111-111111111111",
-  requestedStartsAt: "2026-12-20T14:00:00+01:00",
+  startsAt: "2026-12-20T14:00:00+01:00",
   requestId: "22222222-2222-4222-8222-222222222222",
   firstName: "Lucas",
   email: "lucas@example.com",
+  optionChoiceIds: [],
 };
 
 describe("createBookingRequestWithPhotos", () => {

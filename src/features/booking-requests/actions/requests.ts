@@ -8,6 +8,9 @@ import { kickCalendarOutbound } from "@/features/calendar/data/outbound-kick";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import type { AppSupabaseClient } from "@/lib/supabase/types";
 
+import { kickEmailOutbox } from "@/features/notifications/data/kick";
+
+import { kickRequestEmails } from "../data/emails";
 import {
   approveBookingRequest,
   declineBookingRequest,
@@ -42,6 +45,7 @@ export async function approveBookingRequestAction(input: unknown) {
   );
   if (result.ok) {
     kickCalendarOutbound({ appointmentId: result.data.appointmentId });
+    kickEmailOutbox({ appointmentId: result.data.appointmentId });
     revalidateRequestsPages();
   }
   return result;
@@ -54,6 +58,12 @@ export async function declineBookingRequestAction(input: unknown) {
     ({ client, businessId }, data) =>
       declineBookingRequest(client, businessId, data),
   );
-  if (result.ok) revalidateRequestsPages();
+  if (result.ok) {
+    kickRequestEmails(
+      createAdminSupabaseClient() as AppSupabaseClient,
+      result.data.bookingRequestId,
+    );
+    revalidateRequestsPages();
+  }
   return result;
 }

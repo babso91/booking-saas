@@ -74,9 +74,11 @@ async function person(address: string, status = "pending"): Promise<Person> {
     `insert into public.booking_requests (id, business_id, service_id, request_id, status,
        requested_starts_at, requested_duration_minutes, requested_price_cents,
        service_name_snapshot, client_first_name, client_last_name, client_email,
-       client_phone, project_brief, pro_response_note, decline_reason)
+       client_phone, project_brief, pro_response_note, decline_reason, held, expires_at, travel)
      values ($1, $2, $3, gen_random_uuid(), $4, now(), 60, 5000, 'Pose', 'Inès',
-       'Martin', $5, '0612345678', 'Mon projet', 'Bonjour Inès', 'Inès absente')`,
+       'Martin', $5, '0612345678', 'Mon projet', 'Bonjour Inès', 'Inès absente',
+       tstzrange(now(), now() + interval '1 hour'), now() + interval '1 day',
+       case when $4 = 'pending' then '{"address": "1 rue Test", "postalCode": "75011", "city": "Paris"}'::jsonb end)`,
     [request, business.id, service, status, address],
   );
   const path = `${business.id}/${request}/0.png`;
@@ -116,7 +118,7 @@ const visitOf = (id: string) =>
 const requestOf = (id: string) =>
   one(
     `select status, client_first_name, client_last_name, client_email, client_phone,
-            project_brief, pro_response_note, decline_reason, requested_price_cents
+            project_brief, pro_response_note, decline_reason, requested_price_cents, travel
      from public.booking_requests where id = $1`,
     id,
   );
@@ -166,6 +168,7 @@ describe("erasing a customer reaches what was added since", () => {
       pro_response_note: null,
       decline_reason: null,
       requested_price_cents: 5000,
+      travel: null,
     });
     // Hidden at once, before its file is deleted.
     const listed = await listBusinessBookingRequests(
@@ -338,12 +341,21 @@ describe("erasing a customer reaches what was added since", () => {
 
   it("a waitlist request under a former address goes too", async () => {
     const ines = await person(email);
+    // Joined before the service was to be approved.
+    await db.query(
+      "update public.services set requires_approval = false where id = $1",
+      [service],
+    );
     await db.query(
       `insert into private.waitlist_requests (business_id, service_id, windows, any_time, first_name, email, state,
          active_until, confirm_token_hash, confirm_expires_at, request_id, fingerprint, network_key, confirmed_at)
        values ($1, $2, '[]', true, 'Inès', $3, 'active', now() + interval '2 days',
          gen_random_uuid()::text, now() + interval '1 hour', gen_random_uuid(), 'test', 'test', now())`,
       [business.id, service, email],
+    );
+    await db.query(
+      "update public.services set requires_approval = true where id = $1",
+      [service],
     );
     await db.query("update public.clients set email = $2 where id = $1", [
       ines.client,
@@ -360,6 +372,10 @@ describe("erasing a customer reaches what was added since", () => {
 
   it("waits for an approval under way instead of deadlocking", async () => {
     const ines = await person(email);
+    await db.query(
+      "update public.booking_requests set requested_starts_at = now() + interval '3 days' where id = $1",
+      [ines.request],
+    );
     const { version } = await one(
       "select version from public.clients where id = $1",
       ines.client,
@@ -393,7 +409,7 @@ describe("erasing a customer reaches what was added since", () => {
       expect(await blockingPids(erasure.pid)).toContain(approval.pid);
       await approval.connection.query("set local role authenticated");
       await approval.connection.query(
-        "select public.approve_booking_request($1, $2, now() + interval '3 days')",
+        "select public.approve_booking_request($1, $2)",
         [business.id, ines.request],
       );
       await closeTransaction(approval, "commit");
