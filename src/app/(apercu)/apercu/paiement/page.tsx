@@ -13,7 +13,8 @@ import type { UniverseId } from "@/features/sites/universes";
 export const metadata = { title: "Paiement · Aperçu" };
 
 // Paying to book, on a fictional site: nothing is sent, no card is read.
-// ?regle=acompte|arrhes|total|empreinte|aucune (none: with the waiting list), ?univers=mila|alma|nail-lab (none: the
+// ?regle=acompte|arrhes|total|empreinte|aucune (none: with the waiting list)
+// |demande (approved first, photos welcome), ?univers=mila|alma|nail-lab (none: the
 // plain booking page), ?vivant=nuee (a living universe over it), ?pause=1.
 const revision = "50000000-0000-4000-8000-000000000001";
 const RULES: Record<string, PaymentPolicy> = {
@@ -91,7 +92,7 @@ export default async function PaymentPreviewPage({
   return (
     <PaymentPreview
       policy={
-        regle === "aucune"
+        regle === "aucune" || regle === "demande"
           ? { mode: "none" }
           : (RULES[String(regle)] ?? RULES.acompte!)
       }
@@ -112,7 +113,26 @@ export default async function PaymentPreviewPage({
         clientTerm: "client",
         requireClientPhone: false,
       }}
-      catalog={sampleCatalog}
+      catalog={
+        regle === "demande"
+          ? {
+              ...sampleCatalog,
+              groups: sampleCatalog.groups.map((group) => ({
+                ...group,
+                services: group.services.map((service, index) =>
+                  index === 0
+                    ? {
+                        ...service,
+                        requiresApproval: true,
+                        photoPrompt:
+                          "Une photo de près et une de loin, à la lumière du jour.",
+                      }
+                    : service,
+                ),
+              })),
+            }
+          : sampleCatalog
+      }
       config={config}
       fontClasses={siteFontClasses}
       paused={pause === "1"}

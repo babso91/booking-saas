@@ -152,6 +152,7 @@ export function sampleRequests(some = true) {
         approvedDurationMinutes: sent.durationMinutes,
         approvedPriceCents: sent.priceCents,
         proResponseNote: sent.proResponseNote ?? null,
+        appointmentId: "apercu",
       });
       return {
         ok: true,

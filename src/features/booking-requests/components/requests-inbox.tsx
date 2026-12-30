@@ -131,8 +131,13 @@ export function RequestsInbox({
     // The visit it became, among others.
     await read();
     setBusy(null);
-    // The card she was on is gone: the next stop is the page's title.
-    heading.current?.focus({ preventScroll: true });
+    // The card she was on is gone: back up, where the answer is said.
+    const title = heading.current;
+    title?.focus({ preventScroll: true });
+    title?.closest(`.${room.scroll}`)?.scrollTo?.({
+      top: 0,
+      behavior: canMove(title) ? "smooth" : "auto",
+    });
   }
 
   const accept = (
@@ -196,7 +201,7 @@ export function RequestsInbox({
               Demandes
             </h1>
           </header>
-          <div className={room.lists}>
+          <div className={cn(room.lists, styles.lists)}>
             <div aria-live="polite" className="empty:hidden">
               {said ? (
                 <p className={room.said}>
@@ -214,7 +219,10 @@ export function RequestsInbox({
               </Notice>
             ) : null}
 
-            <section aria-labelledby="requests-waiting" className={room.list}>
+            <section
+              aria-labelledby="requests-waiting"
+              className={cn(room.list, styles.open)}
+            >
               <h2 id="requests-waiting">
                 À valider
                 {waiting.length ? <span>{waiting.length}</span> : null}
@@ -388,7 +396,7 @@ function Request({
           {travel ? (
             <p>
               Chez la personne : {travel.address}, {travel.postalCode}
-              {travel.city ? ` ${travel.city}` : ""}
+              {travel.city ? `\u00a0${travel.city}` : ""}
             </p>
           ) : null}
           <p className={styles.contact}>

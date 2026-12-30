@@ -39,6 +39,28 @@ function installFakes(policy: PreviewPolicy, catalog: PublicCatalog) {
     if (url.pathname.endsWith("/policy")) return answer(policy);
     if (url.pathname === "/api/waitlist/requests")
       return answer({ activeUntil: new Date().toISOString() });
+    if (url.pathname === "/api/public/booking-requests") {
+      const form = init?.body instanceof FormData ? init.body : null;
+      const asked = JSON.parse(String(form?.get("request") ?? init?.body));
+      const service = services.find((item) => item.id === asked.serviceId)!;
+      return answer({
+        bookingRequest: {
+          id: crypto.randomUUID(),
+          status: "pending",
+          businessName: "Studio Mila",
+          serviceName: service.name,
+          requestedStartsAt: asked.startsAt,
+          requestedDurationMinutes: asked.expectedDurationMinutes,
+          requestedPriceCents: asked.expectedPriceCents,
+          currency: "EUR",
+          expiresAt: new Date(
+            Math.min(Date.now() + 86_400_000, Date.parse(asked.startsAt)),
+          ).toISOString(),
+          photoCount: form?.getAll("photos").length ?? 0,
+          replayed: false,
+        },
+      });
+    }
     if (url.pathname.endsWith("/checkout")) {
       const { acceptedCents } = JSON.parse(String(init?.body));
       return answer({

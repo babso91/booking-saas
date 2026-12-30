@@ -47,8 +47,8 @@ export function BriefStep({
       ) : null}
 
       <p className="text-[15px] leading-relaxed text-ink-soft">
-        {business.name} lit votre demande avant de confirmer. Votre créneau vous
-        est gardé en attendant, 24 h au plus.
+        {business.name} lit votre demande avant de confirmer, et vous garde le
+        créneau en attendant, 24 h au plus.
       </p>
 
       <form

@@ -332,6 +332,15 @@ describe("a service she approves first", () => {
     expect(now().asked).toMatchObject({ expiresAt, photosLost: false });
   });
 
+  it("starting over forgets what she explained and asks again", async () => {
+    const now = await toReview();
+    act(() => now().actions.startOver());
+    expect(now().brief).toBe("");
+    await act(async () => now().actions.chooseService(service.id));
+    act(() => now().actions.chooseSlot(slot));
+    expect(now().step).toBe("brief");
+  });
+
   it("a lost answer is sent again as the same request", async () => {
     const now = await toReview();
     answers = [

@@ -1,5 +1,9 @@
 /* A request is only sketched (dashed) until the answer: the same idea as
    money still to confirm. Said yes, its outline is drawn for good. */
+/* No total beside it, unlike the money room. */
+.lists {
+  grid-column: 1 / -1;
+}
 .waiting {
   display: grid;
   min-width: 0;
@@ -182,10 +186,10 @@
   gap: 10px;
 }
 .answers > :first-child {
-  flex: 2 1 170px;
+  flex: 2 1 150px;
 }
 .answers > :nth-child(2) {
-  flex: 1 1 110px;
+  flex: 1 1 104px;
 }
 .adjust {
   justify-self: start;
@@ -311,8 +315,11 @@
   font-family: var(--font-serif), ui-serif, Georgia, serif;
   font-weight: 400;
 }
-.classique .request {
-  background: var(--paper);
+/* The cards are the requests themselves: no card around them. */
+.classique .open.open.open {
+  padding: 0;
+  border: 0;
+  background: none;
 }
 
 @media (min-width: 1024px) {

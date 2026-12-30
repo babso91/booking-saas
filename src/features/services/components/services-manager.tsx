@@ -1167,7 +1167,7 @@ function ServiceRow({
               </span>
             ) : null}
             {approval?.required ? (
-              <span className="ml-2 rounded-full bg-accent-soft px-2 py-0.5 align-middle text-[11.5px] font-medium text-accent-strong">
+              <span className="ml-2 inline-block rounded-full bg-accent-soft px-2 py-0.5 align-middle text-[11.5px] font-medium text-accent-strong">
                 À valider
               </span>
             ) : null}

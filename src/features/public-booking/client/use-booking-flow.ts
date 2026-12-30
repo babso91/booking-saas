@@ -821,6 +821,8 @@ export function useBookingFlow({
     // her slot are kept, as long as they are still valid.
     const same = id === serviceId;
     const next = answersFor(chosen, same ? answers : {});
+    // Her words and photos were about the other one.
+    if (!same) forgetRequest();
     setServiceId(id);
     setAnswers(next);
     setSlot(null);
@@ -1016,6 +1018,7 @@ export function useBookingFlow({
   /** Starts again from her services, by her choice (her details kept). */
   function startOver() {
     if (sending.current) return;
+    forgetRequest();
     reads.current += 1;
     readAbort.current?.abort();
     setServiceId(null);
