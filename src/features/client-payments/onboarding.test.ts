@@ -31,8 +31,9 @@ function stripeDouble(answers: Record<string, unknown>) {
       headers: new Headers(init?.headers),
       body: String(init?.body ?? ""),
     });
+    const found = answers[`${init?.method} ${path.split("?")[0]}`];
     const answer =
-      answers[`${init?.method} ${path.split("?")[0]}`] ??
+      (typeof found === "function" ? found(path) : found) ??
       (init?.method === "POST" ? {} : undefined);
     return answer ? Response.json(answer) : new Response(null, { status: 404 });
   });
@@ -283,6 +284,20 @@ describe("the daily payout", () => {
         },
       ],
     ]);
+  });
+  it("reads every page before it pays out", async () => {
+    const pages: string[] = [];
+    const list = (path: string) => {
+      pages.push(new URLSearchParams(path.split("?")[1]).toString());
+      return pages.length === 1
+        ? { has_more: true, data: [paid("pi_new"), paid("pi_known")] }
+        : { has_more: false, data: [paid("pi_lost")] };
+    };
+    const unheard = ["pi_lost"];
+    const { payout } = await run(5000, 0, "active", { unheard, list });
+    expect(payout?.body).toBe("amount=3200&currency=eur");
+    expect(pages).toHaveLength(2);
+    expect(pages[1]).toContain("starting_after=pi_known");
   });
   it.each([{}, { has_more: false, data: [paid("pi_known")] }])(
     "pays nothing out while Stripe cannot say (case %#)",
