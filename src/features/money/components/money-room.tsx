@@ -496,8 +496,9 @@ export function MoneyRoom({
 
             <p className={styles.legal}>
               Un suivi pour toi, pas un document comptable. Les paiements en
-              ligne sont affichés avant les frais de Stripe. Un paiement noté ne
-              s’efface pas : il s’annule, et sa ligne reste visible.
+              ligne sont affichés avant les frais de Stripe et de Higani. Un
+              paiement noté ne s’efface pas : il s’annule, et sa ligne reste
+              visible.
             </p>
           </div>
         </div>
@@ -551,7 +552,7 @@ export function MoneyRoom({
             ? `Tu as rendu ${euros(giving.item.refundCents ?? giving.item.amount, book.currency)} ${givenBy(giving.method)} ?`
             : ""
         }
-        description="Regarde d’abord dans ton espace Stripe que la somme n’est pas déjà partie : la personne serait remboursée deux fois, et Higani ne le verrait pas. Une fois noté, tu ne pourras pas revenir en arrière."
+        description="Regarde d’abord dans « Paiement en ligne », « Voir mes paiements », que la somme n’est pas déjà partie : la personne serait remboursée deux fois, et Higani ne le verrait pas. Une fois noté, tu ne pourras pas revenir en arrière."
         confirmLabel="Oui, c’est réglé"
         state={busy ? "loading" : "idle"}
         onCancel={() => setGiving(null)}
@@ -865,7 +866,7 @@ function Line({
                 `Rendu par toi, ${givenBy(line.method)}. Cette somme est retirée de ton total ce jour-là.`
               )
             ) : line.source === "online" ? (
-              "Payé en ligne : cette ligne vient de Stripe et ne se modifie pas ici. Si tu rembourses toi-même depuis Stripe, elle reste comptée dans ton total."
+              "Payé en ligne : cette ligne vient de Stripe et ne se modifie pas ici."
             ) : line.corrected ? (
               "Cette ligne a été annulée. Elle reste visible, sans compter."
             ) : line.source === "spent" ? (
@@ -1080,7 +1081,7 @@ function Fee({
                 ? `Ces frais ont été acceptés à la réservation. Rien n’est prélevé tant que tu ne le demandes pas.`
                 : visit.state === "asked"
                   ? "Demandé à Stripe. La somme rejoindra ton total une fois prélevée."
-                  : "On ne sait pas si le paiement est passé. Vérifie dans ton espace Stripe avant de demander la somme autrement."}
+                  : "On ne sait pas si le paiement est passé. Vérifie dans « Paiement en ligne », « Voir mes paiements », avant de demander la somme autrement."}
             </p>
             {visit.state === "ask" ? (
               <div className={styles.methods}>

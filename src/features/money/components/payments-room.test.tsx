@@ -171,7 +171,7 @@ it("opens Stripe's form in the page, then says where the account stands", async 
   expect(connect).toHaveBeenCalledOnce();
 });
 
-it("no form came: says so, and the button is back", () => {
+it("no list came: says so, and the button is back", () => {
   const openForm = vi.fn<PaymentSettingsActions["openForm"]>(() => () => {});
   render(
     <PaymentSettingsContext
@@ -184,10 +184,12 @@ it("no form came: says so, and the button is back", () => {
       />
     </PaymentSettingsContext>,
   );
-  fireEvent.click(screen.getByRole("button", { name: "Gérer mon compte" }));
+  fireEvent.click(screen.getByRole("button", { name: "Voir mes paiements" }));
   const form = openForm.mock.calls[0]![0];
-  expect(form.form).toBe("management");
+  expect(form.form).toBe("payments");
   act(() => form.onFail({ code: "booking_unavailable" }));
   expect(screen.getByText("Stripe ne répond pas")).toBeTruthy();
-  expect(screen.getByRole("button", { name: "Gérer mon compte" })).toBeTruthy();
+  expect(
+    screen.getByRole("button", { name: "Voir mes paiements" }),
+  ).toBeTruthy();
 });

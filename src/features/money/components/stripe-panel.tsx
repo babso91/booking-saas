@@ -44,12 +44,14 @@ export function StripePanel({
   return (
     <section aria-labelledby="stripe-form" className={styles.list}>
       <h2 id="stripe-form" ref={title} tabIndex={-1} className="outline-none">
-        Paiements sécurisés par notre partenaire Stripe
+        {form === "payments"
+          ? "Tes paiements"
+          : "Paiements sécurisés par notre partenaire Stripe"}
       </h2>
       <p className={styles.empty}>
-        Ce que tu écris dans ce formulaire va directement chez Stripe, Higani ne
-        le voit pas. Stripe ouvre d’abord une petite fenêtre pour te
-        reconnaître.
+        {form === "payments"
+          ? "Stripe ouvre d’abord une petite fenêtre pour te reconnaître. Si un paiement est contesté, c’est ici que tu réponds. Pour rembourser, annule plutôt le rendez-vous dans Higani : tout est rendu tout seul."
+          : "Ce que tu écris dans ce formulaire va directement chez Stripe, Higani ne le voit pas. Stripe ouvre d’abord une petite fenêtre pour te reconnaître."}
       </p>
       {form === "onboarding" ? (
         <p className={styles.empty}>
@@ -84,7 +86,9 @@ export function StripePanel({
         </div>
       )}
       <p className="mt-6">
-        <TextAction onClick={onClose}>Fermer et revenir plus tard</TextAction>
+        <TextAction onClick={onClose}>
+          {form === "onboarding" ? "Fermer et revenir plus tard" : "Fermer"}
+        </TextAction>
       </p>
     </section>
   );

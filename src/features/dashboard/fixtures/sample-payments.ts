@@ -66,10 +66,10 @@ export const samplePaymentActions = (
         : [{ field: "external_account", error: null, later: false }],
     });
   },
-  openForm: ({ node, onShown, onExit }) => {
+  openForm: ({ node, form, onShown, onExit }) => {
     const button = document.createElement("button");
     button.type = "button";
-    button.textContent = "Aperçu : le formulaire de Stripe s’affiche ici";
+    button.textContent = `Aperçu : ${form === "payments" ? "la liste" : "le formulaire"} de Stripe s’affiche ici`;
     button.style.cssText =
       "width:100%;min-height:420px;cursor:pointer;border:1px dashed var(--line-strong);border-radius:16px;color:var(--ink-soft)";
     button.onclick = () => {

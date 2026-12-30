@@ -31,8 +31,8 @@ export type Pro = {
 };
 export type StripeForm = {
   node: HTMLElement;
-  /** First time or unfinished; then a new IBAN or address. */
-  form: "onboarding" | "management";
+  /** First time or unfinished; then the payments, or a new IBAN or address. */
+  form: "onboarding" | "payments" | "management";
   pro: Pro;
   onShown: () => void;
   onExit: () => void;
@@ -41,6 +41,11 @@ export type StripeForm = {
 };
 type Ask = (input: ConnectInput) => Promise<UiResult<ConnectAnswer>>;
 
+const TAGS = {
+  onboarding: ["account-onboarding"],
+  payments: ["payments"],
+  management: ["notification-banner", "account-management"],
+};
 const unavailable: UiError = { code: "booking_unavailable" };
 const connect = () => (window as { StripeConnect?: Connect }).StripeConnect;
 let loading: Promise<Required<Pick<Connect, "init">>> | null = null;
@@ -158,11 +163,7 @@ export function openStripeForm(
         return undefined;
       },
     });
-    const tags =
-      form === "onboarding"
-        ? ["account-onboarding"]
-        : ["notification-banner", "account-management"];
-    for (const tag of tags) {
+    for (const tag of TAGS[form]) {
       const element = instance.create(tag);
       element.setOnLoaderStart(() => {
         if (gone) return;

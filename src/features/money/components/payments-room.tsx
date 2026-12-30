@@ -86,6 +86,12 @@ export function PaymentsRoom({
       );
   }
 
+  function open(next: StripeForm["form"]) {
+    setError(null);
+    setSaid(null);
+    setForm(next);
+  }
+
   function leaveForm() {
     setForm(null);
     page.current?.focus({ preventScroll: true });
@@ -130,7 +136,7 @@ export function PaymentsRoom({
       ) : null}
       <p>
         {ready
-          ? `Ce que tes ${clients} paient arrive sur ton compte Stripe, puis sur ta banque. Stripe prend ses frais sur chaque paiement.`
+          ? `Ce que tes ${clients} paient arrive sur ton compte Stripe, puis sur ta banque.`
           : status === "started"
             ? "Tant que Stripe n’a pas tout reçu et vérifié, aucun paiement n’est demandé."
             : soon
@@ -143,27 +149,33 @@ export function PaymentsRoom({
           formulaire de Stripe.
         </p>
       ) : null}
+      {soon ? null : (
+        <p>
+          Higani prend 0,5 % par paiement en ligne, en plus des frais de Stripe.
+          C’est toi qui les paies, et ils ne sont pas rendus si tu rembourses.
+        </p>
+      )}
       {soon || form ? null : (
         <div className={styles.accountActions}>
           <Button
             size="lg"
             variant={look === "studio" ? "secondary" : "primary"}
             disabled={busy}
-            onClick={() => {
-              setError(null);
-              setSaid(null);
-              setForm(ready ? "management" : "onboarding");
-            }}
+            onClick={() => open(ready ? "payments" : "onboarding")}
           >
             {ready
-              ? "Gérer mon compte"
+              ? "Voir mes paiements"
               : status === "started"
                 ? "Reprendre"
                 : "Activer avec Stripe"}
           </Button>
           {status === "none" ? null : (
-            <button type="button" disabled={busy} onClick={() => void check()}>
-              Vérifier l’état
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => (ready ? open("management") : void check())}
+            >
+              {ready ? "Gérer mon compte" : "Vérifier l’état"}
             </button>
           )}
         </div>
