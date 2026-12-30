@@ -24,8 +24,15 @@ import {
 } from "@/features/platform-billing/components/feedback";
 import { PaymentReturn } from "@/features/platform-billing/components/payment-return";
 import { getStripeEnv } from "@/lib/env/server";
-import { PlanCheckout } from "@/features/platform-billing/components/plan-checkout";
-import type { Offer, Summary } from "@/features/platform-billing/model";
+import {
+  GivenSignature,
+  PlanCheckout,
+} from "@/features/platform-billing/components/plan-checkout";
+import {
+  signatureGiven,
+  type Offer,
+  type Summary,
+} from "@/features/platform-billing/model";
 
 export const metadata: Metadata = {
   title: "Mon abonnement",
@@ -49,6 +56,12 @@ export default async function SubscriptionPage({
   // A saved card means she has paid once: her plan can change, her portal exists.
   const paidBefore = Boolean(card?.ok && card.data);
   const said = summary.ok ? (summary.data as unknown as Summary) : null;
+  const neverPaid = Boolean(
+    card?.ok &&
+    !card.data &&
+    invoices?.ok &&
+    !(invoices.data as unknown as Invoice[]).length,
+  );
   // Leaving, she is asked why, not twice.
   const asked =
     said?.trialFeedbackDue && !said.cancellation ? <TrialQuestion /> : null;
@@ -78,6 +91,8 @@ export default async function SubscriptionPage({
           >
             Ton abonnement n’a pas pu être chargé. Réessaie dans un instant.
           </p>
+        ) : said && signatureGiven(said, neverPaid) ? (
+          <GivenSignature />
         ) : paiement === "ok" ? (
           <PaymentReturn
             initial={summary.data as unknown as Summary}
