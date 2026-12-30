@@ -256,10 +256,9 @@ function useCarriedSlot(slot: number, instant?: boolean) {
   const startedAt = useRef<number>(undefined);
 
   useLayoutEffect(() => {
-    if (!nav.current) return;
     if (carried) {
       // The browser must have seen the old place, or nothing moves.
-      void getComputedStyle(nav.current).getPropertyValue("--tab-center");
+      visibleSlot(nav.current);
       startedAt.current = carried.at;
       // eslint-disable-next-line react-hooks/set-state-in-effect -- before the first paint, on purpose: the second place is what starts the move
       setCarried(undefined);
@@ -268,7 +267,7 @@ function useCarriedSlot(slot: number, instant?: boolean) {
     if (startedAt.current === undefined) return;
     const elapsed = performance.now() - startedAt.current;
     startedAt.current = undefined;
-    for (const move of nav.current.getAnimations?.({ subtree: true }) ?? [])
+    for (const move of nav.current?.getAnimations?.({ subtree: true }) ?? [])
       if (move instanceof CSSTransition) move.currentTime = elapsed;
   }, [carried]);
 
@@ -276,7 +275,8 @@ function useCarriedSlot(slot: number, instant?: boolean) {
     const last = bar?.get("last");
     if (last?.to !== slot)
       bar?.set("last", {
-        from: last?.to ?? slot,
+        // Tapped again on its way: it leaves from where it is seen.
+        from: visibleSlot(nav.current) ?? last?.to ?? slot,
         to: slot,
         at: performance.now(),
       });
@@ -288,6 +288,14 @@ function useCarriedSlot(slot: number, instant?: boolean) {
 const ROLL = 320;
 
 const tabCenter = (index: number) => `${index * 20 + 10}%`;
+
+/** Where the marker is on screen now, between two tabs while it moves. */
+function visibleSlot(nav: HTMLElement | null) {
+  const center = nav
+    ? parseFloat(getComputedStyle(nav).getPropertyValue("--tab-center"))
+    : NaN;
+  return Number.isNaN(center) ? undefined : (center - 10) / 20;
+}
 
 export function NavigationTabs({
   current,
