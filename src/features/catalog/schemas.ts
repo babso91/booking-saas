@@ -121,3 +121,7 @@ export const setServiceApprovalSchema = z.object({
 });
 
 export type SetServiceApprovalInput = z.output<typeof setServiceApprovalSchema>;
+
+export const setAllServicesApprovalSchema = z.object({
+  requiresApproval: z.boolean(),
+});

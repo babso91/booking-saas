@@ -10,6 +10,7 @@ import {
   getCatalog,
   moveCategory,
   reorderCategories,
+  setAllServicesApproval,
   setServiceApproval,
   setServiceOptions,
   updateCategory,
@@ -19,6 +20,7 @@ import {
   deleteCategorySchema,
   moveCategorySchema,
   reorderCategoriesSchema,
+  setAllServicesApprovalSchema,
   setServiceApprovalSchema,
   setServiceOptionsSchema,
   updateCategorySchema,
@@ -123,6 +125,18 @@ export async function setServiceApprovalAction(input: unknown) {
     input,
     ({ client, businessId }, data) =>
       setServiceApproval(client, businessId, data),
+  );
+  if (result.ok) revalidateCatalogPages();
+  return result;
+}
+
+/** Every service at once; answers the whole catalogue. */
+export async function setAllServicesApprovalAction(input: unknown) {
+  const result = await runBusinessAction(
+    setAllServicesApprovalSchema,
+    input,
+    ({ client, businessId }, data) =>
+      setAllServicesApproval(client, businessId, data.requiresApproval),
   );
   if (result.ok) revalidateCatalogPages();
   return result;
