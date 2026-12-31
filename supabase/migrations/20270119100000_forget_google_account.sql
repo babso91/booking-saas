@@ -27,8 +27,9 @@ update public.calendar_connections set status=status where status='disconnected'
 alter table public.calendar_connections add constraint calendar_connections_account_known
  check(status='disconnected' or provider_account_id is not null);
 
--- Replaces words of an existing function; stops if they are not there.
-create function pg_temp.amend(p_function regprocedure,variadic p_words text[])
+-- Replaces words of an existing function; stops if they are not there. The
+-- migration before leaves the same one when both are applied together.
+create or replace function pg_temp.amend(p_function regprocedure,variadic p_words text[])
 returns void language plpgsql as $$
 declare def text:=pg_get_functiondef(p_function); i int;
 begin
