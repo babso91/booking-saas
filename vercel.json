@@ -1,6 +1,7 @@
 {
   "git": {
     "deploymentEnabled": {
+      "claude-cloud/google-narrow": false,
       "claude-cloud/approval-all": false,
       "claude-cloud/manual-approval": false,
       "claude-cloud/stripe-accounts-v2": false,

@@ -477,7 +477,7 @@ describe("OAuth connection", () => {
     );
 
     fake.grantedScopes = fake.grantedScopes.filter(
-      (scope) => !scope.endsWith("events.readonly"),
+      (scope) => !scope.endsWith("events.freebusy"),
     );
     const second = await beginConnect(s);
     expect(resultOf(await oauthCallback(callbackRequest(second)))).toBe(

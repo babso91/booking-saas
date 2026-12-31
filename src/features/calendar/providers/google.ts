@@ -27,7 +27,12 @@ import {
 //   openid, email                         stable account id + address
 //   calendar.calendarlist.readonly        "See the list of Google calendars
 //                                          you're subscribed to"
-//   calendar.events.readonly              "View events on all your calendars"
+//   calendar.events.freebusy              "See the availability on Google
+//                                          calendars you have access to":
+//                                          events.list and events.watch
+//                                          accept it. A connection granted
+//                                          the wider events.readonly before
+//                                          keeps working.
 // Outbound (appointments mirrored to Google) adds, through incremental
 // authorization (include_granted_scopes) and only when the professional
 // enables it:
@@ -59,7 +64,7 @@ export const GOOGLE_SCOPES = [
   "openid",
   "email",
   "https://www.googleapis.com/auth/calendar.calendarlist.readonly",
-  "https://www.googleapis.com/auth/calendar.events.readonly",
+  "https://www.googleapis.com/auth/calendar.events.freebusy",
 ] as const;
 
 const AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth";

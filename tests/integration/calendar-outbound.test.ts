@@ -457,7 +457,7 @@ describe("write authorization (incremental, same account)", () => {
     expect(after.rows[0].scopes).toEqual(
       expect.arrayContaining([
         WRITE_SCOPE,
-        "https://www.googleapis.com/auth/calendar.events.readonly",
+        "https://www.googleapis.com/auth/calendar.events.freebusy",
         "https://www.googleapis.com/auth/calendar.calendarlist.readonly",
       ]),
     );
@@ -2236,7 +2236,7 @@ describe("activation racing a reconnection to another account (real transactions
   const scopes = [
     "openid",
     "https://www.googleapis.com/auth/calendar.calendarlist.readonly",
-    "https://www.googleapis.com/auth/calendar.events.readonly",
+    "https://www.googleapis.com/auth/calendar.events.freebusy",
     WRITE_SCOPE,
   ];
   const reconnectB = (transaction: OpenTransaction, s: Setup, sub: string) =>
@@ -2325,7 +2325,7 @@ describe("a worker's global transition racing a same-account reconnection (real 
   const scopes = [
     "openid",
     "https://www.googleapis.com/auth/calendar.calendarlist.readonly",
-    "https://www.googleapis.com/auth/calendar.events.readonly",
+    "https://www.googleapis.com/auth/calendar.events.freebusy",
     WRITE_SCOPE,
   ];
   /** Same Google account, new credentials: generation N → N+1. */
