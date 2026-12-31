@@ -11,7 +11,7 @@ import { createServerSupabaseClient } from "@/lib/supabase/server";
 import type { AppSupabaseClient } from "@/lib/supabase/types";
 
 export const metadata: Metadata = {
-  title: "Demandes à valider",
+  title: "À valider",
 };
 
 export default async function BookingRequestsPage() {
