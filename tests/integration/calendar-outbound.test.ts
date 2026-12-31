@@ -1417,6 +1417,22 @@ describe("disconnect and reconnect", () => {
     // Disconnected, reconnected, enabled again: the same calendar is found.
     sessionClient = s.owner.client;
     ok(await disconnectGoogleCalendarAction());
+    // Nothing says whose Google account it was any more.
+    const known = async () =>
+      (
+        await db.query(
+          `select c.provider_account_id as id, c.account_email as email, o.provider_account_id as outbound,
+             (select count(h.provider_account_id)::int from private.calendar_outbound_calendars h
+               where h.business_id = c.business_id) as history
+           from public.calendar_connections c
+           join private.calendar_outbound o on o.business_id = c.business_id
+           where c.business_id = $1`,
+          [s.business.id],
+        )
+      ).rows;
+    expect(await known()).toEqual([
+      { id: null, email: null, outbound: null, history: 0 },
+    ]);
     await db.query(
       "update public.calendar_connections set revocation_pending_until = null where business_id = $1",
       [s.business.id],
@@ -1425,6 +1441,9 @@ describe("disconnect and reconnect", () => {
     sessionClient = s.owner.client;
     ok(await enableCalendarOutboundAction());
     await flush();
+    expect(await known()).toMatchObject([
+      { id: s.account.sub, outbound: s.account.sub, history: 1 },
+    ]);
     expect(fake.appCalendars(s.account.sub)).toHaveLength(1);
     expect((await outboundRow(s))!.provider_calendar_id).toBe(calendarId);
   });

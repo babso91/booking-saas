@@ -360,6 +360,8 @@ Google et PostgreSQL ne partagent pas de transaction. Une petite fenêtre est in
 
 ## Déconnexion
 
+**Compte oublié.** La déconnexion efface l'adresse et l'identifiant du compte Google (`calendar_connections`, `calendar_outbound`, `calendar_outbound_calendars`), par déclencheur et dans la même transaction. Restent notre repère aléatoire et l'id de l'agenda créé par Higani : une reconnexion le retrouve, sans en créer un second.
+
 `disconnectGoogleCalendarAction` est idempotente et limitée à l'incarnation lue au départ. Elle procède en deux temps :
 
 1. **En local, immédiatement, dans une transaction sous le verrou.** Les périodes, les calendriers, les curseurs, les canaux et les secrets sont supprimés, la connexion passe `disconnected` et reçoit une nouvelle incarnation (toute opération en cours devient sans effet). La disponibilité n'est plus bloquée et aucun rendez-vous n'est touché.

@@ -206,7 +206,7 @@ export async function startWriteAuthorization(
   if (!connection || connection.status === "disconnected") {
     throw new AppException("calendar_not_connected");
   }
-  if (connection.status !== "active") {
+  if (connection.status !== "active" || !connection.provider_account_id) {
     throw new AppException("calendar_reauth_required");
   }
 
