@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 
+import { setAllServicesApproval } from "@/features/catalog/data/catalog";
 import { duplicateService } from "@/features/services/data/services";
 import type { Json } from "@/types/database.generated";
 
@@ -471,6 +472,48 @@ describe("around it", () => {
       [copy.id],
     );
     expect(rows[0]).toEqual({ requires_approval: true });
+  });
+
+  it("every service at once: hers only, photo settings kept", async () => {
+    const settings = async () =>
+      (
+        await db.query(
+          `select id, requires_approval as asks, allow_photo_upload as photos, photo_prompt as prompt
+           from public.services where business_id = $1 order by id`,
+          [pro.id],
+        )
+      ).rows as { id: string; asks: boolean }[];
+    await db.query(
+      "update public.services set allow_photo_upload = true, photo_prompt = 'De près' where id = $1",
+      [onRequest],
+    );
+    const before = await settings();
+    try {
+      await setAllServicesApproval(stranger.client, pro.id, true).catch(
+        () => null,
+      );
+      expect(await settings()).toEqual(before);
+
+      const catalog = await setAllServicesApproval(owner.client, pro.id, true);
+      expect(JSON.stringify(catalog)).not.toContain(
+        '"required":false,"photos"',
+      );
+      expect(await settings()).toEqual(
+        before.map((service) => ({ ...service, asks: true })),
+      );
+
+      // Turned off: what already waits can still be answered.
+      const { id } = await asked();
+      await setAllServicesApproval(owner.client, pro.id, false);
+      expect((await settings()).some((service) => service.asks)).toBe(false);
+      expect((await approve(id)).error).toBeNull();
+    } finally {
+      await db.query(
+        `update public.services set requires_approval = (id = $1), allow_photo_upload = false,
+           photo_prompt = null where business_id = $2`,
+        [onRequest, pro.id],
+      );
+    }
   });
 
   it("no waiting list for a service to be approved", async () => {

@@ -14,6 +14,7 @@ Le ou la pro choisit, prestation par prestation, de valider chaque demande avant
 
 `getCatalogAction()` : chaque service porte `approval: { required, photos, photoPrompt }`.
 `setServiceApprovalAction({ serviceId, requiresApproval, photos, photoPrompt })` rend le service à jour.
+`setAllServicesApprovalAction({ requiresApproval })` : toutes les prestations d’un coup, actives ou non ; les réglages de photos restent. Rend le catalogue entier. Une prestation créée ensuite démarre sans validation.
 
 ## La page publique
 

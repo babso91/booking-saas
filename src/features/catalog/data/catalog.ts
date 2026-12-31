@@ -317,6 +317,21 @@ export async function setServiceApproval(
   return getCatalogService(client, businessId, input.serviceId);
 }
 
+/** The same answer for every service, active or not; photo settings stay. */
+export async function setAllServicesApproval(
+  client: AppSupabaseClient,
+  businessId: string,
+  requiresApproval: boolean,
+) {
+  const { error } = await client
+    .from("services")
+    .update({ requires_approval: requiresApproval })
+    .eq("business_id", businessId)
+    .neq("requires_approval", requiresApproval);
+  if (error) throw databaseException(error);
+  return getCatalog(client, businessId);
+}
+
 // --- Public ------------------------------------------------------------------
 
 /** The catalogue bookable online, as the mini-site shows it; null: no business. */
