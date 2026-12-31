@@ -79,7 +79,7 @@ const EVENT_FIELDS =
 const OWNED_EVENT_FIELDS =
   "items(id,status,summary,start,end,transparency,extendedProperties/private),nextPageToken,nextSyncToken";
 const CALENDAR_FIELDS =
-  "items(id,summary,summaryOverride,description,timeZone,primary,accessRole),nextPageToken";
+  "items(id,summary,summaryOverride,description,timeZone,primary,accessRole,dataOwner),nextPageToken";
 
 export const GOOGLE_WRITE_SCOPE =
   "https://www.googleapis.com/auth/calendar.app.created";
@@ -775,6 +775,8 @@ export function createGoogleCalendarProvider(options: {
             primary: item.primary === true,
             accessRole:
               typeof item.accessRole === "string" ? item.accessRole : null,
+            dataOwner:
+              typeof item.dataOwner === "string" ? item.dataOwner : null,
             ...bookingMarkerOf(item.description),
           });
         }

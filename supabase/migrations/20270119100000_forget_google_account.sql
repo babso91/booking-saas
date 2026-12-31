@@ -3,7 +3,8 @@
 --
 -- The calendar Higani created is still found on return, so that no second one is
 -- made: it carries our own random marker, kept, and its id stays in the history.
--- An account forgotten (null) is anyone's of this business; one known is only its own.
+-- The server asks Google whose calendar it is before taking it back: another
+-- account of the same business may see it, shared.
 alter table public.calendar_connections alter column provider_account_id drop not null;
 alter table private.calendar_outbound alter column provider_account_id drop not null;
 alter table private.calendar_outbound_calendars alter column provider_account_id drop not null;
@@ -45,6 +46,16 @@ select pg_temp.amend('public.calendar_outbound_attributed_elsewhere(uuid,text[])
  'or h.provider_account_id is distinct from o.provider_account_id)',
  'or h.provider_account_id <> o.provider_account_id
          or o.provider_account_id is null)');
+-- Those of a forgotten account: found again only if they are this account's own.
+select pg_temp.amend('public.calendar_outbound_begin_creation(uuid)',
+ '''knownCalendarIds'', (',
+ '''accountEmail'', v_connection.account_email,
+    ''forgottenCalendarIds'', (
+      select coalesce(pg_catalog.jsonb_agg(h.provider_calendar_id order by h.created_at desc), ''[]''::jsonb)
+      from private.calendar_outbound_calendars h
+      where h.business_id = p_business_id and h.provider_account_id is null
+    ),
+    ''knownCalendarIds'', (');
 select pg_temp.amend('public.calendar_outbound_adopt_calendar(uuid,uuid,uuid,uuid,text)',
  'on conflict (provider, provider_calendar_id) do nothing;',
  'on conflict (provider, provider_calendar_id) do update

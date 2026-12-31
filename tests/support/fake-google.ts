@@ -195,6 +195,8 @@ export class FakeGoogle {
       timeZone: string;
       primary?: boolean;
       accessRole: string;
+      /** Its account's email when absent; null: Google says nothing. */
+      dataOwner?: string | null;
       description?: string;
       appCreated?: boolean;
     }[]
@@ -283,6 +285,7 @@ export class FakeGoogle {
       timeZone: string;
       description?: string;
       appCreated?: boolean;
+      dataOwner?: string | null;
     },
   ) {
     const list = this.calendars.get(sub) ?? [];
@@ -608,7 +611,12 @@ export class FakeGoogle {
       );
       const offset = Number(url.searchParams.get("pageToken") ?? 0);
       const size = Math.min(this.pageSize, 250);
-      const items = all.slice(offset, offset + size);
+      const items = all
+        .slice(offset, offset + size)
+        .map(({ dataOwner = account.email, ...calendar }) => ({
+          ...calendar,
+          ...(calendar.primary || dataOwner === null ? {} : { dataOwner }),
+        }));
       return json({
         items,
         ...(offset + size < all.length

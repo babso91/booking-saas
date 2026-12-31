@@ -29,6 +29,8 @@ export type ProviderCalendar = {
   timezone: string | null;
   primary: boolean;
   accessRole: string | null;
+  /** Whose calendar it is (an email), never kept. Secondary calendars only. */
+  dataOwner: string | null;
   /**
    * Marker and creation nonce read from the description of a calendar
    * Booking may have created. Discovery only: a description can be copied,

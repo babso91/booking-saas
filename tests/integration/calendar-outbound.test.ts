@@ -1448,6 +1448,59 @@ describe("disconnect and reconnect", () => {
     expect((await outboundRow(s))!.provider_calendar_id).toBe(calendarId);
   });
 
+  /** Connected, copied to Google, disconnected, then connected to `account`. */
+  async function backWith(
+    s: Awaited<ReturnType<typeof setup>>,
+    account: Account,
+  ) {
+    sessionClient = s.owner.client;
+    ok(await disconnectGoogleCalendarAction());
+    await db.query(
+      "update public.calendar_connections set revocation_pending_until = null where business_id = $1",
+      [s.business.id],
+    );
+    await connect(s, account);
+    sessionClient = s.owner.client;
+  }
+
+  it.each([
+    ["another account's, shared", (owner: string) => owner, "active"],
+    ["of an owner Google does not name", () => null, "action_required"],
+  ] as const)(
+    "disconnected, then another account: a calendar %s is never written to",
+    async (_, dataOwner, expected) => {
+      const s = await setup();
+      const calendarA = await enabled(s);
+      const other = newAccount();
+      givePersonalCalendars(other);
+      fake.addCalendar(other.sub, {
+        ...fake.appCalendars(s.account.sub)[0]!,
+        dataOwner: dataOwner(s.account.email),
+      });
+      await backWith(s, other);
+      const proofs = proofsSentTo(calendarA);
+      const created = createCalls();
+      expect(await authorizeWrite(s, other)).toBe("write_authorized");
+      await flush();
+      expect(proofsSentTo(calendarA)).toBe(proofs);
+      const row = (await outboundRow(s))!;
+      expect(row.status).toBe(expected);
+      expect(row.provider_calendar_id).not.toBe(calendarA);
+      expect(createCalls() - created).toBe(expected === "active" ? 1 : 0);
+    },
+  );
+
+  it("the same account back, its calendar's description rewritten: still the same one", async () => {
+    const s = await setup();
+    const calendarId = await enabled(s);
+    fake.appCalendars(s.account.sub)[0]!.description = "Mes rendez-vous";
+    await backWith(s, s.account);
+    ok(await enableCalendarOutboundAction());
+    await flush();
+    expect(fake.appCalendars(s.account.sub)).toHaveLength(1);
+    expect((await outboundRow(s))!.provider_calendar_id).toBe(calendarId);
+  });
+
   it("account A → account B: A's configuration invalidated, B's credentials never touch A's calendar, A's workers no-op; explicit activation at B replays every enrolled active appointment, unchanged ones included", async () => {
     const s = await setup();
     const calendarA = await enabled(s);
