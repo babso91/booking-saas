@@ -70,6 +70,11 @@ const tipCopy: Partial<Record<DashboardSection, Copy>> = {
     text: () =>
       "Tous tes rendez-vous, au jour, à la semaine ou au mois. Ajoute un rendez-vous, ou bloque un créneau quand tu n’es pas disponible.",
   },
+  requests: {
+    title: "Tes demandes",
+    text: () =>
+      "Les prestations que tu veux valider toi-même arrivent ici. Tu as 24 h au plus pour dire oui ou non, le créneau est gardé pendant ce temps.",
+  },
   clients: {
     title: "Ta clientèle",
     text: (clients) =>
@@ -87,8 +92,9 @@ const tipCopy: Partial<Record<DashboardSection, Copy>> = {
   },
   payments: {
     title: "Paiement en ligne",
-    text: (clients) =>
-      `Tes ${clients} peuvent payer un acompte ou laisser leur carte en réservant. L’argent va directement chez toi.`,
+    // Also read while the payment is only announced: promises nothing for today.
+    text: () =>
+      "Un acompte, une carte laissée en réservant, ou rien : c’est toi qui choisis, prestation par prestation. L’argent va directement chez toi.",
   },
   offers: {
     title: "Offres et codes",

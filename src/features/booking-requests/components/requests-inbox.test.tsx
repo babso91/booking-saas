@@ -25,7 +25,10 @@ const declineSpy = vi.fn().mockResolvedValue({
   },
 });
 
+const listSpy = vi.fn();
+
 vi.mock("../actions/requests", () => ({
+  listBookingRequestsAction: () => listSpy(),
   approveBookingRequestAction: (...args: unknown[]) => approveSpy(...args),
   declineBookingRequestAction: (...args: unknown[]) => declineSpy(...args),
 }));
@@ -34,6 +37,7 @@ afterEach(() => {
   cleanup();
   approveSpy.mockClear();
   declineSpy.mockClear();
+  listSpy.mockReset();
 });
 
 const SAMPLE_REQUEST: BookingRequestDto = {
@@ -75,63 +79,86 @@ const SAMPLE_REQUEST: BookingRequestDto = {
   createdAt: "2026-12-12T10:00:00.000Z",
 };
 
+const NOW = Date.parse("2026-12-18T14:00:00.000Z");
+const show = (requests = [SAMPLE_REQUEST]) => {
+  listSpy.mockResolvedValue({ ok: true, data: requests });
+  render(
+    <RequestsInbox
+      initialRequests={requests}
+      timezone="Europe/Paris"
+      now={NOW}
+    />,
+  );
+};
+const button = (name: string) => screen.getByRole("button", { name });
+
 describe("RequestsInbox", () => {
-  it("approves a pending request with adjusted duration & price and moves it to Validées", async () => {
-    render(
-      <RequestsInbox
-        initialRequests={[SAMPLE_REQUEST]}
-        timezone="Europe/Paris"
-      />,
-    );
-
-    expect(screen.getByText(/Avant-bras interne 15 cm/i)).toBeTruthy();
-
-    fireEvent.change(screen.getByLabelText(/Durée retenue/i), {
-      target: { value: "180" },
+  it("one tap accepts what was asked, at the price announced", async () => {
+    show();
+    expect(screen.getByText(/Avant-bras interne 15 cm/)).toBeTruthy();
+    expect(screen.getByText(/Encore 23 h/)).toBeTruthy();
+    listSpy.mockResolvedValue({
+      ok: true,
+      data: [{ ...SAMPLE_REQUEST, status: "approved" }],
     });
-    fireEvent.change(screen.getByLabelText(/Tarif retenu/i), {
-      target: { value: "400" },
-    });
-    fireEvent.change(screen.getByLabelText(/Note de validation/i), {
-      target: { value: "Prévoir 3 h pour cette pièce." },
-    });
-
-    fireEvent.click(
-      screen.getByRole("button", { name: /Valider et placer à l’agenda/i }),
-    );
-
-    expect(
-      await screen.findByText(/Demande de Théo Martin validée/i),
-    ).toBeTruthy();
-
+    fireEvent.click(button("Accepter"));
+    expect(await screen.findByText(/C’est oui pour Théo Martin/)).toBeTruthy();
     expect(approveSpy).toHaveBeenCalledWith({
       bookingRequestId: SAMPLE_REQUEST.id,
-      durationMinutes: 180,
-      priceCents: 40000,
-      proResponseNote: "Prévoir 3 h pour cette pièce.",
+      durationMinutes: 120,
+      priceCents: 25000,
+      proResponseNote: undefined,
+    });
+    expect(await screen.findByText("Acceptée")).toBeTruthy();
+  });
+
+  it("the price can go down, never above what was announced", async () => {
+    show();
+    fireEvent.click(button("Baisser le prix ou changer la durée"));
+    const price = screen.getByLabelText(/Prix/);
+    fireEvent.change(price, { target: { value: "400" } });
+    expect(screen.getByText(/c’est le prix annoncé/)).toBeTruthy();
+    expect(button("Accepter")).toHaveProperty("disabled", true);
+    fireEvent.change(price, { target: { value: "200" } });
+    fireEvent.change(screen.getByLabelText(/Durée/), {
+      target: { value: "180" },
+    });
+    fireEvent.click(button("Accepter"));
+    await screen.findByText(/C’est oui/);
+    expect(approveSpy).toHaveBeenCalledWith(
+      expect.objectContaining({ durationMinutes: 180, priceCents: 20000 }),
+    );
+  });
+
+  it("says no with a word of its own, which is sent", async () => {
+    show();
+    fireEvent.click(button("Refuser"));
+    expect(declineSpy).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByLabelText(/Un mot pour Théo/), {
+      target: { value: "Pas ce style." },
+    });
+    fireEvent.click(button("Refuser la demande"));
+    expect(await screen.findByText(/C’est non pour Théo Martin/)).toBeTruthy();
+    expect(declineSpy).toHaveBeenCalledWith({
+      bookingRequestId: SAMPLE_REQUEST.id,
+      reason: "Pas ce style.",
     });
   });
 
-  it("declines a pending request cleanly with reason", async () => {
-    render(
-      <RequestsInbox
-        initialRequests={[SAMPLE_REQUEST]}
-        timezone="Europe/Paris"
-      />,
-    );
+  it("past its hour, a request can no longer be answered", () => {
+    show([{ ...SAMPLE_REQUEST, expiresAt: "2026-12-18T13:59:00.000Z" }]);
+    expect(screen.queryByRole("button", { name: "Accepter" })).toBeNull();
+    expect(screen.getByText("Sans réponse")).toBeTruthy();
+  });
 
-    fireEvent.change(screen.getByLabelText(/Note de validation/i), {
-      target: { value: "Indisponible pour ce style." },
+  it("a refused answer is explained and the list is read again", async () => {
+    show();
+    approveSpy.mockResolvedValueOnce({
+      ok: false,
+      error: { code: "booking_request_already_decided", message: "" },
     });
-
-    fireEvent.click(screen.getByRole("button", { name: /^Refuser$/i }));
-
-    expect(
-      await screen.findByText(/Demande de Théo Martin refusée/i),
-    ).toBeTruthy();
-    expect(declineSpy).toHaveBeenCalledWith({
-      bookingRequestId: SAMPLE_REQUEST.id,
-      reason: "Indisponible pour ce style.",
-    });
+    fireEvent.click(button("Accepter"));
+    expect(await screen.findByText("Déjà répondu")).toBeTruthy();
+    expect(listSpy).toHaveBeenCalled();
   });
 });

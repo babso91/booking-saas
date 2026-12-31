@@ -133,6 +133,20 @@ export function sampleCatalogActions(): CatalogActions {
       change(input, { active: (input as { active: boolean }).active }),
     setServiceMobileAction: async (input) =>
       change(input, { isMobile: (input as { isMobile: boolean }).isMobile }),
+    setServiceApprovalAction: async (input) => {
+      const { requiresApproval, photos, photoPrompt } = input as {
+        requiresApproval: boolean;
+        photos: boolean;
+        photoPrompt: string | null;
+      };
+      return change(input, {
+        approval: {
+          required: requiresApproval,
+          photos,
+          photoPrompt: photoPrompt || null,
+        },
+      });
+    },
     duplicateServiceAction: async (input) => {
       const { serviceId } = input as { serviceId: string };
       const source = services.find((item) => item.id === serviceId);

@@ -57,6 +57,7 @@ import {
   type CurrentCategory,
 } from "./category-sheet";
 import { QuickEdit } from "./quick-edit";
+import { ServiceApproval, type Approval } from "./service-approval";
 import {
   ServiceSheet,
   type CurrentService,
@@ -72,6 +73,7 @@ type Load =
       services: ServiceView[];
       /** Read only here: their editor comes with options booked online. */
       options: Record<string, ServiceOption[]>;
+      approvals: Record<string, Approval>;
       currency: string;
     };
 
@@ -98,6 +100,9 @@ async function readCatalog(catalog: CatalogActions) {
       })),
       options: Object.fromEntries(
         services.map((service) => [service.id, service.options]),
+      ),
+      approvals: Object.fromEntries(
+        services.map((service) => [service.id, service.approval]),
       ),
     },
   };
@@ -623,6 +628,25 @@ function ServicesScreen({
                         open={opened === service.id}
                         onOpen={(open) => setOpened(open ? service.id : null)}
                         options={load.options[service.id] ?? []}
+                        approval={load.approvals[service.id] ?? null}
+                        onApproval={(approval) => {
+                          setLoad((value) =>
+                            value.status === "ready"
+                              ? {
+                                  ...value,
+                                  approvals: {
+                                    ...value.approvals,
+                                    [service.id]: approval,
+                                  },
+                                }
+                              : value,
+                          );
+                          setAnnouncement(
+                            approval.required
+                              ? `${service.name} : tu valides chaque demande.`
+                              : `${service.name} : confirmée tout de suite.`,
+                          );
+                        }}
                         currency={load.currency}
                         index={index}
                         count={section.services.length}
@@ -891,6 +915,7 @@ function previewCatalog(
   const entries = load.services.map((service) => ({
     ...service,
     options: load.options[service.id] ?? [],
+    approval: load.approvals[service.id],
   }));
   if (!draft) return showcase(load.categories, entries, load.currency);
   const { command, serviceId } = draft;
@@ -1021,6 +1046,8 @@ function ServiceRow({
   open,
   onOpen,
   options,
+  approval,
+  onApproval,
   currency,
   index,
   count,
@@ -1048,6 +1075,9 @@ function ServiceRow({
   open: boolean;
   onOpen: (open: boolean) => void;
   options: ServiceOption[];
+  /** Null: a service just made, not read again yet. */
+  approval: Approval | null;
+  onApproval: (approval: Approval) => void;
   currency: string;
   /** Its place within its section. */
   index: number;
@@ -1134,6 +1164,11 @@ function ServiceRow({
             {travelEnabled && service.isMobile ? (
               <span className="ml-2 inline-flex items-center gap-1 rounded-full bg-accent-soft px-2 py-0.5 align-middle text-[11.5px] font-medium text-accent-strong">
                 <PinIcon size={11} />À domicile
+              </span>
+            ) : null}
+            {approval?.required ? (
+              <span className="ml-2 inline-block rounded-full bg-accent-soft px-2 py-0.5 align-middle text-[11.5px] font-medium text-accent-strong">
+                À valider
               </span>
             ) : null}
           </Heading>
@@ -1252,6 +1287,14 @@ function ServiceRow({
                   aria-label={`À domicile pour ${service.name}`}
                 />
               </div>
+            ) : null}
+            {approval ? (
+              <ServiceApproval
+                service={service}
+                approval={approval}
+                onSaved={onApproval}
+                onGone={onGone}
+              />
             ) : null}
 
             <button

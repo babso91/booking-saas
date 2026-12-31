@@ -6,6 +6,7 @@ const labels = {
   options: "Options",
   slot: "Horaire",
   address: "Adresse",
+  brief: "Demande",
   contact: "Coordonnées",
   review: "Vérification",
   payment: "Carte",

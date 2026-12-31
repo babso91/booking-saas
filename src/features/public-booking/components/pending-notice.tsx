@@ -15,14 +15,16 @@ import { linkAction } from "./booking-parts";
 export function PendingNotice({ flow }: { flow: BookingFlow }) {
   const { pending, services, business, blockedByPending } = flow;
   if (!pending) return null;
-  const { command, localStartsAt } = pending;
+  const { command, localStartsAt, request } = pending;
   const serviceName =
     services.find((item) => item.id === command.serviceId)?.name ??
     "Prestation";
   return (
     <Notice
       tone="warning"
-      title="Réservation non confirmée"
+      title={
+        request ? "Demande peut-être envoyée" : "Réservation non confirmée"
+      }
       action={
         <div className="flex flex-wrap gap-x-5 gap-y-2">
           <button
@@ -43,9 +45,9 @@ export function PendingNotice({ flow }: { flow: BookingFlow }) {
       }
     >
       <p>
-        La réponse n’est pas arrivée : votre rendez-vous a peut-être été
-        enregistré. Renvoyer la même demande ne crée jamais un second
-        rendez-vous.
+        {request
+          ? "La réponse du serveur n’est pas arrivée : votre demande est peut-être partie. La renvoyer n’en crée jamais une seconde."
+          : "La réponse n’est pas arrivée : votre rendez-vous a peut-être été enregistré. Renvoyer la même demande ne crée jamais un second rendez-vous."}
       </p>
       <p className="mt-1.5 font-semibold wrap-anywhere">
         {serviceName}, {dayLabel(wallDate(localStartsAt))} à{" "}
@@ -59,7 +61,8 @@ export function PendingNotice({ flow }: { flow: BookingFlow }) {
         </p>
       ) : null}
       <p className="mt-1.5">
-        Si vous l’abandonnez et qu’elle avait abouti, le rendez-vous existe chez{" "}
+        Si vous l’abandonnez et qu’elle avait abouti,{" "}
+        {request ? "elle attend une réponse de" : "le rendez-vous existe chez"}{" "}
         {business.name}.
       </p>
     </Notice>

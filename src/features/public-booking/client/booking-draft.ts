@@ -13,7 +13,7 @@ import type { Contact } from "./contact";
 // typed (name, email, phone), only in this tab.
 
 export type DraftStep =
-  "service" | "options" | "slot" | "address" | "contact" | "review";
+  "service" | "options" | "slot" | "address" | "brief" | "contact" | "review";
 
 export type BookingDraft = {
   serviceId: string;
@@ -25,6 +25,10 @@ export type BookingDraft = {
   contact: Contact;
   /** Her home address draft when booking an at-home service. */
   travelAddress?: Partial<ServiceAddressInput>;
+  /** What she explained, for a service on approval. */
+  brief?: string;
+  /** How many photos she had joined: they are not kept, asked again. */
+  photos?: number;
   savedAt: number;
 };
 
@@ -37,6 +41,7 @@ const STEPS: readonly DraftStep[] = [
   "options",
   "slot",
   "address",
+  "brief",
   "contact",
   "review",
 ];
@@ -64,6 +69,7 @@ export function readBookingDraft(
       /^\d{4}-\d{2}-\d{2}$/.test(value.date) &&
       (value.startsAt === null || text(value.startsAt)) &&
       STEPS.includes(value.step as DraftStep) &&
+      (value.brief === undefined || text(value.brief)) &&
       typeof value.savedAt === "number" &&
       now - value.savedAt < DRAFT_TTL_MS &&
       answers !== null &&

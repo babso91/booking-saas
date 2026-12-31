@@ -31,6 +31,7 @@ const { actions } = vi.hoisted(() => ({
     updateServiceAction: vi.fn(),
     setServiceActiveAction: vi.fn(),
     setServiceMobileAction: vi.fn(),
+    setServiceApprovalAction: vi.fn(),
     reorderServicesAction: vi.fn(),
     deleteServiceAction: vi.fn(),
     duplicateServiceAction: vi.fn(),
@@ -45,6 +46,8 @@ const { actions } = vi.hoisted(() => ({
 }));
 vi.mock("@/features/catalog/actions/catalog", () => ({
   getCatalogAction: (...args: unknown[]) => actions.getCatalogAction(...args),
+  setServiceApprovalAction: (...args: unknown[]) =>
+    actions.setServiceApprovalAction(...args),
   createCategoryAction: (...args: unknown[]) =>
     actions.createCategoryAction(...args),
   updateCategoryAction: (...args: unknown[]) =>
@@ -186,7 +189,11 @@ beforeEach(() => {
     return listed.ok
       ? ok({
           categories: catalogCategories,
-          services: listed.data.map((item) => ({ ...item, options: [] })),
+          services: listed.data.map((item) => ({
+            ...item,
+            options: [],
+            approval: { required: false, photos: false, photoPrompt: null },
+          })),
         })
       : listed;
   });
@@ -224,7 +231,11 @@ describe("services list", () => {
     expect(within(items[1]!).getByText("45 min")).toBeTruthy();
     expect(within(items[1]!).getByText(/^45,50\s€$/)).toBeTruthy();
     expect(
-      (within(items[1]!).getByRole("switch") as HTMLInputElement).checked,
+      (
+        within(items[1]!).getByRole("switch", {
+          name: /^Proposer/,
+        }) as HTMLInputElement
+      ).checked,
     ).toBe(false);
   });
 
@@ -248,6 +259,43 @@ describe("services list", () => {
     fireEvent.click(screen.getByRole("button", { name: "Réessayer" }));
     await flush();
     expect(list().getAllByRole("listitem")).toHaveLength(1);
+  });
+});
+
+describe("she approves first", () => {
+  it("is off by default; turned on, the service says so and photos can be asked", async () => {
+    const mine = service();
+    await renderManager([mine]);
+    expect(screen.queryByText("À valider")).toBeNull();
+    actions.setServiceApprovalAction.mockImplementation(async (input) => {
+      const sent = input as Record<string, unknown>;
+      return ok({
+        serviceId: mine.id,
+        approval: {
+          required: sent.requiresApproval,
+          photos: sent.photos,
+          photoPrompt: sent.photoPrompt,
+        },
+      });
+    });
+    fireEvent.click(
+      screen.getByRole("switch", {
+        name: /Valider les demandes/,
+        hidden: true,
+      }),
+    );
+    await flush();
+    expect(actions.setServiceApprovalAction).toHaveBeenCalledWith(
+      expect.objectContaining({
+        serviceId: mine.id,
+        requiresApproval: true,
+        photos: false,
+      }),
+    );
+    expect(screen.getByText("À valider")).toBeTruthy();
+    expect(
+      screen.getByRole("switch", { name: /envoyer des photos/, hidden: true }),
+    ).toBeTruthy();
   });
 });
 
@@ -932,17 +980,19 @@ describe("editing and deactivating", () => {
     expect((toggle as HTMLInputElement).disabled).toBe(true);
     pending.resolve(ok({ ...existing, active: false }));
     await flush();
-    expect((list().getByRole("switch") as HTMLInputElement).checked).toBe(
-      false,
-    );
+    expect(
+      (list().getByRole("switch", { name: /^Proposer/ }) as HTMLInputElement)
+        .checked,
+    ).toBe(false);
     expect(list().getAllByText("Désactivée").length).toBeGreaterThan(0);
 
     actions.setServiceActiveAction.mockResolvedValueOnce(fail("internal"));
-    fireEvent.click(list().getByRole("switch"));
+    fireEvent.click(list().getByRole("switch", { name: /^Proposer/ }));
     await flush();
-    expect((list().getByRole("switch") as HTMLInputElement).checked).toBe(
-      false,
-    );
+    expect(
+      (list().getByRole("switch", { name: /^Proposer/ }) as HTMLInputElement)
+        .checked,
+    ).toBe(false);
     expect(list().getByRole("alert").textContent).toMatch(
       /n’a pas pu être enregistré/,
     );

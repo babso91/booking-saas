@@ -20,6 +20,11 @@ export type PendingBooking = {
    * availability gave it: shown as is, never derived from `startsAt`.
    */
   localStartsAt: string;
+  /**
+   * Sent as a request to be approved, with these photos (their ids: the
+   * pictures themselves only live as long as the page).
+   */
+  request?: { photos: string[] };
 };
 
 const keyFor = (slug: string) => `public-booking:${slug}`;
@@ -57,6 +62,7 @@ export function parsePendingBooking(
     const command = value?.command;
     const key = value?.key;
     const localStartsAt = value?.localStartsAt;
+    const asked = value?.request;
     // Never replayed under another business page.
     return command?.slug === slug &&
       typeof command.serviceId === "string" &&
@@ -66,8 +72,9 @@ export function parsePendingBooking(
       typeof key?.id === "string" &&
       typeof key.fingerprint === "string" &&
       typeof localStartsAt === "string" &&
-      /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(localStartsAt)
-      ? { command, key, localStartsAt }
+      /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(localStartsAt) &&
+      (asked === undefined || Array.isArray(asked?.photos))
+      ? { command, key, localStartsAt, ...(asked ? { request: asked } : {}) }
       : null;
   } catch {
     return null;
