@@ -94,13 +94,13 @@ isOneToOne: false
                   ]
                 },"booking_requests": {
                   Row: {
-                    "appointment_id": string | null,"approved_duration_minutes": number | null,"approved_price_cents": number | null,"approved_starts_at": string | null,"business_id": string,"client_email": string,"client_first_name": string,"client_last_name": string | null,"client_phone": string | null,"created_at": string,"currency": string,"decided_at": string | null,"decided_by": string | null,"decline_reason": string | null,"id": string,"pro_response_note": string | null,"project_brief": string | null,"request_id": string,"requested_duration_minutes": number,"requested_price_cents": number,"requested_starts_at": string,"service_id": string,"service_name_snapshot": string,"status": string,"updated_at": string
+                    "appointment_id": string | null,"approved_duration_minutes": number | null,"approved_price_cents": number | null,"approved_starts_at": string | null,"buffer_minutes": number,"business_id": string,"client_email": string,"client_first_name": string,"client_last_name": string | null,"client_phone": string | null,"created_at": string,"currency": string,"decided_at": string | null,"decided_by": string | null,"decline_reason": string | null,"expires_at": string | null,"held": unknown,"id": string,"options_snapshot": NonNullable<Json>,"pro_response_note": string | null,"project_brief": string | null,"request_id": string,"requested_duration_minutes": number,"requested_price_cents": number,"requested_starts_at": string,"service_id": string,"service_name_snapshot": string,"status": string,"travel": Json | null,"updated_at": string
                   }
                   Insert: {
-                    "appointment_id"?: string | null,"approved_duration_minutes"?: number | null,"approved_price_cents"?: number | null,"approved_starts_at"?: string | null,"business_id": string,"client_email": string,"client_first_name": string,"client_last_name"?: string | null,"client_phone"?: string | null,"created_at"?: string,"currency"?: string,"decided_at"?: string | null,"decided_by"?: string | null,"decline_reason"?: string | null,"id"?: string,"pro_response_note"?: string | null,"project_brief"?: string | null,"request_id": string,"requested_duration_minutes": number,"requested_price_cents": number,"requested_starts_at": string,"service_id": string,"service_name_snapshot": string,"status"?: string,"updated_at"?: string
+                    "appointment_id"?: string | null,"approved_duration_minutes"?: number | null,"approved_price_cents"?: number | null,"approved_starts_at"?: string | null,"buffer_minutes"?: number,"business_id": string,"client_email": string,"client_first_name": string,"client_last_name"?: string | null,"client_phone"?: string | null,"created_at"?: string,"currency"?: string,"decided_at"?: string | null,"decided_by"?: string | null,"decline_reason"?: string | null,"expires_at"?: string | null,"held"?: unknown,"id"?: string,"options_snapshot"?: NonNullable<Json>,"pro_response_note"?: string | null,"project_brief"?: string | null,"request_id": string,"requested_duration_minutes": number,"requested_price_cents": number,"requested_starts_at": string,"service_id": string,"service_name_snapshot": string,"status"?: string,"travel"?: Json | null,"updated_at"?: string
                   }
                   Update: {
-                    "appointment_id"?: string | null,"approved_duration_minutes"?: number | null,"approved_price_cents"?: number | null,"approved_starts_at"?: string | null,"business_id"?: string,"client_email"?: string,"client_first_name"?: string,"client_last_name"?: string | null,"client_phone"?: string | null,"created_at"?: string,"currency"?: string,"decided_at"?: string | null,"decided_by"?: string | null,"decline_reason"?: string | null,"id"?: string,"pro_response_note"?: string | null,"project_brief"?: string | null,"request_id"?: string,"requested_duration_minutes"?: number,"requested_price_cents"?: number,"requested_starts_at"?: string,"service_id"?: string,"service_name_snapshot"?: string,"status"?: string,"updated_at"?: string
+                    "appointment_id"?: string | null,"approved_duration_minutes"?: number | null,"approved_price_cents"?: number | null,"approved_starts_at"?: string | null,"buffer_minutes"?: number,"business_id"?: string,"client_email"?: string,"client_first_name"?: string,"client_last_name"?: string | null,"client_phone"?: string | null,"created_at"?: string,"currency"?: string,"decided_at"?: string | null,"decided_by"?: string | null,"decline_reason"?: string | null,"expires_at"?: string | null,"held"?: unknown,"id"?: string,"options_snapshot"?: NonNullable<Json>,"pro_response_note"?: string | null,"project_brief"?: string | null,"request_id"?: string,"requested_duration_minutes"?: number,"requested_price_cents"?: number,"requested_starts_at"?: string,"service_id"?: string,"service_name_snapshot"?: string,"status"?: string,"travel"?: Json | null,"updated_at"?: string
                   }
                   Relationships: [
                     {
@@ -1365,6 +1365,17 @@ isOneToOne: false
               "state": string,"user_id": string
             }[]
                            },
+"booking_request_claim_notices":
+{ Args: { "p_request_id"?: string }; Returns: {
+              "business_id": string,"business_name": string,"claimed_at": string,"currency": string,"decline_reason": string,"duration_minutes": number,"email": string,"expires_at": string,"first_name": string,"kind": string,"last_name": string,"price_cents": number,"project_brief": string,"request_id": string,"service_name": string,"slug": string,"starts_at": string,"timezone": string,"travel_fee_cents": number
+            }[]
+                           },
+"booking_request_expire":
+{ Args: Record<PropertyKey, never>; Returns: number
+                           },
+"booking_request_settle_notice":
+{ Args: { "p_claimed_at": string,"p_done": boolean,"p_kind": string,"p_request_id": string }; Returns: boolean
+                           },
 "business_legal_profile":
 { Args: { "p_business_id": string }; Returns: Json
                            },
@@ -1757,7 +1768,7 @@ isOneToOne: false
 { Args: { "p_email": string,"p_expires_at": string,"p_note"?: string,"p_token_hash": string }; Returns: string
                            },
 "create_booking_request":
-{ Args: { "p_client_ip"?: unknown,"p_email": string,"p_first_name": string,"p_last_name"?: string,"p_phone"?: string,"p_photos"?: Json,"p_project_brief"?: string,"p_request_id": string,"p_requested_starts_at": string,"p_service_id": string,"p_slug": string }; Returns: Json
+{ Args: { "p_booking": Json,"p_brief": string,"p_client_ip": unknown,"p_photos": Json }; Returns: Json
                            },
 "create_form_template":
 { Args: { "p_business_id": string,"p_draft": Json,"p_request_id": string }; Returns: Json

@@ -2,6 +2,7 @@ import {
   createBookingRequestWithPhotos,
   type UploadedPhotoFile,
 } from "@/features/booking-requests/data/requests";
+import { kickRequestEmails } from "@/features/booking-requests/data/emails";
 import {
   createBookingRequestSchema,
   MAX_PHOTOS_PER_REQUEST,
@@ -13,8 +14,9 @@ import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import type { AppSupabaseClient } from "@/lib/supabase/types";
 
 // POST /api/public/booking-requests
-// Accepts either multipart/form-data (fields + up to 4 `photos` files) or JSON.
-// Creates a pending booking request without locking the agenda until pro approval.
+// The body of POST /api/bookings plus `projectBrief`, as JSON; with photos,
+// multipart/form-data: that JSON in `request`, up to 4 files in `photos`.
+// The slot is held for 24 h at most (docs/MANUAL_APPROVAL_PHOTOS_CONTRACT.md).
 export async function POST(request: Request) {
   try {
     // Enforce trusted ingress identity like /api/bookings and forward IP to SQL rate limiter.
@@ -26,17 +28,11 @@ export async function POST(request: Request) {
 
     if (contentType.includes("multipart/form-data")) {
       const formData = await request.formData();
-      rawPayload = {
-        slug: formData.get("slug"),
-        serviceId: formData.get("serviceId"),
-        requestedStartsAt: formData.get("requestedStartsAt"),
-        requestId: formData.get("requestId"),
-        firstName: formData.get("firstName"),
-        lastName: formData.get("lastName") ?? undefined,
-        email: formData.get("email"),
-        phone: formData.get("phone") ?? undefined,
-        projectBrief: formData.get("projectBrief") ?? undefined,
-      };
+      try {
+        rawPayload = JSON.parse(String(formData.get("request")));
+      } catch {
+        throw new AppException("validation_error");
+      }
 
       const fileEntries = formData.getAll("photos");
       if (fileEntries.length > MAX_PHOTOS_PER_REQUEST) {
@@ -75,6 +71,8 @@ export async function POST(request: Request) {
       photos,
       clientIp,
     );
+
+    if (!created.replayed) kickRequestEmails(adminClient, created.id);
 
     return jsonOk(
       { bookingRequest: created },

@@ -121,6 +121,15 @@ describe("what her clients see is her catalogue", () => {
       ],
     });
 
+    await db.query(
+      "update public.services set requires_approval = true, allow_photo_upload = true where id = $1",
+      [libre],
+    );
+    await db.query(
+      "update public.services set requires_approval = true, allow_photo_upload = true, photo_prompt = 'Vos mains' where id = $1",
+      [mains],
+    );
+
     const hers = await getCatalog(pro.client, business.id);
     const theirs = await getPublicCatalog(anonClient(), business.slug);
     expect(theirs).not.toBeNull();

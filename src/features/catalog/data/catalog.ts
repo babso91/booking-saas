@@ -7,6 +7,7 @@ import type {
 } from "@/features/catalog/model";
 import type {
   CreateCategoryInput,
+  SetServiceApprovalInput,
   SetServiceOptionsInput,
   UpdateCategoryInput,
 } from "@/features/catalog/schemas";
@@ -31,7 +32,11 @@ export type CategoryDto = {
   version: number;
 };
 
-export type CatalogServiceDto = ServiceDto & { options: ServiceOption[] };
+export type CatalogServiceDto = ServiceDto & {
+  options: ServiceOption[];
+  /** Requests to accept or decline instead of bookings. */
+  approval: { required: boolean; photos: boolean; photoPrompt: string | null };
+};
 
 export type CatalogDto = {
   /** In her order. */
@@ -62,9 +67,7 @@ function toCategoryDto(row: CategoryRow): CategoryDto {
 
 type CatalogDocument = {
   categories: CategoryDto[];
-  services: (Omit<CatalogServiceDto, "options"> & {
-    options: ServiceOption[];
-  })[];
+  services: CatalogServiceDto[];
 };
 
 /**
@@ -79,33 +82,41 @@ async function readCatalog(
   businessId: string,
   serviceId?: string,
 ): Promise<CatalogDocument> {
-  const mobileQuery = client
+  const settingsQuery = client
     .from("services")
-    .select("id, is_mobile")
+    .select(
+      "id, is_mobile, requires_approval, allow_photo_upload, photo_prompt",
+    )
     .eq("business_id", businessId);
-  const scopedMobileQuery = serviceId
-    ? mobileQuery.eq("id", serviceId)
-    : mobileQuery;
+  const scopedSettingsQuery = serviceId
+    ? settingsQuery.eq("id", serviceId)
+    : settingsQuery;
 
-  const [catalogRes, mobileRes] = await Promise.all([
+  const [catalogRes, settingsRes] = await Promise.all([
     client.rpc("get_catalog", {
       p_business_id: businessId,
       p_service_id: serviceId,
     }),
-    scopedMobileQuery,
+    scopedSettingsQuery,
   ]);
   if (catalogRes.error) throw databaseException(catalogRes.error);
-  if (mobileRes.error) throw databaseException(mobileRes.error);
+  if (settingsRes.error) throw databaseException(settingsRes.error);
 
-  const mobileById = new Map(
-    (mobileRes.data ?? []).map((row) => [row.id, Boolean(row.is_mobile)]),
+  const settingsById = new Map(
+    (settingsRes.data ?? []).map((row) => [row.id, row]),
   );
   const doc = catalogRes.data as CatalogDocument;
   return {
     categories: doc.categories,
     services: doc.services.map((service) => ({
       ...service,
-      isMobile: mobileById.get(service.id) ?? Boolean(service.isMobile),
+      isMobile:
+        settingsById.get(service.id)?.is_mobile ?? Boolean(service.isMobile),
+      approval: {
+        required: settingsById.get(service.id)?.requires_approval ?? false,
+        photos: settingsById.get(service.id)?.allow_photo_upload ?? false,
+        photoPrompt: settingsById.get(service.id)?.photo_prompt ?? null,
+      },
     })),
   };
 }
@@ -283,6 +294,26 @@ export async function setServiceOptions(
     p_deleted_choice_ids: input.deletedChoiceIds ?? [],
   });
   if (error) throw databaseException(error);
+  return getCatalogService(client, businessId, input.serviceId);
+}
+
+/** Requests to accept instead of bookings; those already waiting stay. */
+export async function setServiceApproval(
+  client: AppSupabaseClient,
+  businessId: string,
+  input: SetServiceApprovalInput,
+): Promise<CatalogServiceDto> {
+  const { error } = await client
+    .from("services")
+    .update({
+      requires_approval: input.requiresApproval,
+      allow_photo_upload: input.photos,
+      photo_prompt: input.photoPrompt || null,
+    })
+    .eq("business_id", businessId)
+    .eq("id", input.serviceId);
+  if (error) throw databaseException(error);
+  // Not hers, or gone: not_found.
   return getCatalogService(client, businessId, input.serviceId);
 }
 

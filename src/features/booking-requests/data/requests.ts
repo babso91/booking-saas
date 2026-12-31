@@ -2,6 +2,7 @@ import "server-only";
 
 import { randomUUID } from "node:crypto";
 
+import type { OptionSnapshot } from "@/features/catalog/model";
 import { AppException } from "@/lib/errors";
 import { databaseException } from "@/lib/supabase/errors";
 import type { AppSupabaseClient } from "@/lib/supabase/types";
@@ -38,6 +39,14 @@ type RawRequestRow = {
   client_email: string;
   client_phone: string | null;
   project_brief: string | null;
+  expires_at: string | null;
+  options_snapshot: OptionSnapshot[];
+  travel: {
+    address: string;
+    postalCode: string;
+    city?: string;
+    feeCents: number;
+  } | null;
   approved_starts_at: string | null;
   approved_duration_minutes: number | null;
   approved_price_cents: number | null;
@@ -106,6 +115,8 @@ export type PublicBookingRequestCreatedDto = {
   requestedDurationMinutes: number;
   requestedPriceCents: number;
   currency: string;
+  /** The slot is held until then. */
+  expiresAt: string;
   photoCount: number;
   replayed: boolean;
 };
@@ -142,6 +153,7 @@ export async function createBookingRequestWithPhotos(
     return { bytes: file.bytes, ...result };
   });
 
+  const { projectBrief, ...booking } = input;
   const db = adminClient as unknown as UntypedSupabase;
 
   // Resolve business id first so Storage objects live under `<businessId>/<requestId>/`.
@@ -197,15 +209,8 @@ export async function createBookingRequestWithPhotos(
     }
 
     const { data, error } = await db.rpc("create_booking_request", {
-      p_slug: input.slug,
-      p_service_id: input.serviceId,
-      p_requested_starts_at: input.requestedStartsAt,
-      p_first_name: input.firstName,
-      p_email: input.email,
-      p_request_id: input.requestId,
-      p_last_name: input.lastName ?? null,
-      p_phone: input.phone ?? null,
-      p_project_brief: input.projectBrief ?? null,
+      p_booking: booking,
+      p_brief: projectBrief ?? null,
       p_photos: photosMetadata,
       p_client_ip: clientIp,
     });
@@ -223,6 +228,7 @@ export async function createBookingRequestWithPhotos(
       requested_duration_minutes: number;
       requested_price_cents: number;
       currency: string;
+      expires_at: string;
       replayed: boolean;
     } | null;
 
@@ -246,6 +252,7 @@ export async function createBookingRequestWithPhotos(
       requestedDurationMinutes: row.requested_duration_minutes,
       requestedPriceCents: row.requested_price_cents,
       currency: row.currency,
+      expiresAt: new Date(row.expires_at).toISOString(),
       photoCount: row.replayed ? 0 : photosMetadata.length,
       replayed: Boolean(row.replayed),
     };
@@ -305,6 +312,7 @@ export async function listBusinessBookingRequests(
       id, status, service_id, service_name_snapshot,
       requested_starts_at, requested_duration_minutes, requested_price_cents, currency,
       client_first_name, client_last_name, client_email, client_phone, project_brief,
+      expires_at, options_snapshot, travel,
       approved_starts_at, approved_duration_minutes, approved_price_cents,
       pro_response_note, decline_reason, appointment_id, created_at,
       booking_request_photos ( id, storage_path, mime_type, size_bytes, position, expires_at )
@@ -363,7 +371,13 @@ export async function listBusinessBookingRequests(
 
     return {
       id: row.id,
-      status: row.status,
+      // Lapsed a moment ago: the clock writes it down within 5 minutes.
+      status:
+        row.status === "pending" &&
+        row.expires_at &&
+        new Date(row.expires_at).getTime() <= now
+          ? "expired"
+          : row.status,
       serviceId: row.service_id,
       serviceName: row.service_name_snapshot,
       requestedStartsAt: new Date(row.requested_starts_at).toISOString(),
@@ -380,6 +394,14 @@ export async function listBusinessBookingRequests(
         phone: row.client_phone,
       },
       projectBrief: row.project_brief,
+      expiresAt: row.expires_at && new Date(row.expires_at).toISOString(),
+      options: row.options_snapshot,
+      travel: row.travel && {
+        address: row.travel.address,
+        postalCode: row.travel.postalCode,
+        city: row.travel.city ?? null,
+        feeCents: row.travel.feeCents,
+      },
       approvedStartsAt: row.approved_starts_at
         ? new Date(row.approved_starts_at).toISOString()
         : null,
@@ -410,7 +432,6 @@ export async function approveBookingRequest(
   const { data, error } = await db.rpc("approve_booking_request", {
     p_business_id: businessId,
     p_booking_request_id: input.bookingRequestId,
-    p_starts_at: input.startsAt ?? null,
     p_duration_minutes: input.durationMinutes ?? null,
     p_price_cents: input.priceCents ?? null,
     p_pro_response_note: input.proResponseNote ?? null,

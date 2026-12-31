@@ -1,6 +1,7 @@
 import { z } from "zod";
 
-import { businessSlugSchema } from "@/features/businesses/schemas/slug";
+import type { OptionSnapshot } from "@/features/catalog/model";
+import { createPublicBookingSchema } from "@/features/appointments/schemas/public-booking";
 
 export const MAX_PHOTOS_PER_REQUEST = 4;
 export const MAX_PHOTO_BYTES = 2 * 1024 * 1024; // 2 MB per photo
@@ -22,30 +23,10 @@ const optionalTrimmed = (max: number) =>
     z.string().trim().max(max).optional(),
   );
 
-export const createBookingRequestSchema = z.object({
-  slug: businessSlugSchema,
-  serviceId: z.uuid(),
-  requestedStartsAt: z.iso.datetime({ offset: true }),
-  requestId: z.uuid(),
-  firstName: z.string().trim().min(1, "Le prénom est obligatoire.").max(120),
-  lastName: optionalTrimmed(120),
-  email: z
-    .string()
-    .trim()
-    .toLowerCase()
-    .max(254)
-    .pipe(z.email("Adresse email invalide.")),
-  phone: z.preprocess(
-    (value) =>
-      typeof value === "string" && value.trim() === "" ? undefined : value,
-    z
-      .string()
-      .trim()
-      .regex(/^\+?[0-9 ().-]{6,30}$/, "Numéro de téléphone invalide.")
-      .optional(),
-  ),
-  projectBrief: optionalTrimmed(2000),
-});
+/** The body of a booking (startsAt, options, travel...), and what she explains. */
+export const createBookingRequestSchema = createPublicBookingSchema
+  .omit({ quoteRef: true, marketingConsent: true, referralCode: true })
+  .extend({ projectBrief: optionalTrimmed(2000) });
 
 export type CreateBookingRequestInput = z.output<
   typeof createBookingRequestSchema
@@ -53,13 +34,13 @@ export type CreateBookingRequestInput = z.output<
 
 export const approveBookingRequestSchema = z.object({
   bookingRequestId: z.uuid(),
-  startsAt: z.iso.datetime({ offset: true }).optional(),
   durationMinutes: z
     .number()
     .int()
     .min(5, "Durée minimum : 5 min.")
     .max(720, "Durée maximum : 12 h.")
     .optional(),
+  /** Never more than what was asked: `booking_request_terms_changed`. */
   priceCents: z
     .number()
     .int()
@@ -108,6 +89,16 @@ export type BookingRequestDto = {
     phone: string | null;
   };
   projectBrief: string | null;
+  /** The slot is held until then; unanswered, the request lapses. */
+  expiresAt: string | null;
+  options: OptionSnapshot[];
+  /** Home visit, only while the request waits; the fee comes on top of the price. */
+  travel: {
+    address: string;
+    postalCode: string;
+    city: string | null;
+    feeCents: number;
+  } | null;
   approvedStartsAt: string | null;
   approvedDurationMinutes: number | null;
   approvedPriceCents: number | null;

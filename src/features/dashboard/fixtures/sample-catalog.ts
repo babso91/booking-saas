@@ -28,6 +28,7 @@ const service = (
   active: true,
   version: 1,
   options: [],
+  approval: { required: false, photos: false, photoPrompt: null },
   ...extra,
 });
 
@@ -123,6 +124,7 @@ export function sampleCatalogActions(): CatalogActions {
         categoryId,
         active: true,
         options: [],
+        approval: { required: false, photos: false, photoPrompt: null },
       });
     },
     updateServiceAction: async (input) =>

@@ -32,6 +32,29 @@ export const errorCopy: Record<
     message:
       "Trop de tentatives d’affilée. Patiente quelques minutes et réessaie.",
   },
+  booking_request_not_found: {
+    title: "Demande introuvable",
+    message: "Cette demande n’existe plus. Recharge la page.",
+  },
+  booking_request_expired: {
+    title: "Demande expirée",
+    message:
+      "Le délai de réponse est passé : le créneau est de nouveau libre et la personne est prévenue.",
+  },
+  booking_request_already_decided: {
+    title: "Déjà répondu",
+    message: "Une réponse a déjà été donnée à cette demande.",
+  },
+  booking_request_terms_changed: {
+    title: "Prix ou heure différents",
+    message:
+      "La personne a demandé cette heure et ce prix. Tu peux baisser le prix, pas l’augmenter ni changer l’heure.",
+  },
+  booking_request_held: {
+    title: "Une demande attend ici",
+    message:
+      "Ce créneau est gardé pour une demande. Réponds-lui d’abord, puis réessaie.",
+  },
   slug_taken: {
     title: "Lien déjà pris",
     message: "Ce lien vient d’être choisi. Choisis une des variantes.",

@@ -122,13 +122,17 @@ describe("a phone number required online", () => {
     );
     const request = (phone?: string) =>
       bookingClient().rpc("create_booking_request", {
-        p_slug: pro.slug,
-        p_service_id: service,
-        p_requested_starts_at: slot(),
-        p_first_name: "Inès",
-        p_email: "ines@example.test",
-        p_request_id: randomUUID(),
-        p_phone: phone,
+        p_booking: {
+          slug: pro.slug,
+          serviceId: service,
+          startsAt: slot(),
+          firstName: "Inès",
+          email: "ines@example.test",
+          requestId: randomUUID(),
+          phone: phone ?? null,
+        },
+        p_brief: "",
+        p_photos: [],
         p_client_ip: randomIp(),
       });
     expect((await request()).error).toMatchObject(refusal);
@@ -218,13 +222,17 @@ describe("another number given online", () => {
     const { data, error } = await bookingClient().rpc(
       "create_booking_request",
       {
-        p_slug: pro.slug,
-        p_service_id: service,
-        p_requested_starts_at: slot(),
-        p_first_name: "Inès",
-        p_email: "ines@example.test",
-        p_request_id: randomUUID(),
-        p_phone: "0700000003",
+        p_booking: {
+          slug: pro.slug,
+          serviceId: service,
+          startsAt: slot(),
+          firstName: "Inès",
+          email: "ines@example.test",
+          requestId: randomUUID(),
+          phone: "0700000003",
+        },
+        p_brief: "",
+        p_photos: [],
         p_client_ip: randomIp(),
       },
     );

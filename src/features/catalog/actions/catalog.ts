@@ -10,6 +10,7 @@ import {
   getCatalog,
   moveCategory,
   reorderCategories,
+  setServiceApproval,
   setServiceOptions,
   updateCategory,
 } from "@/features/catalog/data/catalog";
@@ -18,6 +19,7 @@ import {
   deleteCategorySchema,
   moveCategorySchema,
   reorderCategoriesSchema,
+  setServiceApprovalSchema,
   setServiceOptionsSchema,
   updateCategorySchema,
 } from "@/features/catalog/schemas";
@@ -109,6 +111,18 @@ export async function setServiceOptionsAction(input: unknown) {
     input,
     ({ client, businessId }, data) =>
       setServiceOptions(client, businessId, data),
+  );
+  if (result.ok) revalidateCatalogPages();
+  return result;
+}
+
+/** Requests to accept or decline, for this service. */
+export async function setServiceApprovalAction(input: unknown) {
+  const result = await runBusinessAction(
+    setServiceApprovalSchema,
+    input,
+    ({ client, businessId }, data) =>
+      setServiceApproval(client, businessId, data),
   );
   if (result.ok) revalidateCatalogPages();
   return result;

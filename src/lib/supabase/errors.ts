@@ -82,6 +82,11 @@ const domainMessages: Record<string, AppErrorCode> = {
   invalid_starts_at: "validation_error",
   // Modules the owner chose per service (20261226100000_module_choices).
   approval_required: "validation_error",
+  booking_request_not_found: "booking_request_not_found",
+  booking_request_expired: "booking_request_expired",
+  booking_request_already_decided: "booking_request_already_decided",
+  booking_request_terms_changed: "booking_request_terms_changed",
+  booking_request_held: "booking_request_held",
   approval_not_required: "validation_error",
   photos_not_allowed: "validation_error",
   travel_address_required: "validation_error",

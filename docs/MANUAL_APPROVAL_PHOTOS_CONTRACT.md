@@ -1,30 +1,40 @@
-# Contrat — Mode « Sur demande / Validation manuelle » & Upload Photos Client (`booking-requests`)
+# Contrat : demandes à valider (`booking-requests`)
 
-**Statut :** implémenté en local sur la branche isolée `gemini/manual-approval-photos`  
-**Migration SQL :** `supabase/migrations/20261216100000_manual_approval_and_photos.sql` (plage réservée `20261215*`–`20261219*`, zéro collision avec le Lot 4 `<= 20261204*` et Codex `>= 20261220*`).
+Le ou la pro choisit, prestation par prestation, de valider chaque demande avant qu'elle devienne un rendez-vous. Éteint par défaut. Migrations : `20261216100000`, `20261226100000`, `20270117100000`.
 
----
+## La règle
 
-## 1. Objectif produit
+- Une demande **garde sa place 24 h au plus**, jamais au-delà de l'heure demandée. Sans réponse, la place se libère à la seconde ; la demande passe à `expired` et l'e-mail part au passage suivant de `/api/cron/emails` (5 min).
+- La demande passe par le chemin de la réservation (`private.connect_book`) jusqu'à son refus `approval_required` : horaires, délai, options, prix attendu, zone de déplacement, pause, téléphone obligatoire, tout est vérifié pareil. Aucune offre (`quoteRef`) n'y est appliquée, aucun acompte n'est demandé.
+- Accepter : même heure, durée ajustable (5 à 720 min), prix égal ou plus bas. Plus cher ou une autre heure : `booking_request_terms_changed`, car la personne ne l'a pas accepté. À domicile, les frais de déplacement restent ceux annoncés à la demande (`travel.feeCents`, en plus du prix), même si le réglage change entre-temps.
+- La liste d'attente ne propose jamais une prestation à valider (`waitlist_unavailable`).
+- Éteindre le réglage n'annule pas les demandes déjà en attente.
 
-Permettre aux prestations sur-mesure ou techniques (tatouage, plomberie/chauffage, coloration/balayage complexe, maquillage mariage, detailing sur véhicule particulier) de passer par une **demande préalable avec photos** avant de verrouiller un créneau à l'agenda :
+## Le réglage (pro)
 
-1. **Rétrocompatibilité totale :**
-   - Par défaut sur chaque prestation : `requires_approval = false`, `allow_photo_upload = false`.
-   - Aucun changement sur la contrainte `appointments.status`, la contrainte d'exclusion GiST `appointments_no_overlap`, ni la signature de `public.create_public_booking`.
-2. **Demande client avec brief & 0 à 4 photos :**
-   - Le client choisit une prestation et un créneau souhaité, décrit son projet (`project_brief`) et peut joindre jusqu'à **4 photos** (`JPEG`, `PNG` ou `WebP`, max **2 Mo** chacune).
-   - Aucun créneau n'est bloqué tant que le pro n'a pas validé.
-3. **Validation pro avec ajustement durée & prix en 1 clic :**
-   - Dans `/app/requests`, le pro voit les photos (via URL signées temporaires 15 min), lit le brief, peut **ajuster la durée** (ex. `120 → 180 min`), le **prix** (ex. `250 € → 400 €`) ou l'horaire, puis clique **« Valider et placer à l'agenda »**.
-   - Une seule transaction PostgreSQL (`public.approve_booking_request`, sous verrou `business_schedule:<id>`) crée/retrouve le client dans `public.clients`, insère le vrai rendez-vous confirmé dans `public.appointments` (protégé par `appointments_no_overlap`), et lie `booking_requests.appointment_id`.
-   - En cas de refus (`public.decline_booking_request`), la demande passe à `declined` avec motif optionnel et rien n'est écrit dans l'agenda.
+`getCatalogAction()` : chaque service porte `approval: { required, photos, photoPrompt }`.
+`setServiceApprovalAction({ serviceId, requiresApproval, photos, photoPrompt })` rend le service à jour.
 
----
+## La page publique
 
-## 2. Sécurité & maîtrise des coûts Storage
+Catalogue public : `requiresApproval` ; `photoPrompt` vaut `null` sans photos, `""` avec photos sans consigne, sinon la consigne.
 
-- **Validation binaire stricte (magic bytes) :** le serveur inspecte les premiers octets (`FF D8 FF` JPEG, `89 50 4E 47` PNG, `RIFF....WEBP` WebP) avant d'écrire dans Supabase Storage — aucun SVG, HTML ou fichier renommé n'est accepté.
-- **Bucket privé (`booking-request-photos`) :** jamais public ; accès uniquement via URLs signées courtes générées côté serveur après contrôle d'appartenance au business (`public.is_business_member`).
-- **Rollback propre :** si la RPC SQL `create_booking_request` échoue après upload Storage, les objets uploadés sont supprimés immédiatement.
-- **Purge 90 jours :** chaque photo porte un `expires_at` (`now() + interval '90 days'`) pour éviter toute dérive de coût Supabase Storage.
+`POST /api/public/booking-requests` : le corps de `POST /api/bookings` (`slug`, `serviceId`, `startsAt`, `firstName`, `lastName`, `email`, `phone`, `requestId`, `optionChoiceIds`, `expectedPriceCents`, `expectedDurationMinutes`, `travel`) plus `projectBrief` (2000 caractères).
+
+- JSON, ou `multipart/form-data` avec ce JSON dans `request` et 0 à 4 fichiers `photos` (JPEG, PNG, WebP, 2 Mo chacun).
+- Réponse : la demande avec `status` et `expiresAt`. Même `requestId` : même réponse, rien de plus.
+- Erreurs à montrer : celles de la réservation, et `rate_limited` (2 demandes en attente par personne chez un même pro, 3 par jour et par réseau chez ce pro).
+
+## La boîte de demandes (pro)
+
+`/app/requests`, `listBookingRequestsAction()` : `status` (`pending`, `approved`, `declined`, `expired`), `expiresAt`, `options`, `travel` (seulement tant qu'elle attend), `projectBrief`, `photos` (adresses signées, 15 min).
+`approveBookingRequestAction({ bookingRequestId, durationMinutes?, priceCents?, proResponseNote? })`, `declineBookingRequestAction({ bookingRequestId, reason? })`. Le motif est envoyé à la personne ; la note reste au pro.
+Erreurs : `booking_request_expired`, `booking_request_already_decided`, `booking_request_terms_changed`, et ailleurs dans l'agenda `booking_request_held` (la place est gardée pour une demande).
+
+## Les e-mails
+
+Pour le ou la pro : une demande attend. Pour la personne : reçue, refusée, restée sans réponse ; acceptée, c'est la confirmation habituelle. Envoyés après la réponse, repris par `/api/cron/emails`, 24 h au plus.
+
+## Données
+
+L'adresse d'un déplacement est effacée de la demande dès qu'elle est close. L'effacement et l'export d'une fiche couvrent les demandes. Photos : espace privé, contenu vérifié, 90 jours.

@@ -54,6 +54,10 @@ export type PublicCatalogService = {
   description: string | null;
   durationMinutes: number;
   priceCents: number;
+  /** Asked, not booked: POST /api/public/booking-requests, no deposit, no waiting list. */
+  requiresApproval?: boolean;
+  /** Photos welcome with the request ("": no particular words); null: none. */
+  photoPrompt?: string | null;
   options: ServiceOption[];
 };
 

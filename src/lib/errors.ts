@@ -15,6 +15,14 @@ export const appErrorMessages = {
   booking_paused: "Les réservations en ligne sont fermées pour le moment.",
   slot_unavailable:
     "Ce créneau n’est plus disponible. Merci d’en choisir un autre.",
+  booking_request_not_found: "Cette demande est introuvable.",
+  booking_request_expired:
+    "Cette demande a expiré : le créneau est de nouveau libre.",
+  booking_request_already_decided:
+    "Une réponse a déjà été donnée à cette demande.",
+  booking_request_terms_changed:
+    "L’heure ne change pas et le prix ne peut pas dépasser celui de la demande.",
+  booking_request_held: "Ce créneau est gardé pour une demande en attente.",
   schedule_conflict:
     "Ce créneau chevauche un rendez-vous ou une période bloquée. Choisissez un autre horaire ou libérez d’abord la période.",
   appointment_not_found: "Ce rendez-vous est introuvable.",
@@ -335,6 +343,11 @@ export const httpStatusByErrorCode: Record<AppErrorCode, number> = {
   payment_required: 409,
   booking_paused: 409,
   slot_unavailable: 409,
+  booking_request_not_found: 404,
+  booking_request_expired: 409,
+  booking_request_already_decided: 409,
+  booking_request_terms_changed: 409,
+  booking_request_held: 409,
   schedule_conflict: 409,
   appointment_not_found: 404,
   block_not_found: 404,

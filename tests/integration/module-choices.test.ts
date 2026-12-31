@@ -47,12 +47,15 @@ function book(serviceId: string) {
 function request(serviceId: string, photos: Json[] = []) {
   const requestId = randomUUID();
   return bookingClient().rpc("create_booking_request", {
-    p_slug: pro.slug,
-    p_service_id: serviceId,
-    p_requested_starts_at: slot(),
-    p_first_name: "Inès",
-    p_email: `ines-${requestId}@example.test`,
-    p_request_id: requestId,
+    p_booking: {
+      slug: pro.slug,
+      serviceId,
+      startsAt: slot(),
+      firstName: "Inès",
+      email: `ines-${requestId}@example.test`,
+      requestId,
+    },
+    p_brief: "",
     p_photos: photos,
     p_client_ip: randomIp(),
   });

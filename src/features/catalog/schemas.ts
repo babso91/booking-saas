@@ -111,3 +111,13 @@ export type SetServiceOptionsInput = Omit<
   z.output<typeof setServiceOptionsSchema>,
   "deletedOptionIds" | "deletedChoiceIds"
 > & { deletedOptionIds?: string[]; deletedChoiceIds?: string[] };
+
+export const setServiceApprovalSchema = z.object({
+  serviceId: z.uuid(),
+  requiresApproval: z.boolean(),
+  /** Photos with the request, and what to show on them. */
+  photos: z.boolean(),
+  photoPrompt: z.string().trim().max(240).nullable(),
+});
+
+export type SetServiceApprovalInput = z.output<typeof setServiceApprovalSchema>;
