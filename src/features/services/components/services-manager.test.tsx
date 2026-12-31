@@ -32,6 +32,7 @@ const { actions } = vi.hoisted(() => ({
     setServiceActiveAction: vi.fn(),
     setServiceMobileAction: vi.fn(),
     setServiceApprovalAction: vi.fn(),
+    setAllServicesApprovalAction: vi.fn(),
     reorderServicesAction: vi.fn(),
     deleteServiceAction: vi.fn(),
     duplicateServiceAction: vi.fn(),
@@ -48,6 +49,8 @@ vi.mock("@/features/catalog/actions/catalog", () => ({
   getCatalogAction: (...args: unknown[]) => actions.getCatalogAction(...args),
   setServiceApprovalAction: (...args: unknown[]) =>
     actions.setServiceApprovalAction(...args),
+  setAllServicesApprovalAction: (...args: unknown[]) =>
+    actions.setAllServicesApprovalAction(...args),
   createCategoryAction: (...args: unknown[]) =>
     actions.createCategoryAction(...args),
   updateCategoryAction: (...args: unknown[]) =>
@@ -296,6 +299,78 @@ describe("she approves first", () => {
     expect(
       screen.getByRole("switch", { name: /envoyer des photos/, hidden: true }),
     ).toBeTruthy();
+  });
+});
+
+describe("she approves everything at once", () => {
+  const everySwitch = () =>
+    screen.getByRole("switch", {
+      name: "Valider tous mes rendez-vous",
+    }) as HTMLInputElement;
+
+  it("says what it changes before turning on, then every service follows; off at once", async () => {
+    const mine = [service(), service({ name: "Retouche" })];
+    await renderManager(mine);
+    actions.setAllServicesApprovalAction.mockImplementation(async (input) =>
+      ok({
+        categories: [],
+        services: mine.map((item) => ({
+          ...item,
+          options: [],
+          approval: {
+            required: (input as { requiresApproval: boolean }).requiresApproval,
+            photos: false,
+            photoPrompt: null,
+          },
+        })),
+      }),
+    );
+    fireEvent.click(everySwitch());
+    await flush();
+    expect(actions.setAllServicesApprovalAction).not.toHaveBeenCalled();
+    expect(dialog().getByText(/ne demandent plus d’acompte/)).toBeTruthy();
+    fireEvent.click(
+      dialog().getByRole("button", { name: "Tout valider moi-même" }),
+    );
+    await flush();
+    expect(actions.setAllServicesApprovalAction).toHaveBeenLastCalledWith({
+      requiresApproval: true,
+    });
+    expect(everySwitch().checked).toBe(true);
+    expect(screen.getAllByText("À valider")).toHaveLength(2);
+    fireEvent.click(everySwitch());
+    await flush();
+    expect(actions.setAllServicesApprovalAction).toHaveBeenLastCalledWith({
+      requiresApproval: false,
+    });
+    expect(everySwitch().checked).toBe(false);
+    expect(screen.queryByText("À valider")).toBeNull();
+  });
+
+  it("some of them only: off, with how many; a refusal changes nothing", async () => {
+    const mine = [service(), service({ name: "Retouche" })];
+    actions.getCatalogAction.mockResolvedValue(
+      ok({
+        categories: [],
+        services: mine.map((item, index) => ({
+          ...item,
+          options: [],
+          approval: { required: index === 0, photos: false, photoPrompt: null },
+        })),
+      }),
+    );
+    await renderManager(mine);
+    expect(everySwitch().checked).toBe(false);
+    expect(screen.getByText(/1 prestation sur 2/)).toBeTruthy();
+    actions.setAllServicesApprovalAction.mockResolvedValue(fail("internal"));
+    fireEvent.click(everySwitch());
+    await flush();
+    fireEvent.click(
+      dialog().getByRole("button", { name: "Tout valider moi-même" }),
+    );
+    await flush();
+    expect(screen.getByText(/n’a pas pu être enregistré/)).toBeTruthy();
+    expect(everySwitch().checked).toBe(false);
   });
 });
 

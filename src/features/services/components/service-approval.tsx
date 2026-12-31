@@ -3,6 +3,7 @@
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { TextAreaField } from "@/components/ui/field";
 import { Switch } from "@/components/ui/switch";
 import { callAction } from "@/features/auth/client/call-action";
@@ -140,6 +141,84 @@ export function ServiceApproval({
           Le réglage n’a pas pu être enregistré. Réessaie.
         </p>
       ) : null}
+    </div>
+  );
+}
+
+/** The same for all her services at once, over the choices made one by one. */
+export function EveryServiceApproval({
+  approvals,
+  locked,
+  onSaved,
+}: {
+  approvals: Approval[];
+  locked: boolean;
+  onSaved: (services: CatalogServiceDto[]) => void;
+}) {
+  const catalog = useCatalogActions();
+  const [asking, setAsking] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const count = approvals.filter((approval) => approval.required).length;
+  const every = count === approvals.length;
+
+  async function save(requiresApproval: boolean) {
+    if (saving) return;
+    setSaving(true);
+    setFailed(false);
+    const result = await callAction(() =>
+      catalog.setAllServicesApprovalAction({ requiresApproval }),
+    );
+    setSaving(false);
+    setAsking(false);
+    if (result.ok) onSaved(result.data.services);
+    else setFailed(true);
+  }
+
+  return (
+    <div className="rounded-2xl border border-line bg-paper-raised px-4 py-1.5">
+      <div className="flex items-center justify-between gap-3">
+        <label
+          htmlFor="approval-every"
+          className="flex min-h-11 flex-1 cursor-pointer flex-col justify-center py-1.5 text-[14.5px] font-semibold text-ink"
+        >
+          Valider tous mes rendez-vous
+          <span className="text-[13px] leading-snug font-normal text-ink-muted">
+            {every
+              ? "Chaque réservation en ligne attend ton oui."
+              : count
+                ? `Pour l’instant, ${count} prestation${count > 1 ? "s" : ""} sur ${approvals.length}.`
+                : "Pour l’instant, ils sont confirmés tout de suite."}
+          </span>
+        </label>
+        <Switch
+          id="approval-every"
+          checked={every}
+          disabled={locked || saving}
+          onChange={() => (every ? void save(false) : setAsking(true))}
+          aria-label="Valider tous mes rendez-vous"
+        />
+      </div>
+      {failed ? (
+        <p role="alert" className="pb-2 text-[13.5px] text-danger">
+          Le réglage n’a pas pu être enregistré. Réessaie.
+        </p>
+      ) : null}
+      <ConfirmDialog
+        open={asking}
+        title="Valider tous tes rendez-vous ?"
+        description="Chaque réservation en ligne devient une demande, et tu as 24 h au plus pour répondre."
+        confirmLabel="Tout valider moi-même"
+        state={saving ? "loading" : "idle"}
+        onConfirm={() => void save(true)}
+        onCancel={() => setAsking(false)}
+      >
+        <p className="text-[14.5px] leading-relaxed text-ink-soft">
+          Tant que c’est actif, tes prestations ne demandent plus d’acompte en
+          ligne, et les codes promo et la liste d’attente ne s’appliquent pas.
+          Une prestation ajoutée plus tard se règle à part.
+        </p>
+      </ConfirmDialog>
     </div>
   );
 }
