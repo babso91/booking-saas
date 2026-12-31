@@ -214,7 +214,7 @@ function AreaFrame({ business, current = "agenda", children }: ShellProps) {
             href="/app/requests"
             className={item("requests")}
           >
-            <MessageIcon size={18} /> Demandes
+            <MessageIcon size={18} /> À valider
           </RoomLink>
           <RoomLink
             section="clients"

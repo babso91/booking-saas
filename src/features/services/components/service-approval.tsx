@@ -132,7 +132,7 @@ export function ServiceApproval({
           ) : null}
           <p className="text-[13px] leading-snug text-ink-muted">
             Sur une demande : pas d’acompte, de code promo ni de liste
-            d’attente. Tes demandes arrivent dans « Demandes ».
+            d’attente. Tes demandes arrivent dans « À valider ».
           </p>
         </div>
       ) : null}

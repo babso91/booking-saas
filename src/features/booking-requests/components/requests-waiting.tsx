@@ -10,8 +10,8 @@ export function RequestsWaiting({ count }: { count: number }) {
       <span className={styles.words}>
         <span className={styles.title}>
           {count > 1
-            ? `${count} demandes attendent ta réponse`
-            : "Une demande attend ta réponse"}
+            ? `${count} rendez-vous à valider`
+            : "Un rendez-vous à valider"}
         </span>
         <span className={styles.text}>
           Sans réponse à temps, le créneau se libère.
