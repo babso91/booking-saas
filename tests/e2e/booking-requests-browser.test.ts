@@ -185,7 +185,7 @@ it("asked with photos, held, accepted or declined by her", async () => {
 
   // Her day says so, and her room holds both.
   await staff.goto(`${APP}/app/today`);
-  await staff.getByText("2 demandes attendent ta réponse").waitFor();
+  await staff.getByText("2 rendez-vous à valider").waitFor();
   await staff.getByRole("link", { name: "Répondre" }).click();
   const first = staff.getByRole("article", { name: "Inès" });
   const second = staff.getByRole("article", { name: "Noah" });

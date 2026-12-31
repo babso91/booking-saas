@@ -49,7 +49,7 @@ const answered = {
   expired: "Sans réponse",
 } as const;
 
-/** "Demandes": who waits for a yes, the most urgent first. */
+/** "À valider": who waits for a yes, the most urgent first. */
 export function RequestsInbox({
   initialRequests,
   timezone,
@@ -193,12 +193,12 @@ export function RequestsInbox({
         className={room.scroll}
         tabIndex={0}
         role="region"
-        aria-label="Demandes"
+        aria-label="À valider"
       >
         <div className={room.page}>
           <header className={room.head}>
             <h1 ref={heading} tabIndex={-1} className="outline-none">
-              Demandes
+              À valider
             </h1>
           </header>
           <div className={cn(room.lists, styles.lists)}>
@@ -224,7 +224,7 @@ export function RequestsInbox({
               className={cn(room.list, styles.open)}
             >
               <h2 id="requests-waiting">
-                À valider
+                En attente
                 {waiting.length ? <span>{waiting.length}</span> : null}
               </h2>
               {waiting.length ? (

@@ -43,7 +43,7 @@ const groups: { title: string; rooms: Room[] }[] = [
   {
     title: "Tes journées",
     rooms: [
-      { section: "requests", label: "Demandes", Icon: MessageIcon },
+      { section: "requests", label: "À valider", Icon: MessageIcon },
       { section: "hours", label: "Horaires", Icon: ClockIcon },
       { section: "travel", label: "Déplacements", Icon: PinIcon },
       {

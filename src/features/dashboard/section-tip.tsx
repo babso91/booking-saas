@@ -71,9 +71,9 @@ const tipCopy: Partial<Record<DashboardSection, Copy>> = {
       "Tous tes rendez-vous, au jour, à la semaine ou au mois. Ajoute un rendez-vous, ou bloque un créneau quand tu n’es pas disponible.",
   },
   requests: {
-    title: "Tes demandes",
+    title: "À valider",
     text: () =>
-      "Les prestations que tu veux valider toi-même arrivent ici. Tu as 24 h au plus pour dire oui ou non, le créneau est gardé pendant ce temps.",
+      "Les rendez-vous que tu veux valider toi-même arrivent ici. Tu as 24 h au plus pour dire oui ou non, le créneau est gardé pendant ce temps.",
   },
   clients: {
     title: "Ta clientèle",
