@@ -20,7 +20,7 @@ import { behindIngress } from "./support/ingress";
 import { APP, Browser, db, professionalWithVisit } from "./support/studio";
 
 // A service approved first, against PostgreSQL and the photos' storage: its
-// setting, two people asking for the same time, her answers in « Demandes ».
+// setting, two people asking for the same time, her answers in « À valider ».
 
 // As the national address service answers (never called here).
 const home = {
@@ -248,3 +248,43 @@ it("asked with photos, held, accepted or declined by her", async () => {
   await staff.waitForURL(/rdv=/);
   expect([...errors, ...ines.errors, ...noah.errors]).toEqual([]);
 }, 240_000);
+
+it("one switch approves every service, from a mixed catalogue and back", async () => {
+  const pro = await professionalWithVisit("Nour", "Lou");
+  await db.query(
+    `insert into public.services (business_id, name, duration_minutes, price_cents, requires_approval, active)
+     values ($1, 'Retouche', 30, 2000, true, true), ($1, 'Séance rare', 60, 5000, false, false)`,
+    [pro.businessId],
+  );
+  const settings = async () =>
+    (
+      await db.query<{ requires_approval: boolean }>(
+        "select requires_approval from public.services where business_id = $1",
+        [pro.businessId],
+      )
+    ).rows.map((row) => row.requires_approval);
+
+  const { page, errors } = await signedInPage(pro.browser, {
+    appearance: look("studio"),
+    width: 390,
+    height: 844,
+    phone: true,
+  });
+  await page.goto(`${APP}/app/services`);
+  const every = page.getByRole("switch", {
+    name: "Valider tous mes rendez-vous",
+  });
+  await (await hydrated(every)).click();
+  await page.getByText("Pour l’instant, 1 prestation sur 3.").waitFor();
+  await page.getByRole("button", { name: "Tout valider moi-même" }).click();
+  await expect.poll(settings).toEqual([true, true, true]);
+  await page.reload();
+  await expect.poll(() => every.isChecked()).toBe(true);
+
+  await (await hydrated(every)).click();
+  await expect.poll(settings).toEqual([false, false, false]);
+  await page.reload();
+  await page.getByText("Pour l’instant, ils sont confirmés").waitFor();
+  expect(await every.isChecked()).toBe(false);
+  expect(errors).toEqual([]);
+});
