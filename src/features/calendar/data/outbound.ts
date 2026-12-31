@@ -354,9 +354,10 @@ type CreationClaim = {
   requested: boolean;
   /** Calendars of this account adopted before (proven), most recent first. */
   knownCalendarIds: string[];
-  /** Adopted before, by an account since forgotten (disconnected). */
-  forgottenCalendarIds: string[];
-  accountEmail: string | null;
+  /** Adopted before, by an account since forgotten (disconnected). Absent
+   * until migration 20270119100000, as accountEmail. */
+  forgottenCalendarIds?: string[];
+  accountEmail?: string | null;
 };
 
 export type CreationOutcome =
@@ -543,7 +544,7 @@ export async function ensureOutboundCalendar(
           .filter(
             (calendar) =>
               (calendar.bookingMarker === claim.marker ||
-                claim.forgottenCalendarIds.includes(calendar.id)) &&
+                claim.forgottenCalendarIds?.includes(calendar.id)) &&
               !claim.knownCalendarIds.includes(calendar.id),
           )
           .sort((a, b) => (a.id < b.id ? -1 : 1));
