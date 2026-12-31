@@ -57,7 +57,11 @@ import {
   type CurrentCategory,
 } from "./category-sheet";
 import { QuickEdit } from "./quick-edit";
-import { ServiceApproval, type Approval } from "./service-approval";
+import {
+  EveryServiceApproval,
+  ServiceApproval,
+  type Approval,
+} from "./service-approval";
 import {
   ServiceSheet,
   type CurrentService,
@@ -76,6 +80,9 @@ type Load =
       approvals: Record<string, Approval>;
       currency: string;
     };
+
+const approvalsOf = (services: { id: string; approval: Approval }[]) =>
+  Object.fromEntries(services.map((service) => [service.id, service.approval]));
 
 /** One reading of her catalogue: categories, services and their options. */
 async function readCatalog(catalog: CatalogActions) {
@@ -101,9 +108,7 @@ async function readCatalog(catalog: CatalogActions) {
       options: Object.fromEntries(
         services.map((service) => [service.id, service.options]),
       ),
-      approvals: Object.fromEntries(
-        services.map((service) => [service.id, service.approval]),
-      ),
+      approvals: approvalsOf(services),
     },
   };
 }
@@ -594,6 +599,26 @@ function ServicesScreen({
                   Régler mes déplacements
                 </Link>
               </div>
+            ) : null}
+            {load.services.length > 1 ? (
+              <EveryServiceApproval
+                approvals={Object.values(load.approvals)}
+                locked={pending || ordering === "saving"}
+                onSaved={(services) => {
+                  // A reading begun before is late: this answer decides.
+                  reads.current += 1;
+                  setLoad((value) =>
+                    value.status === "ready"
+                      ? { ...value, approvals: approvalsOf(services) }
+                      : value,
+                  );
+                  setAnnouncement(
+                    services.every((item) => item.approval.required)
+                      ? "Tu valides tous tes rendez-vous."
+                      : "Tes rendez-vous sont confirmés tout de suite.",
+                  );
+                }}
+              />
             ) : null}
             {typeof ordering === "object" ? (
               <Notice tone="error" title="Ordre non enregistré">

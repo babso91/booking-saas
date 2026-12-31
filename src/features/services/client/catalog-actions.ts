@@ -8,6 +8,7 @@ import {
   deleteCategoryAction,
   getCatalogAction,
   moveCategoryAction,
+  setAllServicesApprovalAction,
   setServiceApprovalAction,
   updateCategoryAction,
 } from "@/features/catalog/actions/catalog";
@@ -35,6 +36,7 @@ const live = {
   setServiceActiveAction,
   setServiceMobileAction,
   setServiceApprovalAction,
+  setAllServicesApprovalAction,
   deleteServiceAction,
 };
 export type CatalogActions = typeof live;

@@ -147,6 +147,15 @@ export function sampleCatalogActions(): CatalogActions {
         },
       });
     },
+    setAllServicesApprovalAction: async (input) => {
+      const required = (input as { requiresApproval: boolean })
+        .requiresApproval;
+      services = services.map((item) => ({
+        ...item,
+        approval: { ...item.approval, required },
+      }));
+      return ok({ categories, services });
+    },
     duplicateServiceAction: async (input) => {
       const { serviceId } = input as { serviceId: string };
       const source = services.find((item) => item.id === serviceId);
