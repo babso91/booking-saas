@@ -48,7 +48,7 @@ Index : `gist (business_id, busy_window) where busy` pour le chevauchement. La d
 - **Scopes.** Ce sont les plus étroits qui couvrent l'import, vérifiés sur la liste officielle :
   - `openid` et `email` : identifiant stable et adresse du compte ;
   - `https://www.googleapis.com/auth/calendar.calendarlist.readonly` : liste des calendriers ;
-  - `https://www.googleapis.com/auth/calendar.events.freebusy` : voir seulement quand un agenda est libre ou occupé. À confirmer sur un vrai compte Google avant mise en ligne.
+  - `https://www.googleapis.com/auth/calendar.events.freebusy` : voir seulement quand un agenda est libre ou occupé. Vérifié sur un vrai compte Google le 01/01/2027 : occupé, disponible et journée entière sont bien lus.
 
   L'écriture dans un calendrier choisi (PR suivante) ajoutera `calendar.events.owned` par autorisation incrémentale (`include_granted_scopes=true`). Elle n'est pas demandée avant d'être utilisée. Si un scope requis n'est pas accordé (consentement granulaire), la connexion est refusée avec `calendar_scope_missing`.
 
