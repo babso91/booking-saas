@@ -206,7 +206,7 @@ export async function startWriteAuthorization(
   if (!connection || connection.status === "disconnected") {
     throw new AppException("calendar_not_connected");
   }
-  if (connection.status !== "active") {
+  if (connection.status !== "active" || !connection.provider_account_id) {
     throw new AppException("calendar_reauth_required");
   }
 
@@ -354,6 +354,10 @@ type CreationClaim = {
   requested: boolean;
   /** Calendars of this account adopted before (proven), most recent first. */
   knownCalendarIds: string[];
+  /** Adopted before, by an account since forgotten (disconnected). Absent
+   * until migration 20270119100000, as accountEmail. */
+  forgottenCalendarIds?: string[];
+  accountEmail?: string | null;
 };
 
 export type CreationOutcome =
@@ -539,15 +543,36 @@ export async function ensureOutboundCalendar(
         const marked = calendars
           .filter(
             (calendar) =>
-              calendar.bookingMarker === claim.marker &&
+              (calendar.bookingMarker === claim.marker ||
+                claim.forgottenCalendarIds?.includes(calendar.id)) &&
               !claim.knownCalendarIds.includes(calendar.id),
           )
-          .map((calendar) => calendar.id)
-          .sort();
-        const elsewhere = await attributedElsewhere(deps, businessId, marked);
-        const candidates = marked.filter((id) => !elsewhere.has(id));
-        // Already ambiguous, or too many to decide in one step: no proof.
-        if (known.length > 1 || candidates.length > MAX_CANDIDATES) {
+          .sort((a, b) => (a.id < b.id ? -1 : 1));
+        const elsewhere = await attributedElsewhere(
+          deps,
+          businessId,
+          marked.map((calendar) => calendar.id),
+        );
+        // Another account's calendar, shared with this one, is never taken.
+        const mine = new Set(
+          [
+            claim.accountEmail,
+            ...calendars.filter((c) => c.primary).map((c) => c.id),
+          ].map((email) => email?.toLowerCase()),
+        );
+        const possible = marked.filter(
+          ({ id, dataOwner }) =>
+            !elsewhere.has(id) &&
+            (dataOwner === null || mine.has(dataOwner.toLowerCase())),
+        );
+        const candidates = possible.map((calendar) => calendar.id);
+        // Already ambiguous, too many to decide in one step, or Google does
+        // not say whose it is: no proof, nothing written, no second calendar.
+        if (
+          known.length > 1 ||
+          candidates.length > MAX_CANDIDATES ||
+          possible.some((calendar) => calendar.dataOwner === null)
+        ) {
           return { valid: known, undecided: true };
         }
         const valid = [...known];

@@ -457,7 +457,7 @@ describe("write authorization (incremental, same account)", () => {
     expect(after.rows[0].scopes).toEqual(
       expect.arrayContaining([
         WRITE_SCOPE,
-        "https://www.googleapis.com/auth/calendar.events.readonly",
+        "https://www.googleapis.com/auth/calendar.events.freebusy",
         "https://www.googleapis.com/auth/calendar.calendarlist.readonly",
       ]),
     );
@@ -1417,12 +1417,84 @@ describe("disconnect and reconnect", () => {
     // Disconnected, reconnected, enabled again: the same calendar is found.
     sessionClient = s.owner.client;
     ok(await disconnectGoogleCalendarAction());
+    // Nothing says whose Google account it was any more.
+    const known = async () =>
+      (
+        await db.query(
+          `select c.provider_account_id as id, c.account_email as email, o.provider_account_id as outbound,
+             (select count(h.provider_account_id)::int from private.calendar_outbound_calendars h
+               where h.business_id = c.business_id) as history
+           from public.calendar_connections c
+           join private.calendar_outbound o on o.business_id = c.business_id
+           where c.business_id = $1`,
+          [s.business.id],
+        )
+      ).rows;
+    expect(await known()).toEqual([
+      { id: null, email: null, outbound: null, history: 0 },
+    ]);
     await db.query(
       "update public.calendar_connections set revocation_pending_until = null where business_id = $1",
       [s.business.id],
     );
     await connect(s);
     sessionClient = s.owner.client;
+    ok(await enableCalendarOutboundAction());
+    await flush();
+    expect(await known()).toMatchObject([
+      { id: s.account.sub, outbound: s.account.sub, history: 1 },
+    ]);
+    expect(fake.appCalendars(s.account.sub)).toHaveLength(1);
+    expect((await outboundRow(s))!.provider_calendar_id).toBe(calendarId);
+  });
+
+  /** Connected, copied to Google, disconnected, then connected to `account`. */
+  async function backWith(
+    s: Awaited<ReturnType<typeof setup>>,
+    account: Account,
+  ) {
+    sessionClient = s.owner.client;
+    ok(await disconnectGoogleCalendarAction());
+    await db.query(
+      "update public.calendar_connections set revocation_pending_until = null where business_id = $1",
+      [s.business.id],
+    );
+    await connect(s, account);
+    sessionClient = s.owner.client;
+  }
+
+  it.each([
+    ["another account's, shared", (owner: string) => owner, "active"],
+    ["of an owner Google does not name", () => null, "action_required"],
+  ] as const)(
+    "disconnected, then another account: a calendar %s is never written to",
+    async (_, dataOwner, expected) => {
+      const s = await setup();
+      const calendarA = await enabled(s);
+      const other = newAccount();
+      givePersonalCalendars(other);
+      fake.addCalendar(other.sub, {
+        ...fake.appCalendars(s.account.sub)[0]!,
+        dataOwner: dataOwner(s.account.email),
+      });
+      await backWith(s, other);
+      const proofs = proofsSentTo(calendarA);
+      const created = createCalls();
+      expect(await authorizeWrite(s, other)).toBe("write_authorized");
+      await flush();
+      expect(proofsSentTo(calendarA)).toBe(proofs);
+      const row = (await outboundRow(s))!;
+      expect(row.status).toBe(expected);
+      expect(row.provider_calendar_id).not.toBe(calendarA);
+      expect(createCalls() - created).toBe(expected === "active" ? 1 : 0);
+    },
+  );
+
+  it("the same account back, its calendar's description rewritten: still the same one", async () => {
+    const s = await setup();
+    const calendarId = await enabled(s);
+    fake.appCalendars(s.account.sub)[0]!.description = "Mes rendez-vous";
+    await backWith(s, s.account);
     ok(await enableCalendarOutboundAction());
     await flush();
     expect(fake.appCalendars(s.account.sub)).toHaveLength(1);
@@ -2236,7 +2308,7 @@ describe("activation racing a reconnection to another account (real transactions
   const scopes = [
     "openid",
     "https://www.googleapis.com/auth/calendar.calendarlist.readonly",
-    "https://www.googleapis.com/auth/calendar.events.readonly",
+    "https://www.googleapis.com/auth/calendar.events.freebusy",
     WRITE_SCOPE,
   ];
   const reconnectB = (transaction: OpenTransaction, s: Setup, sub: string) =>
@@ -2325,7 +2397,7 @@ describe("a worker's global transition racing a same-account reconnection (real 
   const scopes = [
     "openid",
     "https://www.googleapis.com/auth/calendar.calendarlist.readonly",
-    "https://www.googleapis.com/auth/calendar.events.readonly",
+    "https://www.googleapis.com/auth/calendar.events.freebusy",
     WRITE_SCOPE,
   ];
   /** Same Google account, new credentials: generation N → N+1. */

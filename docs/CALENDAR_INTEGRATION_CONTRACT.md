@@ -48,7 +48,7 @@ Index : `gist (business_id, busy_window) where busy` pour le chevauchement. La d
 - **Scopes.** Ce sont les plus étroits qui couvrent l'import, vérifiés sur la liste officielle :
   - `openid` et `email` : identifiant stable et adresse du compte ;
   - `https://www.googleapis.com/auth/calendar.calendarlist.readonly` : liste des calendriers ;
-  - `https://www.googleapis.com/auth/calendar.events.readonly` : lecture des événements.
+  - `https://www.googleapis.com/auth/calendar.events.freebusy` : voir seulement quand un agenda est libre ou occupé. Vérifié sur un vrai compte Google le 01/01/2027 : occupé, disponible et journée entière sont bien lus.
 
   L'écriture dans un calendrier choisi (PR suivante) ajoutera `calendar.events.owned` par autorisation incrémentale (`include_granted_scopes=true`). Elle n'est pas demandée avant d'être utilisée. Si un scope requis n'est pas accordé (consentement granulaire), la connexion est refusée avec `calendar_scope_missing`.
 
@@ -359,6 +359,8 @@ Google et PostgreSQL ne partagent pas de transaction. Une petite fenêtre est in
 **Conflit découvert après une réservation.** La sync **n'échoue jamais** à cause d'un rendez-vous existant : l'événement est stocké, le rendez-vous reste inchangé, et le conflit est exposé par `listCalendarConflictsAction` (`public.calendar_conflicts`) pour la future UI. Il n'y a ni annulation, ni déplacement, ni email automatique.
 
 ## Déconnexion
+
+**Compte oublié.** La déconnexion efface l'adresse et l'identifiant du compte Google (`calendar_connections`, `calendar_outbound`, `calendar_outbound_calendars`), par déclencheur et dans la même transaction. Restent notre repère aléatoire et l'id de l'agenda créé par Higani : une reconnexion le retrouve, sans en créer un second.
 
 `disconnectGoogleCalendarAction` est idempotente et limitée à l'incarnation lue au départ. Elle procède en deux temps :
 

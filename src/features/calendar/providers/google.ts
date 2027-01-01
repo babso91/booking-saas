@@ -27,7 +27,12 @@ import {
 //   openid, email                         stable account id + address
 //   calendar.calendarlist.readonly        "See the list of Google calendars
 //                                          you're subscribed to"
-//   calendar.events.readonly              "View events on all your calendars"
+//   calendar.events.freebusy              "See the availability on Google
+//                                          calendars you have access to":
+//                                          events.list and events.watch
+//                                          accept it. A connection granted
+//                                          the wider events.readonly before
+//                                          keeps working.
 // Outbound (appointments mirrored to Google) adds, through incremental
 // authorization (include_granted_scopes) and only when the professional
 // enables it:
@@ -59,7 +64,7 @@ export const GOOGLE_SCOPES = [
   "openid",
   "email",
   "https://www.googleapis.com/auth/calendar.calendarlist.readonly",
-  "https://www.googleapis.com/auth/calendar.events.readonly",
+  "https://www.googleapis.com/auth/calendar.events.freebusy",
 ] as const;
 
 const AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth";
@@ -74,7 +79,7 @@ const EVENT_FIELDS =
 const OWNED_EVENT_FIELDS =
   "items(id,status,summary,start,end,transparency,extendedProperties/private),nextPageToken,nextSyncToken";
 const CALENDAR_FIELDS =
-  "items(id,summary,summaryOverride,description,timeZone,primary,accessRole),nextPageToken";
+  "items(id,summary,summaryOverride,description,timeZone,primary,accessRole,dataOwner),nextPageToken";
 
 export const GOOGLE_WRITE_SCOPE =
   "https://www.googleapis.com/auth/calendar.app.created";
@@ -770,6 +775,8 @@ export function createGoogleCalendarProvider(options: {
             primary: item.primary === true,
             accessRole:
               typeof item.accessRole === "string" ? item.accessRole : null,
+            dataOwner:
+              typeof item.dataOwner === "string" ? item.dataOwner : null,
             ...bookingMarkerOf(item.description),
           });
         }
