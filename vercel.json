@@ -60,7 +60,8 @@
       "ui/a-valider": false,
       "ui/tout-valider": false,
       "gemini/group-quotes": false,
-      "ui/demandes-a-valider": false
+      "ui/demandes-a-valider": false,
+      "claude-cloud/next-security": false
     }
   }
 }
